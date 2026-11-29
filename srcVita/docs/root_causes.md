@@ -2392,6 +2392,14 @@ Fixed for every host binary and every command, not the three that failed. Every 
 
 Guard: `tests/tools/test_host_build_portable.py` fails when a host link line leaves libm out, when either Makefile turns the leak check back on, or when a converter script runs a command (`subprocess.run(["name", ...`) that stage 1 does not check.
 
+### 306. Players could not get the game files out of their Android copy
+
+Several players on Reddit could not get past stage 2 and asked for the converted files instead. The setup read one APK and expected it to hold `assets/re_chunk_000.pak`, `assets/data01`, `assets/data02` and `lib/arm64-v8a/libruntime.so`. That is the shape of the one copy it was tested with. A 3 GB game from Google Play installs as split APKs: the base, a config split with the library, and asset-pack splits with the packs. Copies taken off a phone are those splits, and download sites wrap them in a `.xapk`, `.apks` or `.apkm` bundle. None of these holds all four files in one APK.
+
+Fixed where every reader opens the package: `tools/assets/android_package.py`. It takes an APK, a bundle, a folder of either, or several, opens every APK inside a bundle (a stored one in place, a compressed one through a temporary copy), and finds a pack by its name in any folder and the library by its full path. When a file is missing, it names the file and every APK it searched. Stage 2 copies the library into `extracted/remaster_apk/libruntime.so` beside the packs, so stages 3 and the table reader need only `extracted/`. `extract_text_key.py` and `remaster_tables.py` read through the same module, so both also take a bundle or a folder when run on their own. `--apk` can be given more than once.
+
+Guard: `tests/tools/test_android_package.py` builds the Play shape (base, config split, two asset-pack splits) and checks that every file is found from the splits named one by one, from a folder, and from a bundle with stored or compressed APKs. A missing split must be named, a file that is not a zip is refused by name, and the key reader takes a bundle. Not checked against a real Play install: the split names in the test are made up, and the pack and library paths inside each split are assumed to match the single APK's.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

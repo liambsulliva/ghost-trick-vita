@@ -18,28 +18,36 @@ def fake_apk(folder, names):
         for name in names:
             package.writestr("assets/" + name, name.encode("ascii") * 1000)
         package.writestr("assets/other.bin", b"x")
+        package.writestr("lib/arm64-v8a/libruntime.so", b"\x7fELF library")
     return path
 
 
 class SetUpGameTest(unittest.TestCase):
-    def test_the_three_packs_are_copied_with_their_own_names(self):
+    def test_the_three_packs_and_the_library_are_copied_with_their_own_names(self):
         with tempfile.TemporaryDirectory() as folder:
             apk = fake_apk(folder, set_up_game.PACK_NAMES)
             target = os.path.join(folder, "remaster_apk")
-            with mock.patch.object(set_up_game, "APK_FOLDER", target), redirect_stdout(io.StringIO()):
-                set_up_game.copy_packs(apk)
+            with mock.patch.object(set_up_game, "APK_FOLDER", target), \
+                    mock.patch.object(set_up_game, "LIBRARY_PATH", os.path.join(target, "libruntime.so")), \
+                    redirect_stdout(io.StringIO()):
+                set_up_game.copy_packs([apk])
                 self.assertTrue(set_up_game.packs_already_copied())
             for name in set_up_game.PACK_NAMES:
                 with open(os.path.join(target, name), "rb") as copied:
                     self.assertEqual(copied.read(), name.encode("ascii") * 1000)
+            with open(os.path.join(target, "libruntime.so"), "rb") as copied:
+                self.assertEqual(copied.read(), b"\x7fELF library")
             self.assertFalse(os.path.exists(os.path.join(target, "other.bin")))
 
     def test_a_package_missing_a_pack_is_refused_by_name(self):
         with tempfile.TemporaryDirectory() as folder:
             apk = fake_apk(folder, ("re_chunk_000.pak", "data01"))
-            with self.assertRaises(set_up_game.SetupFailed) as caught:
-                set_up_game.pack_members(apk)
-            self.assertIn("assets/data02", str(caught.exception))
+            with mock.patch.object(set_up_game, "APK_FOLDER", os.path.join(folder, "remaster_apk")), \
+                    mock.patch.object(set_up_game, "LIBRARY_PATH", os.path.join(folder, "remaster_apk", "libruntime.so")), \
+                    self.assertRaises(set_up_game.SetupFailed) as caught:
+                set_up_game.copy_packs([apk])
+            self.assertIn("data02", str(caught.exception))
+            self.assertIn("split APK", str(caught.exception))
 
     def run_stages_with(self, folder, apk, with_rom=True):
         calls = []
@@ -47,14 +55,15 @@ class SetUpGameTest(unittest.TestCase):
         if with_rom:
             with open(rom, "wb") as output:
                 output.write(b"rom")
-        arguments = mock.Mock(apk=apk, ds_rom=rom)
+        arguments = mock.Mock(apk=None if apk is None else [apk], ds_rom=rom)
         with mock.patch.object(set_up_game, "APK_FOLDER", os.path.join(folder, "remaster_apk")), \
                 mock.patch.object(set_up_game, "TEXT_KEY_PATH", os.path.join(folder, "remaster_apk", "text_key.bin")), \
                 mock.patch.object(set_up_game, "TABLES_PATH", os.path.join(folder, "remaster_apk", "remaster_tables.json")), \
-                mock.patch.object(set_up_game, "read_tables", side_effect=lambda path: calls.append("tables")), \
+                mock.patch.object(set_up_game, "LIBRARY_PATH", os.path.join(folder, "remaster_apk", "libruntime.so")), \
+                mock.patch.object(set_up_game, "read_tables", side_effect=lambda: calls.append("tables")), \
                 mock.patch.object(set_up_game, "check_tools"), \
                 mock.patch.object(set_up_game, "copy_packs", side_effect=lambda path: calls.append("copy")), \
-                mock.patch.object(set_up_game, "find_text_key", side_effect=lambda path: calls.append("key")), \
+                mock.patch.object(set_up_game, "find_text_key", side_effect=lambda: calls.append("key")), \
                 mock.patch.object(set_up_game, "convert", side_effect=lambda path: calls.append("remastered" if path is not None else "remastered from the package alone")), \
                 mock.patch.object(set_up_game, "convert_ds_set", side_effect=lambda path: calls.append("ds")), \
                 mock.patch.object(set_up_game, "run_with_progress", side_effect=lambda command, label, environment=None: calls.append(next((word for word in command if word.startswith("PLAN_SET=")), command[-1])) or []), \

@@ -311,15 +311,15 @@ class FailureTests(ToolTestCase):
         result = self.run_tool(os.path.join(self.folder, "absent.zip"))
         self.assert_refused(result, "package not found: ")
 
-    def test_a_folder_is_not_a_package(self):
-        self.assert_refused(self.run_tool(self.folder), "package not found: ")
+    def test_a_folder_with_no_package_in_it(self):
+        self.assert_refused(self.run_tool(self.folder), "no .apk, .xapk, .apks, .apkm or .obb file in ")
 
     def test_a_file_that_is_neither_a_package_nor_a_library(self):
         self.assert_refused(self.run_tool(self.write_library(b"plain text")), "not a package or a library: ")
 
     def test_a_package_without_the_library(self):
         result = self.run_tool(self.write_package(None))
-        self.assert_refused(result, "the package has no lib/arm64-v8a/libruntime.so")
+        self.assert_refused(result, "could not find lib/arm64-v8a/libruntime.so in ")
 
     def test_only_the_library_member_is_searched(self):
         result = self.run_tool(self.write_package(library_with(), library_with(KEY)))

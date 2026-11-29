@@ -6,7 +6,10 @@ import subprocess
 import sys
 import threading
 import time
-import zipfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets"))
+
+import android_package
 
 TOOLS_FOLDER = os.path.dirname(os.path.abspath(__file__))
 SRC_VITA_FOLDER = os.path.dirname(TOOLS_FOLDER)
@@ -20,9 +23,10 @@ DS_OUTPUT_FOLDER = os.path.join(REPOSITORY_FOLDER, "extracted", "vita_assets", D
 DEVICE_FOLDERS = {SET_NAME: "ux0:data/ghosttrick/assets/", DS_SET_NAME: "ux0:data/ghosttrick/assets_ds/"}
 TEXT_KEY_PATH = os.path.join(APK_FOLDER, "text_key.bin")
 TABLES_PATH = os.path.join(APK_FOLDER, "remaster_tables.json")
+LIBRARY_PATH = os.path.join(APK_FOLDER, "libruntime.so")
 DEFAULT_VITASDK = "/usr/local/vitasdk"
 PACK_NAMES = ("re_chunk_000.pak", "data01", "data02")
-APK_PACK_FOLDER = "assets/"
+LIBRARY_MEMBER = "lib/arm64-v8a/libruntime.so"
 COPY_CHUNK_BYTES = 4 * 1024 * 1024
 BAR_WIDTH = 30
 REDRAW_SECONDS = 0.2
@@ -100,45 +104,43 @@ def check_tools():
     show("  make, clang, ffmpeg, numpy and magick with FreeType are installed")
 
 
-def pack_members(apk_path):
-    with zipfile.ZipFile(apk_path) as package:
-        found = {os.path.basename(info.filename): info for info in package.infolist() if info.filename.startswith(APK_PACK_FOLDER) and os.path.basename(info.filename) in PACK_NAMES}
-    missing = [name for name in PACK_NAMES if name not in found]
-    if missing:
-        raise SetupFailed("the package has no " + ", ".join(APK_PACK_FOLDER + name for name in missing) + "; these steps need one APK with all three")
-    return found
-
-
 def packs_already_copied():
     return all(os.path.exists(os.path.join(APK_FOLDER, name)) for name in PACK_NAMES)
 
 
-def copy_packs(apk_path):
-    members = pack_members(apk_path)
-    os.makedirs(APK_FOLDER, exist_ok=True)
-    total = sum(members[name].file_size for name in PACK_NAMES)
+def copy_packs(apk_paths):
+    """Copies the three packs and the game's library out of every file given, so later stages need only extracted/."""
+    wanted = [name for name in PACK_NAMES if not os.path.exists(os.path.join(APK_FOLDER, name))]
+    if not os.path.exists(LIBRARY_PATH):
+        wanted.append(LIBRARY_MEMBER)
+    try:
+        with android_package.open_packages(apk_paths, APK_FOLDER) as packages:
+            members = android_package.find_members(packages, wanted)
+            copy_members(members)
+    except android_package.PackageError as error:
+        raise SetupFailed(str(error)) from None
+
+
+def copy_members(members):
+    total = sum(info.file_size for _, info in members.values())
     done = 0
     started = time.time()
     last_redraw = 0.0
-    with zipfile.ZipFile(apk_path) as package:
-        for name in PACK_NAMES:
-            info = members[name]
-            target = os.path.join(APK_FOLDER, name)
-            if os.path.exists(target) and os.path.getsize(target) == info.file_size:
-                done = done + info.file_size
-                continue
-            partial = target + ".part"
-            with package.open(info) as source, open(partial, "wb") as output:
-                while True:
-                    chunk = source.read(COPY_CHUNK_BYTES)
-                    if not chunk:
-                        break
-                    output.write(chunk)
-                    done = done + len(chunk)
-                    if time.time() - last_redraw >= REDRAW_SECONDS:
-                        show_status(bar_text(done, total, started) + "  " + name)
-                        last_redraw = time.time()
-            os.replace(partial, target)
+    os.makedirs(APK_FOLDER, exist_ok=True)
+    for member, (package, info) in members.items():
+        target = LIBRARY_PATH if member == LIBRARY_MEMBER else os.path.join(APK_FOLDER, member)
+        partial = target + ".part"
+        with package.archive.open(info) as source, open(partial, "wb") as output:
+            while True:
+                chunk = source.read(COPY_CHUNK_BYTES)
+                if not chunk:
+                    break
+                output.write(chunk)
+                done = done + len(chunk)
+                if time.time() - last_redraw >= REDRAW_SECONDS:
+                    show_status(bar_text(done, total, started) + "  " + os.path.basename(target))
+                    last_redraw = time.time()
+        os.replace(partial, target)
     finish_status(bar_text(total, total, started))
 
 
@@ -171,12 +173,12 @@ def run_with_progress(command, label, environment=None):
     return lines
 
 
-def find_text_key(apk_path):
-    run_with_progress([sys.executable, "-I", os.path.join(TOOLS_FOLDER, "assets", "extract_text_key.py"), apk_path], "searching the package")
+def find_text_key():
+    run_with_progress([sys.executable, "-I", os.path.join(TOOLS_FOLDER, "assets", "extract_text_key.py"), LIBRARY_PATH], "searching the package")
 
 
-def read_tables(apk_path):
-    run_with_progress([sys.executable, "-I", os.path.join(TOOLS_FOLDER, "assets", "remaster_tables.py"), "--package", apk_path, "--apk-folder", APK_FOLDER], "reading the game tables")
+def read_tables():
+    run_with_progress([sys.executable, "-I", os.path.join(TOOLS_FOLDER, "assets", "remaster_tables.py"), "--package", LIBRARY_PATH, "--apk-folder", APK_FOLDER], "reading the game tables")
 
 
 def convert(ds_rom):
@@ -225,8 +227,11 @@ def run_stages(arguments):
         stage_header(2, "no Android package given, so only the cartridge's own art is built")
         stage_header(3, "no Android package given, skipped")
     else:
-        if packs_already_copied():
+        needs_library = not os.path.exists(TEXT_KEY_PATH) or not os.path.exists(TABLES_PATH)
+        if packs_already_copied() and (os.path.exists(LIBRARY_PATH) or not needs_library):
             stage_header(2, "already in extracted/remaster_apk, skipped")
+        elif arguments.apk is None:
+            raise SetupFailed("the game's library was never copied out of the Android package; name it again with --apk")
         else:
             stage_header(2)
             copy_packs(arguments.apk)
@@ -234,11 +239,9 @@ def run_stages(arguments):
             stage_header(3, "already found, skipped")
         else:
             stage_header(3)
-            find_text_key(arguments.apk)
+            find_text_key()
         if not os.path.exists(TABLES_PATH):
-            if arguments.apk is None:
-                raise SetupFailed("the game tables were never read out of the Android package; name it again with --apk")
-            read_tables(arguments.apk)
+            read_tables()
 
     stage_header(4)
     run_with_progress(["make", "-C", "srcVita/tools/assets"], "building the converter")
@@ -271,7 +274,7 @@ def run_stages(arguments):
 
 def main():
     parser = argparse.ArgumentParser(description="Prepares everything the Vita app needs from your own copies of the game, in one go.")
-    parser.add_argument("--apk", help="your copy of the remaster's Android package, for the remastered art; without it only the cartridge's own art is built")
+    parser.add_argument("--apk", action="append", help="your copy of the remaster's Android package, for the remastered art: an APK, a .xapk, .apks or .apkm bundle, or a folder of split APKs; give it more than once for several split APKs. Without it only the cartridge's own art is built")
     parser.add_argument("--ds-rom", default=DEFAULT_DS_ROM, help="your own dump of the USA DS cartridge (game code BGTE); without it the remaster's art is built from the Android package alone")
     arguments = parser.parse_args()
     started = time.time()

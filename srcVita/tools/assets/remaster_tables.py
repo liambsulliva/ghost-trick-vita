@@ -481,7 +481,7 @@ def load_tables(apk_folder):
 def main():
     import extract_text_key
     parser = argparse.ArgumentParser(description="Reads the game tables the remaster keeps in its code (rooms, sounds, cores, faces, effects and script constants) out of your own Android package, so a build needs no DS cartridge.")
-    parser.add_argument("--package", required=True, help="your own copy of the Android package (.apk)")
+    parser.add_argument("--package", required=True, help="your own copy of the Android package (an APK, a .xapk, .apks or .apkm bundle, or a folder of split APKs), or the library taken out of it")
     parser.add_argument("--apk-folder", default=DEFAULT_APK_FOLDER, help="the folder the packs were copied into; the tables are saved there")
     arguments = parser.parse_args()
     try:

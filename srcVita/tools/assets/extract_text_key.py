@@ -11,6 +11,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import android_package
 import message_file
 import pack_files
 
@@ -36,19 +37,19 @@ def failure_reason(error):
 
 
 def read_library(package_path):
-    if not os.path.isfile(package_path):
+    if not os.path.exists(package_path):
         raise ExtractionError("package not found: " + package_path)
-    with open(package_path, "rb") as source:
-        first_bytes = source.read(len(LIBRARY_MAGIC))
-        if first_bytes == LIBRARY_MAGIC:
-            return first_bytes + source.read()
-    if not zipfile.is_zipfile(package_path):
-        raise ExtractionError("not a package or a library: " + package_path)
+    if os.path.isfile(package_path):
+        with open(package_path, "rb") as source:
+            first_bytes = source.read(len(LIBRARY_MAGIC))
+            if first_bytes == LIBRARY_MAGIC:
+                return first_bytes + source.read()
+        if not zipfile.is_zipfile(package_path):
+            raise ExtractionError("not a package or a library: " + package_path)
     try:
-        with zipfile.ZipFile(package_path) as package:
-            return package.read(LIBRARY_MEMBER)
-    except KeyError:
-        raise ExtractionError("the package has no " + LIBRARY_MEMBER + ": " + package_path) from None
+        return android_package.read_member([package_path], LIBRARY_MEMBER)
+    except android_package.PackageError as error:
+        raise ExtractionError(str(error)) from None
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError):
         raise ExtractionError("could not read " + LIBRARY_MEMBER + " from the package: " + package_path) from None
 
@@ -201,7 +202,7 @@ def main():
     for stop_signal in STOP_SIGNALS:
         signal.signal(stop_signal, exit_so_the_temporary_file_is_deleted)
     parser = argparse.ArgumentParser(description="Finds the text key in your own copy of the Android package and saves it beside the packs.")
-    parser.add_argument("package", help="your copy of the Android package, or the library taken out of it")
+    parser.add_argument("package", help="your copy of the Android package (an APK, a .xapk, .apks or .apkm bundle, or a folder of split APKs), or the library taken out of it")
     parser.add_argument("--apk-folder", default=DEFAULT_APK_FOLDER, help="folder holding the remaster's pack files")
     arguments = parser.parse_args()
     exit_code = extract_and_report(arguments)
