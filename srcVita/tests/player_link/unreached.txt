@@ -3,7 +3,6 @@ animation_player_advance
 asset_manifest_find_animation
 asset_manifest_find_background
 asset_sets_running_filter
-game_save_for_chapter_select
 game_save_write_chapter_start
 loading_screen_cat_feet_x
 loading_screen_shown_progress
@@ -73,6 +72,7 @@ toast_is_showing
 ui_list_move_selection
 ui_list_row_for_item
 ui_list_select
+unlock_code_forget
 viewer_app_play_scene
 viewer_app_set_hud_visible
 viewer_app_show_animation

@@ -430,7 +430,7 @@ static void test_a_tap_on_a_flame_sets_that_level(void)
     CHECK_INT(pause_options_touch(1, 0, 1, 90.0f, 518.0f), INPUT_CIRCLE);
 }
 
-static void test_the_unlock_row_shows_only_when_built_in_and_flips_a_saved_setting(void)
+static void test_the_unlock_row_shows_only_once_the_code_is_entered_and_flips_a_saved_setting(void)
 {
     unsigned int size;
     const unsigned char *saved;
@@ -643,7 +643,7 @@ int main(void)
     test_every_language_in_the_open_list_draws_in_full_white();
     test_controls_opens_a_page_that_circle_closes();
     test_a_tap_on_a_flame_sets_that_level();
-    test_the_unlock_row_shows_only_when_built_in_and_flips_a_saved_setting();
+    test_the_unlock_row_shows_only_once_the_code_is_entered_and_flips_a_saved_setting();
     test_display_switches_flip_save_and_reach_the_renderer();
     test_the_ds_art_set_pins_the_frame_rate_at_thirty();
     test_the_visual_filter_chooses_only_when_both_art_sets_are_bundled();

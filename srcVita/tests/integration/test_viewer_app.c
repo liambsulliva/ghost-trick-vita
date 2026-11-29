@@ -26,6 +26,7 @@
 #include "script_player.h"
 #include "script_ui_view.h"
 #include "title_menu.h"
+#include "unlock_code.h"
 #include "viewer_app.h"
 
 #define FRAME_US 16667
@@ -2501,6 +2502,37 @@ static void test_the_app_boots_into_the_title_screen_and_new_game_starts_the_ope
     viewer_app_stop();
 }
 
+static void test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was(void)
+{
+    static const unsigned int code[] = { INPUT_UP, INPUT_UP, INPUT_DOWN, INPUT_DOWN, INPUT_LEFT, INPUT_RIGHT, INPUT_LEFT, INPUT_RIGHT, INPUT_CIRCLE, INPUT_CROSS };
+    unsigned int index;
+    int frame;
+
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/audio_names.txt", "sound 14 sys_014\n");
+    unlock_code_forget();
+    viewer_app_start("assets");
+    run_frames_until_the_title_shows();
+    for (index = 0; index < sizeof(code) / sizeof(code[0]); index++) {
+        press(code[index]);
+    }
+    CHECK(unlock_code_is_entered());
+    CHECK_HAS_TEXT(log_text(), "unlock_code entered");
+    for (frame = 0; frame < 30; frame++) {
+        pump_audio_workers(4);
+        run_frames(1);
+    }
+    CHECK_HAS_TEXT(log_text(), "name=sys_014");
+    CHECK(title_menu_is_open());
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+    viewer_app_stop();
+    viewer_app_start("assets");
+    CHECK(unlock_code_is_entered());
+    viewer_app_stop();
+    unlock_code_forget();
+}
+
 static int unseen_draw_count(void)
 {
     int count;
@@ -2873,6 +2905,7 @@ int main(void)
     test_a_scene_the_plan_did_not_expect_drops_the_prepared_animations();
     test_stopping_while_the_next_animations_are_parsed_waits_and_frees_them();
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
+    test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();
     test_without_title_art_the_app_plays_the_opening();
     test_the_play_script_command_leaves_the_title_and_starts_the_opening();

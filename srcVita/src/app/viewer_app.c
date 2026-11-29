@@ -39,6 +39,7 @@
 #include "title_menu.h"
 #include "toast.h"
 #include "ui_list.h"
+#include "unlock_code.h"
 #include "viewer_app.h"
 #include "work_queue.h"
 
@@ -50,6 +51,7 @@
 #define DEFAULT_MUSIC_TYPE GAME_MUSIC_ORIGINAL
 #define ORIGINAL_MUSIC_SUBFOLDER "music_ds"
 #define ARRANGED_MUSIC_SUBFOLDER "music"
+#define UNLOCK_CODE_SOUND_KIND 14
 #ifdef DEBUG_BUILD
 #define DEV_TOOLS_ARE_BUILT 1
 #else
@@ -335,7 +337,7 @@ static int slot_has_save(int slot)
 
 static int everything_is_unlocked(void)
 {
-    return DEV_TOOLS_ARE_BUILT && game_settings_now()->unlock_all;
+    return unlock_code_is_entered() && game_settings_now()->unlock_all;
 }
 
 static int chapter_has_save(int chapter)
@@ -575,7 +577,7 @@ void viewer_app_start(const char *folder)
         return;
     }
     ui_list_init(&animation_list, manifest->animation_count, LIST_VISIBLE_ROWS);
-    pause_options_show_unlock(DEV_TOOLS_ARE_BUILT);
+    pause_options_show_unlock(unlock_code_is_entered());
     pause_save_use(script_player_save_manual, slot_has_save);
     pause_chapters_use(chapter_has_save);
     title_menu_use(newest_save_exists, newest_save_is_cleared, game_save_erase_all);
@@ -779,8 +781,27 @@ static void update_loading_screen(unsigned long long elapsed_us)
     loading_screen_update(&counts, elapsed_us);
 }
 
+static struct input_state menu_input_after_unlock_code(const struct input_state *input)
+{
+    struct input_state menu_input;
+    int result;
+
+    menu_input = *input;
+    result = unlock_code_take(input->pressed);
+    if (result != UNLOCK_CODE_PASSES) {
+        menu_input.pressed = 0;
+    }
+    if (result == UNLOCK_CODE_ENTERED) {
+        run_log_write("unlock_code entered");
+        system_sounds_play(UNLOCK_CODE_SOUND_KIND);
+        pause_options_show_unlock(1);
+    }
+    return menu_input;
+}
+
 void viewer_app_update(const struct input_state *input, unsigned long long elapsed_us)
 {
+    struct input_state menu_input;
     int chapter;
     int start_is_tapped;
 
@@ -792,14 +813,16 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
     }
     save_icon_update(elapsed_us, game_save_is_writing());
     if (title_menu_is_open()) {
-        title_menu_update(input, elapsed_us);
+        menu_input = menu_input_after_unlock_code(input);
+        title_menu_update(&menu_input, elapsed_us);
         take_title_request();
         return;
     }
     toast_new_illustrations();
     toast_update(elapsed_us);
     if (pause_menu_is_open()) {
-        pause_menu_update(input, elapsed_us);
+        menu_input = menu_input_after_unlock_code(input);
+        pause_menu_update(&menu_input, elapsed_us);
         if (pause_menu_takes_title_request() && opening_can_play()) {
             open_title();
         }
