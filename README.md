@@ -37,7 +37,7 @@ Download the app, `ghosttrick-<version>.vpk`, from the [Releases page](https://g
 
 You need:
 
-- Python 3, `make`, `clang` and ImageMagick 7 (the `magick` command). The converter draws the game's text with `magick`, which needs FreeType support: `magick -list format | grep OTF` should print a line.
+- Python 3 with `numpy`, `make`, `clang`, `ffmpeg` and ImageMagick 7 (the `magick` command). The converter draws the game's text with `magick`, which needs FreeType support: `magick -list format | grep OTF` should print a line.
 - About 3.6 GB of free disk space for the game files and the converted game.
 - Your own dump of the USA DS cartridge, your own copy of the remaster's Android release, or both.
 - VitaSDK, only to build the VPK yourself instead of downloading it. [The app's README](srcVita/README.md#build-and-test) lists its libraries.
@@ -58,7 +58,7 @@ python3 -I srcVita/tools/set_up_game.py --apk "path/to/your-copy.apk" --ds-rom "
 
 It prints each stage as it starts, with a progress bar while it copies the game files and a running timer with the latest output for the rest:
 
-1. **Check the tools.** `make`, `clang` and `magick` with FreeType support.
+1. **Check the tools.** `make`, `clang`, `ffmpeg`, Python's `numpy`, and `magick` with FreeType support.
 2. **Copy the game files out of the Android package.** It takes `re_chunk_000.pak`, `data01` and `data02` (about 3.1 GB) from the package's `assets/` folder into `extracted/remaster_apk/`. They were only tested with Android v1.0.0, packaged as one APK with all three files.
 3. **Find the text key.** The narration and speech bubbles are stored encrypted. The key is not in this repository, so it is found in your own package, saved as `extracted/remaster_apk/text_key.bin` and never printed. With no cartridge, it also reads the game tables out of the package's code into `extracted/remaster_apk/remaster_tables.json`.
 4. **Build the converter.**

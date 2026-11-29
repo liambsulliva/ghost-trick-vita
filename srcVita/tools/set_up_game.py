@@ -1,4 +1,5 @@
 import argparse
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -84,14 +85,19 @@ def bar_text(done, total, started):
     return "  [%s%s] %3d%%  %s of %s  %s/s" % ("#" * filled, "." * (BAR_WIDTH - filled), int(share * 100), size_text(done), size_text(total), size_text(int(rate)))
 
 
+COMMANDS = ("make", "clang", "magick", "ffmpeg")
+
+
 def check_tools():
-    missing = [name for name in ("make", "clang", "magick") if shutil.which(name) is None]
+    missing = [name for name in COMMANDS if shutil.which(name) is None]
+    if importlib.util.find_spec("numpy") is None:
+        missing.append("Python's numpy")
     if missing:
         raise SetupFailed("install these first: " + ", ".join(missing))
     formats = subprocess.run(["magick", "-list", "format"], capture_output=True, text=True).stdout
     if "OTF" not in formats:
         raise SetupFailed("ImageMagick has no FreeType support: magick -list format shows no OTF line")
-    show("  make, clang and magick with FreeType are installed")
+    show("  make, clang, ffmpeg, numpy and magick with FreeType are installed")
 
 
 def pack_members(apk_path):

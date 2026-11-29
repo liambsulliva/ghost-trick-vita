@@ -2384,6 +2384,14 @@ Fixed where every movie passes: op 0xec remembers the block that started the mov
 
 Guard: `test_skipping_a_movie_passes_the_waits_and_sounds_its_script_times_to_it` in `tests/unit/test_ops_ported_for_the_beta.c` plays a movie with waits and cues, skips it, and checks the cues between 0xec and 0xed stay silent, the script is past 0xed two ticks later, and the first sound after 0xed plays.
 
+### 305. The setup stopped three times on Linux
+
+Issues 2, 3 and 4 on GitHub: the setup script, tested only on macOS, failed at three stages on a Linux machine. Each failure was something macOS forgives. At stage 4 the converter's `music_reference` did not link, because Linux keeps `sin`, `pow` and the other maths functions in libm and macOS links it implicitly. At stage 5 the DS movies called `ffmpeg`, which stage 1 never checked for and the README never listed. At stage 6 `script_replay` exited with 1 after its run, because LeakSanitizer reported the scripts it keeps until exit; macOS runs no leak check, so no host tool had ever been held to one.
+
+Fixed for every host binary and every command, not the three that failed. Every host link line in `srcVita/Makefile` and `tools/assets/Makefile` names `$(HOST_LDLIBS)` or `$(LDLIBS)` (`-lm`). Both Makefiles export `ASAN_OPTIONS ?= detect_leaks=0`, so Linux runs the host tools the way macOS does. Stage 1 checks every command in `set_up_game.COMMANDS` (now with `ffmpeg`) and Python's `numpy`, and the README lists both.
+
+Guard: `tests/tools/test_host_build_portable.py` fails when a host link line leaves libm out, when either Makefile turns the leak check back on, or when a converter script runs a command (`subprocess.run(["name", ...`) that stage 1 does not check.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

@@ -53,6 +53,10 @@ PLAN_SCRIPTS := ../extracted/vita_assets/$(PLAN_SET)/scripts
 STEPS_THE_STORY_PASSES_OVER := 1
 HOST_CC     := clang
 HOST_STANDARD_CFLAGS := -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -g -O1 -Iinclude -Itests
+# Linux keeps the maths functions in libm; macOS links it implicitly.
+HOST_LDLIBS := -lm
+# Host tools keep what they load until they exit. macOS runs no leak check, so Linux skips it too.
+export ASAN_OPTIONS ?= detect_leaks=0
 HOST_CFLAGS := $(HOST_STANDARD_CFLAGS) -DDEBUG_BUILD -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 APP_SRCS    := $(wildcard src/app/*.c)
 FAKE_SRCS   := $(wildcard tests/fakes/*.c)
@@ -150,7 +154,7 @@ build/packed_vectors/manifest.txt: tests/tools/make_packed_vectors.py tools/asse
 
 build/tests/%: build/test_objects/tests/%.o $(APP_TEST_OBJECTS) $(FAKE_TEST_OBJECTS) $(STB_VORBIS_TEST_OBJECT)
 	@mkdir -p $(dir $@)
-	$(HOST_CC) $(HOST_CFLAGS) $^ -o $@
+	$(HOST_CC) $(HOST_CFLAGS) $^ $(HOST_LDLIBS) -o $@
 
 SMOKE_HOST := build/smoke_host/smoke_host
 SMOKE_OBJECT_FOLDER := build/smoke_host/objects
@@ -170,7 +174,7 @@ $(SMOKE_OBJECT_FOLDER)/stb_vorbis.o: $(STB_VORBIS_SOURCE)
 
 $(SMOKE_HOST): $(SMOKE_OBJECTS) $(SMOKE_OBJECT_FOLDER)/stb_vorbis.o
 	@mkdir -p $(dir $@)
-	$(HOST_CC) $(HOST_CFLAGS) $^ -o $@
+	$(HOST_CC) $(HOST_CFLAGS) $^ $(HOST_LDLIBS) -o $@
 
 SMOKE_PACKAGE_FOLDER := build/smoke/package
 
@@ -208,7 +212,7 @@ $(PLAYER_OBJECT_FOLDER)/stb_vorbis.o: $(STB_VORBIS_SOURCE)
 	$(HOST_CC) -std=c99 -w -O1 -include alloca.h $(STB_VORBIS_DEFINES) -c $< -o $@
 
 $(PLAYER_LINK_MAP): $(PLAYER_OBJECTS) $(PLAYER_OBJECT_FOLDER)/stb_vorbis.o
-	$(HOST_CC) $^ -Wl,-dead_strip -Wl,-map,$@ -o $(PLAYER_OBJECT_FOLDER)/player
+	$(HOST_CC) $^ $(HOST_LDLIBS) -Wl,-dead_strip -Wl,-map,$@ -o $(PLAYER_OBJECT_FOLDER)/player
 
 $(PLAYER_LINK_CHECK): $(PLAYER_LINK_MAP) tests/player_link/unreached.txt tests/tools/check_player_link.py $(PLAYER_DEVICE_SRCS)
 	python3 -I tests/tools/check_player_link.py $(PLAYER_LINK_MAP) tests/player_link/unreached.txt --game-objects $(PLAYER_OBJECT_FOLDER)/src/ --never-linked log_sink_start log_sink_write log_sink_flush --device-sources $(PLAYER_DEVICE_SRCS)
@@ -257,7 +261,7 @@ build/host/stb_vorbis.o: $(STB_VORBIS_SOURCE)
 
 build/host/scene_render: $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(TEST_HEADERS) $(wildcard tests/host/*.h)
 	@mkdir -p $(dir $@)
-	$(HOST_CC) -std=c99 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -g -O2 -Iinclude -Itests -Itests/fakes -DDEBUG_BUILD -DTEXTURE_FOLDER_BUCKETS=$(TEXTURE_FOLDER_BUCKETS)u $(HOST_RENDER_SRCS) build/host/stb_vorbis.o -lm -o $@
+	$(HOST_CC) -std=c99 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -g -O2 -Iinclude -Itests -Itests/fakes -DDEBUG_BUILD -DTEXTURE_FOLDER_BUCKETS=$(TEXTURE_FOLDER_BUCKETS)u $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(HOST_LDLIBS) -o $@
 
 scene-render: build/host/scene_render
 
