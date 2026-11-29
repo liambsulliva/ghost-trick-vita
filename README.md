@@ -44,7 +44,7 @@ You need:
 - A Vita that can install homebrew with VitaShell.
 - The Vita's shader compiler at `ur0:data/libshacccg.suprx`. It does not come with the VPK. Extract it once with ShaRKF00D, if another app has not already made you do this.
 
-The setup script runs on macOS.
+The setup script is tested on macOS. It also runs on Linux with the same tools installed.
 
 Run every command below from the top of this repository.
 

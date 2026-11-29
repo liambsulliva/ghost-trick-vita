@@ -56,6 +56,11 @@ jobs:
       - name: Write the release notes
         run: |
           case "$TAG" in
+            v0.9.2-beta)
+              changes='- **Unlock Everything:** Every build now has the Unlock Everything switch, which opens every chapter and every People and Places note. It stays hidden at the end of Options until you enter the Konami code on the title or pause menu, with CIRCLE and CROSS as B and A.
+          - **Android copies:** The setup now reads the game files from split APKs, from a .xapk, .apks or .apkm bundle, or from a folder of APKs pulled off your phone, not only from one APK holding everything. If a file is missing, it says which one and lists every APK it searched.
+          - **Linux:** The setup script runs on Linux. It links the maths library, checks for ffmpeg and numpy before it starts, and no longer stops after planning the loading because of a leak report.'
+              ;;
             v0.9.1-beta)
               changes='- **LiveArea art:** The home-screen icon, background and startup banner are original now: a blue fire from Twemoji on near-black, with no game art. A package you build with the game'"'"'s files keeps the remaster logo.'
               ;;
