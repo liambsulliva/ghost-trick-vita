@@ -122,8 +122,27 @@ static void drop_the_checkpoint(struct script_machine *machine);
 static void note_scene_began(struct script_machine *machine, const char *name);
 static unsigned int hash_text(unsigned int hash, const char *text);
 
+static void keep_the_story_for_a_retry(struct script_machine *machine)
+{
+    memcpy(machine->game_flags_at_the_scene_start, machine->flags.game, sizeof(machine->game_flags_at_the_scene_start));
+    machine->fate_level_at_the_scene_start = machine->fate_level;
+    machine->fate_previous_level_at_the_scene_start = machine->fate_previous_level;
+}
+
+static void put_the_story_back_for_the_retry(struct script_machine *machine)
+{
+    memcpy(machine->flags.game, machine->game_flags_at_the_scene_start, sizeof(machine->game_flags_at_the_scene_start));
+    machine->fate_level = machine->fate_level_at_the_scene_start;
+    machine->fate_previous_level = machine->fate_previous_level_at_the_scene_start;
+}
+
 static void begin_script(struct script_machine *machine, const struct script_source *source)
 {
+    if (machine->scene_is_being_retried && !machine->scene_is_the_checkpoint) {
+        put_the_story_back_for_the_retry(machine);
+    } else {
+        keep_the_story_for_a_retry(machine);
+    }
     if (machine->scene_is_the_checkpoint) {
         machine->scene_is_the_checkpoint = 0;
     } else if (machine->scene_is_being_retried || !script_flags_read(&machine->flags, SCRIPT_FLAG_CHECKPOINT_OUTLIVES_THE_SCENE)) {

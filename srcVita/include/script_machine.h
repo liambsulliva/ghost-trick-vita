@@ -696,6 +696,9 @@ struct script_machine {
     char checkpoint_scene[SCRIPT_SOURCE_NAME_MAX];
     unsigned char checkpoint_game_flags[SCRIPT_GAME_FLAG_BANK_BYTES];
     int checkpoint_fate_level;
+    unsigned char game_flags_at_the_scene_start[SCRIPT_GAME_FLAG_BANK_BYTES];
+    int fate_level_at_the_scene_start;
+    int fate_previous_level_at_the_scene_start;
     int scene_is_the_checkpoint;
     int soul_slot_kept_for_the_retry;
     int demo_soul_is_on;
