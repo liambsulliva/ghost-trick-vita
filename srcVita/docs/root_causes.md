@@ -2458,6 +2458,18 @@ Both sets need a new bake. Without one, the app logs `script_table_invalid name=
 
 Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under an open talk, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
 
+### 312. The 30 fps cap never held on the Vita
+
+The DS art set is meant to run at a fixed 30 fps, and the Framerate option offers the same cap for the remastered set. On the Vita the capped game ran at 60. A recording made by the screen recorder counted 7,963 pictures in 133 seconds of DS art, and the game's own log agreed with `stats fps=59.9` at the DS title screen. Nobody had read that line in DS art.
+
+The cap added one `sceDisplayWaitVblankStart` after `vglSwapBuffers`. The swap only queues the picture. vitaGL sets the frame buffer and waits for the vblank on its display queue thread, so the main thread's one wait ended at the same vblank and the loop ran once per refresh. The log shows it in `present_us`: 15.2 ms uncapped, where the swap blocks on the full queue, and 15.3 ms capped, where the swap returned at once and the wait took the time.
+
+The class: any pacing that counts on `vglSwapBuffers` to block. It blocks only when the display queue is full, so a loop slower than the refresh never waits in it.
+
+Guard: `renderer_end_frame` waits every vblank of a capped frame on the main thread, two for the 30 cap, and leaves the uncapped path to the queue. On the Vita the DS title now logs `stats fps=29.9 frames=30` with frames of 33,315 to 33,424 us. `publish_frame_stats` writes `frame cap_missed` when a capped window shows more than a tenth over its cap, so every device log reports this fault. The stats line also counts frames that kept the old picture while art loaded (`held`, `held_us`), and a frame is slow a fifth over its own period, 40 ms under the cap. `tests/unit/test_vita_renderer.c` and `tests/unit/test_frame_stats.c` cover the wait count, the cap check and both limits. The unit tests model the swap as returning at once, so only a device log proves the pacing.
+
+Still open: fast forward runs under the cap too, so it covers about 143 ticks a second in DS art against about 340 in the remastered set.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

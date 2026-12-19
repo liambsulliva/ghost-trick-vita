@@ -13,6 +13,7 @@ void frame_stats_reset(struct frame_stats *stats)
 {
     stats->frame_count = 0;
     stats->slow_frame_count = 0;
+    stats->slow_frame_us = FRAME_STATS_SLOW_FRAME_US;
     stats->total_frame_us = 0;
     stats->shortest_frame_us = 0;
     stats->longest_frame_us = 0;
@@ -23,6 +24,12 @@ void frame_stats_reset(struct frame_stats *stats)
     stats->total_held_us = 0;
 }
 
+//* a frame is slow a fifth over its period, which is 20 ms uncapped
+void frame_stats_use_fps_cap(struct frame_stats *stats, int fps_cap)
+{
+    stats->slow_frame_us = 1200000ULL / (unsigned long long)fps_cap;
+}
+
 void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_us, unsigned long long update_us, unsigned long long draw_us, unsigned long long present_us)
 {
     if (stats->frame_count == 0 || frame_us < stats->shortest_frame_us) {
@@ -31,7 +38,7 @@ void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_u
     if (frame_us > stats->longest_frame_us) {
         stats->longest_frame_us = frame_us;
     }
-    if (frame_us > FRAME_STATS_SLOW_FRAME_US) {
+    if (frame_us > stats->slow_frame_us) {
         stats->slow_frame_count = stats->slow_frame_count + 1;
     }
     stats->frame_count = stats->frame_count + 1;

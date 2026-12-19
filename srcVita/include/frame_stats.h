@@ -8,6 +8,7 @@
 struct frame_stats {
     unsigned int frame_count;
     unsigned int slow_frame_count;
+    unsigned long long slow_frame_us;
     unsigned long long total_frame_us;
     unsigned long long shortest_frame_us;
     unsigned long long longest_frame_us;
@@ -19,6 +20,7 @@ struct frame_stats {
 };
 
 void frame_stats_reset(struct frame_stats *stats);
+void frame_stats_use_fps_cap(struct frame_stats *stats, int fps_cap);
 void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_us, unsigned long long update_us, unsigned long long draw_us, unsigned long long present_us);
 void frame_stats_add_held_frame(struct frame_stats *stats, unsigned long long frame_us);
 int frame_stats_ran_past_cap(const struct frame_stats *stats, int fps_cap);

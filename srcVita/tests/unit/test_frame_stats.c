@@ -81,6 +81,24 @@ static void test_frame_stats_only_counts_frames_over_the_slow_limit(void)
     CHECK_INT(stats.slow_frame_count, 1);
 }
 
+static void test_frame_stats_under_a_30_cap_calls_a_frame_slow_only_past_40_ms(void)
+{
+    struct frame_stats stats;
+
+    frame_stats_reset(&stats);
+    frame_stats_use_fps_cap(&stats, 60);
+    frame_stats_add_frame(&stats, 33366, 0, 0, 0);
+    CHECK_INT(stats.slow_frame_count, 1);
+
+    frame_stats_reset(&stats);
+    frame_stats_use_fps_cap(&stats, 30);
+    frame_stats_add_frame(&stats, 33366, 0, 0, 0);
+    frame_stats_add_frame(&stats, 40000, 0, 0, 0);
+    CHECK_INT(stats.slow_frame_count, 0);
+    frame_stats_add_frame(&stats, 40001, 0, 0, 0);
+    CHECK_INT(stats.slow_frame_count, 1);
+}
+
 static void test_frame_stats_window_fills_after_one_second(void)
 {
     struct frame_stats stats;
@@ -112,6 +130,7 @@ int main(void)
     test_frame_stats_counts_held_frames_and_their_time_apart_from_slow_ones();
     test_frame_stats_says_when_a_window_ran_past_its_cap();
     test_frame_stats_only_counts_frames_over_the_slow_limit();
+    test_frame_stats_under_a_30_cap_calls_a_frame_slow_only_past_40_ms();
     test_frame_stats_window_fills_after_one_second();
     test_frame_stats_format_with_no_frames_reports_zero();
     return test_finish("unit/frame_stats");

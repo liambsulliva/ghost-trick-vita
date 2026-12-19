@@ -389,6 +389,7 @@ static void publish_frame_stats(struct frame_stats *stats)
     snprintf(status_text, sizeof(status_text), "frame %llu.%llums slow %u", average_frame_us / 1000, average_frame_us / 100 % 10, stats->slow_frame_count);
     viewer_app_set_status_text(status_text);
     frame_stats_reset(stats);
+    frame_stats_use_fps_cap(stats, game_settings_fps_cap());
 }
 
 static void run_main_loop(void)
@@ -415,6 +416,7 @@ static void run_main_loop(void)
     last_frame_us = 0;
     quit_requested = 0;
     frame_stats_reset(&stats);
+    frame_stats_use_fps_cap(&stats, game_settings_fps_cap());
     frame_timer_start(&frame_timer);
 #ifdef DEBUG_BUILD
     screen_watch_start();
