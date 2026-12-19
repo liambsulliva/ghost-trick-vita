@@ -121,7 +121,7 @@ static void on_stage_cleared(void)
     memset(open_balloon_rows, 0, sizeof(open_balloon_rows));
     memset(pending_overlays, 0, sizeof(pending_overlays));
     script_view_talk_changed(NULL);
-    script_view_film_frame_changed(0);
+    script_view_film_frame_cleared();
     on_swirl_changed(0);
     script_view_screen_still_changed(0);
     scene_stage_set_mono_mode(0);

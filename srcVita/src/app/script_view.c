@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "film_belts.h"
 #include "fx_playhead.h"
 #include "phone_split.h"
 #include "rain_field.h"
@@ -222,13 +223,14 @@ static float chain_y[SOUL_CHAIN_POINTS];
 static float mark_x;
 static float mark_y;
 static float flash_alpha;
-static int film_frame_is_on;
+static struct film_belts film_belts;
 static int swirl_is_on;
 static unsigned int swirl_started_at_tick;
 static struct rain_field rain;
 static int phone_split_index = -1;
 static int phone_split_signal_age;
 static int phone_split_belts_were_on;
+static int phone_split_opened_the_belts;
 static int phone_split_capture_is_ready;
 static float phone_split_slide_px;
 static const struct script_movie *playing_movie;
@@ -250,6 +252,7 @@ static float hint_pulse_level;
 
 void script_view_start(const struct script_tables *new_tables)
 {
+    film_belts_reset(&film_belts);
     film_scroll_is_paused = 0;
     film_scroll = 0.0f;
     still_is_wanted = 0;
@@ -337,9 +340,14 @@ void script_view_mark_changed(const char *object_name, int age_ticks, float x, f
     }
 }
 
-void script_view_film_frame_changed(int is_on)
+void script_view_film_frame_changed(int is_on, int with_slide)
 {
-    film_frame_is_on = is_on;
+    film_belts_ask(&film_belts, is_on, with_slide);
+}
+
+void script_view_film_frame_cleared(void)
+{
+    film_belts_reset(&film_belts);
 }
 
 void script_view_film_scroll_paused(int is_paused)
@@ -493,10 +501,10 @@ void script_view_phone_split_spawned(const struct script_effect_row *row, const 
         if (effects[index].in_use && effects[index].row == row && strcmp(effects[index].name, name) == 0) {
             phone_split_index = index;
             phone_split_signal_age = PHONE_SPLIT_NOT_SIGNALLED;
-            phone_split_belts_were_on = film_frame_is_on;
+            phone_split_belts_were_on = film_belts_will_stay_on(&film_belts);
+            phone_split_opened_the_belts = 0;
             phone_split_capture_is_ready = 0;
             phone_split_slide_px = slide_px;
-            film_frame_is_on = 1;
         }
     }
 }
@@ -511,7 +519,6 @@ void script_view_effect_signalled(const char *name)
 static int phone_split_layout(struct phone_split_layout *layout)
 {
     if (phone_split_index < 0) {
-        layout->belt_offset = 0.0f;
         layout->side_column_width = 0.0f;
         layout->panels_are_up = 0;
         return 0;
@@ -630,12 +637,25 @@ static void step_the_scale_ramp(struct view_effect *effect)
     }
 }
 
+static void let_the_phone_split_open_the_belts(void)
+{
+    if (phone_split_index < 0 || phone_split_belts_were_on || phone_split_opened_the_belts) {
+        return;
+    }
+    if (effects[phone_split_index].age_ticks >= PHONE_SPLIT_BELTS_OPEN_AGE) {
+        phone_split_opened_the_belts = 1;
+        film_belts_ask(&film_belts, 1, 1);
+    }
+}
+
 static void delete_effect_at(int index)
 {
     effects[index].in_use = 0;
     if (index == phone_split_index) {
         phone_split_index = -1;
-        film_frame_is_on = phone_split_belts_were_on;
+        if (phone_split_opened_the_belts) {
+            film_belts_ask(&film_belts, 0, 0);
+        }
     }
 }
 
@@ -728,6 +748,8 @@ void script_view_advance(void)
             }
         }
     }
+    let_the_phone_split_open_the_belts();
+    film_belts_advance(&film_belts);
 }
 
 static struct renderer_rect whole_texture(void)
@@ -1674,7 +1696,7 @@ static void draw_film_belts(void);
 
 static void draw_film_frame(void)
 {
-    if (!film_frame_is_on || still_is_wanted) {
+    if (!film_belts_are_drawn(&film_belts) || still_is_wanted) {
         return;
     }
     draw_film_belts();
@@ -1683,21 +1705,23 @@ static void draw_film_frame(void)
 static void draw_film_belts(void)
 {
     struct phone_split_layout split;
+    float belt_offset;
     float left_corner_x;
     float right_corner_x;
     float tile_x;
 
     phone_split_layout(&split);
+    belt_offset = film_belts_offset_px(&film_belts);
     for (tile_x = FILM_FIRST_TILE_X - film_scroll; tile_x < (float)RENDERER_WIDTH; tile_x += FILM_TILE_SIZE) {
-        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, -FILM_TILE_ABOVE_SCREEN - split.belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
-        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, (float)RENDERER_HEIGHT - FILM_TILE_SIZE + FILM_TILE_ABOVE_SCREEN + split.belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
+        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, -FILM_TILE_ABOVE_SCREEN - belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
+        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, (float)RENDERER_HEIGHT - FILM_TILE_SIZE + FILM_TILE_ABOVE_SCREEN + belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
     }
     left_corner_x = -FILM_CORNER_BEYOND_SCREEN + split.side_column_width;
     right_corner_x = (float)RENDERER_WIDTH + FILM_CORNER_BEYOND_SCREEN - FILM_CORNER_WIDTH - split.side_column_width;
-    draw_film_corner(left_corner_x, split.belt_offset, 1, 0);
-    draw_film_corner(right_corner_x, split.belt_offset, 0, 0);
-    draw_film_corner(left_corner_x, split.belt_offset, 1, 1);
-    draw_film_corner(right_corner_x, split.belt_offset, 0, 1);
+    draw_film_corner(left_corner_x, belt_offset, 1, 0);
+    draw_film_corner(right_corner_x, belt_offset, 0, 0);
+    draw_film_corner(left_corner_x, belt_offset, 1, 1);
+    draw_film_corner(right_corner_x, belt_offset, 0, 1);
 }
 
 static int movie_frame_is_ready(int frame, const struct cached_texture **texture)
@@ -2002,7 +2026,7 @@ static void draw_staff_roll(void)
 void script_view_draw_on_covers(void)
 {
     draw_screen_still();
-    if (film_frame_is_on && still_is_ready) {
+    if (film_belts_are_drawn(&film_belts) && still_is_ready) {
         draw_film_belts();
     }
     soul_transition_draw(scene_stage_soul_ghost());

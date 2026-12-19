@@ -2,12 +2,12 @@
 #define PHONE_SPLIT_H
 
 #define PHONE_SPLIT_CAPTURE_AGE 13
+#define PHONE_SPLIT_BELTS_OPEN_AGE 16
 #define PHONE_SPLIT_NOT_SIGNALLED (-1)
 
 struct phone_split_layout {
     int panels_are_up;
     int capture_is_shown;
-    float belt_offset;
     float capture_x;
     float center_x;
     float side_column_width;

@@ -1614,11 +1614,9 @@ static void run_system_command(struct script_machine *machine, const char *arg)
 
 static void close_the_film_frame(struct script_machine *machine)
 {
-    if (machine->film_frame_is_on) {
-        machine->film_frame_is_on = 0;
-        if (machine->outputs->film_frame_changed != NULL) {
-            machine->outputs->film_frame_changed(0);
-        }
+    machine->film_frame_is_on = 0;
+    if (machine->outputs->film_frame_changed != NULL) {
+        machine->outputs->film_frame_changed(0, 0);
     }
 }
 

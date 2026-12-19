@@ -1,9 +1,6 @@
 #include "phone_split.h"
 
 #define SCREEN_MIDDLE_Y 272.0f
-#define BELT_FIRST_AGE 16
-#define BELT_LAST_AGE 31
-#define BELT_STEP_PX 5.625f
 #define SLIDE_FIRST_AGE_AFTER_BELTS_OPEN 32
 #define SLIDE_FIRST_AGE_WITH_BELTS_ON 15
 #define SLIDE_STEPS 16
@@ -27,12 +24,9 @@ static int clamped(int value, int lowest, int highest)
 void phone_split_layout_at(int age, int signal_age, int belts_were_on, float slide_px, struct phone_split_layout *layout)
 {
     int slide_first_age;
-    int belt_steps_left;
     int slide_step;
     int door_step;
 
-    belt_steps_left = belts_were_on ? 0 : clamped(BELT_LAST_AGE - age, 0, BELT_LAST_AGE - BELT_FIRST_AGE + 1);
-    layout->belt_offset = (float)belt_steps_left * BELT_STEP_PX;
     slide_first_age = belts_were_on ? SLIDE_FIRST_AGE_WITH_BELTS_ON : SLIDE_FIRST_AGE_AFTER_BELTS_OPEN;
     layout->panels_are_up = age >= slide_first_age;
     slide_step = clamped(age - slide_first_age, 0, SLIDE_STEPS);

@@ -1167,7 +1167,7 @@ enum script_step_result script_ops_view_run(struct script_machine *machine, stru
             script_pills_hide_at_once(machine);
         }
         if (machine->outputs->film_frame_changed != NULL) {
-            machine->outputs->film_frame_changed(machine->film_frame_is_on);
+            machine->outputs->film_frame_changed(machine->film_frame_is_on, op == 0x71 || op == 0x72);
         }
         break;
     case 0xb2:

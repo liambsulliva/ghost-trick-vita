@@ -16,12 +16,14 @@
 static struct script_machine machine;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 64];
 static int frame_the_view_was_told;
+static int slide_the_view_was_told;
 
 static const char strings[] = "\0\0";
 
-static void film_frame_changed(int is_on)
+static void film_frame_changed(int is_on, int with_slide)
 {
     frame_the_view_was_told = is_on;
+    slide_the_view_was_told = with_slide;
 }
 
 static const struct script_outputs outputs = { .film_frame_changed = film_frame_changed };
@@ -64,6 +66,7 @@ static void test_the_sliding_frame_turns_the_film_frame_on(void)
     run_a_scene_that_starts_with(OP_FRAME_OFF, OP_FRAME_SLIDES_ON);
     CHECK_INT(machine.film_frame_is_on, 1);
     CHECK_INT(frame_the_view_was_told, 1);
+    CHECK_INT(slide_the_view_was_told, 1);
 }
 
 static void test_the_sliding_frame_turns_the_film_frame_off(void)
@@ -71,14 +74,17 @@ static void test_the_sliding_frame_turns_the_film_frame_off(void)
     run_a_scene_that_starts_with(OP_FRAME_ON, OP_FRAME_SLIDES_OFF);
     CHECK_INT(machine.film_frame_is_on, 0);
     CHECK_INT(frame_the_view_was_told, 0);
+    CHECK_INT(slide_the_view_was_told, 1);
 }
 
 static void test_the_plain_frame_ops_still_work(void)
 {
     run_a_scene_that_starts_with(OP_FRAME_SLIDES_OFF, OP_FRAME_ON);
     CHECK_INT(machine.film_frame_is_on, 1);
+    CHECK_INT(slide_the_view_was_told, 0);
     run_a_scene_that_starts_with(OP_FRAME_SLIDES_ON, OP_FRAME_OFF);
     CHECK_INT(machine.film_frame_is_on, 0);
+    CHECK_INT(slide_the_view_was_told, 0);
 }
 
 int main(void)

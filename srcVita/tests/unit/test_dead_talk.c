@@ -27,8 +27,9 @@ static void test_the_route_reads_a_dead_talk_step(void)
 static int film_frame_reports;
 static int film_frame_reported;
 
-static void film_frame_changed(int is_on)
+static void film_frame_changed(int is_on, int with_slide)
 {
+    CHECK_INT(with_slide, 0);
     film_frame_reports++;
     film_frame_reported = is_on;
 }
@@ -45,6 +46,16 @@ static void test_a_talk_that_starts_again_closes_the_film_frame_a_flashback_left
     CHECK_INT(film_frame_reports, 1);
     CHECK_INT(film_frame_reported, 0);
     CHECK_INT(machine.soul.dead_talk_is_on, 1);
+}
+
+static void test_a_talk_that_starts_again_cuts_off_a_film_frame_still_sliding_away(void)
+{
+    script_machine_init(&machine, &film_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.film_frame_is_on = 0;
+    film_frame_reports = 0;
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    CHECK_INT(film_frame_reports, 1);
+    CHECK_INT(film_frame_reported, 0);
 }
 
 static int swirl_reports;
@@ -105,6 +116,7 @@ int main(void)
     test_an_aborted_dead_talk_takes_the_swirl_down_and_a_restart_puts_it_back();
     test_a_script_swirl_inside_the_talk_is_not_reported_twice();
     test_a_talk_that_starts_again_closes_the_film_frame_a_flashback_left();
+    test_a_talk_that_starts_again_cuts_off_a_film_frame_still_sliding_away();
     test_the_route_reads_a_dead_talk_step();
     return test_finish("unit/dead_talk");
 }

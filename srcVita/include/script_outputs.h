@@ -176,7 +176,7 @@ struct script_outputs {
     void (*soul_mark_changed)(const char *object_name, int age_ticks, float x, float y);
     void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_phone_view);
     void (*soul_flash_changed)(float alpha);
-    void (*film_frame_changed)(int is_on);
+    void (*film_frame_changed)(int is_on, int with_slide);
     void (*film_scroll_paused)(int is_paused);
     void (*screen_still_changed)(int is_on);
     void (*screen_still_faded)(float alpha);

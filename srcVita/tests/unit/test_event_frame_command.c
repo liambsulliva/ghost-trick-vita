@@ -20,8 +20,9 @@ static int notes_about_gameapp;
 
 static const char strings[] = "\0\0GameApp\0EventFrame\0On\0Off\0";
 
-static void film_frame_changed(int is_on)
+static void film_frame_changed(int is_on, int with_slide)
 {
+    CHECK_INT(with_slide, 0);
     times_the_view_was_told = times_the_view_was_told + 1;
     frame_the_view_was_told = is_on;
 }
