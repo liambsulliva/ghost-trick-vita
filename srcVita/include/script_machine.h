@@ -790,6 +790,7 @@ void script_pills_effect_spawned(struct script_machine *machine, int effect_id, 
 void script_pills_effect_deleted(struct script_machine *machine, const char *name);
 void script_pills_fill_view(const struct script_machine *machine, struct script_hud_view *view);
 void script_soul_start_player_mark(struct script_machine *machine);
+int script_soul_mark_is_showing(const struct script_machine *machine);
 int script_soul_wants_a_tap(const struct script_machine *machine);
 void script_soul_set_touch(struct script_machine *machine, int is_down, float x, float y);
 void script_soul_drag_camera(struct script_machine *machine, float delta_x, float delta_y);

@@ -1260,7 +1260,7 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         machine->mode_byte = SCRIPT_MODE_NORMAL;
         machine->mode_a_script_asked_for = SCRIPT_MODE_NORMAL;
         queue_gameapp(machine, vm, "System", "ChangeMode");
-        if (machine->soul.mark_age_ticks < 0) {
+        if (!script_soul_mark_is_showing(machine)) {
             script_soul_start_player_mark(machine);
         }
         return SCRIPT_STEP_NEXT_THEN_YIELD;

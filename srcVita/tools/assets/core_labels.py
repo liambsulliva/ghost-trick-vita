@@ -1,6 +1,7 @@
 import collections
 import json
 import os
+import re
 
 import message_file
 import pack_files
@@ -14,6 +15,7 @@ SHARED_PREFIXES = tuple(prefix for _, prefix in SHARED_ID_FILES)
 UNKNOWN_WORDS = "???"
 UNKNOWN_TEXTURE = "core_unknown"
 NEW_CORE_INFO = 0
+PACKAGE_ROW = re.compile(r"^(ST\d\d)([A-Z]?)_([0-9A-F]+)_(CMN|[0-9A-F]+_[0-9A-F]+)_[0-9A-F]+$")
 PLAIN_MARKS = {0x2018: "'", 0x2019: "'", 0x2010: "-", 0x2011: "-", 0x2013: "-"}
 
 
@@ -27,7 +29,18 @@ def load_table(path=TABLE_FILE):
     for row, (name, _) in enumerate(table["rows"]):
         if name not in table["names"]:
             raise CoreLabelError("core info row %d names no label" % row)
+    if len(table["package_rows"]) != len(table["rows"]):
+        raise CoreLabelError("core info rows and package rows differ in number")
     return table
+
+
+def entries_of_package_row(package_row):
+    match = PACKAGE_ROW.match(package_row)
+    if match is None:
+        return None, None, None
+    stage, letter, name, action = (part.lower() if part else "" for part in match.groups())
+    start = "%s_id_%s%s" % (stage, stage, letter)
+    return stage, start + NAME_MARK + name, None if action == "cmn" else start + ACTION_MARK + action
 
 
 def stages_by_info(infos_by_script):
@@ -65,6 +78,9 @@ class LabelEntries:
         marked = [name for name in found if mark in name]
         return marked or (found if prefix in SHARED_PREFIXES else [])
 
+    def exact(self, prefix, name, words):
+        return (prefix, name) if name is not None and (name, words.casefold()) in self.entries.get(prefix, ()) else None
+
     def search_order(self, own_stages):
         own = [stage for stage in own_stages if stage in self.paths]
         return own + [prefix for prefix in self.paths if prefix not in own]
@@ -73,6 +89,12 @@ class LabelEntries:
 def name_entries(table, stages, entries):
     chosen = {}
     times_used = collections.Counter()
+    for info in stages:
+        name = table["rows"][info][0]
+        prefix, entry, _ = entries_of_package_row(table["package_rows"][info])
+        found = entries.exact(prefix, entry, table["names"][name])
+        if found:
+            chosen[name] = found
     for info, own_stages in stages.items():
         name = table["rows"][info][0]
         words = table["names"][name]
@@ -104,7 +126,8 @@ def action_entry(entries, words, own_stages, name_entry):
 
 def message_labels(packs, text_key, style, infos_by_script, table):
     stages = {info: own for info, own in stages_by_info(infos_by_script).items() if info < len(table["rows"])}
-    entries = LabelEntries(packs, text_key, sorted({stage for own in stages.values() for stage in own}))
+    package_stages = {entries_of_package_row(table["package_rows"][info])[0] for info in stages} - {None}
+    entries = LabelEntries(packs, text_key, sorted(package_stages | {stage for own in stages.values() for stage in own}))
     chosen = name_entries(table, stages, entries)
     requests = {UNKNOWN_TEXTURE: dict(style, name=UNKNOWN_TEXTURE, literal=UNKNOWN_WORDS)}
     rows = []
@@ -122,7 +145,8 @@ def message_labels(packs, text_key, style, infos_by_script, table):
         words = table["names"][name]
         action_words = table["actions"].get(action)
         name_texture = UNKNOWN_TEXTURE if words == UNKNOWN_WORDS else texture_of(chosen.get(name))
-        action_texture = None if action_words is None else texture_of(action_entry(entries, action_words, own_stages, chosen.get(name)))
+        prefix, _, package_action = entries_of_package_row(table["package_rows"][info])
+        action_texture = None if action_words is None else texture_of(entries.exact(prefix, package_action, action_words) or action_entry(entries, action_words, own_stages, chosen.get(name)))
         if name_texture is None:
             missing.add(words)
             continue

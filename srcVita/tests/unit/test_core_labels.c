@@ -104,17 +104,39 @@ static void test_the_ghost_view_repeats_the_mark_under_an_open_talk(void)
     CHECK_INT(mark_age, first_age);
 }
 
-static void test_the_living_world_shows_the_mark_once(void)
+static int cycles_shown_in_the_living_world(int mode_byte)
 {
     int tick;
+    int cycles;
 
     set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
     machine.soul.is_on = 0;
+    machine.mode_byte = mode_byte;
     script_soul_start_player_mark(&machine);
-    for (tick = 0; tick < CYCLE_TICKS; tick++) {
+    cycles = 0;
+    for (tick = 0; tick < CYCLE_TICKS * CYCLES; tick++) {
         script_soul_step_before_tasks(&machine);
+        if (mark_is_shown && mark_age == SHOWN_AGE) {
+            cycles = cycles + 1;
+        }
     }
+    return cycles;
+}
+
+static void test_the_living_world_repeats_the_mark_in_play_only(void)
+{
+    CHECK_INT(cycles_shown_in_the_living_world(SCRIPT_MODE_NORMAL), CYCLES);
+    CHECK_INT(cycles_shown_in_the_living_world(SCRIPT_MODE_DEMO), 1);
     CHECK_INT(mark_is_shown, 0);
+}
+
+static void test_the_gap_between_cycles_counts_as_not_showing(void)
+{
+    set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+    machine.soul.mark_age_ticks = SHOWN_AGE;
+    CHECK(script_soul_mark_is_showing(&machine));
+    machine.soul.mark_age_ticks = CYCLE_TICKS;
+    CHECK(!script_soul_mark_is_showing(&machine));
 }
 
 static int texture_drawn_this_wide(float width)
@@ -183,7 +205,8 @@ int main(void)
     test_the_label_follows_the_core_state_and_slot();
     test_a_core_with_no_info_table_names_no_label();
     test_the_ghost_view_repeats_the_mark_under_an_open_talk();
-    test_the_living_world_shows_the_mark_once();
+    test_the_living_world_repeats_the_mark_in_play_only();
+    test_the_gap_between_cycles_counts_as_not_showing();
     test_the_view_draws_the_row_of_the_core_state();
     return test_finish("unit/core_labels");
 }

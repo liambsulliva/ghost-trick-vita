@@ -1360,6 +1360,11 @@ void script_soul_start_player_mark(struct script_machine *machine)
     }
 }
 
+int script_soul_mark_is_showing(const struct script_machine *machine)
+{
+    return machine->soul.mark_age_ticks >= 0 && machine->soul.mark_age_ticks <= MARK_LAST_TICK;
+}
+
 static void age_the_player_mark(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1373,12 +1378,10 @@ static void age_the_player_mark(struct script_machine *machine)
         return;
     }
     soul->mark_age_ticks = soul->mark_age_ticks + 1;
-    if (soul->is_on) {
-        if (soul->mark_age_ticks >= MARK_TICKS_BEFORE_THE_CORE_SHOWS + MARK_REPEAT_TICKS) {
-            soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS;
-        }
-    } else if (soul->mark_age_ticks > MARK_LAST_TICK) {
+    if (!soul->is_on && machine->mode_byte != SCRIPT_MODE_NORMAL && !script_soul_mark_is_showing(machine)) {
         soul->mark_age_ticks = MARK_IS_OFF;
+    } else if (soul->mark_age_ticks >= MARK_TICKS_BEFORE_THE_CORE_SHOWS + MARK_REPEAT_TICKS) {
+        soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS;
     }
 }
 
