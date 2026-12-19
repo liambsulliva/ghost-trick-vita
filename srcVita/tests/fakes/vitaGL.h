@@ -51,6 +51,7 @@ typedef void GLvoid;
 #define GL_FRAMEBUFFER 0x8D40
 
 GLboolean vglInitExtended(int pool_size, int width, int height, int ram_threshold, int msaa);
+GLboolean vglInitWithCustomThreshold(int pool_size, int width, int height, int ram_threshold, int cdram_threshold, int phycont_threshold, int cdlg_threshold, int msaa);
 void vglSwapBuffers(GLboolean has_commondialog);
 void vglWaitVblankStart(GLboolean enable);
 void *vglGetTexDataPointer(GLenum target);

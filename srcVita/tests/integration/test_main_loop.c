@@ -104,6 +104,15 @@ int screen_burst_note_frame_and_say_if_it_ended(void)
     return 0;
 }
 
+static int recorder_loads;
+static int textures_made_before_the_recorder_loaded;
+
+void screen_recorder_load(void)
+{
+    recorder_loads = recorder_loads + 1;
+    textures_made_before_the_recorder_loaded = fake_renderer_textures_created();
+}
+
 int sceKernelExitProcess(int result)
 {
     return result;
@@ -153,6 +162,8 @@ static void run_the_app_for(int frames, int change_state_at_frame)
     frame_that_changes_the_state = change_state_at_frame;
     tick_count = 0;
     log_existed_at_first_tick = 0;
+    recorder_loads = 0;
+    textures_made_before_the_recorder_loaded = -1;
     CHECK_INT(app_main(), 0);
 }
 
@@ -162,6 +173,14 @@ static void test_the_first_tick_comes_before_anything_else_starts(void)
     CHECK_INT(tick_count, 2);
     CHECK(!log_existed_at_first_tick);
     CHECK_INT(ticks_at_frame[0], 0);
+}
+
+static void test_the_recorder_loads_once_before_the_renderer_makes_a_texture(void)
+{
+    run_the_app_for(1, NEVER);
+    CHECK_INT(recorder_loads, 1);
+    CHECK_INT(textures_made_before_the_recorder_loaded, 0);
+    CHECK(fake_renderer_textures_created() > 0);
 }
 
 static void test_the_loop_ticks_from_its_first_frame_and_then_every_30_frames(void)
@@ -213,6 +232,7 @@ static void test_only_a_long_update_names_the_step_that_waited(void)
 int main(void)
 {
     test_the_first_tick_comes_before_anything_else_starts();
+    test_the_recorder_loads_once_before_the_renderer_makes_a_texture();
     test_the_loop_ticks_from_its_first_frame_and_then_every_30_frames();
     test_the_system_state_is_logged_at_startup_with_the_build_line_first();
     test_a_changed_system_state_shows_up_when_the_frame_stats_are_published();

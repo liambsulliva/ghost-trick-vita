@@ -10,6 +10,9 @@
 
 #define RENDERER_POOL_SIZE 0x800000
 #define RENDERER_MAIN_MEMORY_LEFT_FOR_APP 0x1000000
+#define RENDERER_VIDEO_MEMORY_LEFT_FOR_RECORDER 0x800000
+//* what vglInitExtended leaves for common dialogs
+#define RENDERER_MEMORY_LEFT_FOR_DIALOGS 0x8C6000
 #define BATCH_QUAD_MAX 1024
 #define VERTICES_PER_QUAD 6
 #define DEGREES_TO_RADIANS 0.017453293f
@@ -168,7 +171,11 @@ int renderer_init(void)
     static const unsigned char white_pixel[4] = { 255, 255, 255, 255 };
     GLboolean resolution_fell_back;
 
+#ifdef DEBUG_BUILD
+    resolution_fell_back = vglInitWithCustomThreshold(RENDERER_POOL_SIZE, RENDERER_WIDTH, RENDERER_HEIGHT, RENDERER_MAIN_MEMORY_LEFT_FOR_APP, RENDERER_VIDEO_MEMORY_LEFT_FOR_RECORDER, 0, RENDERER_MEMORY_LEFT_FOR_DIALOGS, SCE_GXM_MULTISAMPLE_NONE);
+#else
     resolution_fell_back = vglInitExtended(RENDERER_POOL_SIZE, RENDERER_WIDTH, RENDERER_HEIGHT, RENDERER_MAIN_MEMORY_LEFT_FOR_APP, SCE_GXM_MULTISAMPLE_NONE);
+#endif
     set_up_screen_space_drawing();
     white_texture = renderer_texture_create(white_pixel, 1, 1);
     create_snapshot_target();

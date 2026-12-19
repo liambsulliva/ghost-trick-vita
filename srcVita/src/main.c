@@ -30,6 +30,7 @@
 #include "fps_overlay.h"
 #include "screen_burst.h"
 #include "screen_capture.h"
+#include "screen_recorder.h"
 #include "screen_watch.h"
 #include "asset_language.h"
 #include "game_save.h"
@@ -542,6 +543,9 @@ int main(void)
     run_log_open(LOG_PATH);
     run_log_write("build id=%s", build_info_id());
     system_watch_start();
+#ifdef DEBUG_BUILD
+    screen_recorder_load();
+#endif
 
     full_resolution = renderer_init();
     run_log_write("renderer ready full_resolution=%d", full_resolution);

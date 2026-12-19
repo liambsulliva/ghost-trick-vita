@@ -30,13 +30,16 @@ CFLAGS += -DDEBUG_BUILD
 OBJECT_FOLDER := build/obj_debug
 endif
 
-DEBUG_ONLY_NAMES := bmp_image command_file command_reader fps_overlay half_picture log_sink screen_burst screen_capture screen_changes screen_copy screen_watch smoke_run thread_counters update_steps
+DEBUG_ONLY_NAMES := bmp_image command_file command_reader fps_overlay half_picture log_sink screen_burst screen_capture screen_changes screen_copy screen_recorder screen_watch smoke_run thread_counters update_steps
 DEBUG_ONLY_SRCS := $(foreach name,$(DEBUG_ONLY_NAMES),$(wildcard src/app/$(name).c src/vita/$(name).c))
 SRCS := src/main.c $(wildcard src/app/*.c) $(wildcard src/vita/*.c) $(STB_VORBIS_SOURCE)
 ifneq ($(DEBUG),1)
 SRCS := $(filter-out $(DEBUG_ONLY_SRCS),$(SRCS))
 endif
 OBJS := $(patsubst src/%.c,$(OBJECT_FOLDER)/%.o,$(SRCS))
+ifneq ($(RECORDER_MODULE),)
+VPK_EXTRAS := -a $(RECORDER_MODULE)=recorder_app.suprx
+endif
 
 LIVEAREA_FOLDER := build/sce_sys
 RELEASE ?= 0
@@ -125,7 +128,7 @@ build/$(TARGET).vpk: build/eboot.bin build/param.sfo $(LIVEAREA_SOURCE)/icon0.pn
 		-a $(LIVEAREA_FOLDER)/livearea/contents/bg.png=sce_sys/livearea/contents/bg.png \
 		-a $(LIVEAREA_FOLDER)/livearea/contents/startup.png=sce_sys/livearea/contents/startup.png \
 		-a sce_sys/livearea/contents/template.xml=sce_sys/livearea/contents/template.xml \
-		$@
+		$(VPK_EXTRAS) $@
 
 $(STB_VORBIS_TEST_OBJECT): $(STB_VORBIS_SOURCE)
 	@mkdir -p $(dir $@)

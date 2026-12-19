@@ -122,6 +122,22 @@ GLboolean vglInitExtended(int pool_size, int width, int height, int ram_threshol
     return GL_FALSE;
 }
 
+static int video_memory_left_at_start = -1;
+static int main_memory_left_at_start = -1;
+
+GLboolean vglInitWithCustomThreshold(int pool_size, int width, int height, int ram_threshold, int cdram_threshold, int phycont_threshold, int cdlg_threshold, int msaa)
+{
+    (void)pool_size;
+    (void)width;
+    (void)height;
+    (void)phycont_threshold;
+    (void)cdlg_threshold;
+    (void)msaa;
+    main_memory_left_at_start = ram_threshold;
+    video_memory_left_at_start = cdram_threshold;
+    return GL_FALSE;
+}
+
 struct swizzle_call {
     int bits;
     uint32_t width;
@@ -500,6 +516,13 @@ static void test_the_target_costs_under_three_mib_of_video_memory(void)
     CHECK(color_bytes + depth_bytes < THREE_MIB);
 }
 
+static void test_the_debug_build_leaves_eight_mib_of_video_memory_for_the_recorder(void)
+{
+    start_renderer();
+    CHECK_INT(video_memory_left_at_start, 8 * 1024 * 1024);
+    CHECK_INT(main_memory_left_at_start, 16 * 1024 * 1024);
+}
+
 static void test_starting_clears_the_target_so_its_first_use_holds_no_old_memory(void)
 {
     start_renderer();
@@ -715,6 +738,7 @@ int main(void)
     test_high_contrast_lowers_the_floor_then_scales_and_puts_blending_back();
     test_the_target_is_one_rgb565_texture_the_size_of_the_screen();
     test_the_target_costs_under_three_mib_of_video_memory();
+    test_the_debug_build_leaves_eight_mib_of_video_memory_for_the_recorder();
     test_starting_clears_the_target_so_its_first_use_holds_no_old_memory();
     test_the_log_says_what_the_target_took();
     test_a_snapshot_goes_to_the_target_and_drawing_then_returns_to_the_screen();
