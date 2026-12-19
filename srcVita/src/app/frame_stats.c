@@ -48,6 +48,15 @@ void frame_stats_add_held_frame(struct frame_stats *stats, unsigned long long fr
     stats->total_held_us = stats->total_held_us + frame_us;
 }
 
+//* more than a tenth over the cap, held frames show no new picture so they are left out
+int frame_stats_ran_past_cap(const struct frame_stats *stats, int fps_cap)
+{
+    unsigned long long shown;
+
+    shown = stats->frame_count - stats->held_frame_count;
+    return shown * 10000000ULL > (unsigned long long)fps_cap * 11ULL * stats->total_frame_us;
+}
+
 int frame_stats_window_is_full(const struct frame_stats *stats)
 {
     return stats->total_frame_us >= FRAME_STATS_WINDOW_US;

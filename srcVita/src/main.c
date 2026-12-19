@@ -376,6 +376,9 @@ static void publish_frame_stats(struct frame_stats *stats)
 
     frame_stats_format(stats, log_text, sizeof(log_text));
     run_log_write("%s", log_text);
+    if (game_settings_fps_cap() < GAME_FPS_FULL && frame_stats_ran_past_cap(stats, game_settings_fps_cap())) {
+        run_log_write("frame cap_missed cap=%d frames=%u held=%u", game_settings_fps_cap(), stats->frame_count, stats->held_frame_count);
+    }
     log_memory_and_textures();
 #ifdef DEBUG_BUILD
     screen_watch_publish();

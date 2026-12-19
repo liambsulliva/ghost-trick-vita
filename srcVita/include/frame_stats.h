@@ -21,6 +21,7 @@ struct frame_stats {
 void frame_stats_reset(struct frame_stats *stats);
 void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_us, unsigned long long update_us, unsigned long long draw_us, unsigned long long present_us);
 void frame_stats_add_held_frame(struct frame_stats *stats, unsigned long long frame_us);
+int frame_stats_ran_past_cap(const struct frame_stats *stats, int fps_cap);
 int frame_stats_window_is_full(const struct frame_stats *stats);
 void frame_stats_format(const struct frame_stats *stats, char *text, unsigned int text_size);
 

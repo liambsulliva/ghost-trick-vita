@@ -653,18 +653,19 @@ static void test_shutting_down_with_no_target_deletes_only_the_white_texture(voi
     CHECK_INT(deleted_texture_count, 1);
 }
 
-static void test_a_30_fps_cap_waits_out_one_more_vblank_each_frame(void)
+static void test_a_30_fps_cap_waits_out_two_vblanks_each_frame_because_the_swap_waits_for_none(void)
 {
     start_renderer();
     real_renderer_end_frame();
     CHECK_INT(vblank_waits, 0);
     real_renderer_set_vblanks_per_frame(2);
     real_renderer_end_frame();
-    real_renderer_end_frame();
     CHECK_INT(vblank_waits, 2);
+    real_renderer_end_frame();
+    CHECK_INT(vblank_waits, 4);
     real_renderer_set_vblanks_per_frame(1);
     real_renderer_end_frame();
-    CHECK_INT(vblank_waits, 2);
+    CHECK_INT(vblank_waits, 4);
 }
 
 static void test_vsync_off_stops_vitagl_waiting_for_the_vblank(void)
@@ -732,7 +733,7 @@ static void test_an_empty_compressed_texture_is_filled_with_the_swizzle_vitagl_u
 int main(void)
 {
     test_an_empty_compressed_texture_is_filled_with_the_swizzle_vitagl_uses();
-    test_a_30_fps_cap_waits_out_one_more_vblank_each_frame();
+    test_a_30_fps_cap_waits_out_two_vblanks_each_frame_because_the_swap_waits_for_none();
     test_vsync_off_stops_vitagl_waiting_for_the_vblank();
     test_a_sharp_texture_samples_its_nearest_texel();
     test_high_contrast_lowers_the_floor_then_scales_and_puts_blending_back();

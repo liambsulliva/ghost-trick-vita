@@ -44,6 +44,30 @@ static void test_frame_stats_counts_held_frames_and_their_time_apart_from_slow_o
     CHECK_INT(stats.total_held_us, 0);
 }
 
+static void test_frame_stats_says_when_a_window_ran_past_its_cap(void)
+{
+    struct frame_stats stats;
+    int frame;
+
+    frame_stats_reset(&stats);
+    for (frame = 0; frame < 60; frame++) {
+        frame_stats_add_frame(&stats, 16683, 0, 0, 0);
+    }
+    CHECK(frame_stats_ran_past_cap(&stats, 30));
+    CHECK(!frame_stats_ran_past_cap(&stats, 60));
+
+    frame_stats_reset(&stats);
+    for (frame = 0; frame < 30; frame++) {
+        frame_stats_add_frame(&stats, 33366, 0, 0, 0);
+    }
+    CHECK(!frame_stats_ran_past_cap(&stats, 30));
+    for (frame = 0; frame < 40; frame++) {
+        frame_stats_add_frame(&stats, 4000, 0, 0, 0);
+        frame_stats_add_held_frame(&stats, 4000);
+    }
+    CHECK(!frame_stats_ran_past_cap(&stats, 30));
+}
+
 static void test_frame_stats_only_counts_frames_over_the_slow_limit(void)
 {
     struct frame_stats stats;
@@ -86,6 +110,7 @@ int main(void)
 {
     test_frame_stats_summarizes_one_window();
     test_frame_stats_counts_held_frames_and_their_time_apart_from_slow_ones();
+    test_frame_stats_says_when_a_window_ran_past_its_cap();
     test_frame_stats_only_counts_frames_over_the_slow_limit();
     test_frame_stats_window_fills_after_one_second();
     test_frame_stats_format_with_no_frames_reports_zero();

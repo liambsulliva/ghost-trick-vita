@@ -205,7 +205,11 @@ void renderer_end_frame(void)
 
     flush_batch();
     vglSwapBuffers(GL_FALSE);
-    for (extra = 1; extra < vblanks_per_frame; extra++) {
+    if (vblanks_per_frame == 1) {
+        return;
+    }
+    //* the swap only queues the picture and vitaGL waits for the vblank on its own thread, so a cap counts every vblank here
+    for (extra = 0; extra < vblanks_per_frame; extra++) {
         sceDisplayWaitVblankStart();
     }
 }
