@@ -15,7 +15,7 @@ static struct script_machine machine;
 static struct script_talk_book book;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
-static const char strings[] = "\0\0talk_two_pauses\0talk_later_page\0";
+static const char strings[] = "\0\0talk_two_pauses\0talk_later_page\0talk_merged_page\0";
 
 static const struct script_outputs outputs = { 0 };
 
@@ -65,6 +65,11 @@ static void white_out_then_talk(const char *label)
         "page - 0 0 0 0 1 0 0 0 0 0\n"
         "line 0 0 3 0 0 0\n"
         "page - 0 0 0 0 1 0 1 0 0 1\n"
+        "line 0 0 3 0 0 0\n"
+        "talk talk_merged_page\n"
+        "page - 0 0 0 1 1 0 0 0 0 0 1\n"
+        "line 0 0 3 0 0 0\n"
+        "page - 0 0 0 0 1 0 0 0 0 0 0\n"
         "line 0 0 3 0 0 0\n";
     unsigned int words[WORD_MAX];
     unsigned int count;
@@ -118,6 +123,25 @@ static void test_a_page_waits_once_for_each_pause_before_its_text(void)
     CHECK_INT(machine.brightness, 0);
 }
 
+static void test_a_page_two_ds_pages_were_merged_into_pauses_twice(void)
+{
+    white_out_then_talk("talk_merged_page");
+    run_ticks(10 + TICKS_TO_OPEN);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_WAITING);
+    script_talk_note_press(&machine);
+    run_ticks(TICKS_TO_OPEN);
+    CHECK_INT(machine.talk.page_index, 0);
+    CHECK_INT(machine.talk.more_pauses_after_done, 0);
+    script_talk_note_forward(&machine);
+    run_ticks(TICKS_TO_OPEN);
+    CHECK_INT(machine.talk.page_index, 0);
+    CHECK_INT(machine.talk.more_pauses_after_done, 1);
+    script_talk_note_forward(&machine);
+    run_ticks(TICKS_TO_OPEN);
+    CHECK_INT(machine.talk.page_index, 1);
+    CHECK_INT(machine.talk.more_pauses_after_done, 0);
+}
+
 static void test_a_later_page_waits_for_its_own_pause(void)
 {
     white_out_then_talk("talk_later_page");
@@ -138,6 +162,7 @@ static void test_a_later_page_waits_for_its_own_pause(void)
 int main(void)
 {
     test_a_page_waits_once_for_each_pause_before_its_text();
+    test_a_page_two_ds_pages_were_merged_into_pauses_twice();
     test_a_later_page_waits_for_its_own_pause();
     return test_finish("unit/talk_page_pauses");
 }

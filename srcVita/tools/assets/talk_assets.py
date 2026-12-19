@@ -76,7 +76,7 @@ SUPERSAMPLE = line_renderer.SUPERSAMPLE
 
 
 def new_section():
-    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "pauses_so_far": 0, "characters": []}
+    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "characters": []}
 
 
 def has_text(section):
@@ -306,11 +306,33 @@ def layouts_by_ds_page(language_plain, offset):
     return layouts
 
 
-def read_ds_faces(section):
+def pauses_of_ds_message(language_plain, offset):
+    import ds_set_text
+    import ds_text
+
+    fields = [ds_set_text.talk_page_fields(page) for page in ds_set_text.page_items(ds_text.message_items(language_plain, offset))]
+    return sum(pauses_of_page(one_page) for one_page in fields)
+
+
+def pauses_of_page(page):
+    return page["pauses_before"] + (1 if page["ending"] in (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE) else 0)
+
+
+def add_the_pauses_the_script_waits_for(label, sections, ds_pauses):
+    missing = ds_pauses - sum(pauses_of_page(section) for section in sections)
+    if missing == 0:
+        return
+    paused = [section for section in sections if section["ending"] in (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE)]
+    if missing < 0 or not paused:
+        raise message_file.MessageFileError("talk %s pauses %d times where the DS script waits for %d" % (label, ds_pauses - missing, ds_pauses))
+    paused[-1]["more_pauses_after"] = missing
+
+
+def read_from_ds_messages(section, read):
     import lmg_decode
 
     targets_by_plain = {}
-    faces = {}
+    found = {}
     for label, plain in section["language_files"].items():
         if plain is None:
             continue
@@ -319,10 +341,14 @@ def read_ds_faces(section):
             targets_by_plain[identity] = message_cues.label_targets(lmg_decode.read_labels(plain, lmg_decode.read_header(plain)))
         if label in targets_by_plain[identity]:
             try:
-                faces[label] = layouts_by_ds_page(plain, targets_by_plain[identity][label])
+                found[label] = read(plain, targets_by_plain[identity][label])
             except message_cues.CueError:
                 pass
-    return faces
+    return found
+
+
+def read_ds_faces(section):
+    return read_from_ds_messages(section, layouts_by_ds_page)
 
 
 def layout_of_attributes(attributes, symbols):
@@ -489,6 +515,8 @@ def parse_all_pages(packs, section, text_key):
             for one_section in sections:
                 for line in one_section["lines"]:
                     characters.update(character for character, _ in line)
+    for label, ds_pauses in read_from_ds_messages(section, pauses_of_ds_message).items():
+        add_the_pauses_the_script_waits_for(label, [one_section for page in parsed.get(label, []) for one_section in page[0]], ds_pauses)
     if skipped:
         print("talk pages skipped: %d" % skipped)
     for label, line in section.get("system_lines", {}).items():
@@ -519,7 +547,7 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
                 box_top = TOP_BOX_TOP if box_kind != BOX_BOTTOM else BOTTOM_BOX_TOP
                 box_height = TOP_BOX_HEIGHT if box_kind != BOX_BOTTOM else BOTTOM_BOX_HEIGHT
                 text_left = {BOX_BOTTOM: BOTTOM_TEXT_LEFT, BOX_TOP_ALONE: TOP_TEXT_LEFT, BOX_TOP_WITH_HEAD: TOP_WITH_HEAD_TEXT_LEFT}[box_kind]
-                rows.append("page %s %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"]))
+                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"]))
                 tops = line_tops(len(one_section["lines"]), box_top, box_height)
                 for line, top in zip(one_section["lines"], tops):
                     codes = " ".join(str(glyph_of[character] | (color << COLOR_SHIFT)) for character, color in line)

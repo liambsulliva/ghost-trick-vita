@@ -2458,6 +2458,30 @@ Both sets need a new bake. Without one, the app logs `script_table_invalid name=
 
 Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under an open talk, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
 
+### 312. A retry kept the failed attempt's story flags and fate level
+
+A retried rescue started again with every game flag (bank 0x1000) the failed attempt had set, so a scene could skip a step it had already counted, or wait for one that no longer came. Native `func_02032018` starts a scene by copying the 0x80-byte flag bank and the fate levels aside (`func_020114dc`). When the scene is being retried it copies them back instead (`func_02011478`, on bit 14 of the scene flags). The port cleared the local and chapter banks on a retry but had no copy of the game bank.
+
+The class: every script that sets a 0x1000 flag before the player can fail or press the hourglass.
+
+Guard: `begin_script` keeps the story when a scene first starts and puts it back when that scene is retried. A return to the checkpoint still uses the checkpoint's own copy. `test_a_retry_puts_the_story_back` in `tests/unit/test_chapter_flags.c` covers it, and `choice_walk` reports `story_kept` for any retry that starts with other flags than the first try had.
+
+### 313. The phone book could be cancelled in a call the story makes the player take
+
+CIRCLE closed the phone book in every call. st01_game014, the first call of the game, then waited forever for a destination. Native `func_02037274` reads flag 0x1022 once, as the book opens, into `data_020cdd0c`. While it is set, `func_02037ac8` makes no Back badge and `func_02037408` ignores Back. The port read the flag nowhere on this path.
+
+The class: every scene that sets 0x1022 before op 0x77 (st01_game014 and st02_game004 so far).
+
+Guard: `script_phone_book_open` latches the flag, `script_phone_book_stay_here` refuses while it is latched, and the Stay Here hint is not drawn. A traced call keeps its own Back. `test_a_book_opened_while_held_never_offers_stay_here` in `tests/unit/test_phone_book.c` covers it.
+
+### 314. A page the remaster merged sent one pause where the DS script waits for two
+
+In st01_game012 the optional talk on Lynne's core (`m01_0730`) teaches the hourglass. `subAct010` locks the player out with ops 0x26 and 0x68 and gives control back only at the second `message` `pause in`. The DS message has two short pages that each end in a pause. The remaster's text joins them into one page with one pause, so the second event never came and the scene stayed locked for good. The remastered set runs the DS script with the remaster's text, so it had the softlock in all five languages that both sets share. The DS set did not.
+
+The class: any talk whose pause count differs between the two texts. A count over every baked talk of both sets found this message only.
+
+Guard: `talk_assets.py` counts the pauses of each DS message and compares them with the remaster's. Missing ones go into a twelfth `page` field, and `script_talk.c` sends them one by one after that page's text, each waiting for its forward. A difference that can't be placed stops the bake. `tests/tools/test_talk_page_pauses.py` and `tests/unit/test_talk_page_pauses.c` cover both halves. The remastered set needs a new bake.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
