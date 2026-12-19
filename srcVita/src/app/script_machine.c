@@ -399,12 +399,13 @@ static int text_is_all_objects(const char *target)
     return target[0] == '*';
 }
 
-static void queue_message(struct script_object *object, const char *verb, const char *arg)
+static void queue_message(struct script_machine *machine, struct script_object *object, const char *verb, const char *arg)
 {
     if (object->is_sleeping && !(strcmp(verb, "command") == 0 && strcmp(arg, "wake") == 0)) {
         return;
     }
     if (object->message_count >= SCRIPT_MESSAGE_MAX) {
+        script_machine_note(machine, NULL, "too_many_messages", object->name);
         return;
     }
     object->messages[object->message_count].verb = verb;
@@ -424,7 +425,7 @@ void script_machine_send(struct script_machine *machine, const char *target, con
             continue;
         }
         if (text_is_all_objects(target) || strcmp(machine->objects[index].name, target) == 0) {
-            queue_message(&machine->objects[index], verb, arg);
+            queue_message(machine, &machine->objects[index], verb, arg);
         }
     }
 }
