@@ -15,6 +15,40 @@
 #define MASK_FIXED_BITS 12
 #define MASK_FIXED_ONE (1 << MASK_FIXED_BITS)
 
+enum movie_end {
+    MOVIE_ENDS_WHITE,
+    MOVIE_ENDS_BLACK,
+    MOVIE_ENDS_BLACK_AND_DROPS_THE_MASK,
+    MOVIE_ENDS_ON_A_WHITE_MASK
+};
+
+struct movie_class_end {
+    unsigned int class_id;
+    enum movie_end end;
+};
+
+// end hooks of the native movie classes, vtable slot 12
+static const struct movie_class_end movie_class_ends[] = {
+    { SCRIPT_MOVIE_CLASS_ROLLBACK, MOVIE_ENDS_WHITE }, // pGameMainMovieRollback
+    { 0x034157e8u, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackShort
+    { 0x763c72f1u, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackMissile
+    { 0x17ab4d1au, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackFinal
+    { 0x7b0ddf0fu, MOVIE_ENDS_WHITE }, // pGameMainMovieForward
+    { 0x14f605fbu, MOVIE_ENDS_WHITE }, // pGameMainMovieMeteor
+    { 0x1e1ed2e0u, MOVIE_ENDS_WHITE }, // pGameMainMovieMeteorSepia
+    { 0x03084241u, MOVIE_ENDS_WHITE }, // pGameMainMovieMeteorShort
+    { 0x41ee4e1eu, MOVIE_ENDS_BLACK_AND_DROPS_THE_MASK }, // pGameMainMovieTelephone
+    { 0x7a432165u, MOVIE_ENDS_BLACK }, // pGameMainMovieTorpedoNear
+    { 0x05009c07u, MOVIE_ENDS_BLACK }, // pGameMainMovieRoomShoot
+    { 0x4b535d93u, MOVIE_ENDS_BLACK }, // pGameMainMovieSubmarine
+    { 0x3ec931d8u, MOVIE_ENDS_BLACK }, // pGameMainMovieSubmarineShort
+    // native fades these three for 30 ticks, but the remaster's torpedo and pod frames already fade
+    { 0x244eee54u, MOVIE_ENDS_BLACK }, // pGameMainMovieSubmarineTilt
+    { 0x2e50609fu, MOVIE_ENDS_BLACK }, // pGameMainMovieTorpedo
+    { 0x5712045du, MOVIE_ENDS_BLACK }, // pGameMainMovieEscapePod
+    { 0x7070bcc2u, MOVIE_ENDS_ON_A_WHITE_MASK }, // pGameMainMovieTrackDemo
+};
+
 int script_fade_brightness(const struct script_fade *fade)
 {
     int whole;
@@ -100,6 +134,44 @@ void script_fades_set_mask(struct script_machine *machine, int target_alpha, int
     machine->mask_fade_frames = frames;
     machine->mask_fade_target = target_alpha;
     machine->mask_fade_step = difference / frames;
+}
+
+static void leave_the_screen_as(struct script_machine *machine, enum movie_end end)
+{
+    if (machine->fade_count == 0) {
+        machine->brightness = 0;
+    }
+    switch (end) {
+    case MOVIE_ENDS_WHITE:
+        machine->brightness = NATIVE_BRIGHTNESS_SCALE;
+        break;
+    case MOVIE_ENDS_BLACK:
+        machine->brightness = -NATIVE_BRIGHTNESS_SCALE;
+        break;
+    case MOVIE_ENDS_BLACK_AND_DROPS_THE_MASK:
+        machine->brightness = -NATIVE_BRIGHTNESS_SCALE;
+        script_fades_end_mask(machine);
+        break;
+    case MOVIE_ENDS_ON_A_WHITE_MASK:
+        if (machine->outputs->mask_fade_color_changed != NULL) {
+            machine->outputs->mask_fade_color_changed(1);
+        }
+        script_fades_set_mask(machine, NATIVE_ALPHA_FULL, 0);
+        break;
+    }
+}
+
+//* holds the color a finished movie leaves on the screen until a script fades it
+void script_fades_end_a_movie(struct script_machine *machine, unsigned int class_id)
+{
+    unsigned int index;
+
+    for (index = 0; index < sizeof(movie_class_ends) / sizeof(movie_class_ends[0]); index++) {
+        if (movie_class_ends[index].class_id == class_id) {
+            leave_the_screen_as(machine, movie_class_ends[index].end);
+            return;
+        }
+    }
 }
 
 static void update_mask_fade(struct script_machine *machine)

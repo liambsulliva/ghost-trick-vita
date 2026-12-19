@@ -3,6 +3,7 @@
 
 #define SCRIPT_TITLE_SCENE "GOTO TITLE"
 #define SCRIPT_GAME_TITLE_SCENE "GOTO GAMETITLE"
+#define SCRIPT_MOVIE_CLASS_ROLLBACK 0x5d6fc538u
 
 #include "script_choice.h"
 #include "script_file.h"
@@ -651,6 +652,7 @@ struct script_machine {
     int note_was_added;
     int time_jump_movie_ticks;
     int movie_ticks_left;
+    unsigned int movie_class_id;
     struct script_vm *movie_vm;
     struct script_vm *skipped_movie_vm;
     struct script_staff_roll staff_roll;
@@ -756,6 +758,7 @@ int script_ghost_copy_shown_level(const struct script_ghost_copy *copy);
 void script_fades_add(struct script_machine *machine, const struct script_vm *vm, int kind, int frames);
 void script_fades_set_mask(struct script_machine *machine, int target_alpha, int frames);
 void script_fades_end_mask(struct script_machine *machine);
+void script_fades_end_a_movie(struct script_machine *machine, unsigned int class_id);
 void script_fade_start(struct script_fade *fade, int kind, int frames, int scale);
 int script_fade_step(struct script_fade *fade);
 int script_fade_brightness(const struct script_fade *fade);

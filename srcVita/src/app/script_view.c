@@ -238,6 +238,7 @@ static const struct script_movie *playing_movie;
 static const struct script_fx_movie *sparks_movie;
 static unsigned int movie_started_at_tick;
 static int movie_last_ready_frame;
+static int movie_stops_at_the_next_tick;
 static int sparks_elapsed_ticks;
 static float sparks_x;
 static float sparks_y;
@@ -259,6 +260,7 @@ void script_view_start(const struct script_tables *new_tables)
     still_is_wanted = 0;
     still_is_ready = 0;
     playing_movie = NULL;
+    movie_stops_at_the_next_tick = 0;
     tables = new_tables;
     sparks_movie = script_tables_find_fx_movie(tables, SOUL_SPARKS_MOVIE);
     talk_is_showing = 0;
@@ -388,13 +390,14 @@ void script_view_movie_started(const char *name)
     playing_movie = script_tables_find_movie(tables, name);
     still_is_wanted = 0;
     still_is_ready = 0;
-    movie_started_at_tick = age_ticks;
+    movie_started_at_tick = age_ticks + 1u;
     movie_last_ready_frame = -1;
+    movie_stops_at_the_next_tick = 0;
 }
 
 void script_view_movie_stopped(void)
 {
-    playing_movie = NULL;
+    movie_stops_at_the_next_tick = 1;
 }
 
 void script_view_soul_flash_changed(float alpha)
@@ -719,6 +722,10 @@ void script_view_advance(void)
 
     script_ui_view_advance();
     age_ticks = age_ticks + 1;
+    if (movie_stops_at_the_next_tick) {
+        playing_movie = NULL;
+        movie_stops_at_the_next_tick = 0;
+    }
     if (texture_cache_sharp_art_is_on()) {
         soul_cloud_step(&ds_soul_cloud, cursor_x, cursor_y);
     }
@@ -1747,7 +1754,15 @@ static int movie_frame_is_ready(int frame, const struct cached_texture **texture
 
 static int playing_movie_frame(void)
 {
-    return (int)((age_ticks - movie_started_at_tick) / (unsigned int)playing_movie->ticks_per_frame);
+    int ticks;
+
+    ticks = (int)(age_ticks - movie_started_at_tick);
+    return ticks > 0 ? ticks / playing_movie->ticks_per_frame : 0;
+}
+
+static int movie_has_frames_left(void)
+{
+    return playing_movie != NULL && playing_movie_frame() < playing_movie->frame_count;
 }
 
 int script_view_movie_is_waiting_for_frames(void)
@@ -1757,13 +1772,10 @@ int script_view_movie_is_waiting_for_frames(void)
     int last_needed_frame;
     int is_waiting;
 
-    if (playing_movie == NULL) {
+    if (!movie_has_frames_left() || movie_stops_at_the_next_tick) {
         return 0;
     }
     frame = playing_movie_frame();
-    if (frame >= playing_movie->frame_count) {
-        return 0;
-    }
     last_needed_frame = frame == 0 ? MOVIE_FRAMES_BUFFERED_BEFORE_PLAYING - 1 : frame;
     if (last_needed_frame >= playing_movie->frame_count) {
         last_needed_frame = playing_movie->frame_count - 1;
@@ -1807,7 +1819,7 @@ static void draw_movie(void)
         return;
     }
     frame = playing_movie_frame();
-    if (frame >= playing_movie->frame_count) {
+    if (!movie_has_frames_left()) {
         playing_movie = NULL;
         texture_cache_drop_waiting_reads_left_behind(MOVIE_TEXTURE_PREFIX);
         return;
@@ -1919,7 +1931,7 @@ void script_view_draw_on_world(void)
 
 int script_view_movie_covers_the_screen(void)
 {
-    return playing_movie != NULL;
+    return movie_has_frames_left();
 }
 
 static int phone_split_wants_capture(void)

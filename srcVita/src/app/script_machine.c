@@ -1405,13 +1405,17 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
                 machine->outputs->phone_view_ended();
             }
         }
+        machine->movie_class_id = script_machine_u32(words, 0);
         if (machine->auto_press != SCRIPT_AUTO_FAST && machine->outputs->movie_of_class_started != NULL) {
-            machine->movie_ticks_left = machine->outputs->movie_of_class_started(script_machine_u32(words, 0));
+            machine->movie_ticks_left = machine->outputs->movie_of_class_started(machine->movie_class_id);
             machine->movie_vm = machine->movie_ticks_left > 0 ? vm : NULL;
             machine->skipped_movie_vm = NULL;
             if (machine->movie_ticks_left > 0 && machine->outputs->sound_played != NULL) {
                 machine->outputs->sound_played(MOVIE_SOUND_KIND);
             }
+        }
+        if (machine->movie_ticks_left <= 0) {
+            script_fades_end_a_movie(machine, machine->movie_class_id);
         }
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0xed:
@@ -1872,7 +1876,7 @@ void script_machine_set_swirl_with_effect(struct script_machine *machine, int is
 
 int script_machine_picture_is_hidden(const struct script_machine *machine)
 {
-    return machine->swirl_is_on || machine->film_frame_is_on || machine->narration.is_running || machine->reported_brightness <= -NATIVE_BRIGHTNESS_SCALE;
+    return machine->swirl_is_on || machine->film_frame_is_on || machine->narration.is_running || machine->reported_brightness <= -NATIVE_BRIGHTNESS_SCALE || machine->reported_brightness >= NATIVE_BRIGHTNESS_SCALE;
 }
 
 static void load_pending_script(struct script_machine *machine)
@@ -1941,6 +1945,7 @@ static void run_native_steps_before_tasks(struct script_machine *machine)
         machine->movie_ticks_left = machine->movie_ticks_left - 1;
         if (machine->movie_ticks_left == 0) {
             machine->movie_vm = NULL;
+            script_fades_end_a_movie(machine, machine->movie_class_id);
         }
     }
     script_talk_close_when_due(machine);
@@ -2031,6 +2036,8 @@ int script_machine_skip_movie(struct script_machine *machine)
         return 0;
     }
     machine->movie_ticks_left = 0;
+    machine->fade_count = 0;
+    script_fades_end_a_movie(machine, machine->movie_class_id);
     machine->skipped_movie_vm = machine->movie_vm;
     if (machine->movie_vm != NULL) {
         machine->movie_vm->wait_ticks = 0;

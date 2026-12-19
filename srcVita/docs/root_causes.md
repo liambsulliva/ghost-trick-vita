@@ -1926,9 +1926,9 @@ Guard: none; the README line now names the opening.
 
 The README said the port had short black or white holds the footage does not have. The whole chapter was rendered every 20 ticks (`scene_render game tick:30 5440 20`, 5440 frames to tick 107386) and each frame's luma kept; a hold is a run of frames all at or under 56 (black) or all at or over 225 (white), the same test as the footage's 60 fps scan. The port has 23 black and 9 white holds. Placed on the footage's time through five anchors (ticks 6679, 40163, 51553, 64460 and 99796 at 124.5, 791.0, 1013.0, 1246.0 and 1907.6 s), each lies within a few seconds of a footage hold of the same kind: the opening's cards, the swirl cuts into and out of the ghost view, the film stills' white flashes, the chapter card, the rewind clock and the closing scenes. The footage has holds the port does not: the player opening the People screen at 1679 and 1697 s, which the route does not do.
 
-One pairing differs inside the hold. At the forward time jump (port tick 73049, footage 1409.5 s) the footage holds white about 0.75 s and fades to black, while the port goes from the movie's last white frame to 16 black ticks during the scene load and only then fades from white. That is the README's one remaining line about holds.
+One pairing differs inside the hold. At the forward time jump (port tick 73049, footage 1409.5 s) the footage holds white about 0.75 s and fades to black, while the port goes from the movie's last white frame to 16 black ticks during the scene load and only then fades from white. Root cause 310 traces and fixes it.
 
-Guard: none in code; the README names the movie end.
+Guard: `tests/unit/test_movie_ends.c` (root cause 310).
 
 ### 256. The DS set had no faces and no interface art, because one of the cartridge's two packs was never read
 
@@ -2425,6 +2425,24 @@ A 12 second burst on the Vita's title screen took 15 pictures, and each one came
 Both now call `screen_copy_displayed` in `src/vita/screen_copy.c`, which copies the frame into cached memory with one `sceDmacMemcpy`. The copy finishes before the game goes on, because the renderer draws into the displayed buffer again once the next frames start. The burst's writer thread then makes the half-size picture from the copy, in the same `GTB3` format with the same pixels, spacing and stamps. The queue still holds four pictures. It holds them at full size now, so the debug build reserves 9.2 MB for it, up from 1 MB. A frame that fails to copy adds one to `failed` in the `burst off` line and the next frame tries again.
 
 Guard: `tests/unit/test_vita_screen_pictures.c` gives the display an address the processor cannot read, so any direct read of display memory crashes the test and only the DMA call gets the pixels. It overwrites the display before the writer runs, and checks the saved picture against the original frame with rows padded from 960 to 1024 pixels. It also checks the header, the spacing, a full queue, a failed copy, a screenshot, and that nothing is copied while no burst runs. The new copy time is not measured on the Vita. Record a burst there and read `longest_copy_us` and the `frame long` lines. `screen_watch.c` still reads 2,040 pixels of display memory each frame, about 0.4 ms.
+
+### 310. Movies ended on a black frame and uncovered the scene before the next fade
+
+In Chapter 1 the rewind went from white to black in two frames and showed a few props for one frame. The forward jump drew 16 black ticks. The PC footage (866.8 s and 1409.5 s) holds white, then fades through gray into the next scene.
+
+Native: each movie class ends through vtable slot 12 in overlay 4, called from `func_ov004_020d6c9c`. Most of those hooks write the master brightness and the level at `data_020c9e88+0x12`, and the level stays until a script fades it. Eight classes leave full white (+16), such as `pGameMainMovieRollback` (`func_ov004_020d705c`) and `pGameMainMovieForward` (`func_ov004_020d71c4`). Five leave full black (-16), such as `pGameMainMovieTelephone` (`func_ov004_020d7234`), which also drops the mask. `pGameMainMovieTrackDemo` (`func_ov004_020d73d8`) puts up a white mask. `SubmarineTilt`, `Torpedo` and `EscapePod` start a 30 tick `uFadeOutMB`.
+
+The port had three faults, and every movie passed through them:
+
+- Nothing set the brightness at the end, so the scene showed until its script faded. `script_fades_end_a_movie` now sets it by class when a movie ends, is skipped, or is passed over in a fast run.
+- The view's movie clock ran one tick ahead of the script's, so the picture went a tick early. `script_view_movie_started` now counts from the first drawn tick.
+- `script_view_movie_covers_the_screen` stayed true for one draw after the last frame. That draw had neither the movie nor the world, so it was black. It now asks whether a frame is left.
+
+A skip keeps the picture only until the next tick, when the color is set, and it never waits for frames still loading. The pills also hide while the screen is full white, as they did for full black.
+
+The remaster drew the 30 tick fade into the frames of `EscapePod` and `Torpedo` (footage 27443 s and 27523 s), and the room does not show after either. The port ends all three black for that reason. `SubmarineTilt` was not found in the footage. The DS set's own frames were not compared either, so there the last frame may cut to black where the cartridge fades.
+
+Guard: `tests/unit/test_movie_ends.c` runs all 17 classes through the script machine, the bridge and the view. It plays, skips and fast-forwards each one, and fails if a tick draws something other than the movie or its end color. It also covers the player's rewind and both fade-ins. `tests/tools/test_ds_movies.py` fails when a movie row has no end, and with the cartridge present it compares the table with every native hook. One replay of the whole game with movies played found 62 movie starts, and the scripts cleared every end color.
 
 ### 311. Core labels were listed by object name for two stages and showed once
 

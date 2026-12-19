@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import struct
 import unittest
 
@@ -14,6 +15,49 @@ SRC_VITA = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 GAME_DESCRIPTION = os.path.join(SRC_VITA, "tools", "assets", "game.json")
 ROM_PATH = os.path.join(os.path.dirname(SRC_VITA), "extracted", "ds_rom", "game.nds")
 NAMED_GAPS = {}
+FADES_SOURCE = os.path.join(SRC_VITA, "src", "app", "script_fades.c")
+MACHINE_HEADER = os.path.join(SRC_VITA, "include", "script_machine.h")
+END_SLOT = 12
+HOOK_START = 8
+HOOK_REACH = 0x18
+LOAD_SIXTEEN = 0x2010
+LOAD_FIFTEEN = 0x240F
+INVERT = 0x43E4
+
+
+def port_movie_ends():
+    with open(MACHINE_HEADER) as source:
+        rollback = re.search(r"SCRIPT_MOVIE_CLASS_ROLLBACK (0x[0-9a-f]+)u", source.read()).group(1)
+    with open(FADES_SOURCE) as source:
+        rows = re.findall(r"\{ (\w+), (MOVIE_ENDS_\w+) \}", source.read())
+    return {int(rollback if name == "SCRIPT_MOVIE_CLASS_ROLLBACK" else name.rstrip("u"), 16): end for name, end in rows}
+
+
+def native_vtable(memory, class_name):
+    for name_address in memory.addresses_of_text(class_name):
+        for register in ds_movies.register_calls_naming(memory, name_address):
+            try:
+                factory = memory.word(ds_movies.first_literal_word(memory, register)) & ~1
+                vtable = ds_movies.first_literal_word(memory, ds_movies.calls_in(memory, factory)[1])
+                if ds_movies.mods_file_of_start(memory, memory.word(vtable + ds_movies.START_SLOT * 4) & ~1) is not None:
+                    return vtable
+            except (ds_movies.DsMovieRefused, IndexError):
+                continue
+    return None
+
+
+def native_movie_end(memory, class_name):
+    hook = memory.word(native_vtable(memory, class_name) + END_SLOT * 4) & ~1
+    halves = [memory.half(address) for address in range(hook, hook + HOOK_START, 2)]
+    if LOAD_FIFTEEN in halves and INVERT in halves:
+        return "black"
+    if LOAD_SIXTEEN in halves:
+        return "white"
+    for address in range(hook, hook + HOOK_REACH, 2):
+        loaded = ds_movies.literal_load(memory, address)
+        if loaded is not None and memory.holds(loaded[1]) and memory.text_at(memory.word(loaded[1])) == "uFadeOutMB":
+            return "black"
+    return "mask"
 
 
 class FakeScript:
@@ -81,6 +125,15 @@ class RequestedMovieTest(unittest.TestCase):
         self.assertEqual(ds_movies.classes_with_no_baked_movie(movies, scripts), {0x2E50609F: "st14_game021"})
 
 
+class MovieEndTest(unittest.TestCase):
+    def test_every_movie_row_has_an_end(self):
+        with open(GAME_DESCRIPTION) as source:
+            movies = json.load(source)["movies"]
+        ends = port_movie_ends()
+        missing = [row["name"] for row in movies if class_movies.native_class_hash(ds_movies.native_class_of(row)) not in ends]
+        self.assertEqual(missing, [])
+
+
 @unittest.skipUnless(os.path.isfile(ROM_PATH), "needs the cartridge")
 class CartridgeMovieTest(unittest.TestCase):
     @classmethod
@@ -110,6 +163,13 @@ class CartridgeMovieTest(unittest.TestCase):
         self.assertEqual(self.plan["long_jump"][0], "timejump.mods")
         self.assertEqual(self.plan["final_jump"][0], "longjump.mods")
         self.assertEqual(self.plan["tell_move"][0], "telmove.mods")
+
+    def test_the_port_leaves_the_color_each_native_end_hook_leaves(self):
+        ends = port_movie_ends()
+        for row in self.description["movies"]:
+            name = ds_movies.native_class_of(row)
+            port = ends[class_movies.native_class_hash(name)]
+            self.assertEqual("mask" if "WHITE_MASK" in port else "white" if "WHITE" in port else "black", native_movie_end(self.memory, name), name)
 
     def test_cartridge_movies_carry_no_audio_track_so_their_sound_is_the_rows_sound(self):
         for file_name, header in self.headers.items():
