@@ -2482,6 +2482,14 @@ The class: any talk whose pause count differs between the two texts. A count ove
 
 Guard: `talk_assets.py` counts the pauses of each DS message and compares them with the remaster's. Missing ones go into a twelfth `page` field, and `script_talk.c` sends them one by one after that page's text, each waiting for its forward. A difference that can't be placed stops the bake. `tests/tools/test_talk_page_pauses.py` and `tests/unit/test_talk_page_pauses.c` cover both halves. The remastered set needs a new bake.
 
+### 315. Staying after an outside call from a telephone's choice panel froze the game
+
+In the seven prison scenes with a telephone (st03_game000 to game006) Dial opens a panel with op 0xe2, which halts the world. "Outside line" then opens the phone book. The scene's `phone cancel` handler only runs op 0x67, so Stay Here left the world halted with nothing on screen and no button that worked. Native `func_020123a0` halts the world at op 0x77, and `func_02037408` state 0xd, which both answers reach, switches the main state to `pGameMainNormal`. Op 0xe3 switches to the same state, and its enter (`func_02032328`) clears the halt. The port's book did neither, so a fate countdown also kept running behind an open book.
+
+The class: every phone book, whether a trick, a panel or a script opens it.
+
+Guard: `script_phone_book_open` halts the world and both answers release it. An open book that takes input counts as ready for the route's `playable` and `free` waits. `test_the_world_halts_until_the_book_is_answered` in `tests/unit/test_phone_book.c` covers it, and `choice_walk` reports `locked` for any state that offers the player nothing for 15,000 ticks.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

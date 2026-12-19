@@ -232,6 +232,19 @@ static void test_the_book_waits_while_the_script_holds_it(void)
     CHECK_INT(machine.phone_book_place, 4);
 }
 
+static void test_the_world_halts_until_the_book_is_answered(void)
+{
+    start_a_scene_the_player_plays(4);
+    wait_for_the_book();
+    CHECK_INT(machine.pause_bit, 1);
+    press_on_the_pad(INPUT_CIRCLE);
+    CHECK_INT(machine.pause_bit, 0);
+    start_a_scene_the_player_plays(4);
+    wait_for_the_book();
+    press_on_the_pad(INPUT_CROSS);
+    CHECK_INT(machine.pause_bit, 0);
+}
+
 static void test_the_book_keeps_the_pad_from_the_ghost(void)
 {
     start_a_scene_the_player_plays(4);
@@ -465,6 +478,7 @@ int main(void)
     test_the_player_stays_here_with_circle();
     test_a_book_opened_while_held_never_offers_stay_here();
     test_the_book_waits_while_the_script_holds_it();
+    test_the_world_halts_until_the_book_is_answered();
     test_the_book_keeps_the_pad_from_the_ghost();
     test_the_route_never_picks_a_place_the_book_lacks();
     test_a_book_opened_in_a_fate_section_offers_only_go_there_and_stay_here();

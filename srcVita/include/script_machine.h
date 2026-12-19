@@ -820,6 +820,7 @@ int script_soul_route_wait_holds(const struct script_machine *machine, const cha
 int script_soul_route_balloon_group(const struct script_machine *machine, const char *name);
 int script_soul_page_wants_a_press(const struct script_machine *machine);
 int script_soul_game_over_waits(const struct script_machine *machine);
+int script_soul_offers_the_rollback(const struct script_machine *machine);
 int script_soul_fate_section_is_on(const struct script_machine *machine);
 int script_soul_rewind_button_waits(const struct script_machine *machine);
 void script_soul_note_direction(struct script_machine *machine, int direction_x, int direction_y);

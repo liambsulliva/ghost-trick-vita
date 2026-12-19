@@ -1967,14 +1967,14 @@ static void open_question(struct script_machine *machine, enum script_question_k
     }
 }
 
-static int the_rollback_is_offered(const struct script_machine *machine)
+int script_soul_offers_the_rollback(const struct script_machine *machine)
 {
     return script_pills_is_up(machine, SCRIPT_PILL_HOURGLASS) && !machine->pause_bit && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->talk_is_open && !machine->choice.is_open && !game_over_waits_for_a_retry(machine);
 }
 
 static int take_rollback(struct script_machine *machine)
 {
-    if (!the_rollback_is_offered(machine)) {
+    if (!script_soul_offers_the_rollback(machine)) {
         return 0;
     }
     script_pills_press(machine, SCRIPT_PILL_HOURGLASS, 0);
@@ -2513,9 +2513,9 @@ static int route_word_without_argument_holds(const struct script_machine *machin
     soul = &machine->soul;
     switch (word) {
     case SCRIPT_ROUTE_WAIT_PLAYABLE:
-        return script_soul_world_is_playable(machine) && soul->trick_is_on;
+        return script_phone_book_takes_input(machine) || (script_soul_world_is_playable(machine) && soul->trick_is_on);
     case SCRIPT_ROUTE_WAIT_FREE:
-        return script_soul_world_is_playable(machine);
+        return script_phone_book_takes_input(machine) || script_soul_world_is_playable(machine);
     case SCRIPT_ROUTE_WAIT_VIEW:
         return soul->is_on && !soul->view_demo_is_on;
     case SCRIPT_ROUTE_WAIT_NO_TALK:
@@ -3228,7 +3228,7 @@ static void run_route(struct script_machine *machine)
         return;
     }
     if (!soul->route_action_has_begun) {
-        if (soul->drag_ticks_left > 0 || soul->action_is_due_in > 0) {
+        if (soul->drag_ticks_left > 0 || (soul->action_is_due_in > 0 && !script_phone_book_takes_input(machine))) {
             return;
         }
         if (step->action == SCRIPT_ROUTE_DEAD_TALK && a_reach_began_the_dead_talk(machine)) {

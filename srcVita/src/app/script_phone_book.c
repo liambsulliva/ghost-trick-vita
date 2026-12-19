@@ -28,6 +28,7 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
     book = &machine->phone_book;
     book->is_traced = script_soul_fate_section_is_on(machine) != 0;
     book->stay_is_refused = script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG);
+    machine->pause_bit = 1;
     if (machine->outputs->marked != NULL) {
         snprintf(detail, sizeof(detail), "mode=%u place=%u trace=%d", mode, place, book->is_traced);
         machine->outputs->marked("phone_book_opened", detail);
@@ -97,6 +98,7 @@ static void answer(struct script_machine *machine, const char *event)
     char detail[48];
 
     machine->phone_book_is_open = 0;
+    machine->pause_bit = 0;
     machine->phone_book.answers = machine->phone_book.answers + 1;
     script_hints_player_did(machine, SCRIPT_ROUTE_PHONE_CALL, NULL);
     if (machine->outputs->marked != NULL) {
