@@ -289,6 +289,11 @@ int screen_capture_save_bmp(const char *path)
     return smoke_renderer_save_bmp(disk_path) ? SCREEN_CAPTURE_OK : SCREEN_CAPTURE_ERR_WRITE;
 }
 
+void thread_counters_read(struct thread_counters *counters)
+{
+    memset(counters, 0, sizeof(*counters));
+}
+
 void screen_watch_start(void)
 {
 }

@@ -42,6 +42,7 @@
 #include "unlock_code.h"
 #include "viewer_app.h"
 #include "work_queue.h"
+#include "update_steps.h"
 
 #ifndef TEXTURE_FOLDER_BUCKETS
 #define TEXTURE_FOLDER_BUCKETS 0u
@@ -808,6 +809,7 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
     start_is_tapped = start_button_is_tapped(input);
     texture_cache_upload_finished_reads(UPLOADS_PER_FRAME);
     texture_cache_begin_frame();
+    update_steps_end(UPDATE_STEP_READS);
     if (input->pressed != 0) {
         run_log_write("input pressed buttons=0x%04x", input->pressed);
     }
@@ -858,6 +860,7 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
         update_player_controls(input);
     }
     switch_to_pending_background_when_ready();
+    update_steps_end(UPDATE_STEP_MENUS);
     if (script_player_is_active()) {
         script_player_update(elapsed_us);
     } else if (DEV_TOOLS_ARE_BUILT) {

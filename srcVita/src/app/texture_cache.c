@@ -15,6 +15,7 @@
 #include "text_lines.h"
 #include "texture_file.h"
 #include "work_queue.h"
+#include "update_steps.h"
 
 #define READS_WAITING_MOST_WHEN_READING_AHEAD 2
 #define MEMORY_KEPT_FREE_BYTES (92u * 1024u * 1024u)
@@ -900,11 +901,15 @@ void texture_cache_upload_finished_reads(unsigned int upload_limit)
     unsigned int uploads;
 
     finish_filled_textures();
+    update_steps_end(UPDATE_STEP_FILLS);
     uploads = 0;
     while (uploads < upload_limit && background_reader_take_finished(&finished)) {
+        update_steps_end(UPDATE_STEP_TAKE);
         handle_finished_read(&finished);
+        update_steps_end(UPDATE_STEP_UPLOAD);
         uploads = uploads + 1;
     }
+    update_steps_end(UPDATE_STEP_TAKE);
 }
 
 void texture_cache_drop_waiting_reads(void)

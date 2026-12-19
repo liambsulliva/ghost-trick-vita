@@ -20,6 +20,7 @@
 #include "system_watch.h"
 #include "texture_cache.h"
 #include "timing.h"
+#include "update_steps.h"
 #include "viewer_app.h"
 #ifdef DEBUG_BUILD
 #include <stdlib.h>
@@ -37,6 +38,8 @@
 #include "pause_people.h"
 #include "script_view.h"
 #include "smoke_run.h"
+#include "background_task.h"
+#include "thread_counters.h"
 #include "title_menu.h"
 #endif
 
@@ -354,6 +357,16 @@ static int run_smoke_lines(void)
 }
 #endif
 
+#ifdef DEBUG_BUILD
+static void log_long_update(const struct thread_counters *before, const struct thread_counters *after)
+{
+    char steps[UPDATE_STEPS_TEXT_MAX];
+
+    update_steps_format(steps, sizeof(steps));
+    run_log_write("update long %s ran=%llu interrupt_preempts=%u thread_preempts=%u releases=%u cpu=%d..%d background_task=%d", steps, after->ran - before->ran, after->interrupt_preempts - before->interrupt_preempts, after->thread_preempts - before->thread_preempts, after->releases - before->releases, before->cpu, after->cpu, background_task_is_running());
+}
+#endif
+
 static void publish_frame_stats(struct frame_stats *stats)
 {
     char log_text[FRAME_STATS_TEXT_MAX];
@@ -386,6 +399,10 @@ static void run_main_loop(void)
     unsigned long long present_ended_us;
     unsigned long long last_frame_us;
     int quit_requested;
+#ifdef DEBUG_BUILD
+    struct thread_counters before_update;
+    struct thread_counters after_update;
+#endif
 
     input.pressed = 0;
     input.held = 0;
@@ -410,8 +427,13 @@ static void run_main_loop(void)
         if (frame_number % KEEP_AWAKE_FRAMES == 0) {
             keep_awake_tick();
         }
+#ifdef DEBUG_BUILD
+        thread_counters_read(&before_update);
+#endif
         frame_started_us = clock_now_us();
+        update_steps_begin();
         input_poll(&input);
+        update_steps_end(UPDATE_STEP_INPUT);
 #ifdef DEBUG_BUILD
         input.pressed = input.pressed | injected_buttons;
         input.held = input.held | injected_buttons;
@@ -444,7 +466,14 @@ static void run_main_loop(void)
         }
 #endif
         viewer_app_update(&input, last_frame_us);
+        update_steps_end(UPDATE_STEP_REST);
         update_ended_us = clock_now_us();
+#ifdef DEBUG_BUILD
+        if (update_ended_us - frame_started_us >= LONG_FRAME_US) {
+            thread_counters_read(&after_update);
+            log_long_update(&before_update, &after_update);
+        }
+#endif
 
         if (script_player_is_holding_for_art()) {
             audio_thread_sleep_us(ART_HOLD_SLEEP_US);

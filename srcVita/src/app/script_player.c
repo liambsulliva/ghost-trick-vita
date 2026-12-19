@@ -35,6 +35,7 @@
 #include "record_reveal.h"
 #include "texture_cache.h"
 #include "ds_units.h"
+#include "update_steps.h"
 
 #define TICK_LONG_US 8000ull
 #define TICK_OUTPUT_TEXT_MAX 160
@@ -1267,8 +1268,10 @@ void script_player_update(unsigned long long elapsed_us)
     }
     if (phase == PHASE_RUNNING) {
         read_ahead_step(data->machine.tick);
+        update_steps_end(UPDATE_STEP_READ_AHEAD);
         if (!art_gate_holds(elapsed_us)) {
             run_ticks(elapsed_us);
+            update_steps_end(UPDATE_STEP_TICKS);
             swap_in_the_waiting_talk_book();
             (void)record_reveal_watch(data->machine.talk.message != NULL ? data->machine.talk.message->label : NULL, &data->machine.note_levels[0][0], RECORD_REVEAL_PATH);
             if (phase == PHASE_RUNNING && art_wait_us < ART_WAIT_MOST_US && shown_art_is_loading()) {

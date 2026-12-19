@@ -30,7 +30,7 @@ CFLAGS += -DDEBUG_BUILD
 OBJECT_FOLDER := build/obj_debug
 endif
 
-DEBUG_ONLY_NAMES := bmp_image command_file command_reader fps_overlay half_picture log_sink screen_burst screen_capture screen_changes screen_copy screen_watch smoke_run
+DEBUG_ONLY_NAMES := bmp_image command_file command_reader fps_overlay half_picture log_sink screen_burst screen_capture screen_changes screen_copy screen_watch smoke_run thread_counters update_steps
 DEBUG_ONLY_SRCS := $(foreach name,$(DEBUG_ONLY_NAMES),$(wildcard src/app/$(name).c src/vita/$(name).c))
 SRCS := src/main.c $(wildcard src/app/*.c) $(wildcard src/vita/*.c) $(STB_VORBIS_SOURCE)
 ifneq ($(DEBUG),1)

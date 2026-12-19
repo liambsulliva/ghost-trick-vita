@@ -269,4 +269,5 @@ ok title open
 ok title pick
 ok toast *
 ok touch began
+ok update long
 ok viewer ready

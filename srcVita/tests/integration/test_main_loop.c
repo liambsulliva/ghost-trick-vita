@@ -11,10 +11,13 @@
 #define FRAME_US 16667ULL
 #define TICKS_REMEMBERED 64
 #define NEVER -1
+#define STALL_US 220000ULL
 
 static int frames_polled;
 static int frame_that_quits;
 static int frame_that_changes_the_state;
+static int frame_that_stalls = NEVER;
+static unsigned int counter_reads;
 static int tick_count;
 static int ticks_at_frame[TICKS_REMEMBERED];
 static int log_existed_at_first_tick;
@@ -32,13 +35,23 @@ void keep_awake_tick(void)
 
 void input_poll(struct input_state *state)
 {
-    fake_clock_advance_us(FRAME_US);
+    fake_clock_advance_us(frames_polled == frame_that_stalls ? STALL_US : FRAME_US);
     state->pressed = frames_polled == frame_that_quits ? INPUT_START : 0;
     state->touch_is_down = 0;
     if (frames_polled == frame_that_changes_the_state) {
         fake_system_state_set(1, 0);
     }
     frames_polled = frames_polled + 1;
+}
+
+void thread_counters_read(struct thread_counters *counters)
+{
+    counter_reads = counter_reads + 1u;
+    counters->ran = counter_reads * 10u;
+    counters->interrupt_preempts = counter_reads;
+    counters->thread_preempts = counter_reads * 3u;
+    counters->releases = counter_reads * 2u;
+    counters->cpu = (int)(counter_reads % 2u);
 }
 
 void device_stats_read(struct device_stats *stats)
@@ -185,12 +198,25 @@ static void test_a_changed_system_state_shows_up_when_the_frame_stats_are_publis
     CHECK_HAS_TEXT(log_text(), "system state overlay=1 bgm_adopt=0");
 }
 
+static void test_only_a_long_update_names_the_step_that_waited(void)
+{
+    run_the_app_for(60, NEVER);
+    CHECK_INT(count_in_log("update long"), 0);
+    frame_that_stalls = 30;
+    run_the_app_for(60, NEVER);
+    frame_that_stalls = NEVER;
+    CHECK_INT(count_in_log("update long"), 1);
+    CHECK_HAS_TEXT(log_text(), "update long input_us=220000 fills_us=0 take_us=0 upload_us=0");
+    CHECK_HAS_TEXT(log_text(), "ran=10 interrupt_preempts=1 thread_preempts=3 releases=2");
+}
+
 int main(void)
 {
     test_the_first_tick_comes_before_anything_else_starts();
     test_the_loop_ticks_from_its_first_frame_and_then_every_30_frames();
     test_the_system_state_is_logged_at_startup_with_the_build_line_first();
     test_a_changed_system_state_shows_up_when_the_frame_stats_are_published();
+    test_only_a_long_update_names_the_step_that_waited();
     fake_audio_reset();
     fake_files_reset();
     return test_finish("integration/main_loop");
