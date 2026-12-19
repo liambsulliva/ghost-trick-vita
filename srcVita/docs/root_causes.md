@@ -2400,6 +2400,12 @@ Fixed where every reader opens the package: `tools/assets/android_package.py`. I
 
 Guard: `tests/tools/test_android_package.py` builds the Play shape (base, config split, two asset-pack splits) and checks that every file is found from the splits named one by one, from a folder, and from a bundle with stored or compressed APKs. A missing split must be named, a file that is not a zip is refused by name, and the key reader takes a bundle. Not checked against a real Play install: the split names in the test are made up, and the pack and library paths inside each split are assumed to match the single APK's.
 
+### 307. The cat vanished partway through its first walk
+
+The loading screen belongs to the Vita port (see 172). The DS fades between scenes and has no matching walk routine. On the Vita the first walk crossed onto another texture page after 28 ticks. The draw requested that page for the first time and the read took 83 ms. The walk kept moving while the cat was invisible.
+
+`pause_cat_walk_ready` requests each distinct page in the walk track and keeps it in use during loading. The cat waits offscreen until all its pages are ready. The progress bar runs independently. In `tests/unit/test_loading_screen.c`, a delayed second page holds the cat at the entrance, then three cycles draw without a gap. The test leaves an unrelated page out of the cache.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

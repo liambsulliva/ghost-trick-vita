@@ -47,6 +47,7 @@ static float target_progress;
 static unsigned long long shown_us;
 static unsigned long long walk_us;
 static int walk_tick;
+static int walk_ready;
 
 static float share_of(int done, int total)
 {
@@ -82,6 +83,7 @@ void loading_screen_begin(void)
     walk_tick = 0;
     texture_cache_use_or_start_loading(BACKDROP);
     texture_cache_use_or_start_loading(PAUSE_WIDGET_SHEET);
+    walk_ready = pause_cat_walk_ready();
 }
 
 static float walk_start_x(void)
@@ -130,7 +132,10 @@ void loading_screen_update(const struct loading_counts *counts, unsigned long lo
     float step;
 
     shown_us = shown_us + elapsed_us;
-    walk_on(elapsed_us);
+    walk_ready = pause_cat_walk_ready();
+    if (walk_ready) {
+        walk_on(elapsed_us);
+    }
     progress = loading_screen_progress(counts);
     if (progress > target_progress) {
         target_progress = progress;
@@ -210,7 +215,7 @@ void loading_screen_draw(void)
         pause_draw_from(BACKDROP, 0.0f, 0.0f, (float)backdrop->width, (float)backdrop->height, 0.0f, 0.0f, (float)RENDERER_WIDTH, (float)RENDERER_HEIGHT, alpha);
     }
     draw_glow(alpha);
-    if (pause_cat_walk_count() > 0) {
+    if (walk_ready && pause_cat_walk_count() > 0) {
         pause_cat_draw(pause_cat_walk_row(walk_tick), walk_feet_x(walk_tick, walk_us), alpha);
     }
     pause_draw_floor(alpha);

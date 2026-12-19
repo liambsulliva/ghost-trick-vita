@@ -67,6 +67,7 @@ struct pause_cat_step pause_cat_track_next(void);
 const struct pause_cat_frame *pause_cat_frame_at(int row);
 int pause_cat_page_count(void);
 int pause_cat_walk_count(void);
+int pause_cat_walk_ready(void);
 int pause_cat_walk_row(int tick);
 float pause_cat_walk_stride(void);
 float pause_cat_walk_shift(int tick);

@@ -424,6 +424,34 @@ static int texture_is_settled(const char *name)
     return texture == NULL || texture->state != CACHED_TEXTURE_LOADING;
 }
 
+int pause_cat_walk_ready(void)
+{
+    char name[ASSET_NAME_MAX];
+    int seen[PAUSE_CAT_PAGES_MOST] = { 0 };
+    int ready = 1;
+    int tick;
+
+    for (tick = 0; tick < pause_cat_walk_count(); tick++) {
+        const struct pause_cat_frame *frame;
+        const struct cached_texture *texture;
+
+        frame = pause_cat_frame_at(walk_rows[tick]);
+        if (frame == NULL || frame->page < 0 || frame->page >= cat_pages) {
+            return 0;
+        }
+        if (seen[frame->page]) {
+            continue;
+        }
+        seen[frame->page] = 1;
+        cat_page_name(name, sizeof(name), frame->page);
+        texture = texture_cache_use_or_start_loading(name);
+        if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
+            ready = 0;
+        }
+    }
+    return ready;
+}
+
 static int art_is_settled(void)
 {
     char name[ASSET_NAME_MAX];

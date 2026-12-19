@@ -222,6 +222,42 @@ static void test_the_cat_walks_in_from_the_left_out_to_the_right_and_comes_round
     CHECK(pause_menu_read_track_text("idle 0\n", 7u) == 1);
 }
 
+static void test_the_walk_waits_for_every_page_before_entering(void)
+{
+    static const char split_table[] =
+        "pages 3\n"
+        "frame t_walk 0 2 0 0 0 100 80 -40 -70\n"
+        "frame t_walk 1 2 2 0 0 100 80 -30 -72\n";
+    struct loading_counts counts;
+    int tick;
+
+    start_screen();
+    fake_files_add_rgba_texture("tex/pause_cat_00.gtex", 256, 128);
+    fake_files_add_rgba_texture("tex/pause_cat_02.gtex", 256, 128);
+    CHECK(texture_cache_load_now("pause_cat_00")->state == CACHED_TEXTURE_READY);
+    CHECK_INT(pause_menu_read_cat_text(split_table, sizeof(split_table) - 1), 2);
+    CHECK_INT(pause_menu_read_track_text(walk_track, sizeof(walk_track) - 1), 1);
+    fake_reader_hold_reads(1);
+    loading_screen_begin();
+    counts = counts_of(LOADING_TEXTURES, 1, 2);
+    for (tick = 0; tick < 8; tick++) {
+        loading_screen_update(&counts, WALK_US);
+    }
+    CHECK_NEAR(loading_screen_cat_feet_x(), -60.0f);
+    CHECK(loading_screen_shown_progress() > 0.0f);
+    CHECK_INT(fake_reader_pending_count(), 1);
+    fake_reader_release_reads(1);
+    texture_cache_upload_finished_reads(1);
+    fake_reader_hold_reads(0);
+    for (tick = 0; tick < 12; tick++) {
+        loading_screen_update(&counts, WALK_US);
+        fake_renderer_clear_draws();
+        loading_screen_draw();
+        CHECK_INT(cat_draws_at(loading_screen_cat_feet_x() - (tick % 4 == 1 || tick % 4 == 2 ? 30.0f : 40.0f)), 1);
+    }
+    CHECK_NEAR(loading_screen_cat_feet_x(), 120.0f);
+}
+
 static void start_walking(void)
 {
     start_screen();
@@ -388,6 +424,7 @@ int main(void)
     test_the_screen_draws_a_fill_that_grows_with_progress();
     test_the_warm_up_draws_every_kind_of_primitive_unseen();
     test_the_cat_walks_in_from_the_left_out_to_the_right_and_comes_round_again();
+    test_the_walk_waits_for_every_page_before_entering();
     test_the_cat_walks_at_two_thirds_of_the_game_pace();
     test_a_long_frame_moves_the_cat_one_drawing_at_most();
     test_the_cat_s_body_moves_on_evenly_whatever_each_drawing_carries();
