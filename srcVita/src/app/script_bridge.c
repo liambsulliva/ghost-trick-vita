@@ -952,12 +952,12 @@ static void timed_soul_core_marked(int object_index, int slot, float x, float y,
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
-static void timed_soul_mark_changed(const char *object_name, int age_ticks, float x, float y)
+static void timed_soul_mark_changed(int is_shown, int core_info, int age_ticks, float x, float y)
 {
     unsigned long long started_us;
 
     started_us = clock_now_us();
-    script_view_mark_changed(object_name, age_ticks, x, y);
+    script_view_mark_changed(is_shown, core_info, age_ticks, x, y);
     add_output_time(OUTPUT_SOUL, started_us);
 }
 

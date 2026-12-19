@@ -605,6 +605,8 @@ void script_player_use_language(void)
     }
     data->tables.text_row_count = 0;
     read_text_table("text_lines", ".txt", script_tables_read_text_lines, 0);
+    data->tables.core_label_count = 0;
+    read_text_table("core_labels", ".txt", script_tables_read_core_labels, 0);
     forget_waiting_talk_book();
     waiting_talk_book = new_talk_book();
     swap_in_the_waiting_talk_book();

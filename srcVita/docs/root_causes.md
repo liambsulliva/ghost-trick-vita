@@ -2426,14 +2426,26 @@ Both now call `screen_copy_displayed` in `src/vita/screen_copy.c`, which copies 
 
 Guard: `tests/unit/test_vita_screen_pictures.c` gives the display an address the processor cannot read, so any direct read of display memory crashes the test and only the DMA call gets the pixels. It overwrites the display before the writer runs, and checks the saved picture against the original frame with rows padded from 960 to 1024 pixels. It also checks the header, the spacing, a full queue, a failed copy, a screenshot, and that nothing is copied while no burst runs. The new copy time is not measured on the Vita. Record a burst there and read `longest_copy_us` and the `frame long` lines. `screen_watch.c` still reads 2,040 pixels of display memory each frame, about 0.4 ms.
 
+### 311. Core labels were listed by object name for two stages and showed once
+
+In Chapter 1's ghost view tutorial (footage 621 to 641 s) Ray tells the player to read the trick in the middle of the screen, and the port drew no words there. The label table was a hand list of 20 object names in `game.json`, for stages 6 and 14. It held one label per object, so it could not follow a cot that changes from Unfold to Fold, or a bicycle with two cores. The ring also ran once for 165 ticks, and an open talk cut it off.
+
+Native: `func_02040570` runs every tick. It takes the possessed core's info row (`func_02058ab8`, the 8-byte rows at `data_0209c448`) and gives it to `func_020406e4` when the core or the row changes. The row holds an icon, a name picture and an action picture. Action 0x8000 is "no trick". The DS panel stays up, with no timer and no check for a talk. The port already kept each core's row for the Trick press (see 157) and never used its words. The ring belongs to the remaster, so its timing comes from the footage. There the label appears at frames 136, 396, 658, 916, 1177 and 1437 of a 60 fps clip, which is every 260 frames, with talk pages opening and closing over it. It starts when the soul reaches the core. In the living world it shows once.
+
+The class: every core in every stage, and every state of a core. `report_soul_view` now sends the row with the mark, and `core_labels.txt` is keyed by row. In the ghost view the mark starts again every 260 ticks, talk or no talk. The line rises from the core there even when the core has an action, as in the footage. Changing the language reads the labels again.
+
+`tools/assets/core_labels.json` holds all 526 rows with their English words, read off the cartridge's own pictures. The DS set draws those pictures, in the cartridge's five languages. The remastered set finds the message entry with the same English words in the `_id` file of the stage that uses the row, then in the shared files and the other stages. It reads that entry in each language. A row with no entry is left out and the bake prints its words.
+
+Both sets need a new bake. Without one, the app logs `script_table_invalid name=core_labels` and draws no label.
+
+Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under an open talk, checks that the living world shows the mark once, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
 - Talks and balloons the remaster's text lacks (49 labels, root cause 60): bake them from the DS ROM's language file for the script.
 
-- Which verb an object's action line shows. `st01_id_st01a_acn_*` holds state variants and native selection is not traced, so objects with an empty first variant show no action.
-- Telephone, Lynne and the dead core have no name entry in the tables read so far.
-- Action selection for player mark layouts: 14 shapes exist and the port uses 4 by a position rule.
+- Action selection for player mark layouts: 14 shapes exist. The port uses the rising line in the ghost view and for a core with no action, and the flat line in the living world for a core with one, each to the left or right by position.
 - Effect classes with no port yet, named from the class registry in the RAM dump: `uTimeOverChainEffect` (id 50, the time-over sequence; constructor `func_020473ec`, 0xd8 bytes), `uPhoneBorderEffect` (id 59), `uBlackDarkness` (ids 151, 228, 229), `uLanternLightBlackSt02_01` (id 119, 57 sites in stage 2), `uNightVisionGoggle` (57), `uElectricTorch` (56). Class ids group by factory in `data_020ac194`; key any port by factory, as the chapter cards are.
 - Plain effect kinds with no row in any remaster effect list (root cause 250 lists them all): kind 3 (id 6, the ripple, 50 sites in nine stages), 0x83 (id 207, the dog's bark) and 0x86 (id 61, `ST06_EXCLAMATION`). Where the remaster draws them from is not found.
 - Telephone lines and neon (root cause 78): free units are tracked but not drawn. The line art comes from `func_0205693c` on the sprite set at `data_020cf724`, with `uTelephoneCore`'s icon at `data_020cfe2c`; neither set is mapped to a remaster texture yet.

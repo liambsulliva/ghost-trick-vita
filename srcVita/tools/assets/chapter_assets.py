@@ -4,6 +4,7 @@ import re
 import struct
 import sys
 
+import core_labels
 import ds_rom
 import effect_movies
 import frame_layout
@@ -71,8 +72,6 @@ ENTRY_PAGE_PATTERN = re.compile(r"^(.*)_(\d\d)$")
 TABLE_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+_\d{3})_(\d{2,3}[a-z]?)$")
 NARRATION_OP = 0x5d
 WORDED_BALLOON_OP = 0x51
-SECOND_NAME_TABLE_MARK = "b:"
-UNKNOWN_LABEL_ID = "?"
 THORN_BALLOON_KIND = 2
 TALK_OPS = (0x37, 0x5c, 0xdb)
 CHOICE_TEXT_LABEL_WORDS = {0x3c: (0, 2), 0x3d: (1, 3), 0x40: (0,), 0x41: (1,)}
@@ -494,6 +493,10 @@ def core_infos_used(scripts):
     return sorted(infos)
 
 
+def core_infos_by_script(scripts):
+    return {path: core_infos_used({path: script}) for path, script in scripts.items()}
+
+
 def trickless_core_infos(tables, scripts):
     return [info for info in core_infos_used(scripts) if tables_of(tables).is_trickless(info)]
 
@@ -761,12 +764,6 @@ def read_system_line_texts(rom, system_lines):
     return texts
 
 
-def name_entry_of(core_labels, name_id):
-    if name_id.startswith(SECOND_NAME_TABLE_MARK):
-        return core_labels["second_name_entry"] + name_id[len(SECOND_NAME_TABLE_MARK):]
-    return core_labels["name_entry"] + name_id
-
-
 def face_paths(packs):
     paths = [path for _, path in resource_list.read_list(packs, "texture", FACE_LIST_NAME) if FACE_FOLDER_MARK in path.lower()]
     return sorted(paths, key=lambda path: path.lower())
@@ -996,20 +993,10 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
         print("talk and balloon labels with no text: %d (%s)" % (len(labels_with_no_text), ", ".join(sorted(labels_with_no_text)[:12])))
     if labels_meaning_two_things:
         print("text labels found in two message files, first kept: %d (%s)" % (len(labels_meaning_two_things), ", ".join(sorted(labels_meaning_two_things)[:12])))
-    core_labels = set_description.get("core_labels")
-    if core_labels is not None:
-        for object_name, (name_id, action_id) in core_labels["objects"].items():
-            style = {"font": core_labels["font"], "pixels_per_em": core_labels["pixels_per_em"], "color": core_labels["color"], "joins_lines": True, "single_line": True, "file": core_labels["file"]}
-            if name_id == UNKNOWN_LABEL_ID:
-                literal = {"literal": core_labels["unknown_text"], "font": core_labels["font"], "pixels_per_em": core_labels["pixels_per_em"], "color": core_labels["color"]}
-                bubble_rows.append(dict(literal, name="core_name_" + object_name))
-                bubble_rows.append(dict(literal, name="core_action_" + object_name))
-                continue
-            bubble_rows.append(dict(style, name="core_name_" + object_name, entry=name_entry_of(core_labels, name_id)))
-            if action_id is not None:
-                bubble_rows.append(dict(style, name="core_action_" + object_name, entry=core_labels["action_entry"] + (action_id if "_" in action_id else action_id + "_0")))
-    if core_labels is not None and "unknown_text" in core_labels:
-        bubble_rows.append({"name": "core_unknown", "literal": core_labels["unknown_text"], "font": core_labels["font"], "pixels_per_em": core_labels["pixels_per_em"], "color": core_labels["color"]})
+    if "core_labels" in set_description:
+        label_rows, label_requests = core_labels.message_labels(packs, text_key, set_description["core_labels"], core_infos_by_script(scripts), core_labels.load_table())
+        expanded["core_labels"] = dict(set_description["core_labels"], rows=label_rows)
+        bubble_rows.extend(label_requests)
     expanded["narration"] = narration_rows
     expanded["bubble_text"] = bubble_rows
     expanded["script_balloons"] = balloon_rows

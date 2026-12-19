@@ -89,6 +89,7 @@
 #define MARK_ELBOW_RISE 75.0f
 #define MARK_ELBOW_LENGTH 120.0f
 #define MARK_NO_ACTION "-"
+#define MARK_SCREEN_MARGIN 8.0f
 #define MARK_LINE_THICKNESS 2.0f
 #define MARK_GLYPH_SHEET "hud_sheet"
 #define MARK_GLYPH_SIZE 18.0f
@@ -328,15 +329,15 @@ void script_view_cursor_moved(int is_shown, float x, float y, float from_x, floa
     cursor_motion = motion;
 }
 
-void script_view_mark_changed(const char *object_name, int age_ticks, float x, float y)
+void script_view_mark_changed(int is_shown, int core_info, int age_ticks, float x, float y)
 {
-    mark_object_is_shown = object_name != NULL;
+    mark_object_is_shown = is_shown;
     mark_age_ticks = age_ticks;
     mark_x = x;
     mark_y = y;
     mark_label = NULL;
-    if (object_name != NULL && tables != NULL) {
-        mark_label = script_tables_find_core_label(tables, object_name);
+    if (is_shown && tables != NULL) {
+        mark_label = script_tables_find_core_label(tables, core_info);
     }
 }
 
@@ -1414,6 +1415,17 @@ static void draw_mark_glyph(float x, float y, float alpha)
     renderer_draw_sprite(sheet->texture, area, part, tint);
 }
 
+static float mark_text_left(float text_end_x, float side, float width)
+{
+    float left;
+
+    left = side > 0.0f ? text_end_x - width : text_end_x;
+    if (left > (float)RENDERER_WIDTH - MARK_SCREEN_MARGIN - width) {
+        left = (float)RENDERER_WIDTH - MARK_SCREEN_MARGIN - width;
+    }
+    return left < MARK_SCREEN_MARGIN ? MARK_SCREEN_MARGIN : left;
+}
+
 static void draw_mark_words(float text_end_x, float line_y, float side, float alpha)
 {
     struct renderer_color tint;
@@ -1421,10 +1433,10 @@ static void draw_mark_words(float text_end_x, float line_y, float side, float al
 
     tint = white;
     tint.alpha = alpha;
-    left = side > 0.0f ? text_end_x - mark_label->name_width : text_end_x;
+    left = mark_text_left(text_end_x, side, mark_label->name_width);
     draw_label_text(mark_label->name_texture, mark_label->name_width, mark_label->name_height, left, line_y - mark_label->name_height, tint);
     if (strcmp(mark_label->action_texture, MARK_NO_ACTION) != 0) {
-        left = side > 0.0f ? text_end_x - mark_label->action_width : text_end_x;
+        left = mark_text_left(text_end_x, side, mark_label->action_width);
         draw_label_text(mark_label->action_texture, mark_label->action_width, mark_label->action_height, left, line_y, tint);
         if (!soul_is_on) {
             draw_mark_glyph(left - MARK_GLYPH_SIZE - MARK_GLYPH_GAP, line_y + (mark_label->action_height - MARK_GLYPH_SIZE) / 2.0f, alpha);
@@ -1449,7 +1461,7 @@ static void draw_mark_leader(float x, float y, float age)
     side = x > (float)RENDERER_WIDTH / 2.0f ? -1.0f : 1.0f;
     tint = white;
     tint.alpha = show;
-    if (strcmp(mark_label->action_texture, MARK_NO_ACTION) == 0) {
+    if (soul_is_on || strcmp(mark_label->action_texture, MARK_NO_ACTION) == 0) {
         float rise;
 
         rise = MARK_ELBOW_RISE + drift;

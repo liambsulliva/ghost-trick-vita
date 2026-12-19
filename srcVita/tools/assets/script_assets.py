@@ -435,18 +435,14 @@ def flipbooks_text(flipbooks):
 
 
 def core_labels_text(core_labels, texture_sizes):
-    lines = []
-    for object_name in core_labels["objects"]:
-        name_texture = "core_name_" + object_name
-        action_texture = "core_action_" + object_name
-        if name_texture not in texture_sizes:
-            continue
-        action = action_texture if action_texture in texture_sizes else NO_LABEL
-        action_size = texture_sizes.get(action_texture, (0, 0))
-        lines.append("label %s %s %s %s %s %s %s" % (object_name, name_texture, asset_writers.format_number(texture_sizes[name_texture][0]), asset_writers.format_number(texture_sizes[name_texture][1]), action, asset_writers.format_number(action_size[0]), asset_writers.format_number(action_size[1])))
-    if "core_unknown" in texture_sizes:
-        lines.append("label ? core_unknown %s %s %s 0 0" % (asset_writers.format_number(texture_sizes["core_unknown"][0]), asset_writers.format_number(texture_sizes["core_unknown"][1]), NO_LABEL))
-    return "\n".join(lines) + "\n"
+    scale = core_labels.get("screen_scale", 1)
+
+    def part(texture):
+        if texture not in texture_sizes:
+            return "%s 0 0" % NO_LABEL
+        return " ".join([texture] + [asset_writers.format_number(side * scale) for side in texture_sizes[texture]])
+
+    return "".join("label %d %s %s\n" % (info, part(name), part(action)) for info, name, action in core_labels.get("rows", []) if name in texture_sizes)
 
 
 def effects_text(effects):

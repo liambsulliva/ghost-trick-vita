@@ -1,0 +1,189 @@
+#include <string.h>
+#include "fake_platform.h"
+#include "fake_reader.h"
+#include "fake_renderer.h"
+#include "fake_texture_files.h"
+#include "scene_stage.h"
+#include "script_classes.h"
+#include "script_machine.h"
+#include "script_tables.h"
+#include "script_view.h"
+#include "test_support.h"
+#include "texture_cache.h"
+
+#define GMK_COMMON_CLASS 0x789c5740u
+#define COT_UNFOLD 463
+#define COT_FOLD 464
+#define COT_SPENT 465
+#define NAME_WIDTH 160.0f
+#define ACTION_WIDTH 90.0f
+#define FOLD_WIDTH 70.0f
+#define SHOWN_AGE 60
+#define ARRIVAL_AGE 30
+#define CYCLE_TICKS 260
+#define CYCLES 3
+
+static struct script_machine machine;
+static struct script_tables tables;
+static int mark_is_shown;
+static int mark_info;
+static int mark_age;
+
+static void on_mark(int is_shown, int core_info, int age_ticks, float x, float y)
+{
+    (void)x;
+    (void)y;
+    mark_is_shown = is_shown;
+    mark_info = core_info;
+    mark_age = age_ticks;
+}
+
+static const struct script_outputs outputs = { .soul_mark_changed = on_mark };
+
+static void set_up_a_core_in_the_ghost_view(unsigned int class_id)
+{
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.object_count = 1;
+    machine.objects[0].name = "any_object";
+    machine.objects[0].actor.exists = 1;
+    machine.objects[0].actor.is_visible = 1;
+    machine.objects[0].actor.has_core = 1;
+    machine.objects[0].actor.class_id = class_id;
+    machine.objects[0].actor.core_infos[0] = COT_UNFOLD;
+    machine.objects[0].actor.core_infos[1] = COT_SPENT;
+    machine.soul.is_on = 1;
+    script_soul_set_first_core(&machine, 0, 0);
+    machine.soul.mark_age_ticks = ARRIVAL_AGE;
+}
+
+static void test_the_label_follows_the_core_state_and_slot(void)
+{
+    set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(mark_is_shown, 1);
+    CHECK_INT(mark_info, COT_UNFOLD);
+    machine.objects[0].actor.core_infos[0] = COT_FOLD;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(mark_info, COT_FOLD);
+    script_soul_set_first_core(&machine, 0, 1);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(mark_info, COT_SPENT);
+}
+
+static void test_a_core_with_no_info_table_names_no_label(void)
+{
+    set_up_a_core_in_the_ghost_view(SCRIPT_CLASS_HUM_COMMON);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(mark_is_shown, 1);
+    CHECK_INT(mark_info, -1);
+}
+
+static void test_the_ghost_view_repeats_the_mark_under_an_open_talk(void)
+{
+    int tick;
+    int first_age;
+    int restarts;
+    int last_age;
+
+    set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+    machine.pause_bit = 1;
+    machine.talk.phase = SCRIPT_TALK_WAITING;
+    script_soul_step_before_tasks(&machine);
+    first_age = mark_age;
+    last_age = mark_age;
+    restarts = 0;
+    for (tick = 0; tick < CYCLE_TICKS * CYCLES; tick++) {
+        script_soul_step_before_tasks(&machine);
+        CHECK_INT(mark_is_shown, 1);
+        if (mark_age < last_age) {
+            restarts = restarts + 1;
+        }
+        last_age = mark_age;
+    }
+    CHECK_INT(restarts, CYCLES);
+    CHECK_INT(mark_age, first_age);
+}
+
+static void test_the_living_world_shows_the_mark_once(void)
+{
+    int tick;
+
+    set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+    machine.soul.is_on = 0;
+    script_soul_start_player_mark(&machine);
+    for (tick = 0; tick < CYCLE_TICKS; tick++) {
+        script_soul_step_before_tasks(&machine);
+    }
+    CHECK_INT(mark_is_shown, 0);
+}
+
+static int texture_drawn_this_wide(float width)
+{
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (!fake_renderer_draw(index)->is_filled_rect && fake_renderer_draw(index)->screen_area.width == width) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void draw_with(int core_info, float x)
+{
+    script_view_mark_changed(1, core_info, SHOWN_AGE, x, 96.0f);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+}
+
+static void test_the_view_draws_the_row_of_the_core_state(void)
+{
+    static const char text[] = "label 463 core_cot 160 32 core_unfold 90 32\nlabel 464 core_cot 160 32 core_fold 70 32\nlabel 465 core_cot 160 32 - 0 0\n";
+    int index;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/core_cot.gtex", 8, 8);
+    fake_files_add_rgba_texture("assets/textures/core_unfold.gtex", 8, 8);
+    fake_files_add_rgba_texture("assets/textures/core_fold.gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("core_cot")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("core_unfold")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("core_fold")->state == CACHED_TEXTURE_READY);
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_core_labels(&tables, text, sizeof(text) - 1));
+    script_view_start(&tables);
+    draw_with(COT_UNFOLD, 100.0f);
+    CHECK(texture_drawn_this_wide(NAME_WIDTH));
+    CHECK(texture_drawn_this_wide(ACTION_WIDTH));
+    draw_with(COT_FOLD, 100.0f);
+    CHECK(texture_drawn_this_wide(FOLD_WIDTH));
+    CHECK(!texture_drawn_this_wide(ACTION_WIDTH));
+    draw_with(COT_SPENT, 100.0f);
+    CHECK(texture_drawn_this_wide(NAME_WIDTH));
+    CHECK(!texture_drawn_this_wide(FOLD_WIDTH));
+    draw_with(-1, 100.0f);
+    CHECK(!texture_drawn_this_wide(NAME_WIDTH));
+    for (index = -40; index <= 300; index += 20) {
+        int draw;
+
+        draw_with(COT_UNFOLD, (float)index);
+        for (draw = 0; draw < fake_renderer_draw_count(); draw++) {
+            if (fake_renderer_draw(draw)->screen_area.width == NAME_WIDTH) {
+                CHECK(fake_renderer_draw(draw)->screen_area.x >= 0.0f);
+                CHECK(fake_renderer_draw(draw)->screen_area.x + NAME_WIDTH <= 960.0f);
+            }
+        }
+    }
+}
+
+int main(void)
+{
+    test_the_label_follows_the_core_state_and_slot();
+    test_a_core_with_no_info_table_names_no_label();
+    test_the_ghost_view_repeats_the_mark_under_an_open_talk();
+    test_the_living_world_shows_the_mark_once();
+    test_the_view_draws_the_row_of_the_core_state();
+    return test_finish("unit/core_labels");
+}

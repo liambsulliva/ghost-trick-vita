@@ -103,6 +103,8 @@ enum tutorial_mode {
 #define REWIND_PRESS_TO_MOVIE_TICKS 63
 #define MARK_IS_OFF -1
 #define MARK_LAST_TICK 165
+#define MARK_REPEAT_TICKS 260
+#define NO_CORE_INFO -1
 #define MARK_TICKS_BEFORE_THE_CORE_SHOWS 30
 #define MARK_AFTER_LEAVING_TICKS 5
 #define MARK_SOUND_KIND 18
@@ -326,6 +328,14 @@ static float core_mark_opacity(const struct script_actor *actor)
     return shown_level < 0 ? 1.0f : (float)shown_level / (float)SCRIPT_GHOST_COPY_LEVEL_FULL;
 }
 
+static int core_info_for_the_label(const struct script_machine *machine)
+{
+    const struct script_actor *actor;
+
+    actor = &machine->objects[machine->soul.active_object].actor;
+    return script_class_is_gimmick(actor->class_id) ? actor->core_infos[machine->soul.active_slot] : NO_CORE_INFO;
+}
+
 static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -373,9 +383,9 @@ static void report_soul_view(struct script_machine *machine)
             float y;
 
             core_position(machine, soul->active_object, soul->active_slot, &x, &y);
-            machine->outputs->soul_mark_changed(machine->objects[soul->active_object].name, soul->mark_age_ticks, x, y);
+            machine->outputs->soul_mark_changed(1, core_info_for_the_label(machine), soul->mark_age_ticks, x, y);
         } else {
-            machine->outputs->soul_mark_changed(NULL, 0, 0.0f, 0.0f);
+            machine->outputs->soul_mark_changed(0, NO_CORE_INFO, 0, 0.0f, 0.0f);
         }
     }
     if (machine->phone_view_is_on && machine->outputs->soul_object_styled != NULL) {
@@ -1358,12 +1368,16 @@ static void age_the_player_mark(struct script_machine *machine)
     if (soul->mark_age_ticks < 0) {
         return;
     }
-    if (machine->pause_bit && machine->talk.phase != SCRIPT_TALK_CLOSED) {
+    if (!soul->is_on && machine->pause_bit && machine->talk.phase != SCRIPT_TALK_CLOSED) {
         soul->mark_age_ticks = MARK_IS_OFF;
         return;
     }
     soul->mark_age_ticks = soul->mark_age_ticks + 1;
-    if (soul->mark_age_ticks > MARK_LAST_TICK) {
+    if (soul->is_on) {
+        if (soul->mark_age_ticks >= MARK_TICKS_BEFORE_THE_CORE_SHOWS + MARK_REPEAT_TICKS) {
+            soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS;
+        }
+    } else if (soul->mark_age_ticks > MARK_LAST_TICK) {
         soul->mark_age_ticks = MARK_IS_OFF;
     }
 }

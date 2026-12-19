@@ -607,7 +607,7 @@ static int read_core_label_line(struct script_tables *tables, const char *line)
     }
     label = &tables->core_labels[tables->core_label_count];
     memset(label, 0, sizeof(*label));
-    if (sscanf(line, "label " NAME_SCAN " " NAME_SCAN " %f %f " NAME_SCAN " %f %f", label->object_name, label->name_texture, &label->name_width, &label->name_height, label->action_texture, &label->action_width, &label->action_height) != 7) {
+    if (sscanf(line, "label %d " NAME_SCAN " %f %f " NAME_SCAN " %f %f", &label->core_info, label->name_texture, &label->name_width, &label->name_height, label->action_texture, &label->action_width, &label->action_height) != 7) {
         return 0;
     }
     tables->core_label_count = tables->core_label_count + 1;
@@ -619,12 +619,12 @@ int script_tables_read_core_labels(struct script_tables *tables, const char *tex
     return read_all_lines(tables, text, text_size, read_core_label_line);
 }
 
-const struct script_core_label *script_tables_find_core_label(const struct script_tables *tables, const char *object_name)
+const struct script_core_label *script_tables_find_core_label(const struct script_tables *tables, int core_info)
 {
     int index;
 
     for (index = 0; index < tables->core_label_count; index++) {
-        if (strcmp(tables->core_labels[index].object_name, object_name) == 0) {
+        if (tables->core_labels[index].core_info == core_info) {
             return &tables->core_labels[index];
         }
     }

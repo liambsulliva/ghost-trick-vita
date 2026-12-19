@@ -5,6 +5,7 @@ import asset_writers
 import bake_record
 import chapter_assets
 import ds_balloons
+import ds_core_labels
 import ds_pause
 import ds_people
 import ds_phone_book
@@ -284,6 +285,10 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
     art["files"].update(phone_files)
     art["texture_paths"] = art["texture_paths"] + phone_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **phone_sizes)
+    if "core_labels" in set_description:
+        label_paths, label_sizes = ds_core_labels.bake(set_description, scripts, arm9, cartridge.sprites, language, record)
+        art["texture_paths"] = art["texture_paths"] + label_paths
+        art["texture_sizes"] = dict(art["texture_sizes"], **label_sizes)
     staff_paths, staff_sizes = ds_staff_roll.bake(arm9, cartridge.sprites, language, record)
     art["texture_paths"] = art["texture_paths"] + staff_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **staff_sizes)

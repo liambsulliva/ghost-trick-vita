@@ -16,7 +16,7 @@
 #define SCRIPT_PULSE_MAX 8
 #define SCRIPT_PULSE_KEY_MAX 8
 #define SCRIPT_MOVIE_MAX 32
-#define SCRIPT_CORE_LABEL_MAX 64
+#define SCRIPT_CORE_LABEL_MAX 544
 #define SCRIPT_FLIPBOOK_PAGE_MAX 3
 #define SCRIPT_SOUL_STYLE_MAX 16
 #define SCRIPT_TRICKLESS_CORE_INFO_MAX 256
@@ -154,7 +154,7 @@ struct script_movie {
 };
 
 struct script_core_label {
-    char object_name[ASSET_NAME_MAX];
+    int core_info;
     char name_texture[ASSET_NAME_MAX];
     char action_texture[ASSET_NAME_MAX];
     float name_width;
@@ -296,7 +296,7 @@ int script_tables_read_route(struct script_tables *tables, const char *text, uns
 int script_tables_read_route_pacing(struct script_tables *tables, const char *text, unsigned int text_size);
 int script_tables_read_ui_clips(struct script_tables *tables, const char *text, unsigned int text_size);
 int script_tables_read_core_labels(struct script_tables *tables, const char *text, unsigned int text_size);
-const struct script_core_label *script_tables_find_core_label(const struct script_tables *tables, const char *object_name);
+const struct script_core_label *script_tables_find_core_label(const struct script_tables *tables, int core_info);
 const struct script_soul_style *script_tables_soul_style(const struct script_tables *tables, unsigned int class_id, int is_human, int has_core, int is_active, int is_dead);
 const struct script_soul_style *script_tables_phone_view_style(const struct script_tables *tables);
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id);
