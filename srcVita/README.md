@@ -332,6 +332,8 @@ It adds `-debug` to the build id and keeps its objects in `build/obj_debug`, so 
 | `burst <seconds> [ms]`, `burst 0` | Record a half-size picture of the screen for that long, `ms` apart (default 200; anything under 33 is raised to 33), into one file on the Vita. It then pauses the script until `resume`. `vita_loop.py burst` drives this, so nothing talks to the Vita while it records |
 | `fps on`, `fps off` | Draw the frame rate in the top-left corner: the average over the last 60 frames and the slowest of them, so a dip shows in screenshots and burst captures |
 
+Before the renderer starts, the debug build loads the screen and sound recorder from tailvita-mcp, `app0:recorder_app.suprx`, and logs `recorder module loaded=` with the result. `make DEBUG=1 RECORDER_MODULE=<path to the module>` packs it into the package. The module records only when its own tool asks. To give it room, the debug build keeps vitaGL from claiming the last 8 MB of video memory, which the player's build uses in full.
+
 Automatic play closes dialogue and follows the route in `tools/assets/game.json`, baked to `route_steps.txt`, through the same inputs a player uses. Each step waits for a named game state. A step it can't finish logs `route_step_failed` and play carries on; nothing pushes a stuck scene on, so the route alone has to reach the end. `make route-check` fails if a replay does a step out of order, passes over more steps than the story does, or never reaches the game's end. Sounds stay quiet at speed. During a burst the game copies each frame by DMA, and the writer thread shrinks and saves it. `burst off` logs the longest copy as `longest_copy_us`, in microseconds, and counts the frames it could not copy as `failed`.
 
 The Mac replay does the same with no device:
