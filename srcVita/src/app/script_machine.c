@@ -1617,6 +1617,23 @@ static void remember_fetch(struct script_machine *machine, const struct script_v
     machine->outputs->fetched(&fetch);
 }
 
+//* loops only repeat words, so a word that runs for the first time shows the scene still goes on
+static void note_a_word_the_scene_had_not_run(struct script_machine *machine, unsigned int pc)
+{
+    unsigned char *byte;
+    unsigned char bit;
+
+    if (machine->soul.ticks_left_without_a_script == 0) {
+        return;
+    }
+    byte = &machine->words_run_since_the_view[pc % SCRIPT_WORDS_TRACKED / 8u];
+    bit = (unsigned char)(1u << (pc % 8u));
+    if ((*byte & bit) == 0) {
+        *byte = (unsigned char)(*byte | bit);
+        machine->soul.ticks_left_without_a_script = TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK;
+    }
+}
+
 static enum script_step_result run_op(struct script_machine *machine, struct script_vm *vm, unsigned int op, const unsigned int *words)
 {
     switch (script_opcode_family(op)) {
@@ -1678,6 +1695,7 @@ static int step_vm(struct script_machine *machine, struct script_vm *vm)
         return 0;
     }
     remember_fetch(machine, vm, op, words, length);
+    note_a_word_the_scene_had_not_run(machine, vm->pc);
     if (vm == machine->skipped_movie_vm) {
         if (op_is_timed_to_the_movie(op)) {
             vm->pc = vm->pc + length;

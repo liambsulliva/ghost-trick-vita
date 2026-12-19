@@ -365,6 +365,9 @@ struct script_exchange {
     int tutorial_click_is_sent;
 };
 
+#define TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK 600
+#define SCRIPT_WORDS_TRACKED 65536u
+
 struct script_soul {
     struct script_pill pills[SCRIPT_PILL_COUNT];
     unsigned int pills_registered;
@@ -478,6 +481,8 @@ struct script_soul {
     float drag_from_y;
     int camera_follow_is_off;
     int view_demo_is_on;
+    int the_view_returned_to_demo;
+    int ticks_left_without_a_script;
     int view_was_entered_with_effect;
     int view_follow_is_off;
     int view_back_is_offered;
@@ -581,6 +586,7 @@ struct script_machine {
     int actor_count;
     const char *gameapp_verbs[SCRIPT_GAMEAPP_MAX];
     const char *gameapp_args[SCRIPT_GAMEAPP_MAX];
+    unsigned char words_run_since_the_view[SCRIPT_WORDS_TRACKED / 8];
     int gameapp_count;
     int mode_a_script_asked_for;
     const char *pending_script;

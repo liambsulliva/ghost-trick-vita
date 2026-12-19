@@ -2490,6 +2490,22 @@ The class: every phone book, whether a trick, a panel or a script opens it.
 
 Guard: `script_phone_book_open` halts the world and both answers release it. An open book that takes input counts as ready for the route's `playable` and `free` waits. `test_the_world_halts_until_the_book_is_answered` in `tests/unit/test_phone_book.c` covers it, and `choice_walk` reports `locked` for any state that offers the player nothing for 15,000 ticks.
 
+### 316. A leftover watch closed the ghost view into demo mode for good
+
+In st01_game020 `gameAct045` arms `sub`'s `subAct010`, which waits for the soul to reach the telephone, then runs `DemoModeOn`, a camera move and `ReturnDemo`. The act's `SV_END` handler carries the scene on. A player who is already on the telephone closes the view, the scene moves on and the watch stays armed. The next hop onto the telephone, in `gameAct065`, fires it. The view closes into demo mode, no handler there listens for `SV_END`, and the player never gets control back. The DS has the same hole: `func_02033504` sets mode 2 on `ReturnDemo` and `func_02032328` only sends `SV_END`. The port closes it on purpose.
+
+The class: any `ReturnDemo` that no handler answers.
+
+Guard: when the view closes that way, the port tracks the script words that run from then on. After 600 ticks with no new word and nothing on screen it returns to normal mode and marks `control_given_back`. Loops repeat words and cutscenes reach new ones, so the mark never appears on the whole route. `tests/unit/test_quiet_view_pause.c` covers it, and `choice_walk` found it.
+
+### 317. The hourglass worked during fades and scene changes
+
+Native offers the hourglass only with no screen fade (`func_0201572c`), no halted world (`func_0200f330`) and no input lock (`func_02010b38`), in `func_02035078`, `func_02032914` and `func_0203696c`. The port checked only the pill, the pause and talks, so a press could restart a scene that was already leaving.
+
+The class: every press of the hourglass in a fade, a movie, a narration, a locked input or a scene change.
+
+Guard: `script_soul_offers_the_rollback` refuses all of them. `tests/unit/test_hourglass_rollback.c` checks each.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

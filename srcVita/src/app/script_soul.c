@@ -1385,6 +1385,39 @@ static void age_the_player_mark(struct script_machine *machine)
     }
 }
 
+static int something_still_runs_the_scene(const struct script_machine *machine)
+{
+    return machine->soul.is_on || machine->pause_bit || machine->talk_is_open || machine->talk.phase != SCRIPT_TALK_CLOSED || machine->choice.is_open || machine->phone_book_is_open || machine->narration.is_running || machine->movie_ticks_left > 0 || machine->game_over_is_pending || machine->teardown_at >= 0 || machine->load_at >= 0;
+}
+
+//* the ds stays in demo mode for good when a leftover watch sends ReturnDemo and no act waits for the view to close
+static void give_control_back_when_no_script_will(struct script_machine *machine)
+{
+    struct script_soul *soul;
+
+    soul = &machine->soul;
+    if (soul->ticks_left_without_a_script == 0) {
+        return;
+    }
+    if (machine->mode_byte != SCRIPT_MODE_DEMO || machine->mode_a_script_asked_for != 0) {
+        soul->ticks_left_without_a_script = 0;
+        return;
+    }
+    if (something_still_runs_the_scene(machine)) {
+        soul->ticks_left_without_a_script = TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK;
+        return;
+    }
+    soul->ticks_left_without_a_script = soul->ticks_left_without_a_script - 1;
+    if (soul->ticks_left_without_a_script > 0) {
+        return;
+    }
+    machine->mode_byte = SCRIPT_MODE_NORMAL;
+    script_soul_start_player_mark(machine);
+    if (machine->outputs->marked != NULL) {
+        machine->outputs->marked("control_given_back", soul->active_object >= 0 ? machine->objects[soul->active_object].name : "-");
+    }
+}
+
 static void finish_leaving_view_when_due(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1405,6 +1438,11 @@ static void finish_leaving_view_when_due(struct script_machine *machine)
         soul->is_leaving_view = 0;
         close_the_view_task(soul);
         machine->pause_bit = 0;
+        if (soul->the_view_returned_to_demo && !script_machine_handles(machine, "SYSTEM", "SV_END")) {
+            memset(machine->words_run_since_the_view, 0, sizeof(machine->words_run_since_the_view));
+            soul->ticks_left_without_a_script = TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK;
+        }
+        soul->the_view_returned_to_demo = 0;
         script_machine_send(machine, "*", "SYSTEM", "SV_END");
     }
 }
@@ -1610,6 +1648,7 @@ static void run_custom_soul_command(struct script_machine *machine, const char *
     } else if (strcmp(arg, "ReturnGame") == 0) {
         return_from_soul_view(machine, SCRIPT_MODE_NORMAL);
     } else if (strcmp(arg, "ReturnDemo") == 0) {
+        soul->the_view_returned_to_demo = soul->is_on;
         return_from_soul_view(machine, SCRIPT_MODE_DEMO);
     }
 }
@@ -1967,9 +2006,14 @@ static void open_question(struct script_machine *machine, enum script_question_k
     }
 }
 
+static int the_scene_is_between_states(const struct script_machine *machine)
+{
+    return machine->fade_count > 0 || machine->soul.input_is_off || machine->narration.is_running || machine->movie_ticks_left > 0 || machine->teardown_at >= 0 || machine->load_at >= 0;
+}
+
 int script_soul_offers_the_rollback(const struct script_machine *machine)
 {
-    return script_pills_is_up(machine, SCRIPT_PILL_HOURGLASS) && !machine->pause_bit && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->talk_is_open && !machine->choice.is_open && !game_over_waits_for_a_retry(machine);
+    return !the_scene_is_between_states(machine) && script_pills_is_up(machine, SCRIPT_PILL_HOURGLASS) && !machine->pause_bit && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->talk_is_open && !machine->choice.is_open && !game_over_waits_for_a_retry(machine);
 }
 
 static int take_rollback(struct script_machine *machine)
@@ -3396,6 +3440,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
             script_machine_send(machine, "*", "SYSTEM", "SV_END");
         }
     }
+    give_control_back_when_no_script_will(machine);
     finish_leaving_view_when_due(machine);
     fire_the_trick_kept_for_the_leave(machine);
     if (machine->route_is_driving) {

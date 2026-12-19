@@ -113,6 +113,33 @@ static void press_the_hourglass_and_see_the_question(void)
     CHECK_INT(count_marks("question_opened rollback"), 1);
 }
 
+static void check_the_hourglass_is_refused_while(int *state, int value)
+{
+    int before;
+
+    before = *state;
+    *state = value;
+    CHECK(!script_soul_offers_the_rollback(&machine));
+    *state = before;
+    CHECK(script_soul_offers_the_rollback(&machine));
+}
+
+static void test_the_hourglass_waits_while_the_scene_is_between_states(void)
+{
+    long long no_change;
+
+    start_a_scene_with_the_rollback_on(1);
+    check_the_hourglass_is_refused_while(&machine.fade_count, 1);
+    check_the_hourglass_is_refused_while(&machine.soul.input_is_off, 1);
+    check_the_hourglass_is_refused_while(&machine.narration.is_running, 1);
+    check_the_hourglass_is_refused_while(&machine.movie_ticks_left, 1);
+    no_change = machine.teardown_at;
+    machine.teardown_at = (long long)machine.tick + 10;
+    CHECK(!script_soul_offers_the_rollback(&machine));
+    machine.teardown_at = no_change;
+    CHECK(script_soul_offers_the_rollback(&machine));
+}
+
 static void check_nothing_restarted(void)
 {
     CHECK_INT(count_marks("rollback_retry reload"), 0);
@@ -301,5 +328,6 @@ int main(void)
     test_a_touch_on_a_button_answers();
     test_the_route_pad_answers_yes_after_reading_the_question();
     test_the_hourglass_waits_out_a_talk();
+    test_the_hourglass_waits_while_the_scene_is_between_states();
     return test_finish("unit/hourglass_rollback");
 }

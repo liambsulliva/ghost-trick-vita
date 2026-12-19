@@ -10,7 +10,7 @@
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
-static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 16];
+static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 32];
 
 static void put_u16(unsigned char *at, unsigned int value)
 {
@@ -97,6 +97,39 @@ static void test_the_mode_a_script_asks_for_outlasts_a_return_sent_the_same_tick
     CHECK_INT(machine.mode_a_script_asked_for, 0);
 }
 
+static void test_control_comes_back_when_no_script_waits_for_the_view_to_close(void)
+{
+    start_an_idle_scene();
+    script_soul_run_command(&machine, "CustomSoulVision", "Start");
+    run_ticks(TICKS_FOR_THE_SCENE_TO_START);
+    script_soul_run_command(&machine, "CustomSoulVision", "ReturnDemo");
+    run_ticks(TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK - 100);
+    CHECK_INT(machine.mode_byte, DEMO_MODE);
+    run_ticks(200);
+    CHECK_INT(machine.mode_byte, NORMAL_PLAY_MODE);
+}
+
+static void test_demo_mode_stays_while_a_script_still_reaches_new_words(void)
+{
+    static const unsigned int words[] = { 0x2f, 500, 0x2f, 500, 0x2f, 500, 0x2f, 6000, 0x0 };
+
+    start_a_scene(words, sizeof(words) / sizeof(words[0]));
+    script_soul_run_command(&machine, "CustomSoulVision", "Start");
+    script_soul_run_command(&machine, "CustomSoulVision", "ReturnDemo");
+    run_ticks(1500);
+    CHECK_INT(machine.mode_byte, DEMO_MODE);
+    run_ticks(700);
+    CHECK_INT(machine.mode_byte, NORMAL_PLAY_MODE);
+}
+
+static void test_demo_mode_stays_when_the_script_itself_asked_for_it(void)
+{
+    start_a_scene_that_asks_for_demo_mode_later();
+    script_soul_run_command(&machine, "CustomSoulVision", "Start");
+    run_ticks(TICKS_BEFORE_THE_SCENE_ASKS_FOR_DEMO_MODE + 1000);
+    CHECK_INT(machine.mode_byte, DEMO_MODE);
+}
+
 static void test_aborting_a_dead_talk_leaves_the_view_for_demo_mode_and_restarting_reopens_it(void)
 {
     start_an_idle_scene();
@@ -153,6 +186,9 @@ int main(void)
     test_a_view_opened_quietly_never_pauses_the_world();
     test_a_view_opened_with_its_effect_keeps_its_pause_through_demo_mode();
     test_the_mode_a_script_asks_for_outlasts_a_return_sent_the_same_tick();
+    test_control_comes_back_when_no_script_waits_for_the_view_to_close();
+    test_demo_mode_stays_while_a_script_still_reaches_new_words();
+    test_demo_mode_stays_when_the_script_itself_asked_for_it();
     test_aborting_a_dead_talk_leaves_the_view_for_demo_mode_and_restarting_reopens_it();
     test_asking_for_demo_mode_closes_an_open_view_and_frees_the_world();
     test_a_view_opened_after_demo_mode_was_asked_for_stays_open();
