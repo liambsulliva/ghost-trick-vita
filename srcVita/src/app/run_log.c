@@ -23,6 +23,7 @@ void run_log_open(const char *path)
     log_start_us = clock_now_us();
     log_sink_start(path);
     run_log_write(LOG_FOR_TOOLS_LAUNCH_MARKER);
+    run_log_write("log start_us=%llu", log_start_us);
 }
 
 void run_log_write(const char *format, ...)

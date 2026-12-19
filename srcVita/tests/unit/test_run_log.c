@@ -15,6 +15,7 @@ static void test_run_log_stamps_time_and_appends(void)
     contents = fake_files_contents("log.txt", &size);
     CHECK(contents != NULL);
     CHECK_HAS_TEXT((const char *)contents, "--- launch\n");
+    CHECK_HAS_TEXT((const char *)contents, "[      0.000] log start_us=5000000\n");
     CHECK_HAS_TEXT((const char *)contents, "[      1.500] hello 7\n");
 }
 
@@ -35,16 +36,18 @@ static void test_run_log_cuts_oversized_lines_safely(void)
 {
     char long_text[RUN_LOG_LINE_MAX * 2];
     const unsigned char *contents;
+    unsigned int size_before;
     unsigned int size;
 
     fake_files_reset();
     memset(long_text, 'x', sizeof(long_text) - 1);
     long_text[sizeof(long_text) - 1] = '\0';
     run_log_open("log.txt");
+    (void)fake_files_contents("log.txt", &size_before);
     run_log_write("%s", long_text);
     contents = fake_files_contents("log.txt", &size);
     CHECK(contents != NULL);
-    CHECK(size < RUN_LOG_LINE_MAX + 64);
+    CHECK(size - size_before < RUN_LOG_LINE_MAX + 32);
 }
 
 static void test_run_log_survives_write_failures(void)
