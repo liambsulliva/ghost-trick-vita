@@ -51,9 +51,26 @@ static void test_a_retry_keeps_the_scene_bank(void)
     CHECK(script_flags_read(&machine.flags, A_FLAG_OF_THE_SCENE_BANK));
 }
 
+static void test_a_retry_puts_the_story_back(void)
+{
+    start_a_scene_that_waits();
+    script_flags_write(&machine.flags, A_FLAG_OF_THE_GAME_BANK + 1u, 1);
+    machine.fate_level = 3;
+    CHECK(script_machine_start(&machine, "a"));
+    script_flags_write(&machine.flags, A_FLAG_OF_THE_GAME_BANK, 1);
+    script_flags_write(&machine.flags, A_FLAG_OF_THE_GAME_BANK + 1u, 0);
+    machine.fate_level = 1;
+    machine.scene_is_being_retried = 1;
+    CHECK(script_machine_start(&machine, "a"));
+    CHECK(!script_flags_read(&machine.flags, A_FLAG_OF_THE_GAME_BANK));
+    CHECK(script_flags_read(&machine.flags, A_FLAG_OF_THE_GAME_BANK + 1u));
+    CHECK(machine.fate_level == 3);
+}
+
 int main(void)
 {
     test_a_new_scene_starts_with_the_scene_bank_clear();
     test_a_retry_keeps_the_scene_bank();
+    test_a_retry_puts_the_story_back();
     return test_finish("unit/chapter_flags");
 }

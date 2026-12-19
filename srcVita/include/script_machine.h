@@ -365,6 +365,9 @@ struct script_exchange {
     int tutorial_click_is_sent;
 };
 
+#define TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK 600
+#define SCRIPT_WORDS_TRACKED 65536u
+
 struct script_soul {
     struct script_pill pills[SCRIPT_PILL_COUNT];
     unsigned int pills_registered;
@@ -478,9 +481,12 @@ struct script_soul {
     float drag_from_y;
     int camera_follow_is_off;
     int view_demo_is_on;
+    int the_view_returned_to_demo;
+    int ticks_left_without_a_script;
     int view_was_entered_with_effect;
     int view_follow_is_off;
     int view_back_is_offered;
+    int back_is_held_off;
     int action_is_due_in;
     int action_object;
     int action_slot;
@@ -581,6 +587,7 @@ struct script_machine {
     int actor_count;
     const char *gameapp_verbs[SCRIPT_GAMEAPP_MAX];
     const char *gameapp_args[SCRIPT_GAMEAPP_MAX];
+    unsigned char words_run_since_the_view[SCRIPT_WORDS_TRACKED / 8];
     int gameapp_count;
     int mode_a_script_asked_for;
     const char *pending_script;
@@ -696,6 +703,9 @@ struct script_machine {
     char checkpoint_scene[SCRIPT_SOURCE_NAME_MAX];
     unsigned char checkpoint_game_flags[SCRIPT_GAME_FLAG_BANK_BYTES];
     int checkpoint_fate_level;
+    unsigned char game_flags_at_the_scene_start[SCRIPT_GAME_FLAG_BANK_BYTES];
+    int fate_level_at_the_scene_start;
+    int fate_previous_level_at_the_scene_start;
     int scene_is_the_checkpoint;
     int soul_slot_kept_for_the_retry;
     int demo_soul_is_on;
@@ -817,6 +827,7 @@ int script_soul_route_wait_holds(const struct script_machine *machine, const cha
 int script_soul_route_balloon_group(const struct script_machine *machine, const char *name);
 int script_soul_page_wants_a_press(const struct script_machine *machine);
 int script_soul_game_over_waits(const struct script_machine *machine);
+int script_soul_offers_the_rollback(const struct script_machine *machine);
 int script_soul_fate_section_is_on(const struct script_machine *machine);
 int script_soul_rewind_button_waits(const struct script_machine *machine);
 void script_soul_note_direction(struct script_machine *machine, int direction_x, int direction_y);

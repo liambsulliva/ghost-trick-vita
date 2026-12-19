@@ -63,6 +63,25 @@ python3 -I srcVita/tools/mutation_check.py
 
 Every mutation should be caught. A survivor means the tests have a gap. The run works on a copy of this folder plus `tools/lz.py` and `tools/lmg_decode.py`, so it leaves your files alone. It breaks one thing at a time, in the C code and the Python tools, including the text key tool. A C mutation rebuilds only the file it changed. A Python mutation runs the Python tests with `--failfast`, starting with the test files most likely to catch that tool and going on to all the others, so it stops at the first failure and is only called a survivor once every test has passed. `audio_check.py` and `audio_file.py` run only the audio tests. Before the Python mutations, the whole suite also runs once with its test files in reverse order, so a test that passes only in the usual order stops the run instead of making mutations look caught. The last full run had 778 mutations and took about 36 minutes on a busy Mac, about 11 of them in the Python ones. It does not cover `tools/rom_audit.py`, because it does not copy that file.
 
+### Choice walk
+
+```bash
+make -C srcVita choice-walk
+```
+
+This checks that no choice can lock the game. It plays the baked route and stops at every point where the player's options change. From each one it branches and tries every button, every core in reach, every choice panel, every phone number, long waits and random presses, then plays on until the scene ends. It also resumes every scene of the story from its own save text.
+
+It fails when a branch:
+
+- offers the player nothing for 15,000 ticks (`locked`)
+- crashes the machine or takes over 20 seconds (`crashed`)
+- retries a scene with the failed attempt's story flags (`story_kept`)
+- reaches a chapter mark before the story does (`early_mark`)
+
+Other results go in `build/golden/choice_walk.txt` for review. `new_exit` left for a scene the route doesn't go to from there. `rollback_offered` means the player could still retry. `unsolved` means the walker ran out of time with the player in control. At the end it compares the flags, acts and core of every unsolved branch with those of the branches that ended. A branch that matches none is listed as `dead_end`, so check each of those by hand.
+
+It tries one choice per branch, at most every 240 ticks, and only the first visit to each part of a scene. `WALK_SECONDS=0` drops the one-minute limit. `build/tests/golden/choice_walk --scripts <folder> --tick <tick> --action '<name>' --trace 1` replays one row step by step.
+
 ### Smoke test
 
 The smoke test is the engine light for a release: it plays the things a player does most, through the whole app, and says which one broke. It needs both converted sets in `extracted/vita_assets` and reads them as they lie.

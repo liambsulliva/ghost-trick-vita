@@ -1660,6 +1660,9 @@ static void draw_phone_book(void)
     }
     hint_y = is_wheel ? PHONE_BOOK_WHEEL_HINT_Y : PHONE_BOOK_HINT_Y;
     draw_phone_book_hint("cross", "bar.go_there", centre_x - PHONE_BOOK_HINT_FROM_CENTRE, hint_y);
+    if (!hud.phone_book_offers_stay) {
+        return;
+    }
     draw_phone_book_hint("circle", "bar.stay_here", centre_x + PHONE_BOOK_HINT_FROM_CENTRE / 4.0f, hint_y);
 }
 

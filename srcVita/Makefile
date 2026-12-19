@@ -74,7 +74,7 @@ TEST_RUNS := $(addprefix run-,$(TEST_BINS))
 TEST_SECONDS_MOST ?= 300
 RUN_TEST_WITH_LIMIT = perl -e '$$s = shift; $$SIG{ALRM} = sub { print STDERR "FAIL $$ARGV[0]: still running after $$s seconds\n"; kill "KILL", $$pid; exit 124 }; $$pid = fork; if (!$$pid) { exec @ARGV; exit 127 } alarm $$s; waitpid $$pid, 0; exit($$? & 127 ? 128 + ($$? & 127) : $$? >> 8)' $(TEST_SECONDS_MOST)
 
-.PHONY: all release clean check-sdk check-libs test test-binaries test-parallel test-all golden coverage always-rebuild $(TEST_RUNS)
+.PHONY: all release clean check-sdk check-libs test test-binaries test-parallel test-all golden coverage choice-walk always-rebuild $(TEST_RUNS)
 
 all: check-sdk build/$(TARGET).vpk
 
@@ -268,6 +268,26 @@ build/host/scene_render: $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(TEST_HEAD
 	$(HOST_CC) -std=c99 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -g -O2 -Iinclude -Itests -Itests/fakes -DDEBUG_BUILD -DTEXTURE_FOLDER_BUCKETS=$(TEXTURE_FOLDER_BUCKETS)u $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(HOST_LDLIBS) -o $@
 
 scene-render: build/host/scene_render
+
+WALK_OBJECT_FOLDER := build/walk_objects
+WALK_SRCS := $(APP_SRCS) $(FAKE_SRCS) tests/golden/choice_walk.c
+WALK_OBJECTS := $(patsubst %.c,$(WALK_OBJECT_FOLDER)/%.o,$(WALK_SRCS))
+
+$(WALK_OBJECT_FOLDER)/%.o: %.c $(TEST_HEADERS)
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(HOST_STANDARD_CFLAGS) -O2 -D_DARWIN_C_SOURCE -D_DEFAULT_SOURCE -DDEBUG_BUILD -Itests/fakes -c $< -o $@
+
+build/tests/golden/choice_walk: $(WALK_OBJECTS) $(PLAYER_OBJECT_FOLDER)/stb_vorbis.o
+	@mkdir -p $(dir $@)
+	$(HOST_CC) $(HOST_STANDARD_CFLAGS) $^ $(HOST_LDLIBS) -o $@
+
+WALK_WORKERS ?= 12
+WALK_SECONDS ?= 60
+
+choice-walk: build/tests/golden/choice_walk
+	@mkdir -p build/golden
+	build/tests/golden/choice_walk --scripts $(PLAN_SCRIPTS) --workers $(WALK_WORKERS) --shards 1 --saves-only 1 --every-visit 1 > build/golden/choice_walk_saves.txt || { cut -c1-400 build/golden/choice_walk_saves.txt | awk '/^(locked|crashed|early_mark|story_kept)/'; exit 1; }
+	build/tests/golden/choice_walk --scripts $(PLAN_SCRIPTS) --workers $(WALK_WORKERS) --shards 8 --stride 240 --seconds $(WALK_SECONDS) > build/golden/choice_walk.txt || { cut -c1-400 build/golden/choice_walk.txt | awk '/^(locked|crashed|early_mark|story_kept)/'; exit 1; }
 
 check-libs: check-sdk $(OBJS)
 	@$(foreach library,$(LIBS),if $(CC) $(CFLAGS) $(OBJS) $(LDFLAGS) $(filter-out $(library),$(LIBS)) -o build/without_one_library.elf 2>/dev/null; then echo "the link does not need $(library)"; exit 1; fi;)

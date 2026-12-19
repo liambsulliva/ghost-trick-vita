@@ -58,6 +58,7 @@ struct script_talk_page {
     int quake_level;
     int quake_frames;
     int pauses_before;
+    int more_pauses_after;
     enum script_talk_ending ending;
     int first_line;
     int line_count;
@@ -103,6 +104,7 @@ struct script_talk {
     int forward_is_pending;
     int close_is_scheduled;
     int pauses_before_done;
+    int more_pauses_after_done;
 };
 
 struct script_talk_view {

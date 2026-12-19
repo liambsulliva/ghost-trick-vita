@@ -13,6 +13,7 @@ struct script_phone_book {
     int cursor;
     int answers;
     int is_traced;
+    int stay_is_refused;
 };
 
 struct script_machine;
@@ -22,6 +23,7 @@ int script_phone_book_takes_input(const struct script_machine *machine);
 int script_phone_book_index_of(const struct script_machine *machine, int place);
 void script_phone_book_move_cursor(struct script_machine *machine, int steps);
 void script_phone_book_go_there(struct script_machine *machine);
+int script_phone_book_offers_stay(const struct script_machine *machine);
 void script_phone_book_stay_here(struct script_machine *machine);
 void script_phone_book_choose(struct script_machine *machine, int choice);
 void script_phone_book_fill_view(const struct script_machine *machine, struct script_hud_view *view);

@@ -2458,7 +2458,63 @@ Both sets need a new bake. Without one, the app logs `script_table_invalid name=
 
 Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under an open talk, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
 
-### 312. The 30 fps cap never held on the Vita
+### 312. A retry kept the failed attempt's story flags and fate level
+
+A retried rescue started again with every game flag (bank 0x1000) the failed attempt had set, so a scene could skip a step it had already counted, or wait for one that no longer came. Native `func_02032018` starts a scene by copying the 0x80-byte flag bank and the fate levels aside (`func_020114dc`). When the scene is being retried it copies them back instead (`func_02011478`, on bit 14 of the scene flags). The port cleared the local and chapter banks on a retry but had no copy of the game bank.
+
+The class: every script that sets a 0x1000 flag before the player can fail or press the hourglass.
+
+Guard: `begin_script` keeps the story when a scene first starts and puts it back when that scene is retried. A return to the checkpoint still uses the checkpoint's own copy. `test_a_retry_puts_the_story_back` in `tests/unit/test_chapter_flags.c` covers it, and `choice_walk` reports `story_kept` for any retry that starts with other flags than the first try had.
+
+### 313. The phone book could be cancelled in a call the story makes the player take
+
+CIRCLE closed the phone book in every call. st01_game014, the first call of the game, then waited forever for a destination. Native `func_02037274` reads flag 0x1022 once, as the book opens, into `data_020cdd0c`. While it is set, `func_02037ac8` makes no Back badge and `func_02037408` ignores Back. The port read the flag nowhere on this path.
+
+The class: every scene that sets 0x1022 before op 0x77 (st01_game014 and st02_game004 so far).
+
+Guard: `script_phone_book_open` latches the flag, `script_phone_book_stay_here` refuses while it is latched, and the Stay Here hint is not drawn. A traced call keeps its own Back. `test_a_book_opened_while_held_never_offers_stay_here` in `tests/unit/test_phone_book.c` covers it.
+
+### 314. A page the remaster merged sent one pause where the DS script waits for two
+
+In st01_game012 the optional talk on Lynne's core (`m01_0730`) teaches the hourglass. `subAct010` locks the player out with ops 0x26 and 0x68 and gives control back only at the second `message` `pause in`. The DS message has two short pages that each end in a pause. The remaster's text joins them into one page with one pause, so the second event never came and the scene stayed locked for good. The remastered set runs the DS script with the remaster's text, so it had the softlock in all five languages that both sets share. The DS set did not.
+
+The class: any talk whose pause count differs between the two texts. A count over every baked talk of both sets found this message only.
+
+Guard: `talk_assets.py` counts the pauses of each DS message and compares them with the remaster's. Missing ones go into a twelfth `page` field, and `script_talk.c` sends them one by one after that page's text, each waiting for its forward. A difference that can't be placed stops the bake. `tests/tools/test_talk_page_pauses.py` and `tests/unit/test_talk_page_pauses.c` cover both halves. The remastered set needs a new bake.
+
+### 315. Staying after an outside call from a telephone's choice panel froze the game
+
+In the seven prison scenes with a telephone (st03_game000 to game006) Dial opens a panel with op 0xe2, which halts the world. "Outside line" then opens the phone book. The scene's `phone cancel` handler only runs op 0x67, so Stay Here left the world halted with nothing on screen and no button that worked. Native `func_020123a0` halts the world at op 0x77, and `func_02037408` state 0xd, which both answers reach, switches the main state to `pGameMainNormal`. Op 0xe3 switches to the same state, and its enter (`func_02032328`) clears the halt. The port's book did neither, so a fate countdown also kept running behind an open book.
+
+The class: every phone book, whether a trick, a panel or a script opens it.
+
+Guard: `script_phone_book_open` halts the world and both answers release it. An open book that takes input counts as ready for the route's `playable` and `free` waits. `test_the_world_halts_until_the_book_is_answered` in `tests/unit/test_phone_book.c` covers it, and `choice_walk` reports `locked` for any state that offers the player nothing for 15,000 ticks.
+
+### 316. A leftover watch closed the ghost view into demo mode for good
+
+In st01_game020 `gameAct045` arms `sub`'s `subAct010`, which waits for the soul to reach the telephone, then runs `DemoModeOn`, a camera move and `ReturnDemo`. The act's `SV_END` handler carries the scene on. A player who is already on the telephone closes the view, the scene moves on and the watch stays armed. The next hop onto the telephone, in `gameAct065`, fires it. The view closes into demo mode, no handler there listens for `SV_END`, and the player never gets control back. The DS has the same hole: `func_02033504` sets mode 2 on `ReturnDemo` and `func_02032328` only sends `SV_END`. The port closes it on purpose.
+
+The class: any `ReturnDemo` that no handler answers.
+
+Guard: when the view closes that way, the port tracks the script words that run from then on. After 600 ticks with no new word and nothing on screen it returns to normal mode and marks `control_given_back`. Loops repeat words and cutscenes reach new ones, so the mark never appears on the whole route. `tests/unit/test_quiet_view_pause.c` covers it, and `choice_walk` found it.
+
+### 317. The hourglass worked during fades and scene changes
+
+Native offers the hourglass only with no screen fade (`func_0201572c`), no halted world (`func_0200f330`) and no input lock (`func_02010b38`), in `func_02035078`, `func_02032914` and `func_0203696c`. The port checked only the pill, the pause and talks, so a press could restart a scene that was already leaving.
+
+The class: every press of the hourglass in a fade, a movie, a narration, a locked input or a scene change.
+
+Guard: `script_soul_offers_the_rollback` refuses all of them. `tests/unit/test_hourglass_rollback.c` checks each.
+
+### 318. The player could leave a ghost view the script holds shut
+
+In the finale (st13_game021) and in st13_game013 the script opens the ghost view and sends `Button` `BackToMain:Off`, so the player has to finish the swap there. Root cause 72 offers Back whenever the Ghost button is registered, so the port ignored that command. Pressing L in the finale's last view sent `SV_FINAL` before its flags were set. The scene took the wrong branch and opened a talk that never closes, with no way to finish. Native `BackToMain:Off` hides slot 2 (`func_0204fbfc`) and `func_02032914` takes no Back press without it. `DemoModeOff`, `ReturnGame` and `ReturnDemo` register the slot again (`func_02033504`).
+
+The class: every view a script holds shut with `BackToMain:Off` (four sends, in those two scenes).
+
+Guard: `back_is_held_off` hides Back until the script offers it again. `tests/unit/test_back_pill.c` covers it. `choice_walk` found it as a `dead_end`, a branch that never meets a state from which the scene ends.
+
+### 319. The 30 fps cap never held on the Vita
 
 The DS art set is meant to run at a fixed 30 fps, and the Framerate option offers the same cap for the remastered set. On the Vita the capped game ran at 60. A recording made by the screen recorder counted 7,963 pictures in 133 seconds of DS art, and the game's own log agreed with `stats fps=59.9` at the DS title screen. Nobody had read that line in DS art.
 

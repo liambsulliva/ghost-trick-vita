@@ -12,6 +12,7 @@
 #define PAGE_FIELDS_WITHOUT_EFFECTS 7
 #define PAGE_FIELDS_WITH_EFFECTS 10
 #define PAGE_FIELDS_WITH_PAUSES 11
+#define PAGE_FIELDS_WITH_MORE_PAUSES 12
 #define WHITE_IN_FADE_KIND 2
 #define FLASH_FRAMES 4
 #define LAST_PRESS_RELEASES_AFTER_TICKS 13
@@ -55,8 +56,9 @@ static int read_page_row(const char *line, struct script_talk_book *book)
     page->quake_level = 0;
     page->quake_frames = 0;
     page->pauses_before = 0;
-    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->changes_face_instantly, &page->flashes, &page->quake_level, &page->quake_frames, &page->pauses_before);
-    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES) {
+    page->more_pauses_after = 0;
+    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->changes_face_instantly, &page->flashes, &page->quake_level, &page->quake_frames, &page->pauses_before, &page->more_pauses_after);
+    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES) {
         return 0;
     }
     page->has_face = strcmp(page->face_texture, NO_FACE) != 0;
@@ -419,6 +421,7 @@ static void go_to_next_page_or_close(struct script_machine *machine)
     }
     talk->page_index = talk->page_index + 1;
     talk->pauses_before_done = 0;
+    talk->more_pauses_after_done = 0;
     if (a_pause_comes_before_the_text(machine)) {
         pause_before_the_text(machine);
         return;
@@ -522,6 +525,11 @@ static void step_waiting(struct script_machine *machine)
     }
     if (talk->forward_is_pending) {
         talk->forward_is_pending = 0;
+        if (talk->more_pauses_after_done < page->more_pauses_after) {
+            talk->more_pauses_after_done = talk->more_pauses_after_done + 1;
+            script_machine_send(machine, "*", "message", "pause in");
+            return;
+        }
         if (page->ending == SCRIPT_TALK_ENDS_ON_FORWARD_THEN_CLOSE) {
             schedule_close(machine);
         } else {
@@ -569,6 +577,7 @@ void script_talk_step(struct script_machine *machine)
         if (talk->timer >= SLIDE_TICKS) {
             talk->page_index = talk->page_index + 1;
             talk->pauses_before_done = 0;
+            talk->more_pauses_after_done = 0;
             talk->phase = SCRIPT_TALK_OPENING;
             talk->timer = OPEN_DELAY_TICKS;
             talk->glyphs_shown = 0;

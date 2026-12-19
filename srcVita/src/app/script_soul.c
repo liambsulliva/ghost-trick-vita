@@ -1385,6 +1385,39 @@ static void age_the_player_mark(struct script_machine *machine)
     }
 }
 
+static int something_still_runs_the_scene(const struct script_machine *machine)
+{
+    return machine->soul.is_on || machine->pause_bit || machine->talk_is_open || machine->talk.phase != SCRIPT_TALK_CLOSED || machine->choice.is_open || machine->phone_book_is_open || machine->narration.is_running || machine->movie_ticks_left > 0 || machine->game_over_is_pending || machine->teardown_at >= 0 || machine->load_at >= 0;
+}
+
+//* the ds stays in demo mode for good when a leftover watch sends ReturnDemo and no act waits for the view to close
+static void give_control_back_when_no_script_will(struct script_machine *machine)
+{
+    struct script_soul *soul;
+
+    soul = &machine->soul;
+    if (soul->ticks_left_without_a_script == 0) {
+        return;
+    }
+    if (machine->mode_byte != SCRIPT_MODE_DEMO || machine->mode_a_script_asked_for != 0) {
+        soul->ticks_left_without_a_script = 0;
+        return;
+    }
+    if (something_still_runs_the_scene(machine)) {
+        soul->ticks_left_without_a_script = TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK;
+        return;
+    }
+    soul->ticks_left_without_a_script = soul->ticks_left_without_a_script - 1;
+    if (soul->ticks_left_without_a_script > 0) {
+        return;
+    }
+    machine->mode_byte = SCRIPT_MODE_NORMAL;
+    script_soul_start_player_mark(machine);
+    if (machine->outputs->marked != NULL) {
+        machine->outputs->marked("control_given_back", soul->active_object >= 0 ? machine->objects[soul->active_object].name : "-");
+    }
+}
+
 static void finish_leaving_view_when_due(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1405,6 +1438,11 @@ static void finish_leaving_view_when_due(struct script_machine *machine)
         soul->is_leaving_view = 0;
         close_the_view_task(soul);
         machine->pause_bit = 0;
+        if (soul->the_view_returned_to_demo && !script_machine_handles(machine, "SYSTEM", "SV_END")) {
+            memset(machine->words_run_since_the_view, 0, sizeof(machine->words_run_since_the_view));
+            soul->ticks_left_without_a_script = TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK;
+        }
+        soul->the_view_returned_to_demo = 0;
         script_machine_send(machine, "*", "SYSTEM", "SV_END");
     }
 }
@@ -1457,6 +1495,7 @@ static void run_button_command(struct script_machine *machine, const char *arg)
         script_pills_unregister_all(machine);
     } else if (strcmp(arg, "All:On") == 0) {
         soul->trick_is_on = 1;
+        soul->back_is_held_off = 0;
         script_pills_register_all(machine);
     } else if (strcmp(arg, "Action:On") == 0) {
         soul->trick_is_on = 1;
@@ -1468,6 +1507,7 @@ static void run_button_command(struct script_machine *machine, const char *arg)
         script_pills_register(machine, SCRIPT_PILL_GHOST, 0);
     } else if (strcmp(arg, "BackToMain:On") == 0 || strcmp(arg, "BackToMain:Off") == 0) {
         script_pills_register(machine, SCRIPT_PILL_BACK, strcmp(arg, "BackToMain:On") == 0);
+        soul->back_is_held_off = strcmp(arg, "BackToMain:Off") == 0;
     } else if (strcmp(arg, "Database:On") == 0 || strcmp(arg, "Database:Off") == 0) {
         script_pills_register(machine, SCRIPT_PILL_NOTEBOOK, strcmp(arg, "Database:On") == 0);
     } else if (strcmp(arg, "Rollback:On") == 0) {
@@ -1576,6 +1616,7 @@ static void return_from_soul_view(struct script_machine *machine, int mode)
 {
     if (machine->soul.is_on) {
         machine->mode_byte = mode;
+        machine->soul.back_is_held_off = 0;
         set_soul_view_with_effect(machine, 0, !leaving_skips_the_effect(machine));
     }
 }
@@ -1603,6 +1644,7 @@ static void run_custom_soul_command(struct script_machine *machine, const char *
         machine->pause_bit = (soul->is_on && soul->view_was_entered_with_effect) || soul->is_leaving_view;
         soul->view_follow_is_off = 0;
         soul->view_back_is_offered = strcmp(arg, "DemoModeOff") == 0;
+        soul->back_is_held_off = 0;
     } else if (strcmp(arg, "HoseiOff") == 0) {
         soul->view_follow_is_off = 1;
     } else if (strcmp(arg, "NoEffectFinish") == 0) {
@@ -1610,6 +1652,7 @@ static void run_custom_soul_command(struct script_machine *machine, const char *
     } else if (strcmp(arg, "ReturnGame") == 0) {
         return_from_soul_view(machine, SCRIPT_MODE_NORMAL);
     } else if (strcmp(arg, "ReturnDemo") == 0) {
+        soul->the_view_returned_to_demo = soul->is_on;
         return_from_soul_view(machine, SCRIPT_MODE_DEMO);
     }
 }
@@ -1967,14 +2010,19 @@ static void open_question(struct script_machine *machine, enum script_question_k
     }
 }
 
-static int the_rollback_is_offered(const struct script_machine *machine)
+static int the_scene_is_between_states(const struct script_machine *machine)
 {
-    return script_pills_is_up(machine, SCRIPT_PILL_HOURGLASS) && !machine->pause_bit && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->talk_is_open && !machine->choice.is_open && !game_over_waits_for_a_retry(machine);
+    return machine->fade_count > 0 || machine->soul.input_is_off || machine->narration.is_running || machine->movie_ticks_left > 0 || machine->teardown_at >= 0 || machine->load_at >= 0;
+}
+
+int script_soul_offers_the_rollback(const struct script_machine *machine)
+{
+    return !the_scene_is_between_states(machine) && script_pills_is_up(machine, SCRIPT_PILL_HOURGLASS) && !machine->pause_bit && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->talk_is_open && !machine->choice.is_open && !game_over_waits_for_a_retry(machine);
 }
 
 static int take_rollback(struct script_machine *machine)
 {
-    if (!the_rollback_is_offered(machine)) {
+    if (!script_soul_offers_the_rollback(machine)) {
         return 0;
     }
     script_pills_press(machine, SCRIPT_PILL_HOURGLASS, 0);
@@ -2513,9 +2561,9 @@ static int route_word_without_argument_holds(const struct script_machine *machin
     soul = &machine->soul;
     switch (word) {
     case SCRIPT_ROUTE_WAIT_PLAYABLE:
-        return script_soul_world_is_playable(machine) && soul->trick_is_on;
+        return script_phone_book_takes_input(machine) || (script_soul_world_is_playable(machine) && soul->trick_is_on);
     case SCRIPT_ROUTE_WAIT_FREE:
-        return script_soul_world_is_playable(machine);
+        return script_phone_book_takes_input(machine) || script_soul_world_is_playable(machine);
     case SCRIPT_ROUTE_WAIT_VIEW:
         return soul->is_on && !soul->view_demo_is_on;
     case SCRIPT_ROUTE_WAIT_NO_TALK:
@@ -3228,7 +3276,7 @@ static void run_route(struct script_machine *machine)
         return;
     }
     if (!soul->route_action_has_begun) {
-        if (soul->drag_ticks_left > 0 || soul->action_is_due_in > 0) {
+        if (soul->drag_ticks_left > 0 || (soul->action_is_due_in > 0 && !script_phone_book_takes_input(machine))) {
             return;
         }
         if (step->action == SCRIPT_ROUTE_DEAD_TALK && a_reach_began_the_dead_talk(machine)) {
@@ -3396,6 +3444,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
             script_machine_send(machine, "*", "SYSTEM", "SV_END");
         }
     }
+    give_control_back_when_no_script_will(machine);
     finish_leaving_view_when_due(machine);
     fire_the_trick_kept_for_the_leave(machine);
     if (machine->route_is_driving) {

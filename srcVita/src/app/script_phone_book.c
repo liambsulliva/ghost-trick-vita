@@ -27,6 +27,8 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
 
     book = &machine->phone_book;
     book->is_traced = script_soul_fate_section_is_on(machine) != 0;
+    book->stay_is_refused = script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG);
+    machine->pause_bit = 1;
     if (machine->outputs->marked != NULL) {
         snprintf(detail, sizeof(detail), "mode=%u place=%u trace=%d", mode, place, book->is_traced);
         machine->outputs->marked("phone_book_opened", detail);
@@ -96,6 +98,7 @@ static void answer(struct script_machine *machine, const char *event)
     char detail[48];
 
     machine->phone_book_is_open = 0;
+    machine->pause_bit = 0;
     machine->phone_book.answers = machine->phone_book.answers + 1;
     script_hints_player_did(machine, SCRIPT_ROUTE_PHONE_CALL, NULL);
     if (machine->outputs->marked != NULL) {
@@ -118,9 +121,14 @@ void script_phone_book_go_there(struct script_machine *machine)
     answer(machine, "movie");
 }
 
+int script_phone_book_offers_stay(const struct script_machine *machine)
+{
+    return machine->phone_book.is_traced || !machine->phone_book.stay_is_refused;
+}
+
 void script_phone_book_stay_here(struct script_machine *machine)
 {
-    if (!script_phone_book_takes_input(machine)) {
+    if (!script_phone_book_takes_input(machine) || !script_phone_book_offers_stay(machine)) {
         return;
     }
     answer(machine, "cancel");
@@ -141,6 +149,7 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
 
     view->phone_book_is_up = script_phone_book_takes_input(machine);
     view->phone_book_is_traced = view->phone_book_is_up && machine->phone_book.is_traced;
+    view->phone_book_offers_stay = script_phone_book_offers_stay(machine);
     view->phone_book_count = view->phone_book_is_up ? machine->phone_book.count : 0;
     view->phone_book_cursor = machine->phone_book.cursor;
     for (index = 0; !view->phone_book_is_traced && index < view->phone_book_count; index++) {
