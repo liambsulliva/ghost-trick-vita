@@ -2406,6 +2406,16 @@ The loading screen belongs to the Vita port (see 172). The DS fades between scen
 
 `pause_cat_walk_ready` requests each distinct page in the walk track and keeps it in use during loading. The cat waits offscreen until all its pages are ready. The progress bar runs independently. In `tests/unit/test_loading_screen.c`, a delayed second page holds the cat at the entrance, then three cycles draw without a gap. The test leaves an unrelated page out of the cache.
 
+### 309. Recording a frame stalled the game for four refresh intervals
+
+A 12 second burst on the Vita's title screen took 15 pictures, and each one came with a 66.7 to 66.8 ms frame. The title ran at 59.9 fps before the burst. `longest_copy_us` was 57,806. Only the debug build records, so no native DS routine applies.
+
+`screen_burst.c` read three separate bytes for each of 130,560 pixels, straight from the displayed buffer. The processor does not cache that memory, so every byte was its own trip to video memory. 57,806 us over 391,680 reads is about 148 ns each. `screen_capture.c` read a whole screen the same way, 1.57 million bytes for one screenshot.
+
+Both now call `screen_copy_displayed` in `src/vita/screen_copy.c`, which copies the frame into cached memory with one `sceDmacMemcpy`. The copy finishes before the game goes on, because the renderer draws into the displayed buffer again once the next frames start. The burst's writer thread then makes the half-size picture from the copy, in the same `GTB3` format with the same pixels, spacing and stamps. The queue still holds four pictures. It holds them at full size now, so the debug build reserves 9.2 MB for it, up from 1 MB. A frame that fails to copy adds one to `failed` in the `burst off` line and the next frame tries again.
+
+Guard: `tests/unit/test_vita_screen_pictures.c` gives the display an address the processor cannot read, so any direct read of display memory crashes the test and only the DMA call gets the pixels. It overwrites the display before the writer runs, and checks the saved picture against the original frame with rows padded from 960 to 1024 pixels. It also checks the header, the spacing, a full queue, a failed copy, a screenshot, and that nothing is copied while no burst runs. The new copy time is not measured on the Vita. Record a burst there and read `longest_copy_us` and the `frame long` lines. `screen_watch.c` still reads 2,040 pixels of display memory each frame, about 0.4 ms.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

@@ -1,54 +1,55 @@
-#include <string.h>
-#include <psp2/display.h>
+#include <stddef.h>
 #include "bmp_image.h"
 #include "file.h"
 #include "memory.h"
 #include "screen_capture.h"
+#include "screen_copy.h"
 
-int screen_capture_save_bmp(const char *path)
+static int write_bmp(const char *path, const struct screen_copy *screen)
 {
-    SceDisplayFrameBuf frame_buffer;
-    const unsigned char *displayed_pixels;
-    const unsigned char *source_row;
     unsigned char *image;
-    unsigned char *destination_row;
-    unsigned int width;
-    unsigned int height;
     unsigned int row_size;
     unsigned int row;
-    unsigned int source_stride;
     int write_result;
 
-    memset(&frame_buffer, 0, sizeof(frame_buffer));
-    frame_buffer.size = sizeof(frame_buffer);
-    if (sceDisplayGetFrameBuf(&frame_buffer, SCE_DISPLAY_SETBUF_NEXTFRAME) < 0 || frame_buffer.base == NULL) {
-        return SCREEN_CAPTURE_ERR_DISPLAY;
-    }
-    if (frame_buffer.pixelformat != SCE_DISPLAY_PIXELFORMAT_A8B8G8R8) {
-        return SCREEN_CAPTURE_ERR_FORMAT;
-    }
-
-    width = frame_buffer.width;
-    height = frame_buffer.height;
-    source_stride = frame_buffer.pitch * 4;
-    row_size = bmp_row_size(width);
-    image = mem_alloc(bmp_file_size(width, height));
+    row_size = bmp_row_size(screen->width);
+    image = mem_alloc(bmp_file_size(screen->width, screen->height));
     if (image == NULL) {
         return SCREEN_CAPTURE_ERR_MEMORY;
     }
-
-    bmp_write_header(image, width, height);
-    displayed_pixels = frame_buffer.base;
-    for (row = 0; row < height; row++) {
-        source_row = &displayed_pixels[(height - 1 - row) * source_stride];
-        destination_row = &image[BMP_HEADER_SIZE + row * row_size];
-        bmp_write_row_from_rgba(destination_row, source_row, width);
+    bmp_write_header(image, screen->width, screen->height);
+    for (row = 0; row < screen->height; row++) {
+        bmp_write_row_from_rgba(&image[BMP_HEADER_SIZE + row * row_size], &screen->pixels[(screen->height - 1 - row) * screen->stride], screen->width);
     }
-
-    write_result = file_write_whole(path, image, bmp_file_size(width, height));
+    write_result = file_write_whole(path, image, bmp_file_size(screen->width, screen->height));
     mem_free(image);
-    if (write_result != FILE_OK) {
-        return SCREEN_CAPTURE_ERR_WRITE;
+    return write_result == FILE_OK ? SCREEN_CAPTURE_OK : SCREEN_CAPTURE_ERR_WRITE;
+}
+
+int screen_capture_save_bmp(const char *path)
+{
+    struct screen_copy screen;
+    void *block;
+    int result;
+
+    block = mem_alloc(SCREEN_COPY_BLOCK_BYTES);
+    if (block == NULL) {
+        return SCREEN_CAPTURE_ERR_MEMORY;
     }
-    return SCREEN_CAPTURE_OK;
+    switch (screen_copy_displayed(block, &screen)) {
+    case SCREEN_COPY_OK:
+        result = write_bmp(path, &screen);
+        break;
+    case SCREEN_COPY_ERR_FORMAT:
+        result = SCREEN_CAPTURE_ERR_FORMAT;
+        break;
+    case SCREEN_COPY_ERR_DISPLAY:
+        result = SCREEN_CAPTURE_ERR_DISPLAY;
+        break;
+    default:
+        result = SCREEN_CAPTURE_ERR_COPY;
+        break;
+    }
+    mem_free(block);
+    return result;
 }

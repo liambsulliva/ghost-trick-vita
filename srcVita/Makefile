@@ -30,7 +30,7 @@ CFLAGS += -DDEBUG_BUILD
 OBJECT_FOLDER := build/obj_debug
 endif
 
-DEBUG_ONLY_NAMES := bmp_image command_file command_reader fps_overlay log_sink screen_burst screen_capture screen_changes screen_watch smoke_run
+DEBUG_ONLY_NAMES := bmp_image command_file command_reader fps_overlay half_picture log_sink screen_burst screen_capture screen_changes screen_copy screen_watch smoke_run
 DEBUG_ONLY_SRCS := $(foreach name,$(DEBUG_ONLY_NAMES),$(wildcard src/app/$(name).c src/vita/$(name).c))
 SRCS := src/main.c $(wildcard src/app/*.c) $(wildcard src/vita/*.c) $(STB_VORBIS_SOURCE)
 ifneq ($(DEBUG),1)
@@ -63,7 +63,7 @@ FAKE_SRCS   := $(wildcard tests/fakes/*.c)
 TEST_SRCS   := $(wildcard tests/unit/*.c) $(wildcard tests/integration/*.c)
 TEST_BINS   := $(patsubst tests/%.c,build/tests/%,$(TEST_SRCS))
 STB_VORBIS_TEST_OBJECT := build/test_objects/stb_vorbis.o
-TEST_HEADERS := $(wildcard include/*.h) $(wildcard tests/*.h) $(wildcard tests/fakes/*.h) $(wildcard tests/fakes/psp2/*.h) $(wildcard tests/fakes/psp2/kernel/*.h) $(wildcard tests/fixtures/*.h)
+TEST_HEADERS := $(wildcard include/*.h) $(wildcard tests/*.h) $(wildcard tests/fakes/*.h) $(wildcard tests/fakes/psp2/*.h) $(wildcard tests/fakes/psp2/io/*.h) $(wildcard tests/fakes/psp2/kernel/*.h) $(wildcard tests/fixtures/*.h)
 APP_TEST_OBJECTS := $(patsubst src/app/%.c,build/test_objects/app/%.o,$(APP_SRCS))
 FAKE_TEST_OBJECTS := $(patsubst tests/fakes/%.c,build/test_objects/fakes/%.o,$(FAKE_SRCS))
 TEST_RUNS := $(addprefix run-,$(TEST_BINS))
@@ -147,6 +147,7 @@ build/test_objects/tests/integration/test_main_loop.o: src/main.c
 build/test_objects/tests/unit/test_vita_calls.o: src/vita/keep_awake.c src/vita/system_state.c
 build/test_objects/tests/unit/test_vita_renderer.o: src/vita/renderer.c
 build/test_objects/tests/unit/test_vita_input.o: src/vita/input.c
+build/test_objects/tests/unit/test_vita_screen_pictures.o: src/vita/screen_burst.c src/vita/screen_capture.c src/vita/screen_copy.c
 build/tests/unit/test_packed_file: | build/packed_vectors/manifest.txt
 
 build/packed_vectors/manifest.txt: tests/tools/make_packed_vectors.py tools/assets/packed_file.py
