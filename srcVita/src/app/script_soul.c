@@ -1495,6 +1495,7 @@ static void run_button_command(struct script_machine *machine, const char *arg)
         script_pills_unregister_all(machine);
     } else if (strcmp(arg, "All:On") == 0) {
         soul->trick_is_on = 1;
+        soul->back_is_held_off = 0;
         script_pills_register_all(machine);
     } else if (strcmp(arg, "Action:On") == 0) {
         soul->trick_is_on = 1;
@@ -1506,6 +1507,7 @@ static void run_button_command(struct script_machine *machine, const char *arg)
         script_pills_register(machine, SCRIPT_PILL_GHOST, 0);
     } else if (strcmp(arg, "BackToMain:On") == 0 || strcmp(arg, "BackToMain:Off") == 0) {
         script_pills_register(machine, SCRIPT_PILL_BACK, strcmp(arg, "BackToMain:On") == 0);
+        soul->back_is_held_off = strcmp(arg, "BackToMain:Off") == 0;
     } else if (strcmp(arg, "Database:On") == 0 || strcmp(arg, "Database:Off") == 0) {
         script_pills_register(machine, SCRIPT_PILL_NOTEBOOK, strcmp(arg, "Database:On") == 0);
     } else if (strcmp(arg, "Rollback:On") == 0) {
@@ -1614,6 +1616,7 @@ static void return_from_soul_view(struct script_machine *machine, int mode)
 {
     if (machine->soul.is_on) {
         machine->mode_byte = mode;
+        machine->soul.back_is_held_off = 0;
         set_soul_view_with_effect(machine, 0, !leaving_skips_the_effect(machine));
     }
 }
@@ -1641,6 +1644,7 @@ static void run_custom_soul_command(struct script_machine *machine, const char *
         machine->pause_bit = (soul->is_on && soul->view_was_entered_with_effect) || soul->is_leaving_view;
         soul->view_follow_is_off = 0;
         soul->view_back_is_offered = strcmp(arg, "DemoModeOff") == 0;
+        soul->back_is_held_off = 0;
     } else if (strcmp(arg, "HoseiOff") == 0) {
         soul->view_follow_is_off = 1;
     } else if (strcmp(arg, "NoEffectFinish") == 0) {

@@ -2506,6 +2506,14 @@ The class: every press of the hourglass in a fade, a movie, a narration, a locke
 
 Guard: `script_soul_offers_the_rollback` refuses all of them. `tests/unit/test_hourglass_rollback.c` checks each.
 
+### 318. The player could leave a ghost view the script holds shut
+
+In the finale (st13_game021) and in st13_game013 the script opens the ghost view and sends `Button` `BackToMain:Off`, so the player has to finish the swap there. Root cause 72 offers Back whenever the Ghost button is registered, so the port ignored that command. Pressing L in the finale's last view sent `SV_FINAL` before its flags were set. The scene took the wrong branch and opened a talk that never closes, with no way to finish. Native `BackToMain:Off` hides slot 2 (`func_0204fbfc`) and `func_02032914` takes no Back press without it. `DemoModeOff`, `ReturnGame` and `ReturnDemo` register the slot again (`func_02033504`).
+
+The class: every view a script holds shut with `BackToMain:Off` (four sends, in those two scenes).
+
+Guard: `back_is_held_off` hides Back until the script offers it again. `tests/unit/test_back_pill.c` covers it. `choice_walk` found it as a `dead_end`, a branch that never meets a state from which the scene ends.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

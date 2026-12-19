@@ -78,7 +78,7 @@ It fails when a branch:
 - retries a scene with the failed attempt's story flags (`story_kept`)
 - reaches a chapter mark before the story does (`early_mark`)
 
-Other results go in `build/golden/choice_walk.txt` for review. `new_exit` left for a scene the route doesn't go to from there. `rollback_offered` and `unsolved` mean the player still had control, but the walker couldn't work out the rest of the scene.
+Other results go in `build/golden/choice_walk.txt` for review. `new_exit` left for a scene the route doesn't go to from there. `rollback_offered` means the player could still retry. `unsolved` means the walker ran out of time with the player in control. At the end it compares the flags, acts and core of every unsolved branch with those of the branches that ended. A branch that matches none is listed as `dead_end`, so check each of those by hand.
 
 It tries one choice per branch, at most every 240 ticks, and only the first visit to each part of a scene. `WALK_SECONDS=0` drops the one-minute limit. `build/tests/golden/choice_walk --scripts <folder> --tick <tick> --action '<name>' --trace 1` replays one row step by step.
 

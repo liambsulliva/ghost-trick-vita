@@ -35,6 +35,10 @@
 #define ATTEMPT_TICKS_MOST 400000u
 #define CHILD_SECONDS_MOST 20
 #define RETRIES_MOST 3
+#define STATE_EVERY_TICKS 8u
+#define BRANCH_STATE_MOST 3000
+#define STATE_TABLE_SIZE (1u << 25)
+#define UNSOLVED_MOST 8192
 #define WAIT_TICKS 900
 #define MASH_TICKS 420
 #define FNV_START 2166136261u
@@ -67,7 +71,16 @@ struct visit {
     struct game_save save;
 };
 
+struct unsolved_branch {
+    char row[900];
+    int state_count;
+    int can_end;
+    int was_spread;
+    unsigned long long states[BRANCH_STATE_MOST];
+};
+
 struct child_report {
+    int unsolved_index;
     enum outcome outcome;
     char exit_script[SCRIPT_SOURCE_NAME_MAX];
     char detail[1400];
@@ -343,6 +356,150 @@ static void trace_the_tick(const struct input_state *frame)
     }
 }
 
+//* states seen on branches that end, shared by every worker, so an unsolved branch that meets one can end too
+static unsigned long long *states_that_end;
+static struct unsolved_branch *unsolved_branches;
+static int *unsolved_count;
+static unsigned long long states_of_the_branch[BRANCH_STATE_MOST];
+static int state_count;
+
+static unsigned long long mix(unsigned long long hash, const void *bytes, size_t count)
+{
+    const unsigned char *at;
+    size_t index;
+
+    at = bytes;
+    for (index = 0; index < count; index++) {
+        hash = (hash ^ at[index]) * 1099511628211ull;
+    }
+    return hash;
+}
+
+static unsigned long long state_of_the_scene(void)
+{
+    unsigned long long hash;
+    int index;
+
+    hash = mix(14695981039346656037ull, script_now, strlen(script_now));
+    hash = mix(hash, machine.flags.local, sizeof(machine.flags.local));
+    hash = mix(hash, machine.flags.chapter, sizeof(machine.flags.chapter));
+    hash = mix(hash, machine.flags.game, sizeof(machine.flags.game));
+    hash = mix(hash, &machine.mode_byte, sizeof(machine.mode_byte));
+    hash = mix(hash, &machine.soul.active_object, sizeof(machine.soul.active_object));
+    for (index = 0; index < machine.object_count; index++) {
+        hash = mix(hash, &machine.objects[index].current_act, sizeof(machine.objects[index].current_act));
+        hash = mix(hash, &machine.objects[index].is_deleted, sizeof(machine.objects[index].is_deleted));
+    }
+    return hash | 1ull;
+}
+
+static int state_ends(unsigned long long state)
+{
+    size_t at;
+
+    for (at = state >> 20; states_that_end[at % STATE_TABLE_SIZE] != 0; at++) {
+        if (states_that_end[at % STATE_TABLE_SIZE] == state) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void note_a_state_that_ends(unsigned long long state)
+{
+    size_t at;
+
+    for (at = state >> 20;; at++) {
+        unsigned long long *place;
+
+        place = &states_that_end[at % STATE_TABLE_SIZE];
+        if (*place == state || __sync_bool_compare_and_swap(place, 0ull, state) || *place == state) {
+            return;
+        }
+    }
+}
+
+static void note_the_state(void)
+{
+    unsigned long long state;
+
+    if (machine.tick % STATE_EVERY_TICKS != 0u || state_count >= BRANCH_STATE_MOST) {
+        return;
+    }
+    state = state_of_the_scene();
+    if (state_count == 0 || states_of_the_branch[state_count - 1] != state) {
+        states_of_the_branch[state_count] = state;
+        state_count = state_count + 1;
+    }
+}
+
+static void keep_the_states_of_the_branch(enum outcome outcome)
+{
+    int index;
+
+    if (outcome <= OUTCOME_NEW_EXIT) {
+        for (index = 0; index < state_count; index++) {
+            note_a_state_that_ends(states_of_the_branch[index]);
+        }
+    } else if (outcome == OUTCOME_UNSOLVED) {
+        index = __sync_fetch_and_add(unsolved_count, 1);
+        if (index < UNSOLVED_MOST) {
+            unsolved_branches[index].state_count = state_count;
+            memcpy(unsolved_branches[index].states, states_of_the_branch, sizeof(states_of_the_branch[0]) * (size_t)state_count);
+        }
+        report->unsolved_index = index;
+    }
+}
+
+static int settle_the_unsolved(int count)
+{
+    int settled;
+    int changed;
+
+    settled = 0;
+    do {
+        int branch;
+
+        changed = 0;
+        for (branch = 0; branch < count; branch++) {
+            struct unsolved_branch *unsolved;
+            int index;
+
+            unsolved = &unsolved_branches[branch];
+            for (index = unsolved->state_count - 1; index >= 0 && !unsolved->can_end; index--) {
+                if (state_ends(unsolved->states[index])) {
+                    unsolved->can_end = 1;
+                }
+            }
+            if (unsolved->can_end && !unsolved->was_spread) {
+                for (; index >= 0; index--) {
+                    note_a_state_that_ends(unsolved->states[index]);
+                }
+                unsolved->was_spread = 1;
+                settled = settled + 1;
+                changed = 1;
+            }
+        }
+    } while (changed);
+    return settled;
+}
+
+static void report_the_unsolved(void)
+{
+    int branch;
+    int count;
+    int settled;
+
+    count = *unsolved_count < UNSOLVED_MOST ? *unsolved_count : UNSOLVED_MOST;
+    settled = settle_the_unsolved(count);
+    for (branch = 0; branch < count; branch++) {
+        if (!unsolved_branches[branch].can_end) {
+            printf("dead_end\t%s\n", unsolved_branches[branch].row);
+        }
+    }
+    printf("settled\t%d of %d unsolved branches meet a state that ends, %d not kept\n", settled, count, *unsolved_count - count);
+}
+
 static void note_what_the_player_is_offered(void)
 {
     if (script_soul_player_has_control(&machine) || (machine.soul.is_on && machine.soul.view_change_ticks_left == 0 && !machine.soul.input_is_off) || machine.choice.is_open || script_phone_book_takes_input(&machine) || machine.talk.phase == SCRIPT_TALK_WAITING || script_soul_wants_a_tap(&machine)) {
@@ -359,6 +516,9 @@ static void tick_with(const struct input_state *frame)
     script_input_frame(&pad_input, &machine, frame);
     script_machine_tick(&machine);
     note_what_the_player_is_offered();
+    if (is_a_child) {
+        note_the_state();
+    }
     if (prints_every_child && is_a_child) {
         trace_the_tick(frame);
     }
@@ -1064,6 +1224,7 @@ static void play_in_a_child(const struct action *action)
         if (a_retry_kept_the_failed_story && (report->outcome <= OUTCOME_EXPLORED)) {
             report->outcome = OUTCOME_STORY_KEPT;
         }
+        keep_the_states_of_the_branch(report->outcome);
         fflush(stdout);
         _exit(0);
     }
@@ -1074,6 +1235,9 @@ static void play_in_a_child(const struct action *action)
     if (WIFSIGNALED(status) || WEXITSTATUS(status) != 0) {
         report->outcome = OUTCOME_CRASHED;
         snprintf(report->detail, sizeof(report->detail), "status=%x", status);
+    }
+    if (report->outcome == OUTCOME_UNSOLVED && report->unsolved_index < UNSOLVED_MOST) {
+        snprintf(unsolved_branches[report->unsolved_index].row, sizeof(unsolved_branches[0].row), "%s\t%u\tstep %d\t%s\t%s", visits[visit_now].script, from_tick, machine.soul.route_step, action->name, report->detail);
     }
     totals[report->outcome] = totals[report->outcome] + 1;
     if (prints_every_child || report->outcome != OUTCOME_ROUTE_FINISHED || report->detail[0] != '\0') {
@@ -1377,6 +1541,9 @@ static void record_the_visits(void)
                 seen = seen + 1;
             }
             tick_the_route();
+            if (machine.tick % STATE_EVERY_TICKS == 0u) {
+                note_a_state_that_ends(state_of_the_scene());
+            }
         }
         visits[visit_count - 1].ended_at = machine.tick;
         memcpy(shared, visits, sizeof(visits));
@@ -1441,6 +1608,18 @@ static int is_visit_to_walk(int visit)
     return only_script == NULL || strstr(visits[visit].script, only_script) != NULL;
 }
 
+static void *shared_memory(size_t size)
+{
+    void *memory;
+
+    memory = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0);
+    if (memory == MAP_FAILED) {
+        perror("mmap");
+        exit(2);
+    }
+    return memory;
+}
+
 int main(int argument_count, char **arguments)
 {
     int index;
@@ -1480,6 +1659,9 @@ int main(int argument_count, char **arguments)
         return 2;
     }
     started_at = time(NULL);
+    states_that_end = shared_memory(STATE_TABLE_SIZE * sizeof(states_that_end[0]));
+    unsolved_branches = shared_memory(UNSOLVED_MOST * sizeof(unsolved_branches[0]));
+    unsolved_count = shared_memory(sizeof(*unsolved_count));
     load_the_game();
     record_the_visits();
     start_the_game();
@@ -1496,5 +1678,6 @@ int main(int argument_count, char **arguments)
     while (running > 0) {
         wait_for_a_worker();
     }
+    report_the_unsolved();
     return a_worker_failed;
 }

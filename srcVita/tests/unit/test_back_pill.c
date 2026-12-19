@@ -53,10 +53,32 @@ static void test_leaving_a_demo_mode_view_with_back_returns_to_play(void)
     CHECK(machine.mode_byte == NORMAL_PLAY_MODE);
 }
 
+static void press_back_and_expect_the_view_to_stay(int it_stays)
+{
+    int step;
+
+    for (step = 0; step < STEPS_FOR_A_PILL_TO_SLIDE_IN; step++) {
+        script_soul_step_before_tasks(&machine);
+    }
+    script_soul_note_ghost(&machine);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(machine.soul.is_on && !machine.soul.is_leaving_view, it_stays);
+}
+
+static void test_back_to_main_off_holds_the_player_until_back_is_offered_again(void)
+{
+    start_in_the_ghost_view_in_mode(NORMAL_PLAY_MODE, "Trick:On");
+    script_soul_run_command(&machine, "Button", "BackToMain:Off");
+    press_back_and_expect_the_view_to_stay(1);
+    script_soul_run_command(&machine, "CustomSoulVision", "DemoModeOff");
+    press_back_and_expect_the_view_to_stay(0);
+}
+
 int main(void)
 {
     test_the_trick_button_offers_back_in_the_ghost_view();
     test_without_the_trick_button_the_ghost_view_holds_the_player();
     test_leaving_a_demo_mode_view_with_back_returns_to_play();
+    test_back_to_main_off_holds_the_player_until_back_is_offered_again();
     return test_finish("unit/back_pill");
 }
