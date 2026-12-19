@@ -14,10 +14,13 @@ struct frame_stats {
     unsigned long long total_update_us;
     unsigned long long total_draw_us;
     unsigned long long total_present_us;
+    unsigned int held_frame_count;
+    unsigned long long total_held_us;
 };
 
 void frame_stats_reset(struct frame_stats *stats);
 void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_us, unsigned long long update_us, unsigned long long draw_us, unsigned long long present_us);
+void frame_stats_add_held_frame(struct frame_stats *stats, unsigned long long frame_us);
 int frame_stats_window_is_full(const struct frame_stats *stats);
 void frame_stats_format(const struct frame_stats *stats, char *text, unsigned int text_size);
 

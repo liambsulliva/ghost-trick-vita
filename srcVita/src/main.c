@@ -400,6 +400,7 @@ static void run_main_loop(void)
     unsigned long long present_ended_us;
     unsigned long long last_frame_us;
     int quit_requested;
+    int picture_was_held;
 #ifdef DEBUG_BUILD
     struct thread_counters before_update;
     struct thread_counters after_update;
@@ -476,7 +477,8 @@ static void run_main_loop(void)
         }
 #endif
 
-        if (script_player_is_holding_for_art()) {
+        picture_was_held = script_player_is_holding_for_art();
+        if (picture_was_held) {
             audio_thread_sleep_us(ART_HOLD_SLEEP_US);
             draw_ended_us = clock_now_us();
             present_ended_us = draw_ended_us;
@@ -512,6 +514,9 @@ static void run_main_loop(void)
         frame_number = frame_number + 1;
         if (frame_number >= FIRST_TIMED_FRAME) {
             frame_stats_add_frame(&stats, last_frame_us, update_ended_us - frame_started_us, draw_ended_us - update_ended_us, present_ended_us - draw_ended_us);
+            if (picture_was_held) {
+                frame_stats_add_held_frame(&stats, last_frame_us);
+            }
             if (last_frame_us >= LONG_FRAME_US) {
                 run_log_write("frame long us=%llu update_us=%llu draw_us=%llu present_us=%llu", (unsigned long long)last_frame_us, update_ended_us - frame_started_us, draw_ended_us - update_ended_us, present_ended_us - draw_ended_us);
             }

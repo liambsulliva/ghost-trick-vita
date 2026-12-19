@@ -19,6 +19,8 @@ void frame_stats_reset(struct frame_stats *stats)
     stats->total_update_us = 0;
     stats->total_draw_us = 0;
     stats->total_present_us = 0;
+    stats->held_frame_count = 0;
+    stats->total_held_us = 0;
 }
 
 void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_us, unsigned long long update_us, unsigned long long draw_us, unsigned long long present_us)
@@ -39,6 +41,13 @@ void frame_stats_add_frame(struct frame_stats *stats, unsigned long long frame_u
     stats->total_present_us = stats->total_present_us + present_us;
 }
 
+//* a held frame kept the last picture on screen while art loaded
+void frame_stats_add_held_frame(struct frame_stats *stats, unsigned long long frame_us)
+{
+    stats->held_frame_count = stats->held_frame_count + 1;
+    stats->total_held_us = stats->total_held_us + frame_us;
+}
+
 int frame_stats_window_is_full(const struct frame_stats *stats)
 {
     return stats->total_frame_us >= FRAME_STATS_WINDOW_US;
@@ -53,7 +62,7 @@ void frame_stats_format(const struct frame_stats *stats, char *text, unsigned in
         frames_per_second_x10 = (unsigned long long)stats->frame_count * 10000000ULL / stats->total_frame_us;
     }
     snprintf(text, text_size,
-        "stats fps=%llu.%llu frames=%u slow=%u frame_us_min=%llu frame_us_avg=%llu frame_us_max=%llu update_us=%llu draw_us=%llu present_us=%llu",
+        "stats fps=%llu.%llu frames=%u slow=%u frame_us_min=%llu frame_us_avg=%llu frame_us_max=%llu update_us=%llu draw_us=%llu present_us=%llu held=%u held_us=%llu",
         frames_per_second_x10 / 10,
         frames_per_second_x10 % 10,
         stats->frame_count,
@@ -63,5 +72,7 @@ void frame_stats_format(const struct frame_stats *stats, char *text, unsigned in
         stats->longest_frame_us,
         average_us(stats->total_update_us, stats->frame_count),
         average_us(stats->total_draw_us, stats->frame_count),
-        average_us(stats->total_present_us, stats->frame_count));
+        average_us(stats->total_present_us, stats->frame_count),
+        stats->held_frame_count,
+        stats->total_held_us);
 }

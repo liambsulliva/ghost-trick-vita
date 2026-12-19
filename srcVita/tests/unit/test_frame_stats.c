@@ -22,6 +22,28 @@ static void test_frame_stats_summarizes_one_window(void)
     CHECK_HAS_TEXT(text, "present_us=17500");
 }
 
+static void test_frame_stats_counts_held_frames_and_their_time_apart_from_slow_ones(void)
+{
+    struct frame_stats stats;
+    char text[FRAME_STATS_TEXT_MAX];
+
+    frame_stats_reset(&stats);
+    frame_stats_add_frame(&stats, 16000, 0, 0, 15000);
+    frame_stats_add_frame(&stats, 4000, 0, 0, 0);
+    frame_stats_add_held_frame(&stats, 4000);
+    frame_stats_add_frame(&stats, 5000, 0, 0, 0);
+    frame_stats_add_held_frame(&stats, 5000);
+    CHECK_INT(stats.frame_count, 3);
+    CHECK_INT(stats.slow_frame_count, 0);
+    CHECK_INT(stats.held_frame_count, 2);
+
+    frame_stats_format(&stats, text, sizeof(text));
+    CHECK_HAS_TEXT(text, "held=2 held_us=9000");
+    frame_stats_reset(&stats);
+    CHECK_INT(stats.held_frame_count, 0);
+    CHECK_INT(stats.total_held_us, 0);
+}
+
 static void test_frame_stats_only_counts_frames_over_the_slow_limit(void)
 {
     struct frame_stats stats;
@@ -63,6 +85,7 @@ static void test_frame_stats_format_with_no_frames_reports_zero(void)
 int main(void)
 {
     test_frame_stats_summarizes_one_window();
+    test_frame_stats_counts_held_frames_and_their_time_apart_from_slow_ones();
     test_frame_stats_only_counts_frames_over_the_slow_limit();
     test_frame_stats_window_fills_after_one_second();
     test_frame_stats_format_with_no_frames_reports_zero();
