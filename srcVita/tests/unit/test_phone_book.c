@@ -205,6 +205,20 @@ static void test_the_player_stays_here_with_circle(void)
     CHECK(was_marked("phone_book_answered cancel place=0"));
 }
 
+static void test_a_book_opened_while_held_never_offers_stay_here(void)
+{
+    start_a_scene_the_player_plays(4);
+    script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 1);
+    wait_for_the_book();
+    script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 0);
+    CHECK(!script_phone_book_offers_stay(&machine));
+    press_on_the_pad(INPUT_CIRCLE);
+    CHECK(machine.phone_book_is_open);
+    press_on_the_pad(INPUT_CROSS);
+    CHECK(!machine.phone_book_is_open);
+    CHECK_INT(machine.phone_book_place, 4);
+}
+
 static void test_the_book_waits_while_the_script_holds_it(void)
 {
     start_a_scene_the_player_plays(4);
@@ -449,6 +463,7 @@ int main(void)
     test_a_book_opened_long_after_the_step_is_still_answered();
     test_the_player_picks_any_place_the_book_offers();
     test_the_player_stays_here_with_circle();
+    test_a_book_opened_while_held_never_offers_stay_here();
     test_the_book_waits_while_the_script_holds_it();
     test_the_book_keeps_the_pad_from_the_ghost();
     test_the_route_never_picks_a_place_the_book_lacks();
