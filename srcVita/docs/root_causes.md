@@ -3111,6 +3111,18 @@ The class: every movie a script starts with op 0xec.
 
 Guard: op 0xec asks for no sound, so the movie table is the only source. `tests/unit/test_ops_ported_for_the_beta.c` checks the op, and `tests/unit/test_movie_sound_guard.c` checks a silent movie and the final one. `tests/tools/test_native_sound_kinds.py` pins which movies have a sound and that the bake includes it. Both sets need a rebake for the final movie's sound.
 
+### 501. Music turned down to nothing ended, and the order to raise it muted a later song
+
+In the full recording `bgm12_new` and `bgm08_new` started in st04_game010 (video 3:20:21.5 and 3:23:04.9) and played only zeros until they closed. `bgm28_new`, between them, ended as soon as its volume reached 0.
+
+The engine took any ramp that reached 0 as a stop and closed the track, so a later op 0x109 had no song to raise. That order stayed in the mailbox and was applied to the next track as it started. An order to go to 0 therefore muted a song it was never meant for.
+
+Native op 0x109 (`func_0202a080`) only sets the volume of the song that is playing. It does nothing when no song plays and never stops one. Ops 0x106 and 0x107 (`func_020120b0`) give each new song its own volume. Only op 0x108 (`func_02012110`) stops one.
+
+The class: every op 0x109, 133 in all. 47 of them, in 28 scripts, go to 0.
+
+Guard: the engine closes a track only after a stop, and a new track drops the volume orders given before it. `tests/unit/test_music_engine.c` checks that silent music plays on and comes back, that it still stops when asked, that an older order can't mute a new track, and that an order given while the track loads still counts.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
