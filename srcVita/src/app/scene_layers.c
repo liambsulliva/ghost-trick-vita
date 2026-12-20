@@ -168,6 +168,17 @@ void scene_layers_show_overlay(struct scene_layers *layers, int id, const char *
     overlay->shake_y = 0.0f;
 }
 
+void scene_layers_move_overlay(struct scene_layers *layers, int id, float x, float y)
+{
+    struct scene_overlay *overlay;
+
+    overlay = find_overlay(layers, id);
+    if (overlay != NULL) {
+        overlay->x = x;
+        overlay->y = y;
+    }
+}
+
 void scene_layers_hide_overlay(struct scene_layers *layers, int id)
 {
     struct scene_overlay *overlay;

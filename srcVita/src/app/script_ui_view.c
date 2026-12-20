@@ -1149,6 +1149,15 @@ void script_ui_view_tap_balloon_opened(int slot, int kind, float anchor_x, float
     tap_balloons[slot].anchor_y = anchor_y;
 }
 
+void script_ui_view_tap_balloon_moved(int slot, float anchor_x, float anchor_y)
+{
+    if (slot < 0 || slot >= TAP_BALLOON_MAX) {
+        return;
+    }
+    tap_balloons[slot].anchor_x = anchor_x;
+    tap_balloons[slot].anchor_y = anchor_y;
+}
+
 void script_ui_view_hint_changed(const struct script_hint_view *view)
 {
     struct tap_balloon *balloon;

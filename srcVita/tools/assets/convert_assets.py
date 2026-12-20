@@ -318,23 +318,26 @@ def convert_language(packs, base_set, base_language, language, text_key, ds_rom_
     work_folder = tempfile.mkdtemp(prefix=WORK_FOLDER_PREFIX)
     try:
         narration_lines, text_results, failures = convert_text_textures(packs, localized, messages, work_folder, language_record)
+        all_oval_descriptions, localized_balloons = bubble_art.sized_oval_descriptions(localized, {result["name"]: (result["width"], result["height"]) for result in text_results})
+        oval_descriptions = [entry for entry in all_oval_descriptions if entry["name"] not in base["texture_sizes"]]
+        oval_results, oval_failures = convert_composed_textures(packs, oval_descriptions, work_folder, language_record)
         talk_files, talk_results, talk_failures, _ = talk_assets.bake_talk(packs, localized, key, work_folder, language_record, text_code_fingerprint(), talk_assets.FONT_TEXTURE + "_" + language["code"])
         hud_results = convert_hud_sheet(packs, localized, work_folder, language_record)
         art_results, art_failures = convert_all_textures(packs, language_art_jobs(base_set, localized), work_folder, language_record)
     finally:
         delete_work_folder(work_folder)
-    failures = [(language["code"] + " " + name, reason) for name, reason in failures + talk_failures + art_failures]
+    failures = [(language["code"] + " " + name, reason) for name, reason in failures + oval_failures + talk_failures + art_failures]
     pause_files, pause_results = convert_pause_art(packs, localized, language_record, tables["table_texts"], tables["timelines"], tables["crops"], key)
     if ds_rom_path is None:
         script_assets.bake_remaster_language_cues(localized, packs, key, language_record)
     elif language["ds"] != base_language["ds"]:
         script_assets.bake_language_cues(localized, ds_rom_path, language_record)
-    results = text_results + talk_results + hud_results + art_results + pause_results
+    results = text_results + oval_results + talk_results + hud_results + art_results + pause_results
     texture_sizes = dict(base["texture_sizes"])
     texture_sizes.update({result["name"]: (result["width"], result["height"]) for result in results})
     files = dict(talk_files)
     files.update(pause_files)
-    files.update(script_assets.table_files(localized, output_folder, tables["motion_lines"], narration_lines, texture_sizes, base["plate_sizes"], list(tables["table_texts"]), talk_assets.talk_texture_names(talk_files)))
+    files.update(script_assets.table_files(dict(localized, script_balloons=localized_balloons), output_folder, tables["motion_lines"], narration_lines, texture_sizes, base["plate_sizes"], list(tables["table_texts"]), talk_assets.talk_texture_names(talk_files)))
     overlay = languages.overlay_files(language, files, base["files"])
     overlay_paths = set(overlay) | language_record.overlay_paths
     overlay[languages.names_path(language)] = languages.names_text(overlay_paths, language).encode("utf-8")
@@ -570,7 +573,8 @@ def convert_set_description(set_description, output_folder, apk_folder, text_key
             effect_results, set_description["effect_movie_text"] = effect_pieces.bake_all(packs, set_description.get("effect_movies_to_bake", []), work_folder, record, effect_code_fingerprint(), encode_effect_page)
             texture_results = texture_results + effect_results
             narration_lines, text_results, text_failures = convert_text_textures(packs, set_description, messages, work_folder, record)
-            composed_results, composed_failures = convert_composed_textures(packs, set_description.get("composed_textures", []), work_folder, record)
+            oval_descriptions, base_balloons = bubble_art.sized_oval_descriptions(set_description, {result["name"]: (result["width"], result["height"]) for result in text_results})
+            composed_results, composed_failures = convert_composed_textures(packs, set_description.get("composed_textures", []) + oval_descriptions, work_folder, record)
             talk_files, talk_results, talk_failures, _ = talk_assets.bake_talk(packs, set_description, text_key, work_folder, record, text_code_fingerprint())
             talk_results = talk_results + convert_hud_sheet(packs, set_description, work_folder, record)
         finally:
@@ -591,7 +595,7 @@ def convert_set_description(set_description, output_folder, apk_folder, text_key
         texture_results = sorted(texture_results + pause_results, key=lambda result: result["name"])
         texture_sizes = {result["name"]: (result["width"], result["height"]) for result in texture_results}
         files.update(talk_files)
-        files.update(script_assets.table_files(set_description, output_folder, motion_lines, narration_lines, texture_sizes, plate_size_lookup(texture_results, plates), list(table_texts), talk_assets.talk_texture_names(talk_files)))
+        files.update(script_assets.table_files(dict(set_description, script_balloons=base_balloons), output_folder, motion_lines, narration_lines, texture_sizes, plate_size_lookup(texture_results, plates), list(table_texts), talk_assets.talk_texture_names(talk_files)))
         tile_table = page_tiles.table_text(texture_results)
         if tile_table:
             files[page_tiles.TABLE_PATH] = tile_table.encode("ascii")

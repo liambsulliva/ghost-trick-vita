@@ -3,7 +3,9 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets"))
+import bubble_art
 import chapter_assets
+import message_file
 
 
 class ScriptWithStrings(chapter_assets.Script):
@@ -47,6 +49,51 @@ class SoulBalloonTalkLabelsTest(unittest.TestCase):
         script = ScriptWithStrings(operations, strings)
         self.assertEqual(script.strings_of_ops((chapter_assets.SOUL_BALLOON_TALK_OP,)), ["talk_behind_the_balloon"])
         self.assertEqual(script.strings_of_ops(chapter_assets.BALLOON_LABEL_OPS), [])
+
+    def test_op_45_names_a_talk_and_worded_balloons_keep_their_kind(self):
+        strings = {10: "tap_talk", 20: "said_left", 30: "said_right"}
+        operations = [
+            (0, "op", 0x45, [10, 0, 120, 0, 0, 0]),
+            (14, "op", 0x51, [20, 0, 0, 60]),
+            (24, "op", 0x51, [30, 0, 1, 60]),
+        ]
+        script = ScriptWithStrings(operations, strings)
+        self.assertEqual(script.strings_of_ops((chapter_assets.TAP_BALLOON_TALK_OP,)), ["tap_talk"])
+        self.assertEqual(script.worded_balloons(), [("said_left", 0), ("said_right", 1)])
+        self.assertNotIn(0x45, chapter_assets.BALLOON_LABEL_OPS)
+
+    def test_sized_oval_descriptions_orient_the_tail_and_keep_the_template_untouched(self):
+        template = {
+            "name": "oval_bubble",
+            "source": "src.tex",
+            "width": 332,
+            "height": 108,
+            "parts": [
+                {"crop": [0, 0, 96, 96], "x": 287, "y": 0, "width": 45, "height": 45},
+                {"crop": [0, 0, 96, 96], "x": 0, "y": 0, "width": 45, "height": 45, "flip_x": True},
+                {"crop": [0, 0, 96, 96], "x": 287, "y": 45, "width": 45, "height": 45, "flip_y": True},
+                {"crop": [0, 0, 96, 96], "x": 0, "y": 45, "width": 45, "height": 45, "flip_x": True, "flip_y": True},
+                {"crop": [8, 440, 16, 16], "x": 45, "y": 0, "width": 242, "height": 90},
+                {"crop": [4, 466, 138, 44], "x": 154, "y": 89, "width": 57, "height": 19},
+            ],
+        }
+        set_desc = {
+            "composed_textures": [template],
+            "script_balloons": [
+                {"kind": 0, "label": "a", "delay": 0, "parts": [{"texture": "oval_bubble", "fits": "bubble_a", "dx": 0, "dy": 0, "after": 0, "grow": 6}]},
+                {"kind": 1, "label": "b", "delay": 0, "parts": [{"texture": "oval_bubble", "fits": "bubble_b", "dx": 0, "dy": 0, "after": 0, "grow": 6}]},
+            ],
+        }
+        descriptions, updated = bubble_art.sized_oval_descriptions(set_desc, {"bubble_a": (120, 30), "bubble_b": (120, 30)})
+        self.assertEqual(len(descriptions), 2)
+        self.assertTrue(descriptions[0]["parts"][-1].get("flip_x"))
+        self.assertFalse(descriptions[1]["parts"][-1].get("flip_x"))
+        self.assertEqual(set_desc["script_balloons"][0]["parts"][0]["texture"], "oval_bubble")
+        self.assertNotIn("fits", updated[0]["parts"][0])
+
+    def test_split_at_automatic_pages_splits_mid_entry_auto_pf(self):
+        raw = 'First.<TRCK paragraph_end />\r\n<TRCK auto_pf time="100" />\r\nSecond.<TRCK paragraph_end />'
+        self.assertEqual(message_file.split_at_automatic_pages(raw), ['First.<TRCK paragraph_end />\r\n<TRCK auto_pf time="100" />', 'Second.<TRCK paragraph_end />'])
 
 
 if __name__ == "__main__":

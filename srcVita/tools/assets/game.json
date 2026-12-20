@@ -53,10 +53,16 @@
     "message_files": {
       "st01": "natives/android/gamedesign/text/st01/st01_%04d.msg.22",
       "st02": "natives/android/gamedesign/text/st02/st02_%04d.msg.22",
-      "st03": "natives/android/gamedesign/text/st03/st03_%04d.msg.22",
+      "st03": [
+        "natives/android/gamedesign/text/st03/st03_%04d.msg.22",
+        "natives/android/gamedesign/text/st03/st03_cabinetdemo.msg.22"
+      ],
       "st04": "natives/android/gamedesign/text/st04/st04_%04d.msg.22",
       "st05": "natives/android/gamedesign/text/st05/st05_%04d.msg.22",
-      "st06": "natives/android/gamedesign/text/st06/{script}.msg.22",
+      "st06": [
+        "natives/android/gamedesign/text/st06/{script}.msg.22",
+        "natives/android/gamedesign/text/st06/st06_demo001.msg.22"
+      ],
       "st07": "natives/android/gamedesign/text/st07/st07_%04d.msg.22",
       "st09": "natives/android/gamedesign/text/st09/st09_%04d.msg.22",
       "st11": "natives/android/gamedesign/text/st11/st11_%04d.msg.22",

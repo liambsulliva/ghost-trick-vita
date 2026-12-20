@@ -616,6 +616,36 @@ static void on_balloon_opened(int slot, const char *label, int kind, float ancho
     }
 }
 
+static void move_pending_overlay(int overlay_id, float center_x, float center_y)
+{
+    int index;
+
+    for (index = 0; index < PENDING_OVERLAY_MAX; index++) {
+        if (pending_overlays[index].in_use && pending_overlays[index].overlay_id == overlay_id) {
+            pending_overlays[index].center_x = center_x;
+            pending_overlays[index].center_y = center_y;
+        }
+    }
+}
+
+static void on_balloon_moved(int slot, float anchor_x, float anchor_y)
+{
+    const struct script_balloon_row *row;
+    int index;
+
+    script_ui_view_tap_balloon_moved(slot, anchor_x, anchor_y);
+    row = open_balloon_rows[slot];
+    for (index = 0; row != NULL && index < row->part_count; index++) {
+        const struct script_balloon_part *part;
+        int overlay_id;
+
+        part = &row->parts[index];
+        overlay_id = slot * OVERLAYS_PER_BALLOON + index + 1;
+        move_pending_overlay(overlay_id, anchor_x + part->dx, anchor_y + part->dy);
+        scene_layers_move_overlay(scene_stage_layers(), overlay_id, anchor_x + part->dx - part->width / 2.0f, anchor_y + part->dy - part->height / 2.0f);
+    }
+}
+
 static void on_balloon_closed(int slot)
 {
     const struct script_balloon_row *row;
@@ -1044,6 +1074,7 @@ static const struct script_outputs bridge_outputs = {
     .effect_moved = timed_effect_moved,
     .narration_changed = on_narration_changed,
     .balloon_opened = on_balloon_opened,
+    .balloon_moved = on_balloon_moved,
     .balloon_closed = on_balloon_closed,
     .balloon_shaken = on_balloon_shaken,
     .music_prepared = on_music_prepared,

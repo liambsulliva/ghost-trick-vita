@@ -177,8 +177,9 @@ def read_narration_message(request, raw_text):
 
 
 def read_narration_with_later_parts(request, texts):
-    message = read_narration_message(request, texts[request["file"]][request["entry"]])
-    message["later_parts"] = [read_narration_message(request, texts[request["file"]][entry]) for entry in request.get("later_entries", [])]
+    raw_pages = [page for entry in [request["entry"]] + request.get("later_entries", []) for page in message_file.split_at_automatic_pages(texts[request["file"]][entry])]
+    message = read_narration_message(request, raw_pages[0])
+    message["later_parts"] = [read_narration_message(request, page) for page in raw_pages[1:]]
     return message
 
 

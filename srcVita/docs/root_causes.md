@@ -2526,6 +2526,30 @@ Guard: `renderer_end_frame` waits every vblank of a capped frame on the main thr
 
 Still open: fast forward runs under the cap too, so it covers about 143 ticks a second in DS art against about 340 in the remastered set.
 
+### 320. Top hint boxes overflowed their right edge and ignored line alignment
+
+In Chapter 1's touch hint box, the line "Tap and hold the screen and then" ran past the box's right edge and cut off the last letter. `talk_assets.py` checked line widths only against `TEXT_RIGHT` (derived from the 960 px bottom box), so any line inside the 584 px top boxes passed without wrapping. `even_left_margins` also shifted lines by a fixed left margin without checking right overflow or keeping `<TRCK center/>` and `<TRCK right/>` alignment (DS control codes `0x03` and `0x2f`).
+
+The class: every talk line across both sets and all languages whose width exceeds its own box's width or whose alignment tag shifts it.
+
+Guard: `wrap_to_box` wraps lines to each box kind's own width (`BOX_WIDTH_OF`), `place_page_lines` clamps against the right margin and places centered and right-aligned lines, and `lines_outside_their_box` fails the bake in both `talk_assets.py` and `ds_set_text.py` if any inked glyph crosses any edge of its box. `tests/tools/test_talk_margins.py` covers it.
+
+### 321. Hidden talk windows, mid-page waits and automatic page turns were ignored
+
+While Lynne's balloon "Some kind of note?" played at 25:56, an empty white talk box stayed on screen under Sissel's portrait. Native `func_02015d48` dispatches DS text control codes `0x06` (`func_02015e38`, window on), `0x07` (`func_02015e58`, window off), `0x0c` (wait), `0x15` (automatic page turn) and `0x23` (automatic end), matching Remastered `<TRCK meswin>`, `<TRCK mes_wait_set>`, `<TRCK auto_pf>` and `<TRCK auto_end>`. The converter dropped `meswin` and `mes_wait_set`, and `script_talk.c` always drew the talk box and waited for a button press on `auto_pf`. In narration, `<TRCK auto_pf>` inside a single entry (`m15_0110`, `m15_0130`) also left cues and `text_lines.txt` out of sync, logging `no_text_lines`.
+
+The class: every talk page that hides its window, waits mid-page or turns by itself, and every narration entry split by `<TRCK auto_pf>`.
+
+Guard: `talk_assets.py` and `ds_set_text.py` bake `cue` rows, `hidden_cues` and `ENDING_BY_ITSELF`, and `script_talk.c` and `script_view.c` hide the box while hidden cues run and step cues and self-ending pages natively. `message_file.split_at_automatic_pages` splits narration entries at `<TRCK auto_pf>` for both `narration.py` and `message_cues.py`. `tests/unit/test_talk_page_effects.c`, `tests/tools/test_talk_margins.py` and `tests/tools/test_ds_set_text.py` cover it.
+
+### 322. Remastered speech balloons stretched one oval, ignored tail side and moving owners, and op 0x45 opened a bubble instead of a talk
+
+Remastered oval speech balloons stretched a single `oval_bubble` texture for every text size and always pointed the tail right, instead of building unstretched rounded ends with the tail left for kind 0 and right for kind 1 as native `func_0201a680` does. Open balloons also stayed at their opening position instead of following a moving actor, and op `0x45` (`func_02010394`) was still baked as a worded bubble instead of opening a tap-dots balloon that opens its talk on tap. Separately, `message_files_for_script` missed `st03_cabinetdemo.msg.22` and `st06_demo001.msg.22`, so seven talks (`st06_m0000` through `st06_m0012` and `cab_demo_00` through `cab_demo_02`) logged `no_talk_row` and were skipped.
+
+The class: every Remastered oval speech balloon, every balloon on a moving actor, every op `0x45` tap-to-talk balloon, and every stage with non-numbered or cross-script message files.
+
+Guard: `bubble_art.sized_oval_descriptions` composes unstretched oval shapes per kind and text size without mutating the base set across languages. `script_balloons_report_changes` reports moved anchors through `balloon_moved` to `script_bridge.c`, `scene_layers.c` and `script_ui_view.c`. `script_ops_media.c` opens op `0x45` as `SCRIPT_BALLOON_KIND_TAP_DOTS` and opens its talk on tap, and `chapter_assets.py` and `ds_set_text.py` collect `TAP_BALLOON_TALK_OP` as talks. `game.json` and `chapter_assets.py` include `st03_cabinetdemo.msg.22` and `st06_demo001.msg.22`. `tests/unit/test_soul_balloon.c` and `tests/tools/test_choice_talk_labels.py` cover it.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

@@ -73,10 +73,12 @@ TABLE_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+_\d{3})_(\d{2,3}[a-z]?)$")
 NARRATION_OP = 0x5d
 WORDED_BALLOON_OP = 0x51
 THORN_BALLOON_KIND = 2
+THORN_BALLOON_KINDS = (2, 3, 4)
 TALK_OPS = (0x37, 0x5c, 0xdb)
 CHOICE_TEXT_LABEL_WORDS = {0x3c: (0, 2), 0x3d: (1, 3), 0x40: (0,), 0x41: (1,)}
 SOUL_BALLOON_TALK_OP = 0x4c
-BALLOON_LABEL_OPS = (0x51, 0x45)
+TAP_BALLOON_TALK_OP = 0x45
+BALLOON_LABEL_OPS = (WORDED_BALLOON_OP,)
 EFFECT_SPAWN_OP = 0xb0
 STAFF_ROLL_START_OP = 0xf8
 STAFF_ROLL_WAIT_OP = 0xf9
@@ -269,7 +271,14 @@ class Script:
         return list(dict.fromkeys(found))
 
     def thorn_balloon_labels(self):
-        return set(self.text_of(operands[0]) for _, _, op, operands in self.operations if op == WORDED_BALLOON_OP and len(operands) > 2 and operands[2] == THORN_BALLOON_KIND)
+        return set(self.text_of(operands[0]) for _, _, op, operands in self.operations if op == WORDED_BALLOON_OP and len(operands) > 2 and operands[2] in THORN_BALLOON_KINDS)
+
+    def worded_balloons(self):
+        found = []
+        for _, _, op, operands in self.operations:
+            if op == WORDED_BALLOON_OP and len(operands) > 2 and self.text_of(operands[0]) is not None:
+                found.append((self.text_of(operands[0]), operands[2]))
+        return list(dict.fromkeys(found))
 
     def table_name_at(self, offset):
         for name in self.labels.get(offset, []):
@@ -715,15 +724,27 @@ def script_text_name(path):
     return name
 
 
-def message_files_for_script(packs, set_description, path, cache):
-    stage = path.split("/", 1)[0] if "/" in path else set_description["chapter"]
-    pattern = set_description.get("talk", {}).get("message_files", {}).get(stage, MESSAGE_FOLDER.replace("%s", stage, 2))
+def message_files_for_pattern(packs, pattern, path, cache):
     if PER_SCRIPT_TEXT_WORD in pattern:
         own = pattern.replace(PER_SCRIPT_TEXT_WORD, script_text_name(path))
         return (own,) if path_exists(packs, own) else ()
-    if pattern not in cache:
-        cache[pattern] = tuple(numbered_message_files(packs, pattern))
-    return cache[pattern]
+    if "%" in pattern:
+        if pattern not in cache:
+            cache[pattern] = tuple(numbered_message_files(packs, pattern))
+        return cache[pattern]
+    return (pattern,) if path_exists(packs, pattern) else ()
+
+
+def message_files_for_script(packs, set_description, path, cache):
+    stage = path.split("/", 1)[0] if "/" in path else set_description["chapter"]
+    configured = set_description.get("talk", {}).get("message_files", {}).get(stage, MESSAGE_FOLDER.replace("%s", stage, 2))
+    patterns = (configured,) if isinstance(configured, str) else configured
+    files = []
+    for pattern in patterns:
+        for file_path in message_files_for_pattern(packs, pattern, path, cache):
+            if file_path not in files:
+                files.append(file_path)
+    return tuple(files)
 
 
 def message_files_of_the_set(packs, set_description, script_paths, cache):
@@ -966,29 +987,34 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     balloon_style = set_description.get("balloon_kinds", {}).get("with_label")
     for path, script in scripts.items():
         entries = entries_for(path)
-        for label in script.strings_of_ops((NARRATION_OP, SOUL_BALLOON_TALK_OP) + tuple(TALK_OPS) + tuple(BALLOON_LABEL_OPS)):
+        for label in script.strings_of_ops((NARRATION_OP, SOUL_BALLOON_TALK_OP, TAP_BALLOON_TALK_OP) + tuple(TALK_OPS) + tuple(BALLOON_LABEL_OPS)):
             if label in entries and first_source_of_label.setdefault(label, entries[label][0][0]) != entries[label][0][0]:
                 labels_meaning_two_things.add(label)
         for label in script.strings_of_ops((NARRATION_OP,)):
             if label in entries and all(row["name"] != label for row in narration_rows):
                 narration_rows.append({"name": label, "file": entries[label][0][0], "entry": entries[label][0][1], "later_entries": [entry for _, entry in entries[label][1:]]})
-        for label in script.strings_of_ops(TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((SOUL_BALLOON_TALK_OP,)):
+        for label in script.strings_of_ops(TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((SOUL_BALLOON_TALK_OP, TAP_BALLOON_TALK_OP)):
             if label in entries:
                 talk_labels[label] = path
             else:
                 labels_with_no_text.add(label)
         if balloon_style is not None:
-            for label in script.strings_of_ops(BALLOON_LABEL_OPS):
+            for label, kind in script.worded_balloons():
                 if label not in entries:
                     labels_with_no_text.add(label)
-                if label in entries and all(row["name"] != "bubble_" + label for row in bubble_rows):
-                    is_thorn = label in script.thorn_balloon_labels() and "thorn_sizes" in balloon_style
+                    continue
+                is_thorn = kind in THORN_BALLOON_KINDS and "thorn_sizes" in balloon_style
+                bubble_name = ("thorn_" if is_thorn else "") + "bubble_" + label
+                if all(row["name"] != bubble_name for row in bubble_rows):
                     text_style = dict(balloon_style["text"], pixels_per_em=balloon_style.get("thorn_pixels_per_em", balloon_style["text"]["pixels_per_em"])) if is_thorn else balloon_style["text"]
-                    bubble_rows.append(dict(text_style, joins_lines=True, name="bubble_" + label, file=entries[label][0][0], entry=entries[label][0][1]))
-                    art = dict(balloon_style["art"], fits="bubble_" + label, room_per_text=balloon_style.get("room_pixels_per_em", text_style["pixels_per_em"]) / text_style["pixels_per_em"])
-                    if is_thorn:
-                        art = dict(art, thorn_sizes=balloon_style["thorn_sizes"], texture=balloon_style["thorn_sizes"][0]["texture"], least_text_scale=balloon_style["text"]["pixels_per_em"] / text_style["pixels_per_em"], text_line_height=line_renderer.line_box(text_style["pixels_per_em"])[1])
-                    balloon_rows.append({"label": label, "delay": balloon_style["delay"], "parts": [art, dict(balloon_style["text_part"], texture="bubble_" + label)]})
+                    bubble_rows.append(dict(text_style, joins_lines=True, name=bubble_name, file=entries[label][0][0], entry=entries[label][0][1]))
+                if any(row.get("label") == label and row.get("kind") == kind for row in balloon_rows):
+                    continue
+                text_style = dict(balloon_style["text"], pixels_per_em=balloon_style.get("thorn_pixels_per_em", balloon_style["text"]["pixels_per_em"])) if is_thorn else balloon_style["text"]
+                art = dict(balloon_style["art"], fits=bubble_name, room_per_text=balloon_style.get("room_pixels_per_em", text_style["pixels_per_em"]) / text_style["pixels_per_em"])
+                if is_thorn:
+                    art = dict(art, thorn_sizes=balloon_style["thorn_sizes"], texture=balloon_style["thorn_sizes"][0]["texture"], least_text_scale=balloon_style["text"]["pixels_per_em"] / text_style["pixels_per_em"], text_line_height=line_renderer.line_box(text_style["pixels_per_em"])[1])
+                balloon_rows.append({"kind": kind, "label": label, "delay": balloon_style["delay"], "parts": [art, dict(balloon_style["text_part"], texture=bubble_name)]})
     if labels_with_no_text:
         print("talk and balloon labels with no text: %d (%s)" % (len(labels_with_no_text), ", ".join(sorted(labels_with_no_text)[:12])))
     if labels_meaning_two_things:

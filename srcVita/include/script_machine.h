@@ -257,6 +257,8 @@ struct script_balloon {
     float offset_y;
     int placement;
     int open_is_pending;
+    float reported_x;
+    float reported_y;
     int tap_group;
     const char *tap_target;
     const char *tap_verb;
@@ -773,7 +775,7 @@ void script_fade_start(struct script_fade *fade, int kind, int frames, int scale
 int script_fade_step(struct script_fade *fade);
 int script_fade_brightness(const struct script_fade *fade);
 void script_balloons_count_down(struct script_machine *machine);
-void script_balloons_report_opened(struct script_machine *machine);
+void script_balloons_report_changes(struct script_machine *machine);
 void script_balloons_tap(struct script_machine *machine, int tap_group);
 int script_balloons_can_be_tapped(const struct script_machine *machine, int tap_group);
 int script_balloons_are_live(const struct script_machine *machine);
