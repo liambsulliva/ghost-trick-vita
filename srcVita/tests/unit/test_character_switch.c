@@ -99,8 +99,30 @@ static void test_a_switch_in_the_ghost_view_swooshes_and_lights_a_new_flame_on_t
     CHECK(machine.soul.chain.trail_x[0] < MISSILE_CORE_X + 1.0f);
 }
 
+static void test_the_tutorial_shows_each_switch_button_and_a_press_on_it_does_nothing(void)
+{
+    static const int effect_ids[] = { 243, 242 };
+    static const enum script_pill_id pills[] = { SCRIPT_PILL_MISSILE, SCRIPT_PILL_CICEL };
+    int index;
+
+    for (index = 0; index < 2; index++) {
+        start_with_sissel_and_missile_far_apart();
+        machine.mode_byte = SCRIPT_MODE_DEMO;
+        script_pills_effect_spawned(&machine, effect_ids[index], "efc_btn_torikae");
+        step(STEPS_FOR_A_PILL_TO_SLIDE_IN);
+        CHECK(script_pills_is_up(&machine, pills[index]));
+        script_soul_note_character_button(&machine);
+        step(1);
+        CHECK_INT(machine.soul.active_ghost, SCRIPT_GHOST_CICEL);
+        script_pills_effect_deleted(&machine, "efc_btn_torikae");
+        step(STEPS_FOR_A_PILL_TO_SLIDE_IN);
+        CHECK(!script_pills_is_up(&machine, pills[index]));
+    }
+}
+
 int main(void)
 {
+    test_the_tutorial_shows_each_switch_button_and_a_press_on_it_does_nothing();
     test_a_switch_in_the_ghost_view_swooshes_and_lights_a_new_flame_on_the_new_core();
     return test_finish("unit/character_switch");
 }

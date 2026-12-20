@@ -2026,7 +2026,7 @@ static void step_narration(struct script_machine *machine)
         machine->narration_started_this_tick = 0;
         return;
     }
-    if (script_narration_step(&machine->narration, script_narration_report_to_outputs, machine)) {
+    if (script_narration_step(&machine->narration, script_narration_report_to_outputs, machine) && machine->narration_stops_the_world) {
         machine->pause_clear_at = (long long)machine->tick + NARRATION_OVERHEAD_TICKS;
     }
 }

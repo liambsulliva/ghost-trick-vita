@@ -2858,6 +2858,32 @@ The class: every ghost view and every talk with the dead in a room with a light 
 
 Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
 
+### 354. Scripted ghost views turned objects blue
+
+During phone arrivals and before Missile's rewind (video 0:30:06.0, 0:37:00.5 and 0:39:29.0 to 0:40:25.0), the furniture turned blue, as it does when the player enters the ghost view. The PC version keeps it red. These scenes open the view from the script with op 0xe2. Native's scripted view (`func_02033800`) first runs the common entry `func_020326a4`, which colours the cores through `func_02059128`, then calls slot 14 on every gimmick to put the plain look back. The phone book (`func_02037274`) runs the same loop. The port did this for the phone book only.
+
+The class: every view a script opens with op 0xe2. Root cause 335 is a different fault, a view that stayed on after a cancel.
+
+Guard: `script_soul.c` reports one scripted view for op 0xe2 and the phone book, and the bridge uses the red style there for everything except a dead body, which is blue on PC too. `tests/unit/test_demo_soul_view_styles.c` checks the report, and `tests/unit/test_wipe_grey_and_scripted_view.c` checks the colours of a plain core, a dead body and the player's own view.
+
+### 355. Looping effect movies played the frames after their loop
+
+The apartment TV showed a dark picture with a white star for a second on each loop (video 0:40:39.0). Its movie `st6tveffect` (196, DS kind 0xc9) has 349 frames. Frame 292 jumps back to frame 5, and the frames after it belong to the switch-off. The converter read the jump and worked out the right length, but it wrote all 349 frames with no jump row, so the app played the switch-off on every loop.
+
+The class: every remastered movie that loops before its last frame. `st05_fire_00`, `st05_fire_01`, `st06_ef_santa` and `st13_funsui_01` had the same fault. The DS set already cuts its movies at the loop.
+
+Guard: `loop_jump_rows` in `effect_file.py` writes the jump. `tests/tools/test_effect_loops.py` covers the rule, and `tests/tools/check_effect_scripts.py` fails on any movie in the game that loops early without a jump. The remastered set needs a rebake.
+
+### 356. The white wipe faded evenly and the grey came at once
+
+After the shot at Missile (video 0:42:31.6, route step 121, `st06_demo000`) the whole picture faded evenly to white, held for over three seconds, and turned grey during Sissel's next line. On PC the white spreads from the centre, clears to show Missile on the floor, and the colour drains before Sissel speaks.
+
+Native effect 50 (`func_0204748c`, `func_02047574`) plays cartridge movie 0x8f, a soft white disc. It grows from a tenth of its size to full size and full white in 30 frames, then to eight times that by frame 60, where it sends `TIMELIMIT W/I`. From frame 110 it may leave. It fades over the script's y ticks, or 90, sends `TIMELIMIT W/O`, waits the script's delay, and hands over to the grey child `func_02063b70`. The grey rises over the script's x ticks, or 62. Effect 53 (`func_020472f0`) uses the same rise. Root cause 116 had measured longer times from footage and drew the white as brightness.
+
+The class: all 12 scripts that spawn effect 50 in the route, and every spawn of effects 53 and 54.
+
+Guard: `script_soul.c` follows the movie's sizes and times and reports them through `white_wipe_changed`. `scene_view.c` draws the disc over the room and under the film strips, the HUD and the talk. The stage ramps the grey by drawing the grey art over the colour art. `tests/unit/test_white_wipe.c` checks the growth, hold, fade, delay and grey time. `tests/unit/test_wipe_grey_and_scripted_view.c` checks the disc on screen, a room change under full white, and the grey ramp. Port's choice: the disc is 1.23 times native's size, because the port's wider view has corners farther from the centre.
+
 ### 360. The red band on the Minutes Before Death card was blank
 
 PC shows "7:01 PM Zone D Waste Center" on the first card (0:14:41), and the port drew the band with nothing on it. Two ops carry the line, and the port filed both as stores-only. Op 0x7c keeps a time of exactly four characters (`func_0202663c`), and op 0x75 keeps the place number (`func_020265ec`). When the card starts, `func_02048188` reads the time as digits from 0 to 9. `func_02047bc8` turns it into a 12-hour clock, and `func_02047e88` draws cartridge textures 177 to 189 and one of ten place names chosen through `data_0209b7b4`. It leaves a leading zero out.
@@ -2895,31 +2921,81 @@ A label keeps its plain row for the first script. A script whose words differ in
 
 Guard: both bakes end with `own_labels.check_every_script_finds_its_text`, which looks up every label of every script as the game does and stops the bake if one finds other words. `tests/tools/test_own_labels.py`, `tests/tools/test_ds_set_text.py` and `tests/tools/test_ds_balloons.py` cover the rows, and `tests/unit/test_balloon_row_kinds.c` and `tests/unit/test_talk_page_effects.c` cover the lookup.
 
-### 354. Scripted ghost views turned objects blue
+### 363. Balloons with no words followed the script's timer and lacked most of their art
 
-During phone arrivals and before Missile's rewind (video 0:30:06.0, 0:37:00.5 and 0:39:29.0 to 0:40:25.0), the furniture turned blue, as it does when the player enters the ghost view. The PC version keeps it red. These scenes open the view from the script with op 0xe2. Native's scripted view (`func_02033800`) first runs the common entry `func_020326a4`, which colours the cores through `func_02059128`, then calls slot 14 on every gimmick to put the plain look back. The phone book (`func_02037274`) runs the same loop. The port did this for the phone book only.
+In Chapter 3 the red "!" over the examiner stayed up from 1:11:17.2 to 1:14:57.5 and covered portraits, where PC shows it for half a second. Elsewhere eleven of these marks played their sound and never appeared (0:46:25.6 is the first), and the log named `no_balloon_row kind`.
 
-The class: every view a script opens with op 0xe2. Root cause 335 is a different fault, a view that stayed on after a cancel.
+Op 0x52 opens a balloon with no words. Native `func_02044b48` gives it a movie, effect 0x8c (a cloud with "?") for kind 4 and 0x85 (a burst with "!") for every other kind. The movie has 40 frames and shows from frame 10. When the script's timer runs out, `func_020449cc` only marks such a balloon, and `func_02044800` removes it when the movie ends. So the timer changes nothing. `st01_game020` opens the examiner's mark with a timer of 0, which the port read as "stay forever". Marks with a timer of 60 stayed twice as long as on PC.
 
-Guard: `script_soul.c` reports one scripted view for op 0xe2 and the phone book, and the bridge uses the red style there for everything except a dead body, which is blue on PC too. `tests/unit/test_demo_soul_view_styles.c` checks the report, and `tests/unit/test_wipe_grey_and_scripted_view.c` checks the colours of a plain core, a dead body and the player's own view.
+The remastered set had a row for kind 5 only. Kind 2 opens the same "!" at 19 places, in `st06_game001`, `st06_game003`, `st03_game000`, `st03_game001`, `st05_game000` and `st05_game001`, and kind 4 opens the "?" at three.
 
-### 355. Looping effect movies played the frames after their loop
+The class: every op 0x52, 128 of them.
 
-The apartment TV showed a dark picture with a white star for a second on each loop (video 0:40:39.0). Its movie `st6tveffect` (196, DS kind 0xc9) has 349 frames. Frame 292 jumps back to frame 5, and the frames after it belong to the switch-off. The converter read the jump and worked out the right length, but it wrote all 349 frames with no jump row, so the app played the switch-off on every loop.
+The remastered set now has all three kinds, with the "?" from the same sheet as the "!", at the same scale. No PC frame of the "?" was compared.
 
-The class: every remastered movie that loops before its last frame. `st05_fire_00`, `st05_fire_01`, `st06_ef_santa` and `st13_funsui_01` had the same fault. The DS set already cuts its movies at the loop.
+Guard: the bake stops when a script opens a kind with no row (`refuse_a_wordless_balloon_with_no_row`, covered in `tests/tools/test_choice_talk_labels.py`). `tests/unit/test_balloon_slots.c` opens marks with timers of 0, 20, 60 and 90 and checks that each leaves after its movie.
 
-Guard: `loop_jump_rows` in `effect_file.py` writes the jump. `tests/tools/test_effect_loops.py` covers the rule, and `tests/tools/check_effect_scripts.py` fails on any movie in the game that loops early without a jump. The remastered set needs a rebake.
+### 364. Talks lost the pages the remaster added between two others
 
-### 356. The white wipe faded evenly and the grey came at once
+Sissel never gave his name in "About me" (1:19:37.0), and the waitress, Lynne, the superintendent, Cabanela and Jowd each lost up to six pages (2:14:30.5, 3:02:20.3, 5:51:25.5, 6:32:09.2 and 6:43:58.0). The text ran ahead of the portraits, and the log had no warning.
 
-After the shot at Missile (video 0:42:31.6, route step 121, `st06_demo000`) the whole picture faded evenly to white, held for over three seconds, and turned grey during Sissel's next line. On PC the white spreads from the centre, clears to show Missile on the floor, and the colour drains before Sissel speaks.
+On the cartridge one label holds a whole talk. The remaster splits a talk into one entry per page, such as `m02_0110_01`. Where it added a page later, the name got a letter or a second number: `m02_0110_01a`, `m13_1930_01_2`. The converter knew only two digits, so it filed those 26 pages as talks of their own that no script opens. They belong to 13 talks: `m01_0730`, `m02_0110`, `m02_2255`, `m02_3385`, `m02_3820`, `m02_3825`, `m02_3930`, `m02_4130`, `m02_4580`, `m04_0440`, `m09_3500`, `m13_0240` and `m13_1930`. Portraits come from the cartridge page by page, which is why they stayed right while the words moved on.
 
-Native effect 50 (`func_0204748c`, `func_02047574`) plays cartridge movie 0x8f, a soft white disc. It grows from a tenth of its size to full size and full white in 30 frames, then to eight times that by frame 60, where it sends `TIMELIMIT W/I`. From frame 110 it may leave. It fades over the script's y ticks, or 90, sends `TIMELIMIT W/O`, waits the script's delay, and hands over to the grey child `func_02063b70`. The grey rises over the script's x ticks, or 62. Effect 53 (`func_020472f0`) uses the same rise. Root cause 116 had measured longer times from footage and drew the white as brightness.
+The order is the file's, not the number's. The waitress's `m04_0440_00a` comes before `m04_0440_00`.
 
-The class: all 12 scripts that spawn effect 50 in the route, and every spawn of effects 53 and 54.
+The class: every talk and narration in the remastered set. The DS set reads the cartridge's messages whole and lost nothing.
 
-Guard: `script_soul.c` follows the movie's sizes and times and reports them through `white_wipe_changed`. `scene_view.c` draws the disc over the room and under the film strips, the HUD and the talk. The stage ramps the grey by drawing the grey art over the colour art. `tests/unit/test_white_wipe.c` checks the growth, hold, fade, delay and grey time. `tests/unit/test_wipe_grey_and_scripted_view.c` checks the disc on screen, a room change under full white, and the grey ramp. Port's choice: the disc is 1.23 times native's size, because the port's wider view has corners farther from the centre.
+Guard: the first page's `MesChain` attribute holds the number of pages. `files_by_label` compares it with the pages it found for all 2718 talks and stops the bake on a difference. A word by word comparison with the cartridge found no other lost page, only the touch and button lines that the remaster rewrote. `tests/tools/test_own_labels.py` covers the names, the order and the count.
+
+### 365. An ordinary talk said "message end", and a room faded before its narration
+
+In Chapter 6 the office went black before Cabanela walked out, and the three narration cards that close the scene never came (2:46:46.3). The same early fade is what hid the empty doorway.
+
+`st11_game000` ends on a handler that waits for `message|end` and then fades out and loads the next script. Just before it, the scene holds a talk (`m11_0125`) and then opens the narration (`m11_0180`). Only the narration box sends `message|end`: `func_02054de0` and `func_02054e3c`, the destructors of the class that op 0x5d makes (`func_020118a8`, `func_02054d30`). The talk box has no such message. The port sent it when a talk closed as well, so the last talk ended the scene.
+
+The class: every handler for `message|end`. There are four, in `st01_game010`, `st01_game014`, `st06_game004` and `st11_game000`, and each one follows a narration. Only the last has a talk while its handler listens.
+
+Guard: `script_talk_close_when_due` sends nothing. `tests/unit/test_narration_world.c` opens a talk and a narration in front of such a handler and checks that only the narration wakes it.
+
+### 366. A narration card set the world going inside a scripted red view
+
+Chapter 5 opened with the detective's whole reprimand in red, and his shout "Fool!" never showed (1:46:44.5 to 1:47:13.1). PC shows the red room held still for a pan, then normal colours, then the shout.
+
+Op 0xe2 opens the red view for a demo and stops the world (`func_02010384`), and op 0xe3 lets it go. Native's op 0x5d (`func_020118a8`) stops the world and starts `pGameMainMonologue` only when `pGameMainNormal` is the state in charge and nothing listens for `Monologue|DirectStart`. Otherwise it just shows the card. The port always stopped the world and always set it going again when the card closed. Inside the red view that released the room two seconds before op 0xe3. The reprimand began, op 0xe3 waited behind the talk, and the red view hides balloons.
+
+The class: every card between ops 0xe2 and 0xe3. Those are in `st02_game000`, `st02_game010`, `st02_game024`, `st14_game000`, `st14_game050`, `st04_game000`, `st03_game003`, `st09_game001`, `st09_game010`, `st09_game020`, `st07_game000`, `st05_game001` and `st13_game020`. The last scene of `st15_demo000` listens for `Monologue|DirectStart`, so its card leaves the world moving.
+
+Guard: `the_narration_stops_the_world` in `script_ops_media.c` follows the native test. `tests/unit/test_narration_world.c` checks that the world never runs before op 0xe3, and that a card in normal play still stops the world and lets it go.
+
+### 367. Two tutorials named a button and showed a blank
+
+Jowd asked "Do you see this  here?" (3:53:49.5) and Missile said "...just tap !" (5:37:54.5). The switch button that PC slides in under Missile's two pages was missing as well.
+
+The remaster writes a button in a talk as an icon tag. The converter knew five of the eight names and dropped the rest without a word: `COMEHERE` (Jowd's call), `SWITCH1` and `SWITCH2` (the change between Sissel and Missile). All three are TRIANGLE on the Vita (root cause 63). The button under the pages is `uTutorialButton`, which effects 99 to 102, 242 and 243 all make. The port handled the first four.
+
+The class: every icon tag in the 60 message files, 26 in all, and every effect of that class.
+
+Guard: the converter draws a TRIANGLE for the three names and stops the bake on a name it doesn't know. `script_pills.c` keys the buttons by effect id, with 242 for Sissel and 243 for Missile, and a press on one that a tutorial shows does nothing. `tests/tools/test_talk_icon_buttons.py` ties each name to the button that `script_input.c` wires to its action, and `tests/unit/test_character_switch.c` covers the two effects.
+
+### 368. A balloon pinned to the screen landed outside it in some rooms
+
+"D99! Dinner!" was missing for the whole shout (2:34:12.4), and "Hold it!" came from the left edge of the park, printed over the side label, while the men ran in from the right (7:57:03.6). PC shows both on the right.
+
+Op 0x55 pins a balloon to a point on the screen. Native `func_02044a0c` uses that point as it stands (its `fixed` branch). The port adds it to the camera to get a place in the room, and it used the camera with the room's own origin still in it. Rooms drawn from one large picture have an origin other than zero, so there the balloon missed by that much. Every other use of the camera takes the origin off first.
+
+The class: every op 0x55, 21 of them in Chapters 1, 2, 5, 7, 12, 14, 16, 17 and 18, in any room with an origin. Op 0x54 gives a point in the room and was right.
+
+Guard: `balloon_anchor` takes the origin off. `tests/unit/test_balloon_slots.c` pins a balloon in a room with an origin and checks where it lands on the screen.
+
+### 369. The tap prompts stayed up over talks, the phone book and talks with the dead
+
+In the full recording the three crosses sat over the woman's whole speech (1:00:43), behind the phone book (5:00:13.5), over Jowd's spotlight and the underwater scene (7:44:03.5 to 7:48:07.5), and over Rewind Time in the cabin (7:54:48).
+
+Native's talk state hides both prompts when it starts (`func_0203389c` calls `func_020108ec`) and shows them when it ends (`func_0203392c` calls `func_02010930`, unless op 0x4a holds them hidden). The rollback menu does the same (`func_02034210`, `func_020368e4`), and the ghost view and the phone book hide every balloon on the way in (`func_020326a4` calls `func_02010974` with 0). The port asked only whether play was in normal mode and whether a fade covered the picture, and a talk opened in play leaves the mode alone.
+
+The class: both prompt slots, over every talk, choice, phone book and talk with the dead. "Where are we headed?" in the cabin is the same class. Op 0x45 opens it, which the recorded build drew as words and the port now draws as dots, as native does.
+
+Guard: `script_balloons_are_live` answers no while any of the four is open, and it decides both the drawing and the press. `tests/unit/test_balloon_slots.c` opens and closes each one.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
