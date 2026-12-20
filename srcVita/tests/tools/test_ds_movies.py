@@ -27,10 +27,10 @@ INVERT = 0x43E4
 
 def port_movie_ends():
     with open(MACHINE_HEADER) as source:
-        rollback = re.search(r"SCRIPT_MOVIE_CLASS_ROLLBACK (0x[0-9a-f]+)u", source.read()).group(1)
+        named = dict(re.findall(r"#define (SCRIPT_MOVIE_CLASS_\w+) (0x[0-9a-f]+)u", source.read()))
     with open(FADES_SOURCE) as source:
         rows = re.findall(r"\{ (\w+), (MOVIE_ENDS_\w+) \}", source.read())
-    return {int(rollback if name == "SCRIPT_MOVIE_CLASS_ROLLBACK" else name.rstrip("u"), 16): end for name, end in rows}
+    return {int(named.get(name, name.rstrip("u")), 16): end for name, end in rows}
 
 
 def native_vtable(memory, class_name):
