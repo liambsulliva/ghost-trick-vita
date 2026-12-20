@@ -1039,6 +1039,20 @@ void script_soul_set_fate_level(struct script_machine *machine, int level)
     }
 }
 
+void script_soul_bring_out_the_side_hourglass(struct script_machine *machine)
+{
+    if (script_soul_fate_section_is_on(machine)) {
+        machine->side_hourglass_is_out = 1;
+    }
+}
+
+static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *machine)
+{
+    if (!script_soul_fate_section_is_on(machine)) {
+        machine->side_hourglass_is_out = 0;
+    }
+}
+
 static void run_countdown(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1090,6 +1104,7 @@ static void report_hud(struct script_machine *machine)
         return;
     }
     view.side_is_on = script_soul_fate_section_is_on(machine);
+    view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
     view.is_hidden_for_movie = machine->movie_ticks_left > 0 || machine->soul.phone_split_name[0] != '\0';
@@ -1610,6 +1625,11 @@ static void run_exception_command(struct script_machine *machine, const char *ar
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_CICEL);
     } else if (strcmp(arg, "Boss:On") == 0) {
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_BOSS);
+    } else if (strcmp(arg, "ObjColorModeReset") == 0) {
+        machine->new_art_keeps_its_colors = 1;
+    } else if (strcmp(arg, "ColorTest") == 0) {
+        machine->new_art_keeps_its_colors = 1;
+        script_motion_reload_the_colors(machine, "cicel");
     }
 }
 
@@ -1749,6 +1769,7 @@ static void start_the_time_jump(struct script_machine *machine)
             script_fades_end_a_movie(machine, machine->movie_class_id);
         }
     }
+    machine->side_hourglass_leaves_with_the_scene = 1;
     schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);
 }
 
@@ -1891,14 +1912,9 @@ int script_soul_world_is_playable(const struct script_machine *machine)
     return !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && !machine->soul.input_is_off && !machine->soul.dead_talk_is_on && !machine->choice.is_open;
 }
 
-int script_soul_demo_mode_offers_the_ghost_view(const struct script_machine *machine)
+int script_soul_a_trick_plays_out_in_demo_mode(const struct script_machine *machine)
 {
     return machine->soul.a_trick_is_playing_out && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_DEMO && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->soul.input_is_off && !machine->soul.dead_talk_is_on && !machine->choice.is_open && !machine->narration.is_running && machine->movie_ticks_left == 0;
-}
-
-static int ghost_view_may_open(const struct script_machine *machine)
-{
-    return script_soul_world_is_playable(machine) || script_soul_demo_mode_offers_the_ghost_view(machine);
 }
 
 static const char *pill_word(enum script_pill_id id)
@@ -2246,7 +2262,7 @@ static void take_ghost_button(struct script_machine *machine)
         }
         return;
     }
-    if (!soul->is_on && ghost_view_may_open(machine) && !soul->ghost_pill_is_held_out && pill_answers_a_press(machine, SCRIPT_PILL_GHOST)) {
+    if (!soul->is_on && script_soul_world_is_playable(machine) && !soul->ghost_pill_is_held_out && pill_answers_a_press(machine, SCRIPT_PILL_GHOST)) {
         script_pills_press(machine, SCRIPT_PILL_GHOST, PILL_HOLD_AFTER_VIEW_CHANGE);
         soul->player_opened_soul_view = 1;
         set_soul_view(machine, 1);
@@ -2346,7 +2362,7 @@ static void follow_core_in_ghost_view(struct script_machine *machine, float core
 
 static int normal_play_is_running(const struct script_machine *machine)
 {
-    return !machine->soul.is_on && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL;
+    return !machine->soul.is_on && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && !machine->film_frame_is_on && !machine->swirl_is_on;
 }
 
 static void count_the_wait_before_following(struct script_machine *machine)
@@ -2438,7 +2454,7 @@ static void follow_core_with_camera(struct script_machine *machine)
 
     soul = &machine->soul;
     count_the_wait_before_following(machine);
-    if (machine->auto_press == SCRIPT_AUTO_FAST || soul->camera_follow_is_off || soul->view_follow_is_off || soul->camera_is_locked || machine->pan_is_active || soul->active_object == NO_CORE) {
+    if (machine->auto_press == SCRIPT_AUTO_FAST || soul->camera_follow_is_off || soul->view_follow_is_off || soul->camera_is_locked || soul->dead_talk_is_on || machine->pan_is_active || soul->active_object == NO_CORE) {
         return;
     }
     if (soul->is_on && (soul->view_is_a_tutorial || core_is_busy(machine))) {
@@ -3532,6 +3548,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     report_possession_effects(machine);
     send_trick_action_when_due(machine);
     run_countdown(machine);
+    put_the_side_hourglass_away_outside_a_rescue(machine);
     script_pills_step(machine);
     script_hints_step(machine);
     report_hud(machine);

@@ -128,7 +128,7 @@ static enum pill_group current_group(const struct script_machine *machine)
     if (!machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL) {
         return GROUP_NORMAL;
     }
-    if (script_soul_demo_mode_offers_the_ghost_view(machine)) {
+    if (script_soul_a_trick_plays_out_in_demo_mode(machine)) {
         return GROUP_DEMO_MODE_PLAY;
     }
     return GROUP_DEMO;
@@ -162,7 +162,7 @@ static int pill_is_wanted(const struct script_machine *machine, enum script_pill
     }
     switch (id) {
     case SCRIPT_PILL_GHOST:
-        return is_registered && (group == GROUP_NORMAL || group == GROUP_DEMO_MODE_PLAY) && !soul->ghost_pill_is_held_out;
+        return is_registered && group == GROUP_NORMAL && !soul->ghost_pill_is_held_out;
     case SCRIPT_PILL_TRICK:
         if (group == GROUP_GHOST) {
             return is_registered && !soul->trick_pill_is_held_out && script_soul_ghost_view_offers_a_trick(machine);

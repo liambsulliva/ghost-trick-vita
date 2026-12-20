@@ -29,7 +29,7 @@ static void start_with_spoke_art(void)
 static int draws_at_this_tick(void)
 {
     fake_renderer_clear_draws();
-    soul_transition_draw(SCENE_GHOST_CICEL);
+    soul_transition_draw(SCENE_GHOST_CICEL, 1.0f);
     return fake_renderer_draw_count();
 }
 
@@ -116,7 +116,7 @@ static void test_missiles_view_draws_no_sissel_red(void)
     for (tick = 1; tick <= SPOKE_TICKS; tick++) {
         soul_transition_advance();
         fake_renderer_clear_draws();
-        soul_transition_draw(SCENE_GHOST_MISSILE);
+        soul_transition_draw(SCENE_GHOST_MISSILE, 1.0f);
         for (index = 0; index < fake_renderer_draw_count(); index++) {
             CHECK(!draw_is_sissel_red(fake_renderer_draw(index)));
             CHECK(fake_renderer_draw(index)->color.green > 0.0f);
@@ -194,8 +194,36 @@ static void test_a_time_move_rings_and_spokes_then_spins_the_capture(void)
     soul_transition_release_textures();
 }
 
+static void test_the_transition_dims_with_the_screen(void)
+{
+    int tick;
+
+    start_with_spoke_art();
+    soul_transition_begin_entering();
+    for (tick = 1; tick <= ENTERING_LAST_TICK; tick++) {
+        soul_transition_advance();
+        fake_renderer_clear_draws();
+        soul_transition_draw(SCENE_GHOST_CICEL, 0.0f);
+        CHECK_INT(fake_renderer_draw_count(), 0);
+        soul_transition_draw(SCENE_GHOST_CICEL, 0.5f);
+        if (tick <= SPOKE_TICKS) {
+            CHECK(fake_renderer_draw(0)->color.red == 0.5f);
+            CHECK(fake_renderer_draw(0)->color.alpha == 1.0f);
+        }
+        if (soul_transition_wants_snapshot()) {
+            soul_transition_snapshot_taken();
+        }
+    }
+    soul_transition_begin_leaving();
+    soul_transition_advance();
+    fake_renderer_clear_draws();
+    soul_transition_draw(SCENE_GHOST_CICEL, 0.0f);
+    CHECK_INT(fake_renderer_draw_count(), 0);
+}
+
 int main(void)
 {
+    test_the_transition_dims_with_the_screen();
     test_missiles_view_draws_no_sissel_red();
     test_each_ghost_gets_its_own_line_texture();
     test_entering_shows_spokes_then_a_dark_frame_then_spun_layers();
