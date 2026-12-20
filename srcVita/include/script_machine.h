@@ -156,6 +156,7 @@ struct script_actor {
     int color_level;
     int color_filter;
     int palette_override;
+    int keeps_its_colors;
     int is_flipped;
     int stepping_is_stopped;
     int speed_shift;
@@ -600,6 +601,7 @@ struct script_machine {
     int mode_byte;
     int film_frame_is_on;
     int swirl_is_on;
+    int new_art_keeps_its_colors;
     int talk_is_open;
     struct script_choice choice;
     int has_runner;
@@ -709,6 +711,8 @@ struct script_machine {
     int route_is_driving;
     int fate_level;
     int fate_previous_level;
+    int side_hourglass_is_out;
+    int side_hourglass_leaves_with_the_scene;
     int eyecatch_ticks_left;
     int mode_before_eyecatch;
     int countdown_interval;
@@ -731,6 +735,7 @@ struct script_machine {
     unsigned char game_flags_at_the_scene_start[SCRIPT_GAME_FLAG_BANK_BYTES];
     int fate_level_at_the_scene_start;
     int fate_previous_level_at_the_scene_start;
+    int side_hourglass_was_out_at_the_scene_start;
     int scene_is_the_checkpoint;
     int soul_slot_kept_for_the_retry;
     int demo_soul_is_on;
@@ -788,6 +793,8 @@ enum script_step_result script_choice_run_op(struct script_machine *machine, str
 
 void script_motion_update_all(struct script_machine *machine);
 void script_motion_report_gone(struct script_machine *machine, struct script_actor *actor);
+void script_motion_reload_the_colors(struct script_machine *machine, const char *name);
+void script_motion_set_screen_filter(struct script_machine *machine, int mode);
 void script_motion_hard_hide(struct script_actor *actor);
 void script_fades_update(struct script_machine *machine);
 void script_ghost_copies_update(struct script_machine *machine);
@@ -868,6 +875,7 @@ void script_soul_set_ghost_core(struct script_machine *machine, int ghost, int o
 void script_soul_set_countdown(struct script_machine *machine, int first_tick_count);
 void script_soul_set_countdown_interval(struct script_machine *machine, int interval);
 void script_soul_set_fate_level(struct script_machine *machine, int level);
+void script_soul_bring_out_the_side_hourglass(struct script_machine *machine);
 int script_soul_step_eyecatch(struct script_machine *machine);
 void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name, float x, float y, int delay_ticks);
 void script_soul_effect_deleted(struct script_machine *machine, const char *name);
@@ -875,7 +883,7 @@ void script_soul_effect_signalled(struct script_machine *machine, const char *na
 int script_soul_waits_on_the_player(const struct script_machine *machine);
 int script_soul_world_is_playable(const struct script_machine *machine);
 int script_soul_ghost_view_offers_a_trick(const struct script_machine *machine);
-int script_soul_demo_mode_offers_the_ghost_view(const struct script_machine *machine);
+int script_soul_a_trick_plays_out_in_demo_mode(const struct script_machine *machine);
 int script_soul_player_has_control(const struct script_machine *machine);
 void script_machine_nearest_camera(const struct script_machine *machine, int *x, int *y);
 void script_hints_script_began(struct script_machine *machine, const char *script, int is_a_retry);

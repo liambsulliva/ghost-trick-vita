@@ -108,12 +108,16 @@ static void test_the_pad_opens_the_ghost_view_only_once_its_pill_is_up(void)
     CHECK(machine.soul.is_on);
 }
 
-static void test_the_pad_offers_the_ghost_view_in_demo_mode(void)
+static void test_the_ghost_view_waits_for_a_trick_to_give_control_back(void)
 {
     start_with_one_step(SCRIPT_ROUTE_GHOST_ON, "body", "no_talk");
     machine.mode_byte = DEMO_MODE;
     machine.soul.a_trick_is_playing_out = 1;
     script_soul_run_command(&machine, "Button", "Trick:On");
+    run_ticks(TICKS_FOR_A_PILL_TO_SLIDE_IN * 2);
+    CHECK(!machine.soul.is_on);
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_GHOST));
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
     run_ticks(TICKS_FOR_A_PILL_TO_SLIDE_IN * 2);
     CHECK(machine.soul.is_on);
 }
@@ -778,7 +782,7 @@ int main(void)
     test_the_pad_does_a_dead_talk_step_by_reaching();
     test_a_move_onto_a_dead_talk_core_reaches_it_and_its_dead_talk_step_passes();
     test_the_pad_opens_the_view_for_a_dead_talk_and_closes_it_after();
-    test_the_pad_offers_the_ghost_view_in_demo_mode();
+    test_the_ghost_view_waits_for_a_trick_to_give_control_back();
     test_demo_mode_keeps_the_ghost_view_shut_while_input_is_off();
     return test_finish("unit/route_pad");
 }

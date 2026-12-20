@@ -197,7 +197,18 @@ static void draw_spokes(int step, struct renderer_color tint)
     renderer_draw_triangles(texture->texture, corners, SPOKE_COUNT, tint);
 }
 
-static void draw_spun_layers(int step)
+static struct renderer_color tint_in_light(int ghost, float light)
+{
+    struct renderer_color tint;
+
+    tint = ghost_tint_turned(sissel_red, ghost);
+    tint.red = tint.red * light;
+    tint.green = tint.green * light;
+    tint.blue = tint.blue * light;
+    return tint;
+}
+
+static void draw_spun_layers(int step, float light)
 {
     int whole_alpha;
     int layer;
@@ -212,7 +223,7 @@ static void draw_spun_layers(int step)
             alpha = SPUN_LAYER_OUTER_ALPHA_MOST;
         }
         growth = 1.0f + (float)((layer + 1) * step) * SPUN_LAYER_GROWTH_PER_STEP;
-        renderer_draw_turned_snapshot(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_CENTER_X * growth, SCREEN_CENTER_Y * growth, (float)((layer + 1) * step) * SPUN_LAYER_DEGREES_PER_STEP, (float)alpha / ((float)NATIVE_ALPHA_FULL));
+        renderer_draw_turned_snapshot(SCREEN_CENTER_X, SCREEN_CENTER_Y, SCREEN_CENTER_X * growth, SCREEN_CENTER_Y * growth, (float)((layer + 1) * step) * SPUN_LAYER_DEGREES_PER_STEP, light * (float)alpha / ((float)NATIVE_ALPHA_FULL));
     }
 }
 
@@ -253,7 +264,7 @@ static struct renderer_vertex ring_point(float radius, int segment)
     return vertex;
 }
 
-static void draw_ring(int ghost)
+static void draw_ring(int ghost, float light)
 {
     static const unsigned char white_texel[4] = { 255, 255, 255, 255 };
     struct renderer_vertex corners[RING_SEGMENTS * 6];
@@ -280,23 +291,26 @@ static void draw_ring(int ghost)
         quad[4] = ring_point(radius + half_width, segment + 1);
         quad[5] = ring_point(radius - half_width, segment + 1);
     }
-    tint = ghost_tint_turned(sissel_red, ghost);
+    tint = tint_in_light(ghost, light);
     tint.alpha = alpha;
     renderer_draw_triangles(ring_texture, corners, RING_SEGMENTS * 2, tint);
 }
 
-void soul_transition_draw(int ghost)
+void soul_transition_draw(int ghost, float light)
 {
     static const struct renderer_color black = { 0.0f, 0.0f, 0.0f, 1.0f };
 
+    if (light <= 0.0f) {
+        return;
+    }
     if (kind == TRANSITION_TIME_MOVE) {
-        draw_ring(known_ghost(ghost));
+        draw_ring(known_ghost(ghost), light);
     }
     if (kind == TRANSITION_ENTERING || kind == TRANSITION_TIME_MOVE) {
         if (tick >= 1 && tick <= LAST_SPOKE_TICK) {
-            draw_spokes(tick, ghost_tint_turned(sissel_red, known_ghost(ghost)));
+            draw_spokes(tick, tint_in_light(known_ghost(ghost), light));
         } else if (tick > TICK_BEFORE_FIRST_SPUN_LAYER && snapshot_is_ready) {
-            draw_spun_layers(tick - TICK_BEFORE_FIRST_SPUN_LAYER);
+            draw_spun_layers(tick - TICK_BEFORE_FIRST_SPUN_LAYER, light);
         }
     } else if (kind == TRANSITION_LEAVING) {
         if (tick >= 1 && tick <= LEAVING_BLACK_LAST_TICK) {

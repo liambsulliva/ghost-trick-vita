@@ -127,6 +127,7 @@ static void keep_the_story_for_a_retry(struct script_machine *machine)
     memcpy(machine->game_flags_at_the_scene_start, machine->flags.game, sizeof(machine->game_flags_at_the_scene_start));
     machine->fate_level_at_the_scene_start = machine->fate_level;
     machine->fate_previous_level_at_the_scene_start = machine->fate_previous_level;
+    machine->side_hourglass_was_out_at_the_scene_start = machine->side_hourglass_is_out;
 }
 
 static void put_the_story_back_for_the_retry(struct script_machine *machine)
@@ -134,10 +135,15 @@ static void put_the_story_back_for_the_retry(struct script_machine *machine)
     memcpy(machine->flags.game, machine->game_flags_at_the_scene_start, sizeof(machine->game_flags_at_the_scene_start));
     machine->fate_level = machine->fate_level_at_the_scene_start;
     machine->fate_previous_level = machine->fate_previous_level_at_the_scene_start;
+    machine->side_hourglass_is_out = machine->side_hourglass_was_out_at_the_scene_start;
 }
 
 static void begin_script(struct script_machine *machine, const struct script_source *source)
 {
+    if (machine->side_hourglass_leaves_with_the_scene) {
+        machine->side_hourglass_leaves_with_the_scene = 0;
+        machine->side_hourglass_is_out = 0;
+    }
     if (machine->scene_is_being_retried && !machine->scene_is_the_checkpoint) {
         put_the_story_back_for_the_retry(machine);
     } else {
@@ -1289,6 +1295,7 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         machine->mode_byte = SCRIPT_MODE_NORMAL;
         machine->mode_a_script_asked_for = SCRIPT_MODE_NORMAL;
         queue_gameapp(machine, vm, "System", "ChangeMode");
+        script_soul_bring_out_the_side_hourglass(machine);
         if (!script_soul_mark_is_showing(machine)) {
             script_soul_start_player_mark(machine);
         }
@@ -1451,6 +1458,7 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         }
         return SCRIPT_STEP_NEXT;
     case 0xef:
+        machine->side_hourglass_is_out = 0;
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x6a:
         machine->ending_mode_is_on = 1;
@@ -1886,6 +1894,7 @@ static void tear_down_script(struct script_machine *machine)
     machine->soul_vision_message_at = NEVER;
     machine->film_frame_is_on = 0;
     machine->swirl_is_on = 0;
+    machine->new_art_keeps_its_colors = 0;
     if (machine->demo_soul_is_on) {
         machine->demo_soul_is_on = 0;
         if (machine->outputs->soul_vision_changed != NULL) {
@@ -1925,6 +1934,14 @@ int script_machine_picture_is_hidden(const struct script_machine *machine)
     return machine->swirl_is_on || machine->film_frame_is_on || machine->narration.is_running || machine->reported_brightness <= -NATIVE_BRIGHTNESS_SCALE || machine->reported_brightness >= NATIVE_BRIGHTNESS_SCALE;
 }
 
+//* native func_02031e30 blackens every scene it starts at full brightness, the scene then fades itself in
+static void start_from_black_unless_a_fade_is_held(struct script_machine *machine)
+{
+    if (machine->brightness == 0) {
+        script_machine_start_from_black(machine);
+    }
+}
+
 static void load_pending_script(struct script_machine *machine)
 {
     char name[SCRIPT_SOURCE_NAME_MAX];
@@ -1940,6 +1957,7 @@ static void load_pending_script(struct script_machine *machine)
         }
         return;
     }
+    start_from_black_unless_a_fade_is_held(machine);
     begin_script(machine, source);
 }
 

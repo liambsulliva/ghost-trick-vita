@@ -114,6 +114,7 @@ static int set_object_without_reading_ahead(const char *object_name, const char 
         object->has_soul_tint = 0;
         object->color_level = SCENE_COLOR_LEVEL_NORMAL;
         object->color_filter = 0;
+        object->keeps_its_colors = 0;
         object->hides_in_living_view = 0;
         object->hides_in_soul_view = 0;
         object->ghost_copy_level = SCENE_NO_GHOST_COPY;
@@ -196,6 +197,16 @@ void scene_stage_set_object_color_filter(const char *object_name, int filter)
     object = find_object(object_name);
     if (object != NULL) {
         object->color_filter = filter;
+    }
+}
+
+void scene_stage_set_object_keeps_its_colors(const char *object_name, int is_on)
+{
+    struct scene_object *object;
+
+    object = find_object(object_name);
+    if (object != NULL) {
+        object->keeps_its_colors = is_on;
     }
 }
 

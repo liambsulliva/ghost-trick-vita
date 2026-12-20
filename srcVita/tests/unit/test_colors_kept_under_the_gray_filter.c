@@ -1,0 +1,128 @@
+#include <string.h>
+#include "animation_library.h"
+#include "fakes/fake_platform.h"
+#include "fakes/fake_reader.h"
+#include "fakes/fake_renderer.h"
+#include "fakes/fake_texture_files.h"
+#include "scene_stage.h"
+#include "scene_view.h"
+#include "script_machine.h"
+#include "texture_cache.h"
+#include "test_support.h"
+
+#define OP_SCREEN_FILTER 0x13
+#define GRAY 1
+#define NO_FILTER 0
+
+static struct script_machine machine;
+static int filter_told;
+
+static void on_filter(int mode) { filter_told = mode; }
+
+static const struct script_outputs outputs = { .screen_filter_changed = on_filter };
+
+static const char lying_body[] =
+    "animation t_body\n"
+    "loops 0\n"
+    "frame body_00 4 -10 -40 20 40 0 0 1 1\n";
+
+static void set_filter(unsigned int mode)
+{
+    struct script_vm vm;
+    unsigned int words[4] = { mode, 0, 0, 0 };
+
+    memset(&vm, 0, sizeof(vm));
+    script_ops_view_run(&machine, &vm, OP_SCREEN_FILTER, words);
+    CHECK_INT(filter_told, (int)mode);
+}
+
+static void start_a_gray_film(void)
+{
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.object_count = 2;
+    machine.objects[0].name = "cicel";
+    machine.objects[0].actor.exists = 1;
+    machine.objects[1].name = "killer";
+    machine.objects[1].actor.exists = 1;
+    set_filter(GRAY);
+}
+
+static void test_the_color_test_restores_only_sissel(void)
+{
+    start_a_gray_film();
+    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
+    script_soul_run_command(&machine, "Exception", "ColorTest");
+    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 1);
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
+    set_filter(NO_FILTER);
+    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
+}
+
+static void test_an_actor_reloads_in_color_only_after_the_mode_reset(void)
+{
+    start_a_gray_film();
+    script_motion_reload_the_colors(&machine, "killer");
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
+    script_soul_run_command(&machine, "Exception", "ObjColorModeReset");
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
+    script_motion_reload_the_colors(&machine, "killer");
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 1);
+    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
+    set_filter(GRAY);
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
+}
+
+static void finish_every_read(void)
+{
+    int round;
+
+    for (round = 0; round < 64; round++) {
+        fake_reader_release_reads(64);
+        texture_cache_upload_finished_reads(64);
+        texture_cache_begin_frame();
+    }
+}
+
+static renderer_texture texture_drawn(void)
+{
+    scene_view_draw_world(scene_stage_view());
+    finish_every_read();
+    fake_renderer_clear_draws();
+    scene_view_draw_world(scene_stage_view());
+    CHECK(fake_renderer_draw_count() > 0);
+    return fake_renderer_draw(0)->texture;
+}
+
+static void test_the_stage_draws_the_kept_colors(void)
+{
+    renderer_texture in_color;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/body_00.gtex", 2, 2);
+    fake_files_add("anims/t_body.anim", (const unsigned char *)lying_body, sizeof(lying_body) - 1);
+    texture_cache_init("tex", 1u << 20);
+    animation_library_init("anims");
+    scene_stage_reset();
+    scene_view_forget_held_poses();
+    scene_stage_set_camera(128.0f, 96.0f);
+    scene_stage_place_object("cicel", "t_body", 120.0f, 120.0f, 1, 0);
+    in_color = texture_drawn();
+    scene_stage_set_mono_mode(1);
+    CHECK(texture_drawn() != in_color);
+    scene_stage_set_object_keeps_its_colors("cicel", 1);
+    CHECK(texture_drawn() == in_color);
+    scene_stage_set_object_keeps_its_colors("cicel", 0);
+    CHECK(texture_drawn() != in_color);
+    animation_library_clear();
+}
+
+int main(void)
+{
+    test_the_color_test_restores_only_sissel();
+    test_an_actor_reloads_in_color_only_after_the_mode_reset();
+    test_the_stage_draws_the_kept_colors();
+    fake_files_reset();
+    return test_finish("unit/colors_kept_under_the_gray_filter");
+}

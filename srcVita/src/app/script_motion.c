@@ -548,6 +548,7 @@ static void report_actor_if_changed(struct script_machine *machine, const struct
     view.class_id = actor->class_id;
     view.color_level = actor->color_level;
     view.color_filter = actor->color_filter;
+    view.keeps_its_colors = actor->keeps_its_colors;
     view.has_core = actor->has_core;
     view.core_x = actor->x + actor->core_x;
     view.core_y = actor->y + actor->core_y;
@@ -604,6 +605,34 @@ static void begin_actor(struct script_machine *machine, struct script_actor *act
     actor->color_level = SCRIPT_COLOR_LEVEL_NORMAL;
     actor->color_filter = SCRIPT_COLOR_FILTER_NONE;
     actor->palette_override = 0;
+    actor->keeps_its_colors = machine->new_art_keeps_its_colors;
+}
+
+void script_motion_reload_the_colors(struct script_machine *machine, const char *name)
+{
+    struct script_object *object;
+
+    object = script_machine_find_object(machine, name);
+    if (object != NULL && object->actor.exists) {
+        object->actor.palette_override = 0;
+        object->actor.keeps_its_colors = machine->new_art_keeps_its_colors;
+    }
+}
+
+void script_motion_set_screen_filter(struct script_machine *machine, int mode)
+{
+    int index;
+
+    machine->new_art_keeps_its_colors = 0;
+    for (index = 0; index < machine->object_count; index++) {
+        machine->objects[index].actor.keeps_its_colors = 0;
+    }
+    for (index = 0; index < SCRIPT_FREE_UNIT_MAX; index++) {
+        machine->free_units[index].actor.keeps_its_colors = 0;
+    }
+    if (machine->outputs->screen_filter_changed != NULL) {
+        machine->outputs->screen_filter_changed(mode);
+    }
 }
 
 static void create_actor(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
@@ -1096,10 +1125,7 @@ enum script_step_result script_ops_actor_run(struct script_machine *machine, str
         break;
     case 0xaf:
         if (script_machine_string(machine, vm, words[0]) != NULL) {
-            object = script_machine_find_object(machine, script_machine_string(machine, vm, words[0]));
-            if (object != NULL && object->actor.exists) {
-                object->actor.palette_override = 0;
-            }
+            script_motion_reload_the_colors(machine, script_machine_string(machine, vm, words[0]));
         }
         break;
     case 0x9b:
