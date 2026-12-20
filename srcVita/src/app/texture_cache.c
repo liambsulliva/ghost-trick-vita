@@ -40,13 +40,14 @@ static struct cached_texture entries[TEXTURE_CACHE_ENTRY_MAX];
 /* Links hold an entry's index plus one, so zeroed memory is an empty index rather than entry 0 linked to itself (root cause 299). */
 static int first_entry_in_bucket[NAME_BUCKET_COUNT];
 static int next_entry_in_bucket[TEXTURE_CACHE_ENTRY_MAX];
-static unsigned int read_ahead_checked_frame;
+static unsigned int read_ahead_checked_update;
 static int read_ahead_had_room;
 static int read_ahead_waiting_reads;
 static char folder[FILE_PATH_MAX];
 static unsigned int bucket_count;
 static unsigned int budget;
 static unsigned int current_frame;
+static unsigned int update_count;
 static unsigned int next_request_id;
 static unsigned int reads_in_flight;
 static int cache_full_was_logged;
@@ -180,6 +181,11 @@ static int may_evict(const struct cached_texture *entry, enum texture_wanter wan
     return wanter == WANTED_BY_DRAWING || (!is_wanted_ahead(entry) && !was_drawn_lately(entry));
 }
 
+static unsigned int last_needed_frame(const struct cached_texture *entry)
+{
+    return entry->last_used_frame > entry->last_wanted_frame ? entry->last_used_frame : entry->last_wanted_frame;
+}
+
 static int eviction_tier(const struct cached_texture *entry)
 {
     if (was_drawn_lately(entry)) {
@@ -193,7 +199,7 @@ static int is_evicted_before(const struct cached_texture *entry, const struct ca
     if (eviction_tier(entry) != eviction_tier(other)) {
         return eviction_tier(entry) < eviction_tier(other);
     }
-    return entry->last_used_frame < other->last_used_frame;
+    return last_needed_frame(entry) < last_needed_frame(other);
 }
 
 static struct cached_texture *find_entry_to_evict(enum texture_wanter wanter)
@@ -332,7 +338,7 @@ static void retry_later(struct cached_texture *entry, const char *reason)
     }
     entry->state = CACHED_TEXTURE_LOADING;
     entry->read_is_started = 0;
-    entry->retry_at_frame = current_frame + RETRY_AFTER_FRAMES;
+    entry->retry_at_frame = update_count + RETRY_AFTER_FRAMES;
 }
 
 static void free_texture_memory_for_a_retry(void)
@@ -363,7 +369,7 @@ static struct cached_texture *find_waiting_entry_wanted_soonest(void)
         if (!entries[index].in_use || entries[index].state != CACHED_TEXTURE_LOADING || entries[index].read_is_started) {
             continue;
         }
-        if ((int)(entries[index].retry_at_frame - current_frame) > 0) {
+        if ((int)(entries[index].retry_at_frame - update_count) > 0) {
             continue;
         }
         if (soonest == NULL || is_wanted_sooner(&entries[index], soonest)) {
@@ -679,12 +685,13 @@ void texture_cache_init(const char *texture_folder, unsigned int budget_bytes)
     memset(entries, 0, sizeof(entries));
     forget_all_names();
     absent_name_count = 0;
-    read_ahead_checked_frame = 0;
+    read_ahead_checked_update = 0;
     memset(&totals, 0, sizeof(totals));
     snprintf(folder, sizeof(folder), "%s", texture_folder);
     sharp_art_is_on = 0;
     budget = budget_bytes;
     current_frame = 1;
+    update_count = 1;
     next_request_id = 1;
     reads_in_flight = 0;
     cache_full_was_logged = 0;
@@ -725,10 +732,11 @@ void texture_cache_keep_or_start_reading_ahead(const char *name)
     entry = find_entry_by_name(name);
     if (entry != NULL) {
         entry->wanted_ahead_until_frame = current_frame + READ_AHEAD_WANT_LASTS_FRAMES;
+        entry->last_wanted_frame = current_frame;
         return;
     }
-    if (read_ahead_checked_frame != current_frame) {
-        read_ahead_checked_frame = current_frame;
+    if (read_ahead_checked_update != update_count) {
+        read_ahead_checked_update = update_count;
         read_ahead_waiting_reads = waiting_read_count();
         read_ahead_had_room = read_ahead_has_room();
     }
@@ -766,6 +774,14 @@ void texture_cache_set_budget(unsigned int budget_bytes)
 void texture_cache_begin_frame(void)
 {
     current_frame = current_frame + 1;
+    update_count = update_count + 1;
+    start_waiting_reads();
+}
+
+/* A held picture is still the frame on screen, so waiting for art must not age what it shows. */
+void texture_cache_hold_frame(void)
+{
+    update_count = update_count + 1;
     start_waiting_reads();
 }
 
@@ -824,8 +840,9 @@ static struct cached_texture *start_loading(const char *name, enum texture_wante
     entry->was_drawn = wanter == WANTED_BY_DRAWING;
     entry->last_used_frame = entry->was_drawn ? current_frame : 0u;
     entry->wanted_ahead_until_frame = entry->was_drawn ? 0u : current_frame + READ_AHEAD_WANT_LASTS_FRAMES;
+    entry->last_wanted_frame = current_frame;
     entry->requested_at_us = clock_now_us();
-    entry->retry_at_frame = current_frame;
+    entry->retry_at_frame = update_count;
     entry->retries = 0u;
     entry->fill_is_running = 0;
     entry->in_use = 1;
@@ -858,7 +875,7 @@ static void start_retries_now(void)
 
     for (index = 0; index < TEXTURE_CACHE_ENTRY_MAX; index++) {
         if (entries[index].in_use && entries[index].state == CACHED_TEXTURE_LOADING && !entries[index].read_is_started) {
-            entries[index].retry_at_frame = current_frame;
+            entries[index].retry_at_frame = update_count;
         }
     }
     start_waiting_reads();

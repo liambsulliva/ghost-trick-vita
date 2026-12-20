@@ -48,6 +48,7 @@
 #define LONGEST_AUDIO_PRELOAD_US 10000000ULL
 #define PRELOAD_PASS_MAX (TEXTURE_CACHE_ENTRY_MAX / BACKGROUND_READER_QUEUE_MAX)
 #define CHAIN_FILE_NAME "chain"
+#define ART_PLAN_FILE_NAME "art_plan"
 #define ANIMATION_BUNDLE_EXTENSION ".anims"
 #define FIXED_TABLE_COUNT 8
 #define FILES_PER_SCRIPT 3
@@ -86,6 +87,7 @@ struct script_data {
     int file_bytes_count;
     unsigned char *ahead_bytes[SCRIPT_CHAIN_FILE_MAX];
     int ahead_bytes_count;
+    unsigned char *art_plan;
     struct script_talk_book *talk_book;
 };
 
@@ -125,6 +127,10 @@ static volatile int prepared_is_whole;
 static int auto_play_is_on;
 static float next_chapter_card_age_ticks;
 static int is_holding_for_art;
+static const struct script_talk_message *last_talk_message;
+static int last_talk_page;
+static const struct script_cue_message *last_narration_message;
+static int last_narration_page;
 static unsigned long long art_wait_us;
 static int art_wait_gave_up_was_logged;
 static int latest_acted_route_step = -1;
@@ -384,6 +390,20 @@ static void read_script_cues(const char *name)
     mem_free(bytes);
     data->cues_of_next_file = &data->cues[data->cue_list_count];
     data->cue_list_count = data->cue_list_count + 1;
+}
+
+static void read_the_art_plan(void)
+{
+    unsigned int size;
+    int points;
+
+    if (read_named_file(ART_PLAN_FILE_NAME, ".txt", &data->art_plan, &size) != FILE_OK) {
+        data->art_plan = NULL;
+        note_failure("no_art_plan", ART_PLAN_FILE_NAME);
+        return;
+    }
+    points = read_ahead_use_timeline((const char *)data->art_plan, size);
+    run_log_write("script art_plan bytes=%u points=%d", size, points);
 }
 
 static void read_script_motions(const char *name)
@@ -654,6 +674,7 @@ static int read_next_file(void)
             run_log_write("script route_pacing_stale using each step's pace");
         }
         read_text_table("ui_clips", ".txt", script_tables_read_ui_clips, 0);
+        read_the_art_plan();
         break;
     case 7:
         read_talk_book();
@@ -1124,6 +1145,8 @@ static void free_data(void)
         return;
     }
     read_ahead_clear();
+    last_talk_message = NULL;
+    last_narration_message = NULL;
     forget_the_pack();
     for (index = 0; index < data->file_bytes_count; index++) {
         mem_free(data->file_bytes[index]);
@@ -1131,6 +1154,7 @@ static void free_data(void)
     for (index = 0; index < data->ahead_bytes_count; index++) {
         mem_free(data->ahead_bytes[index]);
     }
+    mem_free(data->art_plan);
     mem_free(data->talk_book);
     mem_free(data);
     data = NULL;
@@ -1256,6 +1280,32 @@ void script_player_load_counts(struct loading_counts *counts)
     }
 }
 
+static void note_talk_and_narration_marks(void)
+{
+    char mark[ASSET_NAME_MAX];
+
+    if (data->machine.talk.message != NULL) {
+        if (data->machine.talk.message != last_talk_message || data->machine.talk.page_index != last_talk_page) {
+            last_talk_message = data->machine.talk.message;
+            last_talk_page = data->machine.talk.page_index;
+            snprintf(mark, sizeof(mark), "%s#%d", last_talk_message->label, last_talk_page);
+            read_ahead_note_mark("talk_begun", mark, data->machine.tick);
+        }
+    } else {
+        last_talk_message = NULL;
+    }
+    if (data->machine.narration.is_running && data->machine.narration.message != NULL) {
+        if (data->machine.narration.message != last_narration_message || data->machine.narration.page != last_narration_page) {
+            last_narration_message = data->machine.narration.message;
+            last_narration_page = data->machine.narration.page;
+            snprintf(mark, sizeof(mark), "%s#%d", last_narration_message->label, last_narration_page);
+            read_ahead_note_mark("talk_begun", mark, data->machine.tick);
+        }
+    } else {
+        last_narration_message = NULL;
+    }
+}
+
 void script_player_update(unsigned long long elapsed_us)
 {
     if (phase == PHASE_READING) {
@@ -1283,6 +1333,7 @@ void script_player_update(unsigned long long elapsed_us)
         if (!art_gate_holds(elapsed_us)) {
             run_ticks(elapsed_us);
             update_steps_end(UPDATE_STEP_TICKS);
+            note_talk_and_narration_marks();
             swap_in_the_waiting_talk_book();
             (void)record_reveal_watch(data->machine.talk.message != NULL ? data->machine.talk.message->label : NULL, &data->machine.note_levels[0][0], RECORD_REVEAL_PATH);
             if (phase == PHASE_RUNNING && art_wait_us < ART_WAIT_MOST_US && shown_art_is_loading()) {

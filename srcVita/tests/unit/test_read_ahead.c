@@ -5,10 +5,18 @@
 #include "test_support.h"
 #include "texture_cache.h"
 
-static const char schedule[] =
-    "ahead gameAct010 100 page_a\n"
-    "ahead gameAct010 600 page_b\n"
-    "ahead gameAct020 0 page_c\n";
+static const char timeline[] =
+    "scene 0 scene\n"
+    "act 1000 gameAct010\n"
+    "act 1000 initAct000\n"
+    "art 1100 page_a\n"
+    "art 1800 page_b\n"
+    "act 2000 gameAct020\n"
+    "art 2000 page_c\n"
+    "scene 2300 next_scene\n"
+    "art 2400 page_d\n"
+    "scene 5000 scene\n"
+    "art 5100 page_e\n";
 
 static int pending_path_mentions(const char *name)
 {
@@ -29,7 +37,7 @@ static void set_up(void)
     fake_reader_hold_reads(1);
     texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
     read_ahead_clear();
-    CHECK_INT(read_ahead_add_text("scene", schedule, (unsigned int)strlen(schedule)), 3);
+    CHECK_INT(read_ahead_use_timeline(timeline, (unsigned int)strlen(timeline)), 6);
 }
 
 static void test_pages_due_soon_after_the_act_are_read_ahead(void)
@@ -49,8 +57,40 @@ static void test_the_window_moves_on_and_drops_pages_already_due(void)
     set_up();
     read_ahead_note_mark("script_begun", "scene", 0);
     read_ahead_note_mark("act_begun", "gameAct010", 1000);
-    CHECK_INT(read_ahead_step(1400), 1);
+    CHECK_INT(read_ahead_step(1300), 1);
     CHECK(pending_path_mentions("page_b"));
+    CHECK(!pending_path_mentions("page_a"));
+    CHECK(!pending_path_mentions("page_c"));
+}
+
+static void test_the_window_crosses_into_the_next_scene(void)
+{
+    set_up();
+    read_ahead_note_mark("script_begun", "scene", 0);
+    read_ahead_note_mark("act_begun", "gameAct020", 2000);
+    CHECK_INT(read_ahead_step(2000), 2);
+    CHECK(pending_path_mentions("page_c"));
+    CHECK(pending_path_mentions("page_d"));
+}
+
+static void test_lingering_clamps_planned_tick_until_the_next_mark(void)
+{
+    set_up();
+    read_ahead_note_mark("script_begun", "scene", 0);
+    read_ahead_note_mark("act_begun", "gameAct010", 1000);
+    CHECK_INT(read_ahead_planned_tick(1500), 1500);
+    CHECK_INT(read_ahead_planned_tick(5000), 2000);
+    read_ahead_note_mark("talk_begun", "gameAct020", 5000);
+    CHECK_INT(read_ahead_planned_tick(5050), 2050);
+}
+
+static void test_a_repeated_scene_picks_the_nearest_visit(void)
+{
+    set_up();
+    read_ahead_note_mark("script_begun", "next_scene", 2300);
+    read_ahead_note_mark("script_begun", "scene", 4800);
+    CHECK_INT(read_ahead_step(4800), 1);
+    CHECK(pending_path_mentions("page_e"));
     CHECK(!pending_path_mentions("page_a"));
 }
 
@@ -66,13 +106,12 @@ static void test_nothing_is_read_for_another_scene_or_before_a_scene(void)
 
 static void test_a_plan_names_the_script_that_comes_next(void)
 {
-    static const char plan[] = "next second\nahead * 4 page_a\n";
+    static const char plan[] = "next second\n";
 
     set_up();
-    CHECK_INT(read_ahead_add_text("first", plan, (unsigned int)strlen(plan)), 1);
+    read_ahead_add_text("first", plan, (unsigned int)strlen(plan));
     read_ahead_note_mark("script_begun", "first", 0);
     CHECK_TEXT(read_ahead_next_script(), "second");
-    CHECK_INT(read_ahead_entry_count(), 1);
     read_ahead_note_mark("script_begun", "scene", 10);
     CHECK_TEXT(read_ahead_next_script(), "");
     read_ahead_note_mark("script_begun", "st01-st01_root", 20);
@@ -82,7 +121,7 @@ static void test_a_plan_names_the_script_that_comes_next(void)
 static void test_a_roots_plan_names_the_first_scene_for_each_chapter_mark(void)
 {
     static const char root_plan[] = "next game000\nnext_for 12 game000\nnext_for 13 game001\n";
-    static const char scene_plan[] = "next_for 1 wrong\nnext game003\nahead * 4 page_a\n";
+    static const char scene_plan[] = "next_for 1 wrong\nnext game003\n";
 
     set_up();
     read_ahead_add_text("root", root_plan, (unsigned int)strlen(root_plan));
@@ -101,6 +140,9 @@ int main(void)
     test_a_plan_names_the_script_that_comes_next();
     test_pages_due_soon_after_the_act_are_read_ahead();
     test_the_window_moves_on_and_drops_pages_already_due();
+    test_the_window_crosses_into_the_next_scene();
+    test_lingering_clamps_planned_tick_until_the_next_mark();
+    test_a_repeated_scene_picks_the_nearest_visit();
     test_nothing_is_read_for_another_scene_or_before_a_scene();
     return test_finish("unit/read_ahead");
 }
