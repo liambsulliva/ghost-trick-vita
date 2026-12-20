@@ -705,6 +705,8 @@ struct script_machine {
     int route_is_driving;
     int fate_level;
     int fate_previous_level;
+    int death_card_place;
+    int death_card_clock;
     int eyecatch_ticks_left;
     int mode_before_eyecatch;
     int countdown_interval;

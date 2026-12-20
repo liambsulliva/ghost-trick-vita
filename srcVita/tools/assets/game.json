@@ -288,6 +288,13 @@
     "width": 720,
     "height": 540
   },
+  "death_card": {
+    "message_file": "natives/android/gamedesign/text/cmn/rb_id.msg.22",
+    "place_font": "natives/android/gui/font/outlinefont/fot-chiarostd-b.oft.1",
+    "place_points": 30,
+    "clock_font": "natives/android/gui/font/outlinefont/df-sougei-w7 (1).oft.1",
+    "clock_points": 31.5
+  },
   "hud": {
     "label_font": "natives/android/gui/font/outlinefont/fot-newcinemaastd-d.oft.1",
     "key_font": "natives/android/gui/font/outlinefont/helveticaneueltw1g-bd.oft.1",
@@ -2002,6 +2009,500 @@
     "wipe_time_passing": "not in cpac_3d block 0"
   },
   "ds_textures": [
+    {
+      "name": "card_digit_0",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 177,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_1",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 178,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_2",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 179,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_3",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 180,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_4",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 181,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_5",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 182,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_6",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 183,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_7",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 184,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_8",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 185,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_digit_9",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 186,
+          "crop": [
+            0,
+            8,
+            11,
+            19
+          ],
+          "x": 2,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_colon",
+      "width": 16,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 187,
+          "crop": [
+            0,
+            8,
+            8,
+            19
+          ],
+          "x": 4,
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_am",
+      "width": 32,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 188,
+          "crop": [
+            5,
+            8,
+            27,
+            19
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_pm",
+      "width": 32,
+      "height": 19,
+      "parts": [
+        {
+          "texture": 189,
+          "crop": [
+            5,
+            8,
+            27,
+            19
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_0",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 687,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_1",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 692,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_2",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 697,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_3",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 702,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_4",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 707,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_5",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 712,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_6",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 717,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_7",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 722,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_8",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 727,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "card_place_9",
+      "width": 190,
+      "height": 22,
+      "parts": [
+        {
+          "texture": 732,
+          "crop": [
+            73,
+            6,
+            183,
+            22
+          ],
+          "cut_out": {
+            "other_channels_above": 40,
+            "red_above": 180,
+            "grow": 1
+          }
+        }
+      ]
+    },
     {
       "name": "phone_cap",
       "width": 32,

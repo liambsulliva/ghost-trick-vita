@@ -135,6 +135,8 @@
 #define WHOLE_REWIND_STATES 2.0f
 #define TOUCH_SLOP_PIXELS 6.0f
 #define TAP_BALLOON_MAX 9
+#define DEATH_CARD_NOON 1200
+#define DEATH_CARD_ONE_HOUR 100
 #define HINT_BALLOON_SLOT 8
 #define HINT_MARK_CELL_X 448.0f
 #define HINT_MARK_CELL_Y 192.0f
@@ -320,10 +322,14 @@ struct playing_clip {
     int age_ticks;
     int level_from;
     int level_to;
+    int card_place;
+    int card_clock;
 };
 
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
 static int arrow_age_ticks;
+static int death_card_place;
+static int death_card_clock;
 static int start_press_ticks;
 static struct tap_balloon tap_balloons[TAP_BALLOON_MAX];
 static const float tap_balloon_key_frames[TAP_BALLOON_KEY_COUNT] = { 0.0f, 5.0f, 10.0f, 15.0f, 19.0f };
@@ -383,6 +389,12 @@ void script_ui_view_start(const struct script_tables *new_tables)
     script_ui_view_clear();
 }
 
+void script_ui_view_set_death_card_line(int place, int clock)
+{
+    death_card_place = place;
+    death_card_clock = clock;
+}
+
 void script_ui_view_clip_started(const char *name, int level_from, int level_to)
 {
     const struct ui_clip *clip;
@@ -398,6 +410,8 @@ void script_ui_view_clip_started(const char *name, int level_from, int level_to)
             playing[index].age_ticks = 0;
             playing[index].level_from = level_from;
             playing[index].level_to = level_to;
+            playing[index].card_place = death_card_place;
+            playing[index].card_clock = death_card_clock;
             return;
         }
     }
@@ -410,7 +424,7 @@ void script_ui_view_hud_changed(const struct script_hud_view *view)
 
 static int element_has_a_texture(const struct ui_element *element)
 {
-    return element->texture_name[0] != '\0' && strcmp(element->texture_name, UI_CLIP_NO_TEXTURE) != 0;
+    return element->kind != UI_ELEMENT_CARD_PART && element->texture_name[0] != '\0' && strcmp(element->texture_name, UI_CLIP_NO_TEXTURE) != 0;
 }
 
 static void keep_every_clip_texture_resident(void)
@@ -703,11 +717,57 @@ static void draw_reveal(const struct cached_texture *texture, float x, float y, 
     }
 }
 
+//* the label for each place number op 0x75 can set, from data_0209b7b4
+static int death_card_place_label(int place)
+{
+    static const unsigned char labels[] = { 0, 0, 2, 3, 0, 9, 0, 0, 0, 0, 0, 0, 5, 0, 0, 1, 0, 0, 6, 0, 0, 7, 4, 8, 8 };
+
+    return place >= 0 && place < (int)sizeof(labels) ? labels[place] : 0;
+}
+
+//* native writes 12 for the hour at midnight and noon and leaves a leading zero out, func_02047bc8 and func_02047e88
+static int name_card_part(const char *part, const struct playing_clip *clip, char *name, size_t name_size)
+{
+    static const char *const digit_parts[] = { "hour_tens", "hour_units", "minute_tens", "minute_units" };
+    static const int digit_steps[] = { 1000, 100, 10, 1 };
+    int clock;
+    int is_afternoon;
+    int digit;
+    size_t index;
+
+    clock = clip->card_clock;
+    is_afternoon = clock >= DEATH_CARD_NOON;
+    if (is_afternoon) {
+        clock = clock - DEATH_CARD_NOON;
+    }
+    if (clock < DEATH_CARD_ONE_HOUR) {
+        clock = clock + DEATH_CARD_NOON;
+    }
+    if (strcmp(part, "place") == 0) {
+        snprintf(name, name_size, "card_place_%d", death_card_place_label(clip->card_place));
+        return 1;
+    }
+    if (strcmp(part, "meridiem") == 0) {
+        snprintf(name, name_size, "%s", is_afternoon ? "card_pm" : "card_am");
+        return 1;
+    }
+    for (index = 0; index < sizeof(digit_parts) / sizeof(digit_parts[0]); index++) {
+        if (strcmp(part, digit_parts[index]) == 0) {
+            digit = clock / digit_steps[index] % 10;
+            snprintf(name, name_size, "card_digit_%d", digit);
+            return index > 0 || digit > 0;
+        }
+    }
+    return 0;
+}
+
 static void draw_element(const struct ui_element *element, const struct playing_clip *clip)
 {
     const struct ui_clips *clips;
     struct renderer_color tint;
     const struct cached_texture *texture;
+    const char *texture_name;
+    char card_part_name[ASSET_NAME_MAX];
     float frame;
     float x;
     float y;
@@ -721,6 +781,14 @@ static void draw_element(const struct ui_element *element, const struct playing_
     tint.green = element->green;
     tint.blue = element->blue;
     tint.alpha = ui_element_value(clips, element, UI_PROP_ALPHA, frame, 1.0f);
+    texture_name = element->texture_name;
+    if (element->kind == UI_ELEMENT_CARD_PART) {
+        if (!name_card_part(element->texture_name, clip, card_part_name, sizeof(card_part_name))) {
+            return;
+        }
+        texture_name = card_part_name;
+        (void)texture_cache_use_or_start_loading(texture_name);
+    }
     if (tint.alpha <= 0.0f) {
         return;
     }
@@ -746,7 +814,7 @@ static void draw_element(const struct ui_element *element, const struct playing_
         }
         break;
     default:
-        texture = ready_texture(element->texture_name);
+        texture = ready_texture(texture_name);
         if (texture == NULL) {
             break;
         }

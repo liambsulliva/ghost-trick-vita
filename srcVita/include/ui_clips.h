@@ -13,7 +13,8 @@ enum ui_element_kind {
     UI_ELEMENT_RECT,
     UI_ELEMENT_BAND,
     UI_ELEMENT_REVEAL,
-    UI_ELEMENT_HOURGLASS
+    UI_ELEMENT_HOURGLASS,
+    UI_ELEMENT_CARD_PART
 };
 
 enum ui_element_prop {

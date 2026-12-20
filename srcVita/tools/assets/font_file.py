@@ -4,6 +4,10 @@ FONT_FILE_MAGIC = b"FBFO"
 FONT_FILE_HEADER_SIZE = 4
 KEY_SIZE = 8
 SFNT_MAGICS = (b"OTTO", b"\x00\x01\x00\x00")
+COLLECTION_MAGIC = b"ttcf"
+COLLECTION_VERSIONS = (b"\x00\x01\x00\x00", b"\x00\x02\x00\x00")
+COLLECTION_FACE_COUNT_MAX = 16
+COLLECTION_HEADER_SIZE = 12
 SFNT_TABLE_COUNT_MAX = 64
 SFNT_DIRECTORY_START = 12
 SFNT_DIRECTORY_ENTRY_SIZE = 16
@@ -53,6 +57,34 @@ def key_candidates(body):
                 yield key_start + xor_bytes(body[4:8], fields[:4])
 
 
+def collection_key_candidates(body):
+    for version in COLLECTION_VERSIONS:
+        yield xor_bytes(body[:KEY_SIZE], COLLECTION_MAGIC + version)
+
+
+def is_a_collection(font_bytes):
+    face_count = struct.unpack_from(">I", font_bytes, 8)[0]
+    if not 1 <= face_count <= COLLECTION_FACE_COUNT_MAX or len(font_bytes) < COLLECTION_HEADER_SIZE + 4 * face_count:
+        return False
+    first = struct.unpack_from(">I", font_bytes, COLLECTION_HEADER_SIZE)[0]
+    return font_bytes[first:first + 4] in SFNT_MAGICS
+
+
+def first_face(collection):
+    start = struct.unpack_from(">I", collection, COLLECTION_HEADER_SIZE)[0]
+    table_count = struct.unpack_from(">H", collection, start + 4)[0]
+    directory = bytearray(collection[start:start + SFNT_DIRECTORY_START + table_count * SFNT_DIRECTORY_ENTRY_SIZE])
+    tables = bytearray()
+    for index in range(table_count):
+        place = SFNT_DIRECTORY_START + index * SFNT_DIRECTORY_ENTRY_SIZE + 8
+        offset, length = struct.unpack_from(">II", directory, place)
+        if offset + length > len(collection):
+            raise FontFileError("a table leaves the font collection")
+        struct.pack_into(">I", directory, place, len(directory) + len(tables))
+        tables += collection[offset:offset + length] + bytes(-length % 4)
+    return bytes(directory + tables)
+
+
 def decode_font(file_bytes):
     if file_bytes[:FONT_FILE_HEADER_SIZE] != FONT_FILE_MAGIC:
         raise FontFileError("not an FBFO font file")
@@ -61,6 +93,10 @@ def decode_font(file_bytes):
         font_bytes = apply_repeating_key(body, key)
         if tables_fit_inside(font_bytes):
             return font_bytes
+    for key in collection_key_candidates(body):
+        font_bytes = apply_repeating_key(body, key)
+        if is_a_collection(font_bytes):
+            return first_face(font_bytes)
     raise FontFileError("no key gives a valid font header")
 
 

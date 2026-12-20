@@ -44,6 +44,7 @@ import route_pacing
 import script_assets
 import script_pack
 import chapter_assets
+import death_card
 import talk_assets
 import texture_encoder
 import timeline_file
@@ -309,6 +310,14 @@ def language_art_jobs(base_set, localized):
     return jobs
 
 
+def convert_death_card_line(packs, set_description, text_key, work_folder, record):
+    card = set_description.get("death_card")
+    if card is None or text_key is None:
+        return []
+    code = code_fingerprint_with_magick(TEXT_CODE_FILES + ["death_card.py", "ui_clips.py"])
+    return death_card.bake_card_line(packs, narration.TextFonts(packs, work_folder), work_folder, record, code, card, text_key)
+
+
 def convert_language(packs, base_set, base_language, language, text_key, ds_rom_path, output_folder, record, base, tables):
     localized = languages.localized_set(base_set, base_language, language)
     chapter_assets.use_language_text(localized, ds_rom_path, base_language["ds"], language.get("system_lines", {}))
@@ -322,7 +331,7 @@ def convert_language(packs, base_set, base_language, language, text_key, ds_rom_
         oval_descriptions = [entry for entry in all_oval_descriptions if entry["name"] not in base["texture_sizes"]]
         oval_results, oval_failures = convert_composed_textures(packs, oval_descriptions, work_folder, language_record)
         talk_files, talk_results, talk_failures, _ = talk_assets.bake_talk(packs, localized, key, work_folder, language_record, text_code_fingerprint(), talk_assets.FONT_TEXTURE + "_" + language["code"])
-        hud_results = convert_hud_sheet(packs, localized, work_folder, language_record)
+        hud_results = convert_hud_sheet(packs, localized, work_folder, language_record) + convert_death_card_line(packs, localized, key, work_folder, language_record)
         art_results, art_failures = convert_all_textures(packs, language_art_jobs(base_set, localized), work_folder, language_record)
     finally:
         delete_work_folder(work_folder)
@@ -576,7 +585,7 @@ def convert_set_description(set_description, output_folder, apk_folder, text_key
             oval_descriptions, base_balloons = bubble_art.sized_oval_descriptions(set_description, {result["name"]: (result["width"], result["height"]) for result in text_results}, narration.lines_of_bubbles(set_description, messages))
             composed_results, composed_failures = convert_composed_textures(packs, set_description.get("composed_textures", []) + oval_descriptions, work_folder, record)
             talk_files, talk_results, talk_failures, _ = talk_assets.bake_talk(packs, set_description, text_key, work_folder, record, text_code_fingerprint())
-            talk_results = talk_results + convert_hud_sheet(packs, set_description, work_folder, record)
+            talk_results = talk_results + convert_hud_sheet(packs, set_description, work_folder, record) + convert_death_card_line(packs, set_description, text_key, work_folder, record)
         finally:
             delete_work_folder(work_folder)
         failures = failures + text_failures + composed_failures + talk_failures

@@ -146,6 +146,11 @@ static void on_ui_clip_started(const char *name, int level_from, int level_to)
     script_ui_view_clip_started(name, level_from, level_to);
 }
 
+static void on_death_card_line_changed(int place, int clock)
+{
+    script_ui_view_set_death_card_line(place, clock);
+}
+
 static void on_world_origin_changed(int x, int y)
 {
     scene_stage_set_object_origin((float)x, (float)y);
@@ -1071,6 +1076,7 @@ static const struct script_outputs bridge_outputs = {
     .camera_moved = timed_camera_moved,
     .world_origin_changed = on_world_origin_changed,
     .ui_clip_started = on_ui_clip_started,
+    .death_card_line_changed = on_death_card_line_changed,
     .hud_changed = on_hud_changed,
     .hint_changed = on_hint_changed,
     .screen_filter_changed = on_screen_filter_changed,
