@@ -2163,7 +2163,7 @@ The class: every full-screen movie the DS scripts start, which the DS set never 
 
 Guard: `ds_movies.py` follows that chain in the cartridge code for every movie row at bake time, decodes with ffmpeg's mobiclip decoder, converts the full-range YCgCo planes itself, and bakes DXT1 frames at native size and 15 fps through the bake record. It prints any row it cannot bake and any class the scripts start that has no frames. `tests/tools/test_ds_movies.py` checks that every class id the DS scripts start has a cartridge movie, pins the native mapping and checks that the files carry no audio.
 
-Not done: Final's own sound (0x1eb with `func_0202a080`) is not played; `time_jump` and `long_jump` bake the same file twice. Not checked on the device.
+Not done: `time_jump` and `long_jump` bake the same file twice. Not checked on the device.
 
 ### 282. DS chapter starts queued every face in the game ahead of the first room
 
@@ -3010,6 +3010,16 @@ The class: every picture that replaces the room the soul is in, which is the vor
 The replay's route does not bring the marker up in the recorded call, because the route changed with root cause 343. The unit test covers that case.
 
 Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a running marker, in the living world and in the ghost view. It checks that nothing shows for three cycles and that the marker returns on the next tick.
+
+### 500. Every full-screen movie played the rewind sound
+
+In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
+
+Native op 0xec (`func_02023fdc`) only starts the movie's class. The class plays the sound from its own start method. Five clock classes play kind 0x52 (`func_ov004_020d7028`, `020d70b4`, `020d712c`, `020d719c` and `020d720c`). `pGameMainMovieRollbackFinal` plays kind 0x1eb and takes the music down to half over 30 frames (`func_ov004_020d75f8`). The others play nothing. The port's movie table already held these sounds, but op 0xec asked for kind 82 as well. The request was dropped only when the movie's own sound was the same kind.
+
+The class: every movie a script starts with op 0xec.
+
+Guard: op 0xec asks for no sound, so the movie table is the only source. `tests/unit/test_ops_ported_for_the_beta.c` checks the op, and `tests/unit/test_movie_sound_guard.c` checks a silent movie and the final one. `tests/tools/test_native_sound_kinds.py` pins which movies have a sound and that the bake includes it. Both sets need a rebake for the final movie's sound.
 
 ## Still open
 

@@ -13,7 +13,6 @@
 #define NO_MUSIC 0
 #define SOUL_SOUND_KIND 14
 #define NARRATION_OVERHEAD_TICKS 3
-#define MOVIE_SOUND_KIND 82
 #define NEVER -1
 #define GAME_APP_TARGET "GameApp"
 #define XML_SUFFIX ".xml"
@@ -1444,9 +1443,6 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
             machine->movie_ticks_left = machine->outputs->movie_of_class_started(machine->movie_class_id);
             machine->movie_vm = machine->movie_ticks_left > 0 ? vm : NULL;
             machine->skipped_movie_vm = NULL;
-            if (machine->movie_ticks_left > 0 && machine->outputs->sound_played != NULL) {
-                machine->outputs->sound_played(MOVIE_SOUND_KIND);
-            }
         }
         if (machine->movie_ticks_left <= 0) {
             script_fades_end_a_movie(machine, machine->movie_class_id);
