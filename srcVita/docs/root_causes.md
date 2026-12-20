@@ -2536,6 +2536,18 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
+### 321. Timeleap BREAK cleared the red vortex before topic menus
+
+In Chapter 4 (`st02_game000`, video 1:19:25.0) and five other scenes (`st01_game001`, `st04_game000`, `st14_game030`, `st14_game060`, `st14_game061`), the script sends `GameApp | Timeleap | BREAK` before opening a topic choice menu or clearing the vortex itself with op 0xdf. `run_timeleap_command` in `script_soul.c` turned `swirl_is_on` off on `BREAK`, exposing the office behind "About me" and "Lynne's death". Native `cGameAppCmdTimeleap` (`func_0203e538`) calls `func_0203e508` -> `func_020110ec`, which only resets the state byte at `game+0xe58` to 2 and leaves the vortex active until op 0xdf or `DeadTalk | Finish`.
+
+Guard: `run_timeleap_command` leaves `swirl_is_on` unchanged on `BREAK`. `tests/unit/test_class_effects.c` checks that `Timeleap | BREAK` keeps `swirl_is_on` set.
+
+### 322. Cancelling the phone book left the room red and characters as silhouettes
+
+In Chapter 4 after calling Chicken Kitchen (video 1:33:15.0 to 1:33:37.0), staying in the room (`phone_book_answered cancel`) left the office tinted red and characters as silhouettes through Trick Time and live play until a trip through ghost view. Op 0x77 sets `phone_view_is_on = 1` and calls `soul_vision_changed(1, 1)`, and op 0xec only cleared `phone_view_is_on` when the player chose to travel (`movie`). Native `pGameMainPhoneBook` (`func_02037408`, state `0xd`) restores the saved mode and calls `func_02011340` when exiting with `done == 0` (cancel).
+
+Guard: `answer` in `script_phone_book.c` clears `phone_view_is_on` and calls `soul_vision_changed(0, 0)` on `cancel` when neither `soul.is_on` nor `demo_soul_is_on` is active. `tests/unit/test_class_effects.c` checks that `script_phone_book_stay_here` clears `phone_view_is_on` and notifies `soul_vision_changed(0, 0)`.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

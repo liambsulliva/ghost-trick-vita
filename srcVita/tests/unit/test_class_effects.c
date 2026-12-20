@@ -1,8 +1,20 @@
 #include "class_effects.h"
 #include "dark_cover.h"
+#include "script_machine.h"
+#include "script_phone_book.h"
 #include "test_support.h"
 
 static struct dark_cover cover;
+static struct script_machine test_machine;
+static int soul_vision_calls;
+static int last_soul_vision_on;
+
+static void record_soul_vision(int is_on, int with_effect)
+{
+    (void)with_effect;
+    soul_vision_calls = soul_vision_calls + 1;
+    last_soul_vision_on = is_on;
+}
 
 static void test_every_undrawn_effect_id_has_a_spec(void)
 {
@@ -77,10 +89,32 @@ static void test_smoke_and_door_light_finish_after_signal(void)
     CHECK_INT(door.is_over, 1);
 }
 
+static void test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color(void)
+{
+    struct script_outputs outputs = { 0 };
+
+    outputs.soul_vision_changed = record_soul_vision;
+    soul_vision_calls = 0;
+    last_soul_vision_on = 1;
+    script_machine_init(&test_machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_machine_set_swirl(&test_machine, 1);
+    CHECK_INT(test_machine.swirl_is_on, 1);
+    script_soul_run_command(&test_machine, "Timeleap", "BREAK");
+    CHECK_INT(test_machine.swirl_is_on, 1);
+
+    test_machine.phone_view_is_on = 1;
+    script_phone_book_open(&test_machine, 0, 2);
+    script_phone_book_stay_here(&test_machine);
+    CHECK_INT(test_machine.phone_view_is_on, 0);
+    CHECK_INT(soul_vision_calls, 1);
+    CHECK_INT(last_soul_vision_on, 0);
+}
+
 int main(void)
 {
     test_every_undrawn_effect_id_has_a_spec();
     test_dark_cover_lights_a_circle_inside_darkness();
     test_smoke_and_door_light_finish_after_signal();
+    test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color();
     return test_finish("unit/class_effects");
 }
