@@ -23,6 +23,19 @@ class DecodingTests(unittest.TestCase):
         font = synthetic_files.box_font_bytes()
         self.assertEqual(font_file.decode_font(synthetic_files.fbfo_font_file(font, KEY)), font)
 
+    def test_a_font_collection_gives_its_first_face(self):
+        faces = [font_with_table_count(3, font_file.SFNT_MAGICS[1]), font_with_table_count(5, b"OTTO")]
+        starts = [20, 20 + len(faces[0])]
+        collection = bytearray(b"ttcf" + struct.pack(">HHI2I", 1, 0, 2, *starts) + b"".join(faces))
+        for start, table_count in zip(starts, (3, 5)):
+            for index in range(table_count):
+                place = start + font_file.SFNT_DIRECTORY_START + index * font_file.SFNT_DIRECTORY_ENTRY_SIZE + 8
+                struct.pack_into(">I", collection, place, struct.unpack_from(">I", collection, place)[0] + start)
+        face = font_file.decode_font(synthetic_files.fbfo_font_file(bytes(collection), KEY))
+        self.assertTrue(font_file.tables_fit_inside(face))
+        for index in range(3):
+            self.assertEqual(font_file.table_of(face, b"t%03d" % index), font_file.table_of(faces[0], b"t%03d" % index))
+
     def test_a_file_without_the_header_is_refused(self):
         font = font_with_table_count(3, b"OTTO")
         with self.assertRaisesRegex(font_file.FontFileError, "FBFO"):

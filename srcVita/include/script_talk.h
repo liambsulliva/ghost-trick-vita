@@ -134,5 +134,6 @@ struct script_talk_view {
 
 int script_talk_book_parse(const char *text, unsigned int text_size, struct script_talk_book *book);
 const struct script_talk_message *script_talk_book_find(const struct script_talk_book *book, const char *label);
+const struct script_talk_message *script_talk_book_find_for(const struct script_talk_book *book, const char *script, const char *label);
 
 #endif

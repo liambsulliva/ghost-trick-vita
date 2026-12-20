@@ -1,4 +1,5 @@
 import hashlib
+import operator
 import struct
 
 import asset_writers
@@ -12,6 +13,7 @@ import ds_text
 import ds_textures
 import lz
 import narration
+import own_labels
 import talk_assets
 
 TEXTURE_FOLDER = "textures"
@@ -586,7 +588,7 @@ def labels_of_scripts(scripts):
     for path, script in scripts.items():
         for label in script.strings_of_ops((chapter_assets.NARRATION_OP,)):
             narration_labels.append((label, path))
-        for label in script.strings_of_ops(chapter_assets.TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((chapter_assets.SOUL_BALLOON_TALK_OP, chapter_assets.TAP_BALLOON_TALK_OP)):
+        for label in chapter_assets.talk_labels_of(script):
             talk_labels.append((label, path))
     return list(dict.fromkeys(narration_labels)), list(dict.fromkeys(talk_labels))
 
@@ -640,22 +642,29 @@ def bake_from_messages(record, font, palette, windows, book, scripts, system_lin
     faces = faces or Faces()
     baker = Baker(record, font, palette, windows)
     narration_labels, talk_labels = labels_of_scripts(scripts)
+    row_names = own_labels.RowNames(operator.eq)
+    narration_texts = {}
+    talk_messages = {}
     narration_lines = {}
     missing = []
     for label, path in narration_labels:
         message = book.find(label, path)
         if message is None:
             missing.append(label)
-        elif label not in narration_lines:
-            narration_lines[label] = baker.narration_message(label, message)
-    talk_messages = []
+            continue
+        name = row_names.name_for(label, path, message)
+        if name not in narration_lines:
+            narration_texts[name] = message
+            narration_lines[name] = baker.narration_message(name, message)
     for label, path in talk_labels:
         message = book.find(label, path)
         if message is None:
             missing.append(label)
-        elif all(label != known for known, _ in talk_messages):
-            talk_messages.append((label, message))
-    glyphs, message_rows = talk_rows(GlyphShapes(font), palette, windows, talk_messages, system_lines or {}, system_messages or {}, faces, icons)
+        else:
+            talk_messages.setdefault(row_names.name_for(label, path, message), message)
+    for rows, labels in ((narration_texts, narration_labels), (talk_messages, talk_labels)):
+        own_labels.check_every_script_finds_its_text(rows, [(label, path, book.find(label, path)) for label, path in labels if label not in missing], operator.eq)
+    glyphs, message_rows = talk_rows(GlyphShapes(font), palette, windows, list(talk_messages.items()), system_lines or {}, system_messages or {}, faces, icons)
     talk_files = {}
     if message_rows:
         glyph_rows = bake_talk_atlas(baker, glyphs)

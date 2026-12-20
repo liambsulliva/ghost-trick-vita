@@ -350,6 +350,18 @@ class BakeTests(unittest.TestCase):
                 data = gtex_pack.unpack_gtex(source.read())
             self.assertEqual(asset_writers.read_gtex_header(data)[2], asset_writers.FORMAT_RGBA8888)
 
+    def test_a_label_two_scripts_word_differently_is_baked_for_each(self):
+        class BookByScript:
+            def find(self, label, path):
+                return message(chars(1, 2) if "game001" in path else chars(2, 2, 2))
+
+        scripts = {"st06/st06_game00%d_Expand.xml" % number: FakeScript(["monologue"], ["madam_mes"]) for number in (1, 2)}
+        baked = ds_set_text.bake_from_messages(bake_record.BakeRecord(self.folder), font(), palette(), windows(), BookByScript(), scripts)
+        self.assertEqual(list(baked["narration_lines"]), ["monologue", "monologue-st06_game002"])
+        talk = baked["talk_files"][talk_assets.TALK_FILE].decode("ascii").split("\n")
+        self.assertIn("talk madam_mes", talk)
+        self.assertIn("talk madam_mes-st06_game002", talk)
+
     def test_a_second_bake_reuses_every_texture(self):
         first, _ = self.bake()
         second, record = self.bake()

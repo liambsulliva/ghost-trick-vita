@@ -123,6 +123,40 @@ def card_wave(first_turn, last_turn):
     )
 
 
+CARD_LINE_TEXT_SIZE = (40.0, 48.0)
+CARD_LINE_MERIDIEM_SIZE = (80.0, 48.0)
+CARD_LINE_PLACE_SIZE = (480.0, 56.0)
+CARD_LINE = (
+    ("card_part", "hour_tens", CARD_LINE_TEXT_SIZE, -313.5),
+    ("card_part", "hour_units", CARD_LINE_TEXT_SIZE, -282.0),
+    ("sprite", "card_colon", CARD_LINE_TEXT_SIZE, -261.0),
+    ("card_part", "minute_tens", CARD_LINE_TEXT_SIZE, -240.0),
+    ("card_part", "minute_units", CARD_LINE_TEXT_SIZE, -208.5),
+    ("card_part", "meridiem", CARD_LINE_MERIDIEM_SIZE, -136.5),
+    ("card_part", "place", CARD_LINE_PLACE_SIZE, 129.0),
+)
+CARD_PART_TEXTURES = {
+    "hour_tens": ["card_digit_%d" % digit for digit in range(10)],
+    "hour_units": ["card_digit_%d" % digit for digit in range(10)],
+    "minute_tens": ["card_digit_%d" % digit for digit in range(10)],
+    "minute_units": ["card_digit_%d" % digit for digit in range(10)],
+    "meridiem": ["card_am", "card_pm"],
+    "place": ["card_place_%d" % label for label in range(10)],
+}
+
+
+def textures_of(item):
+    return CARD_PART_TEXTURES[item["texture"]] if item["kind"] == "card_part" else [item["texture"]]
+
+
+def card_line_part(kind, texture, size, right_of_center, text_scale, text_alpha):
+    return element(
+        kind, texture, WHITE,
+        x=[(frame, VITA_CENTER_X + right_of_center * value) for frame, value in text_scale], y=constant(VITA_CENTER_Y),
+        w=scaled(text_scale, size[0]), h=scaled(text_scale, size[1]), alpha=text_alpha,
+    )
+
+
 def card_clip():
     text_scale = [(0, 3.0), (32, 3.0), (60, 1.0)]
     text_alpha = [(0, 0.0), (31, 0.0), (60, 1.0), (183, 1.0), (193, 0.0)]
@@ -138,6 +172,7 @@ def card_clip():
         element("rect", "-", CARD_OUTER_RED, x=constant(VITA_CENTER_X), y=constant(VITA_CENTER_Y), w=constant(VITA_WIDTH), h=scaled(text_scale, 147.0), alpha=text_alpha),
         element("rect", "-", CARD_BLACK, x=constant(VITA_CENTER_X), y=constant(VITA_CENTER_Y), w=constant(VITA_WIDTH), h=scaled(text_scale, 132.0), alpha=text_alpha),
         element("rect", "-", CARD_RED, x=constant(VITA_CENTER_X), y=constant(VITA_CENTER_Y), w=constant(VITA_WIDTH), h=scaled(text_scale, 87.0), alpha=text_alpha),
+    ] + [card_line_part(kind, texture, size, right_of_center, text_scale, text_alpha) for kind, texture, size, right_of_center in CARD_LINE] + [
         element("sprite", "card_top_text", WHITE, x=constant(VITA_CENTER_X + 1.0), y=[(frame, VITA_CENTER_Y - 86.0 * value) for frame, value in text_scale], w=scaled(text_scale, 273.0), h=scaled(text_scale, 81.0), alpha=text_alpha),
         element("sprite", "card_bottom_text", WHITE, x=constant(VITA_CENTER_X + 0.5), y=[(frame, VITA_CENTER_Y + 92.5 * value) for frame, value in text_scale], w=scaled(text_scale, 356.0), h=scaled(text_scale, 79.0), alpha=text_alpha),
         element("rect", "-", WHITE, x=constant(VITA_CENTER_X), y=constant(VITA_CENTER_Y), w=constant(VITA_WIDTH), h=constant(544.0), alpha=[(60, 0.0), (62, 1.0), (68, 0.0)]),

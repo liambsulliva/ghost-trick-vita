@@ -2103,7 +2103,7 @@ The class: a texture slot named only in the clip tables, which the slot guard ne
 
 Guard: `card_clock`, `card_wave`, `card_hand_hour`, `card_hand_minute`, `card_top_text` and `card_bottom_text` map onto those effect items and textures, each at the shape the clip draws it, the text in every cartridge language. `tests/tools/test_ds_texture_slots.py` now collects every texture `ui_clips.all_clips()` draws and lists the rest as known gaps; `tests/tools/test_ds_effects.py` checks that every clip sprite with a DS entry keeps the clip's shape.
 
-Not done: the middle line (time from textures 177 to 189, place from room labels 687 on, chosen by `func_020265fc` through `data_0209b7b4`) has no app slot; the DS has no seconds hand; `hud_disc`, the death count and `wipe_time_passing` are not traced. Which hand is hour and which minute is read from their length. Not checked on the device or in melonDS.
+The middle line came later (root cause 360). Not done: the DS has no seconds hand; `hud_disc`, the death count and `wipe_time_passing` are not traced. Which hand is hour and which minute is read from their length. Not checked on the device or in melonDS.
 
 ### 276. The "!" and "?" balloons did not draw in DS mode; only their sound played
 
@@ -2858,6 +2858,43 @@ The class: every ghost view and every talk with the dead in a room with a light 
 
 Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
 
+### 360. The red band on the Minutes Before Death card was blank
+
+PC shows "7:01 PM Zone D Waste Center" on the first card (0:14:41), and the port drew the band with nothing on it. Two ops carry the line, and the port filed both as stores-only. Op 0x7c keeps a time of exactly four characters (`func_0202663c`), and op 0x75 keeps the place number (`func_020265ec`). When the card starts, `func_02048188` reads the time as digits from 0 to 9. `func_02047bc8` turns it into a 12-hour clock, and `func_02047e88` draws cartridge textures 177 to 189 and one of ten place names chosen through `data_0209b7b4`. It leaves a leading zero out.
+
+The class: the card in front of every rescue, in both sets and every language.
+
+Guard: both ops report the place and time, and a clip copies them when it starts, so a later op can't change a card on screen. The `card_part` element in `ui_clips.txt` names a slot, and `script_ui_view.c` finds its texture. The remastered set bakes the remaster's own words (`rb_id.msg.22`) in its own fonts with `death_card.py`, at the sizes measured on PC. Its clock font, `df-sougei-w7`, is a font collection, which `font_file.py` can now open. `tests/unit/test_death_card_ops.c`, `tests/unit/test_script_ui_view.c`, `tests/tools/test_font_file.py` and `tests/tools/test_ds_texture_slots.py` cover it.
+
+Native has no case for a time of 2400 or later, so "2425" reads as 12:25 PM, and the port does the same.
+
+### 361. Memories inside a talk kept the ghost view's colours
+
+Lynne's junkyard memories in Chapter 7 played in the ghost view's red, where PC shows black and white film (2:49:55, 2:50:55 and 2:52:09). The "!" burst over Lynne and the rain were missing from the second one (2:50:57). The ghost view hides balloons, rain and world effects, and it overrides op 0x13's film colour, so one leftover state caused all of it.
+
+A time leap's opening turns the ghost colours on (`func_0205e10c` calls `func_0200ef08`). Native turns them off again when that effect ends (`func_0205e1e4` calls `func_0200ef60`). The port did so only if the player was still in the ghost view. Here the player had left the view 40 ticks before the leap began, so the colours stayed on for the whole conversation.
+
+A talk with the dead had the same fault by another path. Native leaves `pGameMainSV` when the talk starts, which ends its colours, and `func_0203baac` puts them back when the talk finishes. The port kept them on under the swirl, so a memory that lowers the swirl with op 0xdf showed them.
+
+The class: every time leap that starts outside the ghost view, and every talk that lowers the swirl (`st02_game035`, `st03_game012`, `st09_game010`, `st14_game030` and `st14_game060`).
+
+Guard: the leap reports the colours off when its swirl goes up, and a talk reports them off when it starts and on when it finishes. `tests/unit/test_dead_core_holds_the_tip.c` closes the view before a leap, and `tests/unit/test_dead_talk.c` follows a talk through Finish and Abort.
+
+### 362. A label used by two scripts printed the first script's words
+
+Chapter 3 showed Chapter 2's narration over its own (0:54:59.4), and the woman at the wall shouted "Shut that mutt up!" where PC has "I'll knock this wall down!" (0:55:30.3). The scripts of Chapters 2 and 3 reuse label names such as `monologue`, `madam_mes` and `cicel_00` for different words. The converter kept one row per label for the whole game. Narration and balloons kept the first script's words and talks the last script's, and the DS set kept the first for all three.
+
+Native can't mix them up. A scene loads one language file, and `func_02051dc4` builds its name from the script's own name plus the language, so only that script's labels are in memory.
+
+The class: every narration line, balloon, talk and choice caption whose label means something else in another script. A sweep of all the scripts found these:
+
+- `monologue`, `madam_mes`, `killer_mes`, `tree_mes`, `caster_mes`, `caster_mes2`, `dog_talk`, `dog_talk2` and `cicel_00` to `cicel_04`, all in Chapters 2 and 3.
+- `m03_7900` and `m03_7910`. The guard room's talk with Sissel (`st03_game004`) and the blackboard and framed article in the cells (`st03_game014`, `st03_game015`) share these labels across two files that the remaster gives every stage 3 script.
+
+A label keeps its plain row for the first script. A script whose words differ in any language gets a row of its own, such as `monologue-st06_game004`, and the game looks for that one first. Where two files of one stage hold the same label, the converter takes the file that holds most of the script's other labels. The cartridge's English agrees with that choice for the 2765 talks compared, apart from one where the remaster says to tap instead of touch.
+
+Guard: both bakes end with `own_labels.check_every_script_finds_its_text`, which looks up every label of every script as the game does and stops the bake if one finds other words. `tests/tools/test_own_labels.py`, `tests/tools/test_ds_set_text.py` and `tests/tools/test_ds_balloons.py` cover the rows, and `tests/unit/test_balloon_row_kinds.c` and `tests/unit/test_talk_page_effects.c` cover the lookup.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
@@ -2890,7 +2927,6 @@ Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a run
 - When op 0x77's phone book appears. The port opens it as the op runs; native op 0x77 (case `0x020246fa`) calls `func_020123a0`, which only records a pending state on the sequencer (`func_02022f34` writes `+0x28` and `+0x2c`), and `func_02023094` applies it only while the current state's byte `+0xc` is set. In st02_game004, telephone_004_act030 runs `op_077 0 0` and then a wait and a talk (ops 0x2f, 0x37, 0x39) before it jumps to act060, and the footage shows that talk before the book. The route waits for act060 before Go There; what sets the state's `+0xc` byte is not traced.
 - The rollback menu after a failed rescue or a hourglass press (root causes 51 and 223 port the retry) is not drawn. Native's rollback scene (`func_0203b72c`, started from `func_02015428`) offers choices; on retry it sends `*` `SYSTEM|RESTART` when any script handles it (13 scripts do, from st01_game021 on) and otherwise reloads the scene, and the other choices tear down (`func_0200fe74`) and leave. The port draws no menu: a hourglass press asks one Yes/No question (root cause 223), whose Yes is the native default retry and whose No is the menu's cancel, and a game over retries without asking. The menu's default entry, a resume from the op 0xfd checkpoint (`func_02011c80` reads it at `game+0x1098`; root cause 302 keeps the checkpoint and goes back to its scene only from another scene), and the `SYSTEM|RESTART ROLLBACK` path (state 0x85, `pGameMainMovieRollbackShort` then `pGameMainRollback`) are not ported. `SYSTEM|LOAD START` (pushed in st01_game022) belongs with it: the event a scene gets when it is entered from a save.
 - The stage 6 dog in room 65 (st06 game001, around route steps 144 to 160): run 19 drew its bark lines with no dog, while the footage shows the dog by the TV stand inside the same lines. Its two heights (y 264 and y 296) are the same ground point (200) under two table origins (point 0 at y -64 or -96), so it is not drawn low. More likely it is drawn behind the TV stand while the bark lines, an effect, draw on top: native draws each sprite on list `level + signed byte at actor+0x4f` (`func_0200bd94`), the port ignores that byte, and nothing found so far writes it with a plain `strb` (a wider store or computed address may). Present before the counted-loop port.
-- The Minutes Before Death card's middle line (the time and place on the black band) is not drawn. Traced so far: the card is class `uBeforeDeathEffect` (effect ids 51 and 52, constructor `func_02048100`); its init `func_02048188` reads a four-digit time string from `game+0xd84` (`func_0203cbe4`) and passes it to a child `uBeforeDeathEffect::uSwfPlayWatch` (`func_0204821c`). Script op 0x7c writes that string (case at `0x0202475c`, `func_0202663c`, only when it is four characters); the port files 0x7c as stores-only. Where the place name comes from is not traced. Porting needs the time store, the place source and the drawn line together.
 - How long the world stays held after a ghost view closes. The port holds it for the 13 ticks of the black spokes (`SOUL_VIEW_LEAVE_TICKS`), sends `SYSTEM|SV_END` and shows the player mark 5 ticks in. In the footage of Chapter 5's party room (st02_game022) the world stays still much longer. At 20 fps after the view closes at 8148.45, the ball hangs mid-bounce from 8148.70 to 8149.20, and the player mark and the countdown banner come back at about 8149.2, some 45 ticks after the press. After step 363's close at about 8132.15, demo100's camera (its `SV_END` handler, 0x42b6) moves at about 8133.15, some 60 ticks after. The ball's positions in the three views fit the port's physics only when each close holds the world about 45 ticks: view 1 opens at the top of the first bounce (180,111) and view 2 as it lands (176,159), while view 3 finds the ball 61 from the Toy Cake. Native sends `SV_END` from pGameMain's start (`func_02032328`) when the mode byte is 4, and pGameMainReturnNormal (`func_0203267c`) waits on `func_02010b38` (game+8 bits 9 and 10, game+0x1a); the frame count of the close itself is not read. The Chapter 5 block opens view 1 at once (step 405, pace instant) to absorb the difference; it plays to demo070 under the bake. If the hold is ported, every route's living time between views shrinks and the pacing must be rebaked.
 
 - The route driver starts a dead talk from any distance. In st04_game010 a `dead_talk` step on `linne_core` ran with the soul on the telephone, six hops away, and skipped the bell, the pot ride and Rindge's talk. The route now walks there, but whether the pad path on the Vita enforces reach for a dead talk is not checked.

@@ -154,6 +154,11 @@ static void on_ui_clip_started(const char *name, int level_from, int level_to)
     script_ui_view_clip_started(name, level_from, level_to);
 }
 
+static void on_death_card_line_changed(int place, int clock)
+{
+    script_ui_view_set_death_card_line(place, clock);
+}
+
 static void on_world_origin_changed(int x, int y)
 {
     scene_stage_set_object_origin((float)x, (float)y);
@@ -513,15 +518,17 @@ static void on_effect_deleted(const char *name)
 
 static void show_group(const char *label, int group)
 {
+    char row_label[ASSET_NAME_MAX];
     int shown;
     int index;
 
     shown = 0;
+    script_tables_text_label(tables, script_player_script_name(), label, row_label, sizeof(row_label));
     for (index = 0; index < tables->text_row_count; index++) {
         const struct script_text_row *row;
 
         row = &tables->text_rows[index];
-        if (row->group == group && strcmp(row->label, label) == 0) {
+        if (row->group == group && strcmp(row->label, row_label) == 0) {
             scene_layers_show_text(scene_stage_layers(), row->id, row->texture_name, row->center_x, row->top_y, SCRIPT_NARRATION_GROUP_IN_TICKS);
             write_cue("text_show", row->texture_name);
             shown = 1;
@@ -534,13 +541,15 @@ static void show_group(const char *label, int group)
 
 static void fade_out_message(const char *label)
 {
+    char row_label[ASSET_NAME_MAX];
     int index;
 
+    script_tables_text_label(tables, script_player_script_name(), label, row_label, sizeof(row_label));
     for (index = 0; index < tables->text_row_count; index++) {
         const struct script_text_row *row;
 
         row = &tables->text_rows[index];
-        if (strcmp(row->label, label) == 0) {
+        if (strcmp(row->label, row_label) == 0) {
             scene_layers_hide_text(scene_stage_layers(), row->id, SCRIPT_NARRATION_TEXT_OUT_TICKS);
             write_cue("text_hide", row->texture_name);
         }
@@ -623,7 +632,7 @@ static void on_balloon_opened(int slot, const char *label, int kind, float ancho
         open_balloon_rows[slot] = NULL;
         return;
     }
-    row = script_tables_find_balloon(tables, label, kind);
+    row = script_tables_find_balloon_for(tables, script_player_script_name(), label, kind);
     open_balloon_rows[slot] = row;
     if (row == NULL) {
         snprintf(name, sizeof(name), "%s", label != NULL ? label : "kind");
@@ -1089,6 +1098,7 @@ static const struct script_outputs bridge_outputs = {
     .camera_moved = timed_camera_moved,
     .world_origin_changed = on_world_origin_changed,
     .ui_clip_started = on_ui_clip_started,
+    .death_card_line_changed = on_death_card_line_changed,
     .hud_changed = on_hud_changed,
     .hint_changed = on_hint_changed,
     .screen_filter_changed = on_screen_filter_changed,

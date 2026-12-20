@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_renderer.h"
@@ -700,6 +701,57 @@ static void test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_l
     script_ui_view_stop_clips();
 }
 
+static int card_part_is_drawn(const char *name)
+{
+    const struct cached_texture *texture;
+
+    texture = texture_cache_use_or_start_loading(name);
+    return texture != NULL && texture->state == CACHED_TEXTURE_READY && the_only_draw_from(texture->texture) != NULL;
+}
+
+static void draw_a_card_at(int place, int clock)
+{
+    script_ui_view_stop_clips();
+    script_ui_view_set_death_card_line(place, clock);
+    script_ui_view_clip_started("CARD", 0, 0);
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+}
+
+static void test_the_death_card_names_its_own_time_and_place(void)
+{
+    static const char card_clip[] = "clip CARD 4\nelement card_part hour_tens 1 1 1\ntrack w 0 40\ntrack h 0 48\nelement card_part hour_units 1 1 1\ntrack w 0 40\ntrack h 0 48\nelement card_part meridiem 1 1 1\ntrack w 0 80\ntrack h 0 48\nelement card_part place 1 1 1\ntrack w 0 480\ntrack h 0 48\n";
+    static const char *const textures[] = { "card_digit_0", "card_digit_1", "card_digit_2", "card_digit_7", "card_am", "card_pm", "card_place_0", "card_place_9" };
+    static struct script_tables tables;
+    char path[64];
+    size_t index;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    for (index = 0; index < sizeof(textures) / sizeof(textures[0]); index++) {
+        snprintf(path, sizeof(path), "assets/textures/%s.gtex", textures[index]);
+        fake_files_add_rgba_texture(path, 8, 8);
+        CHECK(texture_cache_load_now(textures[index])->state == CACHED_TEXTURE_READY);
+    }
+    memset(&tables, 0, sizeof(tables));
+    CHECK(ui_clips_read(&tables.ui_clips, card_clip, sizeof(card_clip) - 1));
+    script_ui_view_start(&tables);
+    draw_a_card_at(1, 1901);
+    CHECK_INT(fake_renderer_draw_count(), 3);
+    CHECK(card_part_is_drawn("card_digit_7"));
+    CHECK(card_part_is_drawn("card_pm"));
+    CHECK(card_part_is_drawn("card_place_0"));
+    draw_a_card_at(5, 9);
+    CHECK_INT(fake_renderer_draw_count(), 4);
+    CHECK(card_part_is_drawn("card_digit_1"));
+    CHECK(card_part_is_drawn("card_digit_2"));
+    CHECK(card_part_is_drawn("card_am"));
+    CHECK(card_part_is_drawn("card_place_9"));
+    script_ui_view_stop_clips();
+}
+
 static void test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there(void)
 {
     struct script_hud_view view;
@@ -738,6 +790,7 @@ int main(void)
     test_the_ds_set_never_asks_for_the_remastered_pill_art();
     test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet();
     test_a_sharp_set_draws_the_rewind_button_whole_with_its_words();
+    test_the_death_card_names_its_own_time_and_place();
     test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();
     return test_finish("unit/script_ui_view");
 }

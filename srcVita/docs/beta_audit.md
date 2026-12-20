@@ -65,7 +65,7 @@ Update, 2026-11-23 (root cause 302): the 20 ops the whole-game Vita run logged (
 
 - 0x7f and 0x80 (`script_machine.c:1268`) return at once. Native calls vtable slots 28 and 27 of the object `func_0201003c` returns (`func_02015748`, `func_02015418`), the rollback controller that `func_02015428` drives. They belong with the rollback menu (item 9). M.
 - 0x43 (choice family) has no `case` in `script_choice.c`. Native calls `func_02015bdc` on the child at `+0xc` of `func_0201003c()` (`func_02015bcc`). S once the child is known.
-- 0x75, 0x7c and 0xee are filed stores-only. 0xee is fine (`root_causes.md:873`). 0x7c's string is the Minutes Before Death card's time (`root_causes.md:2325`), so the card's middle line is not drawn. 0x75 writes `func_020265ec(game, w1)` and `func_0201fcd0` on entries 0 and 2 of `game+0xe4c`, the list 0x78 reads (item 3). M.
+- 0xee is filed stores-only, and 0x75 reports only its place number. 0xee is fine (`root_causes.md:873`). 0x7c is the card's time and is ported (root cause 360). 0x75 writes `func_020265ec(game, w1)` and `func_0201fcd0` on entries 0 and 2 of `game+0xe4c`, the list 0x78 reads (item 3). M.
 
 ### 6. Arguments inside ported GameApp verbs and ops fall through silently — visible, some change flow (both)
 

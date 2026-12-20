@@ -4,6 +4,8 @@
 
 #define PARAGRAPH_ARG_COUNT 4
 #define FIRST_TAP_BALLOON_SLOT 0
+#define DEATH_CARD_PLACE_MASK 0xffu
+#define DEATH_CARD_CLOCK_LENGTH 4
 #define SOUL_BALLOON_SLOT 1
 #define ANY_TAP_GROUP -1
 #define LABEL_THAT_CLOSES 0u
@@ -538,6 +540,30 @@ static void stop_named_sounds(struct script_machine *machine, struct script_vm *
     }
 }
 
+static void report_death_card_line(const struct script_machine *machine)
+{
+    if (machine->outputs->death_card_line_changed != NULL) {
+        machine->outputs->death_card_line_changed(machine->death_card_place, machine->death_card_clock);
+    }
+}
+
+//* native keeps four characters or nothing, func_0202663c, and reads each as a digit from 0 to 9, func_02048188
+static void set_death_card_clock(struct script_machine *machine, const char *text)
+{
+    int clock;
+    int index;
+
+    if (text == NULL || strlen(text) != DEATH_CARD_CLOCK_LENGTH) {
+        return;
+    }
+    clock = 0;
+    for (index = 0; index < DEATH_CARD_CLOCK_LENGTH; index++) {
+        clock = clock * 10 + (text[index] < '0' ? 0 : text[index] > '9' ? 9 : text[index] - '0');
+    }
+    machine->death_card_clock = clock;
+    report_death_card_line(machine);
+}
+
 enum script_step_result script_ops_media_run(struct script_machine *machine, struct script_vm *vm, unsigned int op, const unsigned int *words)
 {
     const char *label;
@@ -556,6 +582,13 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
             script_talk_open(machine, label);
         }
         return SCRIPT_STEP_NEXT_THEN_YIELD;
+    case 0x75:
+        machine->death_card_place = (int)(words[0] & DEATH_CARD_PLACE_MASK);
+        report_death_card_line(machine);
+        return SCRIPT_STEP_NEXT;
+    case 0x7c:
+        set_death_card_clock(machine, script_machine_string(machine, vm, words[0]));
+        return SCRIPT_STEP_NEXT;
     case 0x5e:
         if (machine->narration.is_running) {
             return SCRIPT_STEP_MOVED_THEN_YIELD;

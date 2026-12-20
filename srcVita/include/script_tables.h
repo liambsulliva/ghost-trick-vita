@@ -303,5 +303,7 @@ const struct script_effect_row *script_tables_find_effect(const struct script_ta
 const char *script_tables_music_name(const struct script_tables *tables, int id);
 const char *script_tables_sound_name(const struct script_tables *tables, int kind);
 const struct script_balloon_row *script_tables_find_balloon(const struct script_tables *tables, const char *label, int kind);
+const struct script_balloon_row *script_tables_find_balloon_for(const struct script_tables *tables, const char *script, const char *label, int kind);
+void script_tables_text_label(const struct script_tables *tables, const char *script, const char *label, char *row_label, unsigned int size);
 
 #endif

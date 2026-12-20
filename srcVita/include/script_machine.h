@@ -711,6 +711,8 @@ struct script_machine {
     int route_is_driving;
     int fate_level;
     int fate_previous_level;
+    int death_card_place;
+    int death_card_clock;
     int side_hourglass_is_out;
     int side_hourglass_leaves_with_the_scene;
     int eyecatch_ticks_left;

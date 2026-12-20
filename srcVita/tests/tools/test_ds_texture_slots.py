@@ -29,7 +29,7 @@ def slots_the_app_asks_for():
     for path in glob.glob(APP_SOURCES):
         with open(path, encoding="utf-8") as source:
             names.update(SLOT_DEFINE.findall(source.read()))
-    names.update(element["texture"] for clip in ui_clips.all_clips() for element in clip["elements"] if element["texture"] != NO_TEXTURE)
+    names.update(texture for clip in ui_clips.all_clips() for element in clip["elements"] for texture in ui_clips.textures_of(element) if texture != NO_TEXTURE)
     return names
 
 
@@ -54,7 +54,7 @@ def ds_texture_names():
 class DsTextureSlotTests(unittest.TestCase):
     def test_every_texture_slot_the_app_draws_has_a_ds_entry_or_a_known_gap(self):
         asked = slots_the_app_asks_for()
-        self.assertTrue({"soul_blob", "soul_glow", "soul_orb", "soul_beam", "banner_trick", "card_clock", "digit_label"} <= asked)
+        self.assertTrue({"soul_blob", "soul_glow", "soul_orb", "soul_beam", "banner_trick", "card_clock", "card_digit_7", "card_place_9", "digit_label"} <= asked)
         self.assertEqual(asked - ds_texture_names(), absent_slots() & asked)
         self.assertTrue(asked - ds_texture_names() <= absent_slots())
 
