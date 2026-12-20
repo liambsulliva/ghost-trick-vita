@@ -9,6 +9,7 @@
 #define SCRIPT_TALK_LINE_MAX 32768
 #define SCRIPT_TALK_TEXT_MAX 2000000
 #define SCRIPT_TALK_GLYPH_MAX 4096
+#define SCRIPT_TALK_CUE_MAX 4096
 #define SCRIPT_TALK_COLOR_COUNT 8
 #define SCRIPT_TALK_COLOR_SHIFT 13
 #define SCRIPT_TALK_GLYPH_ID_MASK 0x1fffu
@@ -17,7 +18,8 @@ enum script_talk_ending {
     SCRIPT_TALK_ENDS_ON_PRESS,
     SCRIPT_TALK_ENDS_ON_FORWARD_THEN_NEXT,
     SCRIPT_TALK_ENDS_ON_FORWARD_THEN_CLOSE,
-    SCRIPT_TALK_ENDS_AFTER_HOLD
+    SCRIPT_TALK_ENDS_AFTER_HOLD,
+    SCRIPT_TALK_ENDS_BY_ITSELF
 };
 
 enum script_talk_phase {
@@ -47,6 +49,12 @@ struct script_talk_line {
     int first_text;
 };
 
+struct script_talk_cue {
+    int glyph;
+    int wait_ticks;
+    int flashes;
+};
+
 struct script_talk_page {
     char face_texture[ASSET_NAME_MAX];
     int has_face;
@@ -59,6 +67,9 @@ struct script_talk_page {
     int quake_frames;
     int pauses_before;
     int more_pauses_after;
+    int hidden_cues;
+    int first_cue;
+    int cue_count;
     enum script_talk_ending ending;
     int first_line;
     int line_count;
@@ -77,12 +88,14 @@ struct script_talk_book {
     struct script_talk_message messages[SCRIPT_TALK_MESSAGE_MAX];
     struct script_talk_page pages[SCRIPT_TALK_PAGE_MAX];
     struct script_talk_line lines[SCRIPT_TALK_LINE_MAX];
+    struct script_talk_cue cues[SCRIPT_TALK_CUE_MAX];
     unsigned short text[SCRIPT_TALK_TEXT_MAX];
     int glyph_count;
     int message_count;
     int page_count;
     int line_count;
     int text_count;
+    int cue_count;
     float ink_middle;
 };
 
@@ -105,6 +118,8 @@ struct script_talk {
     int close_is_scheduled;
     int pauses_before_done;
     int more_pauses_after_done;
+    int cue_index;
+    int cue_ticks;
 };
 
 struct script_talk_view {
@@ -114,6 +129,7 @@ struct script_talk_view {
     float text_alpha;
     int glyphs_shown;
     int cursor_is_on;
+    int box_is_hidden;
 };
 
 int script_talk_book_parse(const char *text, unsigned int text_size, struct script_talk_book *book);

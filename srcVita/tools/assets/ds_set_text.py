@@ -45,6 +45,12 @@ FLASH_CODE = 0x0f
 SHAKE_CODE = 0x10
 PAUSE_CODE = 0x21
 AUTO_END_CODE = 0x23
+CENTER_CODE = 0x03
+RIGHT_CODE = 0x2f
+WINDOW_ON_CODE = 0x06
+WINDOW_OFF_CODE = 0x07
+WAIT_CODE = 0x0c
+ALIGNMENT_OF_CODE = {CENTER_CODE: talk_assets.ALIGNED_CENTER, RIGHT_CODE: talk_assets.ALIGNED_RIGHT}
 WHITE_IN_CODE = 0x24
 TINT_OF_DS_COLOR = {15: 0, 6: 1, 9: 2, 12: 3, 3: 0}
 SYSTEM_LINE_TINT = talk_assets.COLOR_SYSTEM_GREEN
@@ -433,6 +439,8 @@ def page_items(items):
     pages = [[]]
     for item in items:
         if item[0] == "control" and item[1] in ds_text.PAGE_ENDS:
+            if item[1] == ds_text.AUTO_PAGE:
+                pages[-1].append(item)
             pages.append([])
         else:
             pages[-1].append(item)
@@ -443,16 +451,19 @@ def is_visible_char(item):
     return item[0] == "char" and item[1] != ds_text.SPACE_CODE
 
 
-def talk_page_fields(page):
-    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0}
+def talk_page_fields(page, window_is_off=False):
+    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
     pauses = 0
+    glyph_count = 0
     has_text = False
     for item in page:
-        if is_visible_char(item):
-            if not has_text and pauses > 0:
-                fields["pauses_before"] = pauses
-                fields["ending"] = talk_assets.ENDING_PRESS
-            has_text = True
+        if item[0] == "char":
+            if is_visible_char(item):
+                if not has_text and pauses > 0:
+                    fields["pauses_before"] = pauses
+                    fields["ending"] = talk_assets.ENDING_PRESS
+                has_text = True
+            glyph_count = glyph_count + 1
             continue
         if item[0] != "control":
             continue
@@ -461,19 +472,32 @@ def talk_page_fields(page):
         elif item[1] == PAUSE_CODE:
             fields["ending"] = talk_assets.ENDING_PAUSE_THEN_NEXT
             pauses = pauses + 1
+        elif item[1] == WAIT_CODE:
+            talk_assets.add_wait(fields, glyph_count, item[2][0])
+        elif item[1] in (WINDOW_ON_CODE, WINDOW_OFF_CODE) and not has_text:
+            fields["window_is_off"] = item[1] == WINDOW_OFF_CODE
+        elif item[1] == ds_text.AUTO_PAGE:
+            talk_assets.turn_page_by_itself(fields, glyph_count, item[2][0] if item[2] else 0)
         elif item[1] == AUTO_END_CODE:
-            fields["ending"] = talk_assets.ENDING_PAUSE_THEN_CLOSE
+            talk_assets.end_message_by_itself(fields)
         elif item[1] == FLASH_CODE:
-            fields["flashes"] = 1
+            talk_assets.add_flash(fields, glyph_count)
         elif item[1] == SHAKE_CODE and len(item[2]) == 2:
             fields["quake_level"], fields["quake_frames"] = item[2]
     return fields
 
 
-def talk_page_row(page, layout, line_count, faces, changes_instantly):
+def talk_page_rows(page, layout, line_count, faces, changes_instantly, window_is_off):
     face, flip, box_kind = faces.of_layout(layout)
-    fields = talk_page_fields(page)
-    return "page %s %d %d %d %d %d %d %d %d %d %d" % (face, flip, box_kind, fields["reveal_is_fade"], fields["ending"], line_count, changes_instantly, fields["flashes"], fields["quake_level"], fields["quake_frames"], fields["pauses_before"])
+    fields = talk_page_fields(page, window_is_off)
+    still_off = fields["window_is_off"]
+    talk_assets.finish_window(fields)
+    row = "page %s %d %d %d %d %d %d %d %d %d %d 0 %d" % (face, flip, box_kind, fields["reveal_is_fade"], fields["ending"], line_count, changes_instantly, fields["flashes"], fields["quake_level"], fields["quake_frames"], fields["pauses_before"], fields["hidden_cues"])
+    return [row] + talk_assets.cue_rows(fields), still_off
+
+
+def alignment_of_line(line):
+    return next((ALIGNMENT_OF_CODE[item[1]] for item in line["items"] if item[0] == "control" and item[1] in ALIGNMENT_OF_CODE), talk_assets.ALIGNED_LEFT)
 
 
 def talk_line_rows(font, glyphs, lines, window, kind, color, center_x=None, tint=None):
@@ -493,7 +517,7 @@ def talk_line_rows(font, glyphs, lines, window, kind, color, center_x=None, tint
             if glyph.get("icon") is not None:
                 glyph_tint = talk_assets.COLOR_AS_IS
             codes.append(str(glyphs.id_of(glyph, ds_x + glyph["x"], ds_y) | (glyph_tint << talk_assets.COLOR_SHIFT)))
-        rows.append("line %d %d %d %s" % (screen_x_of(ds_x + placed[0]["x"]), screen_y_of(ds_y), len(codes), " ".join(codes)))
+        rows.append("%s %d %d %d %s" % (talk_assets.ALIGNED_LEFT if center_x is not None else alignment_of_line(line), screen_x_of(ds_x + placed[0]["x"]), screen_y_of(ds_y), len(codes), " ".join(codes)))
     return rows, color
 
 
@@ -502,6 +526,7 @@ def talk_message_rows(font, glyphs, windows, label, message, faces=None):
     rows = ["talk " + label]
     color = TALK_COLOR
     layout = None
+    window_is_off = False
     raw_pages = page_items(message["items"])
     for page_index, page in enumerate(message["pages"]):
         raw = raw_pages[page_index] if page_index < len(raw_pages) else []
@@ -510,7 +535,8 @@ def talk_message_rows(font, glyphs, windows, label, message, faces=None):
         window = windows[TOP_ROW if layout is not None and layout[0] == talk_assets.HEAD_CODE else BOTTOM_ROW]
         lines = [line for paragraph in page for line in paragraph]
         line_rows, color = talk_line_rows(font, glyphs, lines, window, page_line_count(raw), color)
-        rows.append(talk_page_row(raw, layout, len(line_rows), faces, 1 if own_layout is not None and own_layout[0] == talk_assets.POSE_CODE else 0))
+        page_rows, window_is_off = talk_page_rows(raw, layout, len(line_rows), faces, 1 if own_layout is not None and own_layout[0] == talk_assets.POSE_CODE else 0, window_is_off)
+        rows.extend(page_rows)
         rows.extend(line_rows)
     return rows
 
@@ -560,7 +586,7 @@ def labels_of_scripts(scripts):
     for path, script in scripts.items():
         for label in script.strings_of_ops((chapter_assets.NARRATION_OP,)):
             narration_labels.append((label, path))
-        for label in script.strings_of_ops(chapter_assets.TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((chapter_assets.SOUL_BALLOON_TALK_OP,)):
+        for label in script.strings_of_ops(chapter_assets.TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((chapter_assets.SOUL_BALLOON_TALK_OP, chapter_assets.TAP_BALLOON_TALK_OP)):
             talk_labels.append((label, path))
     return list(dict.fromkeys(narration_labels)), list(dict.fromkeys(talk_labels))
 
@@ -634,6 +660,9 @@ def bake_from_messages(record, font, palette, windows, book, scripts, system_lin
     if message_rows:
         glyph_rows = bake_talk_atlas(baker, glyphs)
         all_rows, _ = talk_assets.even_left_margins(["font " + talk_assets.FONT_TEXTURE] + glyph_rows + message_rows, list(system_lines or {}), corner)
+        outside = [item for item in talk_assets.lines_outside_their_box(all_rows) if item[0] not in narration_lines]
+        if outside:
+            raise DsSetTextError("DS talk lines run out of their box: " + ", ".join("%s (%s)" % line for line in outside[:12]))
         talk_files[talk_assets.TALK_FILE] = ("\n".join(all_rows) + "\n").encode("ascii")
     if missing:
         print("ds text labels with no DS message: %d (%s)" % (len(set(missing)), ", ".join(sorted(set(missing))[:12])))

@@ -16,7 +16,21 @@ static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
 static const char strings[] = "\0\0talk_plain\0game\0EVENT\0tapped\0";
 
-static const struct script_outputs outputs = { 0 };
+static int move_count;
+static float moved_x;
+static float moved_y;
+
+static void on_balloon_moved(int slot, float x, float y)
+{
+    (void)slot;
+    move_count = move_count + 1;
+    moved_x = x;
+    moved_y = y;
+}
+
+static const struct script_outputs outputs = {
+    .balloon_moved = on_balloon_moved
+};
 
 static unsigned int offset_of(const char *text)
 {
@@ -61,6 +75,9 @@ static void run_script(const unsigned int *words, unsigned int count)
         "page - 0 0 0 0 1 0 0 0 0\n"
         "line 0 0 3 0 0 0\n";
 
+    move_count = 0;
+    moved_x = 0.0f;
+    moved_y = 0.0f;
     CHECK(script_talk_book_parse(book_text, sizeof(book_text) - 1, &book));
     script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     machine.talk_book = &book;
@@ -145,11 +162,60 @@ static void test_tapping_a_balloon_that_talks_opens_its_talk(void)
     CHECK(machine.talk.phase != SCRIPT_TALK_CLOSED);
 }
 
+static void test_tapping_an_op_45_balloon_opens_its_talk_and_follows_its_owner(void)
+{
+    static const char book_text[] =
+        "glyph 0 0 8 8 0 0 8\n"
+        "talk talk_plain\n"
+        "page - 0 0 0 0 1 0 0 0 0\n"
+        "line 0 0 3 0 0 0\n";
+    unsigned int words[WORD_MAX];
+    unsigned int count;
+
+    count = 0;
+    words[count++] = 0x45;
+    words[count++] = offset_of("talk_plain");
+    words[count++] = 0;
+    words[count++] = 120;
+    words[count++] = 0;
+    words[count++] = 0;
+    words[count++] = 0;
+    words[count++] = 0x2f;
+    words[count++] = 6000;
+    words[count++] = 0x0;
+    CHECK(script_talk_book_parse(book_text, sizeof(book_text) - 1, &book));
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.talk_book = &book;
+    CHECK(script_machine_add_source(&machine, "a", scene, make_script(words, count), NULL));
+    CHECK(script_machine_start(&machine, "a"));
+    machine.runner.owner = &machine.objects[0];
+    machine.objects[0].actor.exists = 1;
+    machine.objects[0].actor.x = 100;
+    machine.objects[0].actor.y = 50;
+    move_count = 0;
+    script_machine_tick(&machine);
+    CHECK_INT(machine.balloons[0].in_use, 1);
+    CHECK_INT(machine.balloons[0].kind, SCRIPT_BALLOON_KIND_TAP_DOTS);
+    CHECK_INT(machine.balloons[0].tap_group, SCRIPT_TAP_GROUP_LEFT);
+    machine.objects[0].actor.x = 140;
+    script_machine_tick(&machine);
+    CHECK_INT(move_count, 1);
+    CHECK_INT((int)moved_x, 140);
+    script_balloons_tap(&machine, SCRIPT_TAP_GROUP_LEFT);
+    while (machine.pan_is_active) {
+        script_machine_tick(&machine);
+    }
+    script_machine_tick(&machine);
+    CHECK_INT(machine.balloons[0].in_use, 0);
+    CHECK(machine.talk.phase != SCRIPT_TALK_CLOSED);
+}
+
 int main(void)
 {
     test_a_script_with_no_actor_opens_the_soul_s_balloon();
     test_a_balloon_opened_forever_does_not_run_out();
     test_a_balloon_opened_for_no_time_only_closes_the_one_there();
     test_tapping_a_balloon_that_talks_opens_its_talk();
+    test_tapping_an_op_45_balloon_opens_its_talk_and_follows_its_owner();
     return test_finish("unit/soul_balloon");
 }

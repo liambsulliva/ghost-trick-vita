@@ -264,9 +264,9 @@ class PageControlTests(unittest.TestCase):
         items = chars(1) + [control(ds_set_text.PAUSE_CODE), control(ds_text.AUTO_PAGE, 0)] + chars(2) + [control(ds_set_text.PAUSE_CODE), control(ds_set_text.AUTO_END_CODE)]
         self.assertEqual([page["ending"] for page in page_fields(items)], [talk_assets.ENDING_PAUSE_THEN_NEXT, talk_assets.ENDING_PAUSE_THEN_CLOSE])
 
-    def test_an_auto_page_alone_does_not_wait_on_the_script(self):
+    def test_an_auto_page_alone_turns_by_itself(self):
         items = chars(1) + [control(ds_text.AUTO_PAGE, 30)] + chars(2)
-        self.assertEqual([page["ending"] for page in page_fields(items)], [talk_assets.ENDING_PRESS, talk_assets.ENDING_PRESS])
+        self.assertEqual([page["ending"] for page in page_fields(items)], [talk_assets.ENDING_BY_ITSELF, talk_assets.ENDING_PRESS])
 
     def test_pauses_before_the_text_are_counted_and_the_page_ends_on_a_press(self):
         items = chars(1) + [control(ds_text.NEW_PAGE), control(ds_set_text.PAUSE_CODE), control(ds_set_text.PAUSE_CODE)] + chars(ds_text.SPACE_CODE, 2)
@@ -298,10 +298,10 @@ class PageControlTests(unittest.TestCase):
                     items.append(control(ds_text.AUTO_PAGE, 0))
                     items.extend(chars(2))
                     page = page_fields(items)[0]
-                    if ds_set_text.PAUSE_CODE in (first, second, third) or ds_set_text.AUTO_END_CODE in (first, second, third):
-                        self.assertTrue(page["ending"] != talk_assets.ENDING_PRESS or page["pauses_before"] > 0, (first, second, third))
+                    if ds_set_text.PAUSE_CODE in (first, second, third):
+                        self.assertTrue(page["ending"] in (talk_assets.ENDING_PAUSE_THEN_NEXT, talk_assets.ENDING_PAUSE_THEN_CLOSE) or page["pauses_before"] > 0, (first, second, third))
                     else:
-                        self.assertEqual((page["ending"], page["pauses_before"]), (talk_assets.ENDING_PRESS, 0), (first, second, third))
+                        self.assertEqual((page["ending"], page["pauses_before"]), (talk_assets.ENDING_BY_ITSELF, 0), (first, second, third))
 
 
 class GlyphLimitTests(unittest.TestCase):
@@ -326,7 +326,7 @@ class BakeTests(unittest.TestCase):
     def bake(self):
         record = bake_record.BakeRecord(self.folder)
         scripts = {"st01/st01_game000.xml": FakeScript(["m01_0000"], ["m01_0090", "m01_9999"])}
-        book = FakeBook({"m01_0000": message(chars(1, 2), chars(2)), "m01_0090": message(chars(1), chars(2))})
+        book = FakeBook({"m01_0000": message(chars(1, 2), chars(2)), "m01_0090": message(chars(1, 2))})
         baked = ds_set_text.bake_from_messages(record, font(), palette(), windows(), book, scripts)
         record.save()
         return baked, record

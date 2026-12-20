@@ -680,7 +680,7 @@ Guard: a panel in the turned list shows over the panel at its index (`panel_at` 
 
 ### 100. A finished message that stays on screen froze the scripts behind it
 
-Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. What releases native's message object at that point is not traced; the footage fixes when.
+Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. The message goes when the wait before its `auto_end` is over (root cause 338).
 
 Guard: `script_talk_holds_the_script` holds the script only until a page that ends the message on a forward is fully shown; op 0x39 and `script_machine_vm_is_paused` use it, and that page lets the world run while it stays on screen until the next talk or a Forward. `tests/unit/test_talk_wait.c` checks both endings. In the scene-skip replay Chapter 12 goes from 7 to 14 of 18 steps; the honest replay plays the same 387 steps.
 
@@ -2675,6 +2675,50 @@ In native `func_02023fdc`, op 0xc1 ends the script's turn, so op 0x98 runs one u
 The class: every room change followed by a hide. The whole route has 441 room changes, and in 69 of them at least one object is hidden one tick later.
 
 Guard: `load_room` sets `room_was_just_loaded`, and the player keeps the old picture on screen until the script has run its next tick. It uses the same hold that waits for art. That hold also had a fault: the pause menu returns before the player updates, so a menu opened on a held frame never drew. `script_player_begin_frame` now clears the hold every frame, after the texture cache has read it, so a held picture keeps the protection root cause 332 gives its textures. `tests/integration/test_viewer_app.c` covers the room change, a pause on a held frame and the age of a held picture's textures.
+
+### 337. Talk text ran past its box, and centred lines sat at the left
+
+Chapter 1's touch hint "Tap and hold the screen and then" lost its last letter at the box's right edge. The converter measured every line against the width of the wide bottom box, so nothing stopped a line from leaving the narrow top boxes. 13 lines did, in six languages. The converter also skipped the `center` and `right` tags (message codes 0x03, `func_0201817c`, and 0x2f), so 899 centred lines and 10 right-aligned ones started at the left margin. It skipped the green tag `c3` as well, and the closing tag of a centred line ended a colour that was still running.
+
+The class: every talk line in both sets and all nine languages.
+
+Guard: `wrap_to_box` wraps a line that is too wide for its own box, `even_left_margins` places centred and right-aligned lines and keeps the right margin, and `lines_outside_their_box` stops the bake when any ink leaves a box, in `talk_assets.py` and in `ds_set_text.py`. `tests/tools/test_talk_margins.py` and `tests/tools/test_ds_set_text.py` cover it.
+
+### 338. Talks stopped on pages that end by themselves
+
+Chapter 14's topic buttons came up over Lynne's face with an empty talk box under them, and nearly every ending talk stood on its first page through the staff credits. `auto_end` (message code 0x23, `func_020183e4`) marks a page done with no press and no Forward, and `func_020180ec` then turns to the next page or ends the message. The converter read it as "wait for the script's Forward", which only `mes_pause` (0x21, `func_020181c8`) does. It also dropped three more codes: the waits inside a page (`mes_wait_set`, 0x0c, `func_02015ee4`), the time of an automatic page turn (`auto_pf`, 0x15, `func_0201835c`), and the window's off and on (0x07 and 0x06, `func_0201842c`, `func_02018464`). So 47 pages drew an empty box that native hides. In the narration, `auto_pf` inside one entry (`m15_0110`, `m15_0130`) put two pages on one layout and pushed the second off the bottom of the screen, with a `no_text_lines` note.
+
+The class: every page that ends or turns by itself, waits in the middle or hides its window, and every narration entry with an automatic page turn. This also answers what root cause 100 left open: the line goes when its own wait ends.
+
+Guard: `talk.txt` carries `cue` rows, a count of cues with the window hidden, and its own ending for these pages, and `script_talk.c` steps them. `message_file.split_at_automatic_pages` splits narration entries. `tests/unit/test_talk_page_effects.c`, `tests/unit/test_talk_wait.c`, `tests/tools/test_talk_margins.py`, `tests/tools/test_ds_set_text.py` and `tests/tools/test_choice_talk_labels.py` cover it.
+
+### 339. Speech balloons had one stretched shape, the wrong tail, and stayed where they opened
+
+Every oval balloon in the remastered set was one picture stretched to its text, with the tail to the right. Native draws a left tail for kind 0 and a right one for kind 1 (`func_0201a254`), from end pieces that keep their shape and a taller frame for two or three lines (`func_0201a680`), and works out the place from the speaker and the camera on every frame (`func_02044a0c`, called by `func_02044938`). The PC walkthrough's ovals are 92.5 pixels wide plus 15 for each letter of the longest line, on the Vita's screen. Two-line ones are 36 pixels taller.
+
+Native doesn't keep a balloon on the screen. One whose speaker stands at the edge, or is left behind by a pan, is cut off there, on PC as well.
+
+The class: every oval balloon, every label opened with two kinds (six of them), and every balloon whose speaker moves.
+
+Guard: `bubble_art.sized_oval_descriptions` builds an oval for each size, side and line count, the converter bakes a row for each label and kind, and `script_balloons_report_changes` reports a moved anchor. `tests/tools/test_choice_talk_labels.py` checks the widths against four balloons measured on PC, and `tests/unit/test_soul_balloon.c` the moving anchor.
+
+### 340. Balloons that start a talk printed it instead
+
+Op 0x45 (`func_02010394`) puts a "..." balloon over a character, and a tap opens the talk it names. The port printed the talk's own lines in a speech balloon, and a tap did nothing, for example over Lynne as the camera pans away in Chapter 16 (`m14_5021`). Seven talks from `st03_cabinetdemo` and `st06_demo001` were missing too, because those message files have no number in their names.
+
+The "..." balloon was also in the wrong place and too wide. Native centres it on the same anchor as any other balloon (`func_02044a0c`). The port put it 66 pixels higher, so the top of the screen cut it or the pause button covered its dots. The hint's "?" balloon is the port's own and stays above the core.
+
+The class: every balloon from ops 0x45 and 0x46.
+
+Guard: op 0x45 labels are baked as talks and never as balloon words (`tests/tools/test_choice_talk_labels.py`), `tests/unit/test_soul_balloon.c` taps one and checks that its talk opens, and `tests/unit/test_script_ui_view.c` checks that the balloon sits on its anchor and takes taps there.
+
+### 341. A balloon's words or mark could be drawn under its own shape
+
+In Chapter 14's park, the burst over Lynne stayed empty where PC shows a red "!". A balloon's shape and its words are two overlays, and the words open a few ticks later. Overlays draw in slot order, and a new one took the first free slot. An older balloon closed on the very tick the "!" opened, so the mark got a slot below its burst. Native draws a balloon as one picture, so its parts can't change order.
+
+The class: every balloon that opens while an older one closes.
+
+Guard: `scene_layers.c` keeps the overlay slots sorted by id, and a balloon's ids follow its parts. `tests/unit/test_scene_layers.c` opens a mark into a freed slot and checks the order.
 
 ## Still open
 

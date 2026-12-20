@@ -472,7 +472,7 @@ MUTATIONS = [
     ("src/app/scene_layers.c", "overlay->size_fraction = (float)overlay->grow_elapsed_us / (float)overlay->grow_total_us;", "overlay->size_fraction = 1.0f;"),
     ("src/app/scene_layers.c", "overlay->in_use = 0;", ""),
     ("src/app/scene_layers.c", "line = find_text_line(layers, id);\n    if (line == NULL) {\n        line = find_free_text_line(layers);\n    }", "line = find_free_text_line(layers);"),
-    ("src/app/scene_layers.c", "overlay = find_overlay(layers, id);\n    if (overlay == NULL) {\n        overlay = find_free_overlay(layers);\n    }", "overlay = find_free_overlay(layers);"),
+    ("src/app/scene_layers.c", "overlay = find_overlay(layers, id);\n    if (overlay == NULL) {\n        overlay = open_overlay_slot(layers, id);\n    }", "overlay = open_overlay_slot(layers, id);"),
     ("src/app/scene_layers.c", "line->fade_elapsed_us = line->fade_elapsed_us + elapsed_us;", "line->fade_elapsed_us = elapsed_us;"),
     ("src/app/scene_layers.c", "overlay->grow_elapsed_us = overlay->grow_elapsed_us + elapsed_us;", "overlay->grow_elapsed_us = elapsed_us;"),
     ("src/app/scene_layers.c", "progress = (float)line->fade_elapsed_us / (float)line->fade_total_us;", "progress = 1.0f;"),

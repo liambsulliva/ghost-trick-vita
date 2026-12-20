@@ -257,6 +257,31 @@ static void test_clearing_overlays_leaves_text_and_clearing_everything_leaves_no
     CHECK(line_with_id(1) == NULL);
 }
 
+static void test_a_part_opened_into_a_freed_slot_still_draws_over_its_own_shape(void)
+{
+    int last_id;
+    int index;
+
+    scene_layers_clear(&layers);
+    scene_layers_show_overlay(&layers, 9, "old_shape", 0.0f, 0.0f, 8.0f, 8.0f, 0);
+    scene_layers_show_overlay(&layers, 10, "old_words", 0.0f, 0.0f, 8.0f, 8.0f, 0);
+    scene_layers_show_overlay(&layers, 13, "burst", 1.0f, 0.0f, 8.0f, 8.0f, 0);
+    scene_layers_show_overlay(&layers, 5, "other", 0.0f, 0.0f, 8.0f, 8.0f, 0);
+    scene_layers_hide_overlay(&layers, 9);
+    scene_layers_show_overlay(&layers, 14, "mark", 2.0f, 0.0f, 8.0f, 8.0f, 0);
+    last_id = 0;
+    for (index = 0; index < SCENE_OVERLAY_MAX; index++) {
+        if (layers.overlays[index].in_use) {
+            CHECK(layers.overlays[index].id > last_id);
+            last_id = layers.overlays[index].id;
+        }
+    }
+    CHECK_INT(last_id, 14);
+    CHECK_TEXT(overlay_with_id(13)->texture_name, "burst");
+    CHECK(overlay_with_id(13)->x == 1.0f);
+    CHECK(overlay_with_id(5) != NULL && overlay_with_id(10) != NULL && overlay_with_id(9) == NULL);
+}
+
 static void test_only_a_line_on_its_way_out_counts_as_fading_out(void)
 {
     scene_layers_clear(&layers);
@@ -281,6 +306,7 @@ static void test_only_a_line_on_its_way_out_counts_as_fading_out(void)
 
 int main(void)
 {
+    test_a_part_opened_into_a_freed_slot_still_draws_over_its_own_shape();
     test_only_a_line_on_its_way_out_counts_as_fading_out();
     test_a_shown_line_keeps_its_place_and_fades_in_on_its_timer();
     test_a_line_shown_with_no_fade_is_at_full_alpha_at_once();
