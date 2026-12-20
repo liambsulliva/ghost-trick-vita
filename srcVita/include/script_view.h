@@ -1,6 +1,7 @@
 #ifndef SCRIPT_VIEW_H
 #define SCRIPT_VIEW_H
 
+#include "class_effects.h"
 #include "script_outputs.h"
 #include "script_tables.h"
 
@@ -25,8 +26,11 @@ void script_view_movie_stopped(void);
 void script_view_soul_sparks_changed(int elapsed_ticks, float x, float y);
 void script_view_mark_changed(int is_shown, int core_info, int age_ticks, float x, float y);
 void script_view_effect_spawned(const struct script_effect_row *row, const char *name, float x, float y);
+void script_view_class_effect_spawned(const struct class_effect_spec *spec, const char *name, float x, float y);
 void script_view_staff_roll_changed(int is_drawn, int page, int screen_count, float scroll);
 void script_view_effect_status_set(const char *name, int status);
+void script_view_effect_level_set(const char *name, int level, int is_flipped);
+void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y);
 void script_view_effect_fade_out_started(const char *name, int ticks);
 void script_view_effect_stepping_changed(const char *name, int is_stopped);
 void script_view_effect_deleted(const char *name);

@@ -610,9 +610,40 @@ static void create_actor(struct script_machine *machine, struct script_vm *vm, c
     begin_actor(machine, actor, script_machine_u32(words, 0));
 }
 
+static int is_drawn_free_unit_class(unsigned int class_id)
+{
+    switch (class_id) {
+    case 0x74c365b4u:
+    case 0x19062b66u:
+    case 0x30176a2bu:
+    case 0x03a43754u:
+    case 0x39fde920u:
+    case 0x18a69a8cu:
+    case 0x64b0a457u:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+static void notify_free_unit(struct script_machine *machine, int unit)
+{
+    const struct script_free_unit *slot;
+
+    if (machine->outputs == NULL || machine->outputs->free_unit_changed == NULL) {
+        return;
+    }
+    if (unit < 0 || unit >= SCRIPT_FREE_UNIT_MAX) {
+        return;
+    }
+    slot = &machine->free_units[unit];
+    machine->outputs->free_unit_changed(unit, slot->in_use, slot->actor.class_id, (float)slot->actor.x, (float)slot->actor.y);
+}
+
 static void make_free_unit(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     int unit;
+    unsigned int class_id;
     char detail[32];
 
     vm->holds_free_unit = 1;
@@ -622,16 +653,20 @@ static void make_free_unit(struct script_machine *machine, struct script_vm *vm,
             break;
         }
     }
-    snprintf(detail, sizeof(detail), "class=%08x", script_machine_u32(words, 0));
+    class_id = script_machine_u32(words, 0);
+    snprintf(detail, sizeof(detail), "class=%08x", class_id);
     if (unit == SCRIPT_FREE_UNIT_MAX) {
         script_machine_note(machine, vm, "free_unit_slots_full", detail);
         return;
     }
     memset(&machine->free_units[unit], 0, sizeof(machine->free_units[unit]));
     machine->free_units[unit].in_use = 1;
-    begin_actor(machine, &machine->free_units[unit].actor, script_machine_u32(words, 0));
+    begin_actor(machine, &machine->free_units[unit].actor, class_id);
     vm->free_unit = unit;
-    script_machine_note(machine, vm, "free_unit_not_drawn", detail);
+    notify_free_unit(machine, unit);
+    if (!is_drawn_free_unit_class(class_id)) {
+        script_machine_note(machine, vm, "free_unit_not_drawn", detail);
+    }
 }
 
 static void end_free_units_of_class(struct script_machine *machine, const unsigned int *words)
@@ -641,6 +676,7 @@ static void end_free_units_of_class(struct script_machine *machine, const unsign
     for (unit = 0; unit < SCRIPT_FREE_UNIT_MAX; unit++) {
         if (machine->free_units[unit].in_use && machine->free_units[unit].actor.class_id == script_machine_u32(words, 0)) {
             machine->free_units[unit].in_use = 0;
+            notify_free_unit(machine, unit);
         }
     }
 }
@@ -944,6 +980,9 @@ enum script_step_result script_ops_actor_run(struct script_machine *machine, str
         if (actor != NULL) {
             actor->x = (int)script_machine_u32(words, 0) / NATIVE_FIXED_ONE;
             actor->y = (int)script_machine_u32(words, 2) / NATIVE_FIXED_ONE;
+            if (vm->holds_free_unit) {
+                notify_free_unit(machine, vm->free_unit);
+            }
         }
         break;
     case 0x8f:

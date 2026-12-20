@@ -3310,7 +3310,7 @@ static void run_route(struct script_machine *machine)
         soul->route_action_began_at = machine->tick;
         soul->route_talk_ticks = 0;
         mark_route_step(machine, "route_step_began", step);
-        if (!script_hints_can_point_at_step(machine, soul->route_step)) {
+        if ((step->action == SCRIPT_ROUTE_TRICK || step->action == SCRIPT_ROUTE_SWAP || step->action == SCRIPT_ROUTE_DEAD_TALK) && !script_hints_have_passed_step(machine, soul->route_step) && !script_hints_can_point_at_step(machine, soul->route_step)) {
             mark_route_step(machine, "hint_has_no_target", step);
         }
     }

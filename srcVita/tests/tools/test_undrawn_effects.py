@@ -23,6 +23,22 @@ class UndrawnEffectsTest(unittest.TestCase):
     def test_the_two_lists_do_not_overlap(self):
         self.assertFalse(check_undrawn_effects.PLAIN_KINDS_WITH_NO_REMASTER_ART & check_undrawn_effects.CLASS_EFFECTS_NOT_PORTED)
 
+    def test_folder_of_stem_handles_wait_and_stage_prefix_variants(self):
+        import chapter_assets
+
+        folders = {
+            "st04_bigniku_000": "a",
+            "st04_tsyatsu": "b",
+            "st05_tendoor_000": "c",
+            "st06_sofa_000": "d",
+            "st14_02lamp_000": "e",
+        }
+        self.assertEqual(chapter_assets.folder_of_stem("BIG_niku_wait", folders), "st04_bigniku_000")
+        self.assertEqual(chapter_assets.folder_of_stem("Tsyatsu_wait", folders), "st04_tsyatsu")
+        self.assertEqual(chapter_assets.folder_of_stem("st05_tendoor_wait", folders), "st05_tendoor_000")
+        self.assertEqual(chapter_assets.folder_of_stem("st06_sofa", folders), "st06_sofa_000")
+        self.assertEqual(chapter_assets.folder_of_stem("sr14_02lamp_000", folders), "st14_02lamp_000")
+
 
 if __name__ == "__main__":
     unittest.main()

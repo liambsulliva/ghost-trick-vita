@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "animation.h"
+#include "class_effects.h"
 #include "clock.h"
 #include "music_engine.h"
 #include "run_log.h"
@@ -442,10 +443,23 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
 {
     const struct script_effect_row *row;
     const struct script_fx_movie *fx_movie;
+    const struct class_effect_spec *class_spec;
     char text[64];
 
     row = script_tables_find_effect(tables, id);
     if (row == NULL) {
+        class_spec = class_effects_find(id);
+        if (class_spec != NULL) {
+            if (class_spec->kind == CLASS_EFFECT_DRAWN_ELSEWHERE) {
+                if (class_spec->variant == 1) {
+                    snprintf(grey_world_effect, sizeof(grey_world_effect), "%s", name);
+                    scene_stage_set_mono_mode(1);
+                }
+                return;
+            }
+            script_view_class_effect_spawned(class_spec, name, x, y);
+            return;
+        }
         snprintf(text, sizeof(text), "%d %s", id, name);
         log_once("effect_not_drawn", text);
         return;
@@ -1033,7 +1047,9 @@ static const struct script_outputs bridge_outputs = {
     .effect_spawned = timed_effect_spawned,
     .effect_deleted = on_effect_deleted,
     .staff_roll_changed = script_view_staff_roll_changed,
+    .free_unit_changed = script_view_free_unit_changed,
     .effect_status_set = script_view_effect_status_set,
+    .effect_level_set = script_view_effect_level_set,
     .effect_fade_out_started = script_view_effect_fade_out_started,
     .effect_stepping_changed = script_view_effect_stepping_changed,
     .effect_placed = script_view_effect_placed,
