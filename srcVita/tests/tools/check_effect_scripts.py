@@ -59,6 +59,10 @@ def main():
                 failures.append("%s: status %d starts at frame %d of %d" % (name, status, frame, frame_count))
             if status >= status_limit:
                 failures.append("%s: status %d does not fit SCRIPT_FX_STATUS_MAX %d" % (name, status, status_limit))
+        if not any(frame["quads"] for frame in effect["frames"]):
+            failures.append("%s: every one of its %d frames is blank" % (name, frame_count))
+        if effect["finish"] is not None and not 0 <= effect["finish"][0] <= effect["finish"][1] < frame_count:
+            failures.append("%s: finishes on frames %r of %d" % (name, effect["finish"], frame_count))
         loop_end = effect["frame_count"]
         loops_early = effect["after_last"] == "loop" and effect["loop_start"] is not None and effect["loop_start"] < loop_end < frame_count
         if loops_early and not effect["jumps"]:

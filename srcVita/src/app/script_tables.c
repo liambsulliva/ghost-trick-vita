@@ -242,6 +242,8 @@ static int read_fx_movie_line(struct script_tables *tables, const char *line)
     for (status = 0; status < SCRIPT_FX_STATUS_MAX; status++) {
         movie->status_frames[status] = SCRIPT_FX_NO_FRAME;
     }
+    movie->finish_frame = SCRIPT_FX_NO_FRAME;
+    movie->finish_last_frame = SCRIPT_FX_NO_FRAME;
     tables->fx_movie_count = tables->fx_movie_count + 1;
     return 1;
 }
@@ -304,6 +306,21 @@ static int read_fx_status_line(struct script_tables *tables, const char *line)
     return 1;
 }
 
+static int read_fx_finish_line(struct script_tables *tables, const char *line)
+{
+    struct script_fx_movie *movie;
+    int first;
+    int last;
+
+    if (tables->fx_movie_count == 0 || sscanf(line, "fxfinish %d %d", &first, &last) != 2 || first < 0 || last < first) {
+        return 0;
+    }
+    movie = &tables->fx_movies[tables->fx_movie_count - 1];
+    movie->finish_frame = first;
+    movie->finish_last_frame = last;
+    return 1;
+}
+
 static int read_fx_piece_line(struct script_tables *tables, const char *line)
 {
     struct script_fx_piece *piece;
@@ -329,6 +346,7 @@ static int read_fx_frame_line(struct script_tables *tables, const char *line)
     struct script_fx_movie *movie;
     struct script_fx_frame *frame;
     float *c;
+    int fields;
 
     if (tables->fx_movie_count == 0) {
         return 0;
@@ -340,7 +358,9 @@ static int read_fx_frame_line(struct script_tables *tables, const char *line)
     movie = &tables->fx_movies[tables->fx_movie_count - 1];
     frame = &tables->fx_frames[tables->fx_frame_count];
     c = frame->corners;
-    if (sscanf(line, "fxframe %d %d %f %f %f %f %f %f %f %f", &frame->first_piece, &frame->piece_count, &c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6], &c[7]) != 10) {
+    frame->alpha = 1.0f;
+    fields = sscanf(line, "fxframe %d %d %f %f %f %f %f %f %f %f %f", &frame->first_piece, &frame->piece_count, &c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6], &c[7], &frame->alpha);
+    if (fields != 10 && fields != 11) {
         return 0;
     }
     if (frame->first_piece < 0 || frame->piece_count < 0 || frame->first_piece + frame->piece_count > movie->piece_count) {
@@ -435,6 +455,9 @@ static int read_effect_line(struct script_tables *tables, const char *line)
     }
     if (text_line_starts_with(line, "fxjump ")) {
         return read_fx_jump_line(tables, line);
+    }
+    if (text_line_starts_with(line, "fxfinish ")) {
+        return read_fx_finish_line(tables, line);
     }
     if (text_line_starts_with(line, "fxstatus ")) {
         return read_fx_status_line(tables, line);

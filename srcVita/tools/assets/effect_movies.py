@@ -12,6 +12,8 @@ def header_rows(row, effect):
     lines = ["fxmovie %s %s %d %d %d %d" % (row["effect"], asset_writers.format_number(effect["ticks_per_frame"]), AFTER_LAST_CODES[effect["after_last"]], effect["loop_start"] or 0, row.get("sound", -1), len(effect["page_paths"]))]
     lines.extend("fxjump %d %d %d %d" % (jump["frame"], jump["target"], JUMP_CONDITION_CODES[jump["condition"]], jump["value"]) for jump in effect["jumps"])
     lines.extend("fxstatus %d %d" % (status, frame) for status, frame in sorted(effect["statuses"].items()))
+    if effect["finish"] is not None:
+        lines.append("fxfinish %d %d" % effect["finish"])
     return lines
 
 

@@ -782,7 +782,7 @@ void script_view_effect_deleted(const char *name)
     int index;
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effect_is_named(&effects[index], name)) {
+        if (effect_is_named(&effects[index], name) && !fx_playhead_finish(&effects[index].playhead, effects[index].fx_movie)) {
             delete_effect_at(index);
         }
     }
@@ -903,6 +903,10 @@ void script_view_advance(void)
             effects[index].age_ticks = effects[index].age_ticks + 1;
             step_the_scale_ramp(&effects[index]);
             fx_playhead_advance(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps);
+            if (effects[index].playhead.is_over) {
+                delete_effect_at(index);
+                continue;
+            }
             if (effects[index].row->ticks > 0 && effects[index].age_ticks >= effects[index].row->ticks) {
                 effects[index].in_use = 0;
             }
@@ -1074,8 +1078,9 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
         screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * VITA_PIXELS_PER_DS_PIXEL;
     }
     tint = white;
+    tint.alpha = frame->alpha;
     if (effect->fade_ticks > 0) {
-        tint.alpha = (float)effect->fade_ticks_left / (float)effect->fade_ticks;
+        tint.alpha = frame->alpha * (float)effect->fade_ticks_left / (float)effect->fade_ticks;
     }
     batched = 0;
     texture = NULL;
@@ -1108,10 +1113,6 @@ static void draw_fx_movie_frame(const struct view_effect *effect, const struct s
 static void draw_fx_movie(struct view_effect *effect)
 {
     if (effect->fx_movie == NULL || effect->fx_movie->frame_count == 0 || effect->fx_movie->ticks_per_frame <= 0.0f) {
-        return;
-    }
-    if (effect->playhead.is_over) {
-        effect->in_use = 0;
         return;
     }
     draw_fx_movie_frame(effect, effect->fx_movie, effect->playhead.frame);

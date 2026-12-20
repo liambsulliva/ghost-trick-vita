@@ -73,6 +73,7 @@ struct script_fx_frame {
     int first_piece;
     int piece_count;
     float corners[8];
+    float alpha;
 };
 
 struct script_fx_jump {
@@ -96,6 +97,8 @@ struct script_fx_movie {
     int first_jump;
     int jump_count;
     int status_frames[SCRIPT_FX_STATUS_MAX];
+    int finish_frame;
+    int finish_last_frame;
 };
 
 struct script_effect_row {
