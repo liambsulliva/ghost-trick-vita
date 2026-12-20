@@ -10,6 +10,8 @@
 #define FADE_IN_TICKS 60
 #define HOLD_TICKS 60
 #define VANISH_TICKS 100
+#define MOMENT_TICKS 45
+#define FALL_TICKS 100
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
@@ -149,6 +151,65 @@ static void test_missiles_body_follows_the_same_rule(void)
     CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
 }
 
+static void test_the_body_and_the_core_show_for_a_moment_and_return_with_the_next(void)
+{
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    run_ticks(200);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    script_ghost_copies_show_for_a_moment(&machine);
+    run_ticks(MOMENT_TICKS - 1);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    run_ticks(FALL_TICKS / 2);
+    CHECK(shown(BODY) > 10);
+    CHECK(shown(BODY) < 20);
+    CHECK_INT(shown(START_CORE), shown(BODY));
+    run_ticks(FALL_TICKS);
+    CHECK_INT(shown(BODY), 0);
+    CHECK_INT(shown(START_CORE), 0);
+    script_ghost_copies_show_for_a_moment(&machine);
+    run_ticks(1);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_INT(shown(START_CORE), SCRIPT_GHOST_COPY_LEVEL_FULL);
+}
+
+static void test_the_trick_time_banner_starts_the_moment_and_a_plain_mark_does_not(void)
+{
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    run_ticks(1);
+    script_soul_start_player_mark(&machine);
+    run_ticks(MOMENT_TICKS + FALL_TICKS);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    machine.eyecatch_ticks_left = 1;
+    machine.eyecatch_marks_the_core = 1;
+    (void)script_soul_step_eyecatch(&machine);
+    run_ticks(MOMENT_TICKS + FALL_TICKS);
+    CHECK_INT(shown(BODY), 0);
+    script_soul_start_player_mark(&machine);
+    run_ticks(1);
+    CHECK_INT(shown(BODY), 0);
+    script_machine_set_swirl_with_effect(&machine, 1, 1);
+    script_machine_set_swirl_with_effect(&machine, 0, 1);
+    run_ticks(1);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+}
+
+static void test_a_paused_world_keeps_the_body_shown(void)
+{
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    run_ticks(1);
+    script_ghost_copies_show_for_a_moment(&machine);
+    machine.pause_bit = 1;
+    run_ticks(MOMENT_TICKS + FALL_TICKS);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    machine.soul.active_object = LAMP;
+    run_ticks(HOLD_TICKS + VANISH_TICKS + 1);
+    CHECK_INT(shown(BODY), 0);
+    machine.pause_bit = 0;
+    script_ghost_copies_show_for_a_moment(&machine);
+    run_ticks(1);
+    CHECK_INT(shown(BODY), 0);
+}
+
 static void test_a_body_lies_over_every_object_at_any_level(void)
 {
     int level;
@@ -163,6 +224,9 @@ static void test_a_body_lies_over_every_object_at_any_level(void)
 
 int main(void)
 {
+    test_the_trick_time_banner_starts_the_moment_and_a_plain_mark_does_not();
+    test_the_body_and_the_core_show_for_a_moment_and_return_with_the_next();
+    test_a_paused_world_keeps_the_body_shown();
     test_a_body_lies_over_every_object_at_any_level();
     test_a_past_dead_body_shows_a_full_copy_and_never_draws_itself();
     test_a_body_shown_again_fades_its_copy_back_in();

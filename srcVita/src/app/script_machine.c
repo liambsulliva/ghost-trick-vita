@@ -1900,6 +1900,8 @@ static void tear_down_script(struct script_machine *machine)
         machine->countdown_interval = countdown_interval;
     }
     script_fades_end_mask(machine);
+    script_fades_drop_the_talk_plate(machine);
+    machine->shake_moves_the_window = 0;
     machine->soul_state_keeps_pause = 0;
     machine->soul_vision_message_at = NEVER;
     machine->film_frame_is_on = 0;
@@ -1938,6 +1940,9 @@ void script_machine_set_swirl_with_effect(struct script_machine *machine, int is
     }
     if (with_effect && machine->outputs->swirl_effect_played != NULL) {
         machine->outputs->swirl_effect_played(is_on);
+    }
+    if (with_effect && !is_on) {
+        script_ghost_copies_show_for_a_moment(machine);
     }
 }
 

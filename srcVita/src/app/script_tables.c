@@ -4,6 +4,7 @@
 #include "script_tables.h"
 #include "text_lines.h"
 
+#define NOTES_THAT_PICK_THEIR_OWN_SIDE 0x7b
 #define FIRST_EFFECT_IN_BOTH_VIEWS 1
 #define LAST_EFFECT_IN_BOTH_VIEWS 13
 #define SOUL_CORE_CLASS_ID 0x4080f0cdu
@@ -730,7 +731,7 @@ int script_effect_shows_in(int effect_id, int soul_is_on)
     }
 }
 
-//* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the screen and leaves the camera out
+//* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the DS screen with y pointing up and leaves the camera out
 int script_effect_is_on_the_screen(int effect_id)
 {
     switch (effect_id) {
@@ -751,6 +752,11 @@ int script_effect_is_on_the_screen(int effect_id)
     default:
         return 0;
     }
+}
+
+int script_effect_turns_over(int effect_id)
+{
+    return effect_id != NOTES_THAT_PICK_THEIR_OWN_SIDE;
 }
 
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id)

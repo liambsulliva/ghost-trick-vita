@@ -83,9 +83,9 @@ static void test_the_camera_never_moves_an_effect_on_the_screen(void)
 
     for (index = 0; index < sizeof(on_the_screen) / sizeof(on_the_screen[0]); index++) {
         spawn(on_the_screen[index], 8, 8, 16.0f, -32.0f, 0.0f, 0.0f);
-        check_area(area_drawn(), 480.0f + 8.0f * 2.8125f, 272.0f - 40.0f * 2.8125f, 45.0f, 45.0f);
+        check_area(area_drawn(), 480.0f + 8.0f * 2.8125f, 272.0f + 24.0f * 2.8125f, 45.0f, 45.0f);
         spawn(on_the_screen[index], 8, 8, 16.0f, -32.0f, 300.0f, 120.0f);
-        check_area(area_drawn(), 480.0f + 8.0f * 2.8125f, 272.0f - 40.0f * 2.8125f, 45.0f, 45.0f);
+        check_area(area_drawn(), 480.0f + 8.0f * 2.8125f, 272.0f + 24.0f * 2.8125f, 45.0f, 45.0f);
     }
     for (index = 0; index < sizeof(in_the_room) / sizeof(in_the_room[0]); index++) {
         spawn(in_the_room[index], 8, 8, 160.0f, 100.0f, 0.0f, 0.0f);

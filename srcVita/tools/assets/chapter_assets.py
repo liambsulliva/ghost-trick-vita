@@ -22,6 +22,7 @@ import lmg_decode
 import lz
 import message_cues
 import message_file
+import message_sounds
 import nds_unpack
 import one_screen_scripts
 import own_labels
@@ -47,7 +48,7 @@ SOUND_GROUP_NAMES = {0: "sys", 1: "gim"}
 SOUND_SOURCE = "natives/android/streaming/sound/se_resource/%s/%s.asrc.31"
 MUSIC_SOURCE = "natives/android/streaming/sound/bgm_new/bgm%02d_new.asrc.31"
 MUSIC_NAME = "bgm%02d_new"
-NATIVE_SOUND_KINDS = (1, 4, 5, 6, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
+NATIVE_SOUND_KINDS = (1, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
 NATIVE_MUSIC_IDS = (9,)
 FACE_TABLE_ADDRESS = 0x02085724
 CORE_INFO_TABLE_ADDRESS = 0x0209c448
@@ -119,7 +120,8 @@ TAG_EFFECT = -8
 TAG_CORE_VALUE = -10
 CORE_VALUE_INFO_MASK = 0xfff
 PRELOADED_TABLES_PER_SCRIPT = 32
-FACE_SYMBOL_PREFIXES = ("iCutin::", "iFacePanel::")
+PORTRAIT_SYMBOL_PREFIX = "iCutin::"
+FACE_SYMBOL_PREFIXES = (PORTRAIT_SYMBOL_PREFIX, "iFacePanel::")
 
 
 class ChapterBakeError(ValueError):
@@ -161,8 +163,8 @@ class Arm9Tables:
         paths = face_paths(packs)
         rows = {}
         for face_id in range(1, FACE_ROW_COUNT):
-            resource, _, flip, _, _, _, _ = struct.unpack_from("<7H", self.arm9, FACE_TABLE_ADDRESS - ARM9_LOAD_ADDRESS + FACE_ROW_SIZE * face_id)
-            rows[face_id] = (face_texture_of(paths, resource), flip)
+            resource, sound, flip, _, _, _, _ = struct.unpack_from("<7H", self.arm9, FACE_TABLE_ADDRESS - ARM9_LOAD_ADDRESS + FACE_ROW_SIZE * face_id)
+            rows[face_id] = (face_texture_of(paths, resource), flip, sound)
         return rows
 
 
@@ -196,7 +198,7 @@ class RemasterTables:
 
     def face_rows(self, packs):
         listed = dict(resource_list.read_list(packs, "texture", FACE_LIST_NAME))
-        return {face_id: (listed.get(row[0]), row[2]) for face_id, row in enumerate(self.tables["face_rows"]) if face_id}
+        return {face_id: (listed.get(row[0]), row[2], row[1]) for face_id, row in enumerate(self.tables["face_rows"]) if face_id}
 
 
 class RemasterEffectRows:
@@ -204,10 +206,13 @@ class RemasterEffectRows:
         self.load_tables = load_tables
         self.tables = None
 
-    def effect_list_row(self, effect_id):
+    def every_table(self):
         if self.tables is None:
             self.tables = self.load_tables()
-        return self.tables.effect_list_row(effect_id)
+        return self.tables
+
+    def effect_list_row(self, effect_id):
+        return self.every_table().effect_list_row(effect_id)
 
 
 def scripts_of(source):
@@ -603,10 +608,11 @@ def path_exists(packs, path):
     return pack_files.path_hash_key(path) in packs.entries
 
 
-def audio_rows(packs, scripts, tables):
+def audio_rows(packs, scripts, tables, message_cues_of_set=()):
+    message_kinds, message_tracks = message_sounds.sounds_and_tracks(message_cues_of_set)
     sounds = {}
     sound_kinds = {}
-    for kind in sound_kinds_used(scripts):
+    for kind in sorted(set(sound_kinds_used(scripts)) | message_kinds):
         row = tables_of(tables).sound_row(kind)
         if row is None:
             continue
@@ -620,12 +626,13 @@ def audio_rows(packs, scripts, tables):
             sound_kinds[str(kind)] = name
     music = {}
     music_ids = {}
-    for music_id in music_ids_used(scripts):
+    for music_id in sorted(set(music_ids_used(scripts)) | message_tracks):
         source = MUSIC_SOURCE % music_id
         if path_exists(packs, source):
             name = MUSIC_NAME % music_id
             music[name] = {"name": name, "source": source}
             music_ids[str(music_id)] = name
+    message_sounds.check_every_sound_has_a_row(message_cues_of_set, sound_kinds, music_ids)
     return list(music.values()), music_ids, list(sounds.values()), sound_kinds
 
 
@@ -887,6 +894,14 @@ class RemasterTexts:
         return pages == other_pages or [self.of_page(*page) for page in pages] == [self.of_page(*page) for page in other_pages]
 
 
+def message_cues_of_pages(packs, text_key, pages, numbers):
+    names_of_file = collections.defaultdict(set)
+    for path, name in pages:
+        names_of_file[path].add(name)
+    texts = {(path, name): text for path, names in names_of_file.items() for name, text in message_file.read_entries(packs.read(path), names, text_key).items()}
+    return {page: [message_sounds.with_numbers(cue, numbers) for cue in message_sounds.cues_of_text(texts[page])] for page in pages}
+
+
 def read_system_line_texts(rom, system_lines):
     texts = {}
     for label, line in system_lines.items():
@@ -921,6 +936,26 @@ def read_language_files(rom, paths, language):
     return plains
 
 
+def ds_labels_of(plain):
+    return set(message_cues.label_targets(lmg_decode.read_labels(plain, lmg_decode.read_header(plain)))) if plain is not None else set()
+
+
+def scripts_that_hold_their_messages(scripts_by_label, language_plains):
+    """Scripts share a label, but the DS gives its message to only some of their language files."""
+    held = {path: ds_labels_of(plain) for path, plain in language_plains.items()}
+    chosen = {}
+    strays = []
+    for name, paths in scripts_by_label.items():
+        label = own_labels.label_of(name)
+        holding = [path for path in paths if label in held.get(path, ())]
+        chosen[name] = (holding or paths)[-1]
+        if not holding and any(label in labels for labels in held.values()):
+            strays.append(name)
+    if strays:
+        raise ChapterBakeError("the DS has these talk messages, but not in the language file of a script that shows them: " + ", ".join(sorted(strays)))
+    return chosen
+
+
 def use_language_text(set_description, rom_path, base_ds, literal_system_lines):
     talk = set_description.get("talk")
     if talk is None:
@@ -935,9 +970,10 @@ def use_language_text(set_description, rom_path, base_ds, literal_system_lines):
     if language == base_ds and not literal_system_lines:
         return
     with ds_rom.DsRom(rom_path) as rom:
-        if language != base_ds and "language_paths" in talk:
-            plains = read_language_files(rom, talk["language_paths"].values(), language)
-            talk["language_files"] = {label: plains.get(path, talk["language_files"].get(label)) for label, path in talk["language_paths"].items()}
+        if language != base_ds and "scripts_by_label" in talk:
+            plains = read_language_files(rom, set_description["scripts"]["files"], language)
+            paths = scripts_that_hold_their_messages(talk["scripts_by_label"], plains)
+            talk["language_files"] = {label: plains.get(path, talk["language_files"].get(label)) for label, path in paths.items()}
         system_lines = {label: line for label, line in talk.get("system_lines", {}).items() if label not in literal_system_lines}
         if language != base_ds and system_lines:
             talk["system_line_texts"] = dict(talk.get("system_line_texts", {}), **read_system_line_texts(rom, system_lines))
@@ -1070,7 +1106,6 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     section["motion_tables"] = motion_tables
     if unresolved:
         print("tables with no art: %d (%s)" % (len(unresolved), ", ".join(unresolved[:12])))
-    expanded["music"], section["music_ids"], expanded["sounds"], section["sound_kinds"] = audio_rows(packs, scripts, arm9)
     if "chapter_cards" in set_description:
         card_textures, card_effects = chapter_card_rows(packs, scripts, arm9, set_description["chapter_cards"])
         expanded["screen_textures"] = list(set_description.get("screen_textures", [])) + card_textures
@@ -1125,7 +1160,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
                 narration_rows.append({"name": name, "file": entries[label][0][0], "entry": entries[label][0][1], "later_entries": [entry for _, entry in entries[label][1:]]})
         for label in talk_labels_of(script):
             if label in entries:
-                talk_labels[row_name("talk", label, path)] = path
+                talk_labels.setdefault(row_name("talk", label, path), []).append(path)
             else:
                 labels_with_no_text.add(label)
         if balloon_style is not None:
@@ -1160,15 +1195,27 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     expanded["narration"] = narration_rows
     expanded["bubble_text"] = bubble_rows
     expanded["script_balloons"] = balloon_rows
+    symbols = (remaster["tables"] if remaster is not None else effect_rows.every_table()).tables["symbols"]
+    numbers = message_sounds.numbers_of_symbols(symbols)
+    balloon_pages = {name: pages for kind, rows in rows_by_kind.items() if str(kind).startswith("balloon") for name, pages in rows.items()}
+    talk_pages = {page for name, paths in talk_labels.items() for page in entries_for(paths[-1])[own_labels.label_of(name)]}
+    cues_of_page = message_cues_of_pages(packs, text_key, sorted(talk_pages | {page for pages in balloon_pages.values() for page in pages}), numbers)
+    balloon_sounds = {name: message_sounds.balloon_sound([cue for page in pages for cue in cues_of_page[page]]) for name, pages in balloon_pages.items()}
+    balloon_sounds = {name: kind for name, kind in balloon_sounds.items() if kind is not None}
+    cues_of_the_set = [cue for page in sorted(talk_pages) for cue in cues_of_page[page]] + [[message_sounds.CUE_SOUND, kind, 0, 0] for kind in balloon_sounds.values()]
+    expanded["music"], section["music_ids"], expanded["sounds"], section["sound_kinds"] = audio_rows(packs, scripts, arm9, cues_of_the_set)
     face_rows = tables_of(arm9).face_rows(packs)
     talk = dict(set_description.get("talk", {}))
-    talk["entries"] = {name: entries_for(path)[own_labels.label_of(name)] for name, path in talk_labels.items()}
-    talk["language_files"] = {label: languages.get(path) for label, path in talk_labels.items()}
-    talk["language_paths"] = dict(talk_labels)
+    talk["entries"] = {name: entries_for(paths[-1])[own_labels.label_of(name)] for name, paths in talk_labels.items()}
+    talk["language_files"] = {label: languages.get(path) for label, path in scripts_that_hold_their_messages(talk_labels, languages).items()}
+    talk["scripts_by_label"] = dict(talk_labels)
     talk["system_line_texts"] = system_line_texts
     talk["face_rows"] = face_rows
+    talk["sound_numbers"] = numbers
+    talk["portrait_symbols"] = {name: value for name, value in symbols.items() if name.startswith(PORTRAIT_SYMBOL_PREFIX)}
+    talk["balloon_sounds"] = balloon_sounds
     if remaster is not None:
-        talk["face_symbols"] = {name: value for name, value in remaster["tables"].tables["symbols"].items() if name.startswith(FACE_SYMBOL_PREFIXES)}
+        talk["face_symbols"] = {name: value for name, value in symbols.items() if name.startswith(FACE_SYMBOL_PREFIXES)}
     expanded["talk"] = talk
     if remaster is not None:
         expanded["remaster_scripts"] = {"plains": {path: script.plain for path, script in scripts.items()}, "cue_pages": remaster_cue_pages(scripts, entries_for)}

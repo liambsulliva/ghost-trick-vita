@@ -17,6 +17,7 @@ import ds_set_text
 import ds_sounds
 import ds_sprites
 import ds_textures
+import message_sounds
 import ds_ui
 import script_assets
 
@@ -62,8 +63,8 @@ def plate_sizes(plates, plate_entries):
     return sizes
 
 
-def music_ids(scripts):
-    return {str(music_id): chapter_assets.MUSIC_NAME % music_id for music_id in chapter_assets.music_ids_used(scripts)}
+def music_ids(scripts, message_tracks=()):
+    return {str(music_id): chapter_assets.MUSIC_NAME % music_id for music_id in sorted(set(chapter_assets.music_ids_used(scripts)) | set(message_tracks))}
 
 
 def expand(set_description, rom_path, cartridge):
@@ -76,9 +77,12 @@ def expand(set_description, rom_path, cartridge):
     section["room_bands"] = {str(room): chapter_assets.read_room_bands(arm9, room) for room in chapter_assets.rooms_used(scripts)}
     if "soul_view" in set_description:
         expanded["soul_view"] = dict(soul_view, trickless_core_infos=chapter_assets.trickless_core_infos(arm9, scripts))
-    section["music_ids"] = music_ids(scripts)
+    message_cues = ds_set_text.read_message_cues(rom_path, scripts, section.get("language", "en"))
+    message_kinds, message_tracks = message_sounds.sounds_and_tracks(message_cues)
+    section["music_ids"] = music_ids(scripts, message_tracks)
     section["motion_tables"] = {path: {} for path in scripts}
-    sounds, section["sound_kinds"] = ds_sounds.sound_rows_of_scripts(cartridge.sdat, scripts, arm9)
+    sounds, section["sound_kinds"] = ds_sounds.sound_rows_of_scripts(cartridge.sdat, scripts, arm9, message_kinds)
+    message_sounds.check_every_sound_has_a_row(message_cues, section["sound_kinds"], section["music_ids"])
     expanded["sounds"] = sounds
     expanded["scripts"] = section
     paces, music_of_page = chapter_assets.staff_roll_paces(scripts)

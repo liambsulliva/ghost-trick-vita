@@ -271,6 +271,8 @@ struct script_balloon {
     int reach_px;
     int tap_keeps_the_camera;
     int tap_waits_for_the_pan;
+    int sound;
+    int sound_in_ticks;
 };
 
 struct script_ending_picture {
@@ -340,6 +342,15 @@ struct script_anchored_effect {
     int aim_node;
     float offset_x;
     float offset_y;
+    float own_degrees;
+    int is_mirrored;
+};
+
+struct script_effect_hold {
+    int node;
+    int aim_node;
+    float own_degrees;
+    int is_mirrored;
 };
 
 struct script_pill {
@@ -688,6 +699,11 @@ struct script_machine {
     int shake_ticks_left;
     int shake_offset_x;
     int shake_offset_y;
+    int shake_moves_the_window;
+    int text_is_fast_forwarded;
+    int talk_plate_is_up;
+    int talk_plate_ticks_left;
+    int talk_plate_frames;
     unsigned int shake_random;
     int chapter_mark;
     unsigned char note_levels[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
@@ -787,7 +803,8 @@ int script_machine_world_is_halted(const struct script_machine *machine);
 int script_machine_vm_is_paused(const struct script_machine *machine, const struct script_vm *vm);
 void script_machine_move_anchored_effects(struct script_machine *machine);
 void script_machine_move_lights(struct script_machine *machine);
-void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name);
+void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name, const struct script_effect_hold *hold);
+float script_machine_turn_degrees(unsigned int word);
 int script_machine_camera_band_snap(const struct script_machine *machine, int object_y);
 void script_machine_note(struct script_machine *machine, const struct script_vm *vm, const char *reason, const char *detail);
 void script_machine_update_camera(struct script_machine *machine);
@@ -800,6 +817,7 @@ struct script_actor *script_machine_current_actor(struct script_machine *machine
 void script_machine_send(struct script_machine *machine, const char *target, const char *verb, const char *arg);
 int script_machine_handles(const struct script_machine *machine, const char *verb, const char *arg);
 void script_machine_start_music(struct script_machine *machine, int id);
+void script_machine_start_music_at(struct script_machine *machine, int id, int volume, int fade_in_ticks);
 void script_machine_stop_music(struct script_machine *machine, int fade_ticks);
 unsigned int script_machine_u32(const unsigned int *words, int first);
 
@@ -824,6 +842,8 @@ void script_fades_open_a_retry(struct script_machine *machine);
 void script_fade_start(struct script_fade *fade, int kind, int frames, int scale);
 int script_fade_step(struct script_fade *fade);
 int script_fade_brightness(const struct script_fade *fade);
+void script_fades_raise_the_talk_plate(struct script_machine *machine, int frames);
+void script_fades_drop_the_talk_plate(struct script_machine *machine);
 void script_balloons_count_down(struct script_machine *machine);
 void script_balloons_report_changes(struct script_machine *machine);
 void script_balloons_tap(struct script_machine *machine, int tap_group);
@@ -853,6 +873,8 @@ void script_pills_effect_spawned(struct script_machine *machine, int effect_id, 
 void script_pills_effect_deleted(struct script_machine *machine, const char *name);
 void script_pills_fill_view(const struct script_machine *machine, struct script_hud_view *view);
 void script_soul_start_player_mark(struct script_machine *machine);
+void script_ghost_copies_show_for_a_moment(struct script_machine *machine);
+int script_ghost_start_core_glows(const struct script_actor *actor);
 int script_soul_mark_is_showing(const struct script_machine *machine);
 int script_soul_wants_a_tap(const struct script_machine *machine);
 void script_soul_set_touch(struct script_machine *machine, int is_down, float x, float y);

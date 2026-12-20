@@ -222,11 +222,44 @@ static void update_brightness(struct script_machine *machine)
     machine->fade_count = kept;
 }
 
+static void report_the_talk_plate(const struct script_machine *machine)
+{
+    if (machine->outputs->talk_plate_changed != NULL) {
+        machine->outputs->talk_plate_changed(machine->talk_plate_is_up, machine->talk_plate_is_up ? (float)machine->talk_plate_ticks_left / (float)machine->talk_plate_frames : 0.0f);
+    }
+}
+
+//* a white plate that fades over a black one, func_020185a0
+void script_fades_raise_the_talk_plate(struct script_machine *machine, int frames)
+{
+    machine->talk_plate_is_up = 1;
+    machine->talk_plate_frames = frames;
+    machine->talk_plate_ticks_left = frames;
+    report_the_talk_plate(machine);
+}
+
+void script_fades_drop_the_talk_plate(struct script_machine *machine)
+{
+    if (machine->talk_plate_is_up) {
+        machine->talk_plate_is_up = 0;
+        report_the_talk_plate(machine);
+    }
+}
+
+static void step_the_talk_plate(struct script_machine *machine)
+{
+    if (machine->talk_plate_is_up && machine->talk_plate_ticks_left > 0) {
+        machine->talk_plate_ticks_left = machine->talk_plate_ticks_left - 1;
+        report_the_talk_plate(machine);
+    }
+}
+
 void script_fades_update(struct script_machine *machine)
 {
     int brightness;
 
     update_mask_fade(machine);
+    step_the_talk_plate(machine);
     update_brightness(machine);
     brightness = machine->brightness;
     if (machine->soul.white_wipe_alpha > 0.0f && brightness < 0) {
@@ -234,6 +267,9 @@ void script_fades_update(struct script_machine *machine)
     }
     if (brightness != machine->reported_brightness) {
         machine->reported_brightness = brightness;
+        if (brightness <= -NATIVE_BRIGHTNESS_SCALE) {
+            script_fades_drop_the_talk_plate(machine);
+        }
         if (machine->outputs->brightness_changed != NULL) {
             machine->outputs->brightness_changed(brightness);
         }

@@ -11,6 +11,7 @@
 #define LABEL_THAT_CLOSES 0u
 //* a balloon with no words is a 40 frame movie that shows from frame 10, and native keeps it to its end whatever the timer says (func_020449cc)
 #define WORDLESS_BALLOON_TICKS 30
+#define BALLOON_SOUND_AFTER_TICKS 5
 
 static const char *const paragraph_args[PARAGRAPH_ARG_COUNT] = { "paragraph0", "paragraph1", "paragraph2", "paragraph3" };
 
@@ -131,6 +132,10 @@ static struct script_balloon *open_balloon(struct script_machine *machine, struc
     balloon->kind = kind;
     balloon->timer = ticks;
     balloon->open_is_pending = 1;
+    if (tap_group == SCRIPT_NO_TAP_GROUP) {
+        balloon->sound = script_talk_book_balloon_sound(machine->talk_book, machine->scene_name, label);
+        balloon->sound_in_ticks = BALLOON_SOUND_AFTER_TICKS;
+    }
     return balloon;
 }
 
@@ -361,6 +366,24 @@ static void report_moved(struct script_machine *machine, int slot)
     }
 }
 
+//* a balloon's own sound plays from its place once it has grown past half its size, func_02044800
+static void play_the_sound_of(struct script_machine *machine, struct script_balloon *balloon)
+{
+    float x;
+    float y;
+
+    if (balloon->sound == 0 || balloon->is_hidden || balloon->owner_object == SCRIPT_NO_OBJECT) {
+        return;
+    }
+    if (balloon->sound_in_ticks > 0) {
+        balloon->sound_in_ticks = balloon->sound_in_ticks - 1;
+        return;
+    }
+    balloon_anchor(machine, balloon, &x, &y);
+    script_sounds_play_at(machine, balloon->sound, NULL, (int)x, (int)y);
+    balloon->sound = 0;
+}
+
 void script_balloons_report_changes(struct script_machine *machine)
 {
     int index;
@@ -374,6 +397,7 @@ void script_balloons_report_changes(struct script_machine *machine)
         if (!balloon->in_use) {
             continue;
         }
+        play_the_sound_of(machine, balloon);
         if (!balloon->open_is_pending) {
             report_moved(machine, index);
             continue;
@@ -505,14 +529,14 @@ void script_machine_start_music(struct script_machine *machine, int id)
     }
 }
 
-static void fade_in_music(struct script_machine *machine, int id, int fade_in_ticks)
+void script_machine_start_music_at(struct script_machine *machine, int id, int volume, int fade_in_ticks)
 {
-    if (machine->music_id == id || fade_in_ticks <= 0 || machine->outputs->music_faded_in == NULL) {
+    if (machine->music_id == id || (volume == SCRIPT_MUSIC_VOLUME_FULL && fade_in_ticks <= 0) || machine->outputs->music_started_at == NULL) {
         script_machine_start_music(machine, id);
         return;
     }
     machine->music_id = id;
-    machine->outputs->music_faded_in(id, fade_in_ticks);
+    machine->outputs->music_started_at(id, volume, fade_in_ticks);
 }
 
 void script_machine_stop_music(struct script_machine *machine, int fade_ticks)
@@ -713,7 +737,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         script_machine_start_music(machine, (int)words[0]);
         break;
     case 0x107:
-        fade_in_music(machine, (int)words[0], (int)words[2]);
+        script_machine_start_music_at(machine, (int)words[0], (int)words[1], (int)words[2]);
         break;
     case 0x108:
         script_machine_stop_music(machine, (int)words[0]);

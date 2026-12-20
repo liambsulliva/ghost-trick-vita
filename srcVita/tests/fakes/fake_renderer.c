@@ -307,6 +307,7 @@ static struct fake_draw *record_draw(renderer_texture texture, int is_filled_rec
     draw->first_batched_rect = 0;
     draw->screen_area = screen_area;
     draw->texture_area = texture_area;
+    memset(&draw->first_piece, 0, sizeof(draw->first_piece));
     draw->color = color;
     draw->is_snapshot = 0;
     draw->is_contrast = 0;
@@ -399,13 +400,20 @@ void renderer_draw_triangles(renderer_texture texture, const struct renderer_ver
 {
     struct renderer_rect bounds;
     struct renderer_rect no_area;
+    struct renderer_rect first_piece;
+    struct fake_draw *draw;
     float right;
     float bottom;
     int index;
 
     memset(&bounds, 0, sizeof(bounds));
     memset(&no_area, 0, sizeof(no_area));
+    first_piece = no_area;
     if (triangle_count > 0) {
+        first_piece.x = corners[0].x;
+        first_piece.y = corners[0].y;
+        first_piece.width = corners[2].x - corners[0].x;
+        first_piece.height = corners[2].y - corners[0].y;
         bounds.x = corners[0].x;
         bounds.y = corners[0].y;
         right = corners[0].x;
@@ -419,7 +427,10 @@ void renderer_draw_triangles(renderer_texture texture, const struct renderer_ver
         bounds.width = right - bounds.x;
         bounds.height = bottom - bounds.y;
     }
-    (void)record_draw(texture, 0, bounds, no_area, tint);
+    draw = record_draw(texture, 0, bounds, no_area, tint);
+    if (draw != NULL) {
+        draw->first_piece = first_piece;
+    }
 }
 
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)

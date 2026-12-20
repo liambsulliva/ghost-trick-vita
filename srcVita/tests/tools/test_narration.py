@@ -67,6 +67,17 @@ class LayoutTests(unittest.TestCase):
             tops = [top for line_tops in narration.ink_tops_by_paragraph(paragraphs, 40) for top in line_tops]
             self.assertAlmostEqual(tops[0] + tops[-1] + ink_height, clip_tops[0] + clip_tops[-1] + ink_height_at_clip_size)
 
+    def test_an_empty_paragraph_takes_no_room(self):
+        paragraphs = [["", "I see..."], ["", "...\"myself.\""]]
+        without = narration.ink_tops_by_paragraph(paragraphs, narration.DEFAULT_POS_Y)
+        self.assertEqual(narration.ink_tops_by_paragraph([[""]] + paragraphs, narration.DEFAULT_POS_Y)[1:], without)
+        self.assertEqual(narration.ink_tops_by_paragraph(paragraphs + [[""]], narration.DEFAULT_POS_Y)[:2], without)
+
+    def test_the_lines_at_the_reveal_stand_around_the_middle_the_pc_version_has(self):
+        tops = narration.ink_tops_by_paragraph([[""], ["", "I see..."], ["", "...\"myself.\""]], narration.DEFAULT_POS_Y)
+        ink_height = narration.TALLEST_INK_ABOVE_BASELINE_EM * narration.NARRATION_PIXELS_PER_EM
+        self.assertAlmostEqual((tops[1][1] + tops[2][1] + ink_height) / 2, (117 + 288) / 2, delta=3)
+
     def test_a_message_with_no_lines_has_no_tops(self):
         self.assertEqual(narration.ink_tops_by_paragraph([], 40), [])
 

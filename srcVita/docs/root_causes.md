@@ -684,7 +684,7 @@ Guard: a panel in the turned list shows over the panel at its index (`panel_at` 
 
 Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. The message goes when the wait before its `auto_end` is over (root cause 338).
 
-Guard: `script_talk_holds_the_script` holds the script only until a page that ends the message on a forward is fully shown; op 0x39 and `script_machine_vm_is_paused` use it, and that page lets the world run while it stays on screen until the next talk or a Forward. `tests/unit/test_talk_wait.c` checks both endings. In the scene-skip replay Chapter 12 goes from 7 to 14 of 18 steps; the honest replay plays the same 387 steps.
+Root cause 338 later gave that line its own ending, and root cause 425 put op 0x39 back to native's rule: it waits for as long as the message exists. `tests/unit/test_talk_wait.c` checks both endings.
 
 ### 101. Objects a script deleted lived on and answered later events
 
@@ -806,9 +806,9 @@ Guard: the Chapter 7 route steps carry these waits, and the whole-game replay fa
 
 ### 119. A message pause before a page's text was dropped, so the handler it signals never ran
 
-A talk page can hold `<TRCK mes_pause />` before its first character. Jowd's dead talk (`m03_5630` page 16) has two: the first sends `message` `pause in` to `jodo_act00`, which fades the screen white and forwards; the second reaches `jodo_act01`, which forwards and arms the rewind with `GameApp` `Timeleap` `SELECT`. The baker kept only a pause at the end of a section, so the second `pause in` was never sent and the rewind button never came. Four pages in the game set have a pause before their text (`m02_3180`, `m03_5630`, `m13_2220`, `m13_3270`). The native message tag reader has not been found in `src/` yet; the behaviour here comes from those scripts' `pause in` handlers.
+A talk page can hold `<TRCK mes_pause />` before its first character. Jowd's dead talk (`m03_5630` page 16) has two: the first sends `message` `pause in` to `jodo_act00`, which fades the screen white and forwards; the second reaches `jodo_act01`, which forwards and arms the rewind with `GameApp` `Timeleap` `SELECT`. The baker kept only a pause at the end of a section, so the second `pause in` was never sent and the rewind button never came. Four pages in the game set have a pause before their text (`m02_3180`, `m03_5630`, `m13_2220`, `m13_3270`). Native reads the pause in `func_020181c8`, and what stands before it stays on screen until the Forward (root cause 378).
 
-Guard: `talk_assets.py` counts the pauses before a section's text into an eleventh `page` field, and `script_talk.c` holds the page in `SCRIPT_TALK_PAUSED_BEFORE_TEXT`, sending `pause in` and waiting for a forward once per pause, before the box opens and the page's flash or quake runs. `tests/tools/test_talk_page_pauses.py` covers the baker and `tests/unit/test_talk_page_pauses.c` the engine. Open: the box is hidden during these pauses, which matches the `meswin disp="off"` around them on all four pages but is not read from native code.
+Guard: `begin_again_after_a_pause` in `talk_assets.py` and `steps_of_page` in `ds_set_text.py` bake a page row for each pause before the text. Each one sends `pause in` and waits for its own Forward. `tests/tools/test_talk_page_pauses.py` covers the baker and `tests/unit/test_talk_page_pauses.c` the engine.
 
 ### 120. Sissel's own balloon (ops 0x4c and 0x4e) needed an actor and was baked as a speech bubble
 
@@ -2884,6 +2884,50 @@ The class: all 12 scripts that spawn effect 50 in the route, and every spawn of 
 
 Guard: `script_soul.c` follows the movie's sizes and times and reports them through `white_wipe_changed`. `scene_view.c` draws the disc over the room and under the film strips, the HUD and the talk. The stage ramps the grey by drawing the grey art over the colour art. `tests/unit/test_white_wipe.c` checks the growth, hold, fade, delay and grey time. `tests/unit/test_wipe_grey_and_scripted_view.c` checks the disc on screen, a room change under full white, and the grey ramp. Port's choice: the disc is 1.23 times native's size, because the port's wider view has corners farther from the centre.
 
+### 357. A second light circle put out the first, and darkness covered them both
+
+After the escape talk in the prison (`st03_game012`, route step 883) the living world was completely black behind the buttons. On PC one circle lights Jowd and another follows Sissel's core, and the hunters' goggles and the core's name show over the black. In Chapter 11 (`st07_game000`, PC 4:54:15) "I can't reach my destination" must light the melon box and the trunk in the ghost view, and the port lit neither.
+
+There were four faults.
+
+- Native gives every script light its own object, up to 16 of them, and `func_02062510` draws each one. The port kept one circle, so `core_light`, made right after `joedo_light` with no size yet, replaced it. Deleting any light removed whichever circle was showing.
+- Op 0xbe (`func_02027998`) hands its last word to `func_02062d8c`, which sets the keep byte (`+0x9a`) and picks a mask that also draws in the ghost view. The port ignored the word. `plight_melon`, `plight_trank` and one light each in `st07_game000` and `st13_game022` set it. The prison's lights do not, so the ghost view there stays clear.
+- Lanterns and script circles are one native class (`data_020cfc4c`), and every sheet of darkness is another (`data_020cfc30`). A circle therefore opens any darkness behind it. The port drew effect 151, the prison's full darkness, without the circles' openings.
+- The circles' black covered the goggles' red marks and the core's name. In the living view both belong over it. In the ghost view the core marks go under it.
+
+Where two circles touch, native shrinks the smaller one by an eighth a tick until it is gone, and grows it back when they part.
+
+The class: every room with more than one script light, every script light in a room with a darkness effect, and every light that stays in the ghost view.
+
+Guard: `scene_effects.c` keeps the circles by name and `scene_view.c` draws their union. `script_view.c` opens each circle in the darkness and draws the goggles after the circles. `tests/unit/test_scene_effects.c` checks names, the ghost view rule and the shrinking. `tests/unit/test_pinned_light_draw.c` checks two circles on screen, apart and touching. `tests/unit/test_light_ops.c` checks the last word of op 0xbe. `tests/unit/test_circles_open_the_darkness.c` checks the darkness and the order of circles, goggles and marks. Not done: a lantern does not open a script circle's own black, and no scene in the route has both.
+
+### 358. Four effect movies baked no pages, and a deleted effect skipped its finish
+
+In the first morgue scene (`st02_game036`, video 6:37:49.0) the slab is empty before the examiner says the body vanished. On PC the man in red lies there and fades out over a second. The body is effect 116, the movie `st02_shitai_00`, which a script spawns and deletes.
+
+There were three faults.
+
+- A sheet lists an offset for each cell, and the converter reads a (0, 0) offset as a blank cell. Five sheets have (0, 0) for every cell, because they carry no offsets at all, so every frame was dropped. They are `st02_shitai_00`, `cmn_ef_noise` (the static on calls and tapes), `cmn_ef_noise_wide`, `st03_alert_00` (the prison's red alert) and `st14_haikei_00`.
+- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. A second delete sets the bit again and starts the finish over, and the port does the same. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
+- A movie that reached its end gave its slot back only when it was drawn. During a fast forward the 16 slots filled up, and later effects never appeared.
+
+The class: every sheet without offsets, every effect a script deletes that has a `finish`, and every effect that ends off screen.
+
+Guard: `read_effect` treats a cell as blank only when the sheet has offsets. Without them it centres the art on the shapes the timeline places (`rect_on_placed_shapes`). A cell of one colour keeps one small square, so the red alert takes 2 MB instead of 36. The converter writes `fxfinish` and a frame's alpha, and `fx_playhead_finish` plays it. `tests/tools/test_effect_loops.py` and `test_effect_pieces.py` check the placement, the finish and the flat cells. `tests/tools/check_effect_scripts.py` fails when every frame of a movie is blank. `tests/unit/test_effects_play_their_finish.c` checks the fade and the slots.
+
+### 359. Old light beams cut holes in the black between scenes
+
+In Chapters 17 and 18 the last scene shows through a beam behind lines that PC plays on plain black. There are ten places, such as 7:32:58.5 (the junkyard), 8:13:16.5 (Jowd and Lynne) and 8:26:58.5 (the apartment). At 8:15:07.9 the beam on Jowd and Lynne also opens again beside the cat's.
+
+The scripts leave these beams alive, and native hides them in two ways.
+
+- Each native beam owns a sheet of darkness (`func_0206338c`) and cuts only such sheets. The script's fade (ops 0xf to 0x12) is a plain sheet of its own (`func_02056964`), which nothing cuts. The port drew the fade with the beams' openings left out, and it skipped the fade while a light circle was open.
+- `func_0206348c` draws a beam's opening only while its darkness is at least 1 of 31. Jowd's beam had faded to 0, so it opens nothing. The port let every living beam open the dark of the others.
+
+The class: every script fade over a beam or a light circle that still exists, 45 stretches in the route, and every faded beam beside a new one.
+
+Guard: `scene_view_draw_scripted_cover` covers the whole screen after the beams and circles. `scene_effects_beam_is_open` decides both the drawing and the side label's fade. `tests/unit/test_pinned_light_draw.c` checks the fade over a beam and over a circle, and a faded beam beside a full one. `tests/unit/test_script_ui_view.c` checks the side label.
+
 ### 360. The red band on the Minutes Before Death card was blank
 
 PC shows "7:01 PM Zone D Waste Center" on the first card (0:14:41), and the port drew the band with nothing on it. Two ops carry the line, and the port filed both as stores-only. Op 0x7c keeps a time of exactly four characters (`func_0202663c`), and op 0x75 keeps the place number (`func_020265ec`). When the card starts, `func_02048188` reads the time as digits from 0 to 9. `func_02047bc8` turns it into a 12-hour clock, and `func_02047e88` draws cartridge textures 177 to 189 and one of ten place names chosen through `data_0209b7b4`. It leaves a leading zero out.
@@ -2997,49 +3041,173 @@ The class: both prompt slots, over every talk, choice, phone book and talk with 
 
 Guard: `script_balloons_are_live` answers no while any of the four is open, and it decides both the drawing and the press. `tests/unit/test_balloon_slots.c` opens and closes each one.
 
-### 357. A second light circle put out the first, and darkness covered them both
+### 370. Pages with a pause for the script closed before anyone could read them
 
-After the escape talk in the prison (`st03_game012`, route step 883) the living world was completely black behind the buttons. On PC one circle lights Jowd and another follows Sissel's core, and the hunters' goggles and the core's name show over the black. In Chapter 11 (`st07_game000`, PC 4:54:15) "I can't reach my destination" must light the melon box and the trunk in the ghost view, and the port lit neither.
+Ray's "Memories aren't always the most reliable things, after all" stood complete for three frames (0:23:58.4), and Yomiel's lines about his ten years in the dark for about 25 (8:16:47). PC shows the page arrow on each and waits.
 
-There were four faults.
+A page can hold `mes_pause` (code 0x21, `func_020181c8`), which stops the text until a script sends Forward. The port took that Forward as the end of the page. In native it only lets the text run on. A page is done when its byte +0x8f is set, and three things set it: a press (`func_02018e0c`), a timed page turn (`func_0201835c`) and an automatic end (`func_020183e4`). The messages agree. Every page meant to leave on the Forward has `auto_end` or `auto_pf` after the pause, and the others have neither.
 
-- Native gives every script light its own object, up to 16 of them, and `func_02062510` draws each one. The port kept one circle, so `core_light`, made right after `joedo_light` with no size yet, replaced it. Deleting any light removed whichever circle was showing.
-- Op 0xbe (`func_02027998`) hands its last word to `func_02062d8c`, which sets the keep byte (`+0x9a`) and picks a mask that also draws in the ghost view. The port ignored the word. `plight_melon`, `plight_trank` and one light each in `st07_game000` and `st13_game022` set it. The prison's lights do not, so the ghost view there stays clear.
-- Lanterns and script circles are one native class (`data_020cfc4c`), and every sheet of darkness is another (`data_020cfc30`). A circle therefore opens any darkness behind it. The port drew effect 151, the prison's full darkness, without the circles' openings.
-- The circles' black covered the goggles' red marks and the core's name. In the living view both belong over it. In the ghost view the core marks go under it.
+The class: 19 pages in 14 talks of the remastered set, all in `st01` and `st13` scenes, and any DS page with a pause and no automatic end.
 
-Where two circles touch, native shrinks the smaller one by an eighth a tick until it is gone, and grows it back when they part.
+Guard: the converter gives these pages ending 5, and `script_talk.c` shows the arrow and waits for a press once the Forward comes. A press during the pause does nothing, as native ignores it. `tests/unit/test_talk_page_pauses.c`, `tests/tools/test_talk_page_pauses.py` and `tests/tools/test_ds_set_text.py` cover it, and the whole-game replay still reaches the end.
 
-The class: every room with more than one script light, every script light in a room with a darkness effect, and every light that stays in the ghost view.
+### 371. Three message effects never reached the page
 
-Guard: `scene_effects.c` keeps the circles by name and `scene_view.c` draws their union. `script_view.c` opens each circle in the darkness and draws the goggles after the circles. `tests/unit/test_scene_effects.c` checks names, the ghost view rule and the shrinking. `tests/unit/test_pinned_light_draw.c` checks two circles on screen, apart and touching. `tests/unit/test_light_ops.c` checks the last word of op 0xbe. `tests/unit/test_circles_open_the_darkness.c` checks the darkness and the order of circles, goggles and marks. Not done: a lantern does not open a script circle's own black, and no scene in the route has both.
+On PC the "*bang!*" page flashes the picture white, fades it to black, shakes the box and then fades the word away before the box closes. The port kept the red vortex and a still box (4:53:11).
 
-### 358. Four effect movies baked no pages, and a deleted effect skipped its finish
+The converter skipped three message codes. `mes_nakata_fade` (code 0x2c, `func_020185a0`) puts up a black plate at once and a white one over it that fades out over its frames. `mes_white_out` (code 0x25, `func_02018580`) fades the text away over 30 frames. `mesquake_win` (code 0x27, `func_0201851c`) is a quake that also sets the byte at +0xd92, and `func_02054a6c` adds the camera's shake to the three parts of the message window while that byte is set.
 
-In the first morgue scene (`st02_game036`, video 6:37:49.0) the slab is empty before the examiner says the body vanished. On PC the man in red lies there and fades out over a second. The body is effect 116, the movie `st02_shitai_00`, which a script spawns and deletes.
+The class: nine pages shake the box, in `m03_8160`, `m03_8161`, `m03_6300` and `m09_2205`. On the first eight the port dropped the picture's shake too. The plate and the text fade are only on `m09_2205`.
 
-There were three faults.
+Guard: both converters carry the three codes, and a message tag the tool doesn't know stops the bake with `UnreadTagError`. The plate stays until the script's own fade reaches black or the scene changes. `tests/unit/test_talk_page_effects.c`, `tests/tools/test_talk_page_effects.py` and `tests/tools/test_ds_set_text.py` cover it.
 
-- A sheet lists an offset for each cell, and the converter reads a (0, 0) offset as a blank cell. Five sheets have (0, 0) for every cell, because they carry no offsets at all, so every frame was dropped. They are `st02_shitai_00`, `cmn_ef_noise` (the static on calls and tapes), `cmn_ef_noise_wide`, `st03_alert_00` (the prison's red alert) and `st14_haikei_00`.
-- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. A second delete sets the bit again and starts the finish over, and the port does the same. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
-- A movie that reached its end gave its slot back only when it was drawn. During a fast forward the 16 slots filled up, and later effects never appeared.
+### 372. Sounds and music inside messages never played
 
-The class: every sheet without offsets, every effect a script deletes that has a `finish`, and every effect that ends off screen.
+Every page with a chime, a gasp or a scream in its text was silent. In the recording `m13_1991` and `m13_2760` played sys_005 for the page turn and left out sys_023, and the songs a script had taken to zero stayed there (5:40:40.8 and 8:03:44.0).
 
-Guard: `read_effect` treats a cell as blank only when the sheet has offsets. Without them it centres the art on the shapes the timeline places (`rect_on_placed_shapes`). A cell of one colour keeps one small square, so the red alert takes 2 MB instead of 36. The converter writes `fxfinish` and a frame's alpha, and `fx_playhead_finish` plays it. `tests/tools/test_effect_loops.py` and `test_effect_pieces.py` check the placement, the finish and the flat cells. `tests/tools/check_effect_scripts.py` fails when every frame of a movie is blank. `tests/unit/test_effects_play_their_finish.c` checks the fade and the slots.
+Both converters skipped the codes that ask for them. The text window (vtable 0x020a428c) handles 0x0d a sound (`func_0201824c`), 0x0e a sound stop (`func_02018288`), 0x1c and 0x1d a music start (`func_020182bc`, `func_020182e4`), 0x1e a music stop (`func_0201831c`), 0x28 a volume change (`func_0201833c`) and 0x26 the sound of the next page turn (`func_02018188`). A music start goes through `func_020120b0`, so it does nothing when that track already plays. That function also takes the volume the song starts at, which the port dropped for op 0x107 too. Op 0x106 always passes full volume (`0x100`) and no fade, and ignores its second word, which is 0 in most scripts. `m09_3800` is the one message that starts a song at half volume. `music_request_play_at` now fades in to that volume in one order. A shout balloon keeps the last sound its text names (`func_0201a1f4`) and plays it from its own place once it has grown past half its size (`func_02044800`). Narration ignores all of these codes.
 
-### 359. Old light beams cut holes in the black between scenes
+The class: 3,250 tags in the messages, 43 of them in the middle of a page. Each one is now a cue at its glyph. A page the player cuts short still runs the cues left in it. While the text is fast-forwarded the sounds are left out and the music orders are kept, as in `func_0201824c`.
 
-In Chapters 17 and 18 the last scene shows through a beam behind lines that PC plays on plain black. There are ten places, such as 7:32:58.5 (the junkyard), 8:13:16.5 (Jowd and Lynne) and 8:26:58.5 (the apartment). At 8:15:07.9 the beam on Jowd and Lynne also opens again beside the cat's.
+Guard: `tests/tools/test_message_sounds.py` has every tag and every code and fails when a converter drops one. A tag the tool can't read stops the bake, and so does a sound or a track with no row in the set. `tests/unit/test_message_sounds.c` plays each cue.
 
-The scripts leave these beams alive, and native hides them in two ways.
+### 373. Portraits and exclamation marks kept their colours in black and white memories
 
-- Each native beam owns a sheet of darkness (`func_0206338c`) and cuts only such sheets. The script's fade (ops 0xf to 0x12) is a plain sheet of its own (`func_02056964`), which nothing cuts. The port drew the fade with the beams' openings left out, and it skipped the fade while a light circle was open.
-- `func_0206348c` draws a beam's opening only while its darkness is at least 1 of 31. Jowd's beam had faded to 0, so it opens nothing. The port let every living beam open the dark of the others.
+In a black and white film the room turned grey, but ten talk pages drew the speaker in full colour (2:17:47.5, 2:31:44.0, 6:42:22.0, 6:42:30.5 and 6:50:37.5) and the mark over a startled person stayed red (1:33:55.7, 4:42:00.8 and 4:53:25.2).
 
-The class: every script fade over a beam or a light circle that still exists, 45 stretches in the route, and every faded beam beside a new one.
+Native op 0x13 (`func_0200e930`) filters the palettes on screen and keeps the mode, and palettes loaded later go through it too (`func_0202f3a4` stores it and `func_0202f3b0` reads it). A portrait or a mark loaded during the film is therefore grey. Text keeps its red and blue. The port asked for the grey copy of plates, actors and effect pages only.
 
-Guard: `scene_view_draw_scripted_cover` covers the whole screen after the beams and circles. `scene_effects_beam_is_open` decides both the drawing and the side label's fade. `tests/unit/test_pinned_light_draw.c` checks the fade over a beam and over a circle, and a faded beam beside a full one. `tests/unit/test_script_ui_view.c` checks the side label.
+The class: art drawn over the room that isn't text. That is the portrait at the bottom, the small head at the top and the parts of a balloon.
+
+Guard: the three draws ask for the grey copy under the same test as the effect pages, so a talk in the ghost view keeps its colours. `tests/unit/test_portraits_and_marks_turn_grey.c` checks each one with the filter off, on and off again.
+
+### 374. The start of a rescue had no pulsing core
+
+PC shows a blue core that swells and sends out a ring on the body where each rescue starts. It is there as soon as the room appears, through the conversation and Trick Time, and in the ghost view (PC 0:17:41.0 to 0:18:04.0). The port showed only the lavender body (0:14:54.0 to 0:15:16.0).
+
+The port drew the player's mark there, the white ring with the "Soul" label. That mark ends when a talk opens, so nothing was left. The pulse belongs to the start core and doesn't depend on the mark. Root cause 86 had listed it as not drawn.
+
+The class: every rescue, 14 in the recording, through the two start core classes, `uGmkSoulDead` and `uGmkSoulDeadMissile`. `souldead` has no motion row because it is only a core, and it needs none.
+
+Native draws it with its own effect classes, `uSoulDeadEffectCicel` and `uSoulDeadEffectMissile` (class info 0x020cfeb8 and 0x020cff0c). The size, colour and timing are measured from the PC version, because the movie these classes play is not traced. Root cause 86 named `func_020478b0` for it, but `func_0204776c` beside it sets the two hands of a clock. The pulse repeats every 75 ticks: the disc grows from 25 to 33.5 pixels in 36 ticks and shrinks back, and a ring runs from 56 to 87 pixels from tick 21 for 45 ticks.
+
+Guard: the start core glows while the soul is on it and fades with the body after the soul leaves. It waits under the vortex, a talk with the dead, a film and a split-screen call, like the mark. `tests/unit/test_start_core_pulse.c` holds a talk open over it for three cycles, checks both worlds and both classes, and measures the swell and the ring.
+
+### 375. The lavender body stayed on screen after Trick Time
+
+Lynne's body hung over the stairs while she got up and spoke to Kamila (7:02:13.5 to 7:02:50.0), and the girl's body stayed by the bench while the gunman grabbed her (8:00:07.0 to 8:00:24.0). On PC the body and its core fade out early in each scene and come back with the next Trick Time.
+
+Native starts the fade at three moments: the "Trick Time!" banner ends (`func_02031924`), the player closes the ghost view (`func_02033140`), or the red vortex closes with its effect (`func_0200f084`). An ordinary mark doesn't start it. Each one calls `func_020117a8`, which finds the soul's effect (`uSoulDeadEffectCicel`, `uSoulDeadEffectMissile`) and the body's sprite (`uPastDeadSpriteCicel`, `uPastDeadSpriteMissile`). It shows both at full for 45 ticks and then fades them over 100 (`func_020676b4`, and sprite slot 0xb0, `func_02029800`). They stay alive, so the next such moment shows them again. Once the soul has left, the fade that removes them is running and nothing brings them back (sprite slot 0xb4, `func_020118a0`). The PC version shows the same times: in the park the body starts to fade 45 ticks after the banner ends and is gone 100 ticks later. In Lynne's scene the mark returns twice without the body. The port had only the other fade, the one after the soul leaves (root cause 202).
+
+The class: every rescue, through all three moments.
+
+A paused world keeps the body, so the talk that opens Chapter 1's rescue plays with it in view, as on PC. The fade after the soul leaves still runs in the ghost view.
+
+Guard: `script_ghost_copies_show_for_a_moment` runs for every body and start core at those moments. `tests/unit/test_ghost_copy.c` checks the hold, the fade, the return, a paused world, the banner, an ordinary mark, the vortex, and a soul that has left.
+
+### 376. Most heads were missing from the box at the top
+
+At least 230 pages showed the box at the top with no head, among them Missile, Jowd, the minister and the girl in the park, and seven pages in the ending put Ray's lamp beside a voice that has no picture (8:26:14.5). Root cause 261 had read the native table (`func_0201d95c`, `data_02099cb0`) for the DS set only. The remastered set still listed four of its eleven heads, and it gave the plain box (value 5) the lamp.
+
+The remaster keeps the native order: its texture list has the heads as 482 to 492 where the DS has 310 to 320, and all eleven pictures match side by side. Its symbols name the values too, from `iFacePanel::MISSILE` (2) to `iFacePanel::KANON_NOPERSON` (14).
+
+The class: every page in the box at the top, in every chapter.
+
+Guard: `head_faces` in `game.json` lists all eleven, `heads_without_a_picture` lists 0, 5, 6 and 14, and the bake stops on any other value. `tests/tools/test_head_faces.py` checks both lists against the native rows.
+
+### 377. Narration that opens with an empty paragraph sat too low
+
+At the reveal in the lab, "I see..." covered the gunman's face (6:01:52.1), while PC prints both lines above him (6:29:55.0). `m02_3015` starts with an empty paragraph, so that the first words wait for a press. The port left room for it. PC leaves none: without it the two lines come out at 117 and 286 pixels, and PC has them at 117 and 288. The port also counted blank lines when it centred its smaller text.
+
+The class: the first page of `m02_3015`, the last of `m14_7180`, `m03_5001` and `m09_3400c`, and the messages that end with an empty paragraph.
+
+Guard: `clip_sized_ink_tops` gives an empty paragraph no height, and `ink_tops_by_paragraph` centres on lines with text. `tests/tools/test_narration.py` checks an empty paragraph at both ends and the PC position.
+
+### 378. Portraits never stood alone or faded in
+
+At the reveal after "...old friend?" the screen cleared to black and the cat came in with the box for "I think..." (8:13:53.6). PC shows the cat alone for nearly three seconds (8:44:36.9). Ray's lamp and old Missile also came late, and Sissel stayed over the white flash (7:25:03.0).
+
+Native message code 0x19 (`cutin_fadein` in the remaster) carries a portrait and a frame count. `func_02018078` passes them on through `func_020180d8`. `func_020542c0` then cuts the old portrait, puts the new one in place and raises its alpha by the same step each tick, and the text waits for it. A count of 0xffff means 15 ticks. PC does the same from "It's simple." to the next page (8:51:03): the old portrait is cut on one frame and the new one takes 15 frames to fade in. Code 0x08 (`cutin`) slides. The converter dropped both tags, kept only the portrait a whole page is listed with, and swapped the 0xffff ones at once. It also showed nothing while a page waited for the script before its text.
+
+The class: 20 pages with a portrait tag, four pages with a pause before the text, and 622 pages whose portrait changes in place.
+
+Guard: `layouts_of_sections` gives each step of a page its own portrait, and the `page` row carries the fade in ticks. `tests/tools/test_talk_portraits.py` checks both sets, and a portrait the tables don't name stops the bake. `tests/unit/test_talk_portraits.c` checks the alpha on every tick, the portrait alone before a Forward, and the text after the fade.
+
+### 379. Every portrait arrived with the same sound
+
+The portrait table (`data_02085724`) names a sound for each portrait, and the head table (`data_02099cac`) one for each head. Sissel's own portraits and head have sound 7 and the others 6. The port played 6 for all of them. Native also leaves the portrait's sound out when the message names a sound right after it (`func_02018078` and `func_02015e78` test for code 0x0d), so the port played two sounds on about 1,800 pages. A fade with a count of its own has no portrait sound.
+
+Guard: the `page` row carries the portrait's sound, or 0. `test_a_sound_named_next_takes_the_portrait_sound_s_place` checks both sets, `tests/tools/test_head_faces.py` the heads and `tests/unit/test_talk_portraits.c` the engine. PC's recording has no audio, so this comes from native code alone.
+
+### 420. Seven talks lost their speakers
+
+`m03_5700`, `m03_5710`, `m14_3120`, `m14_3130`, `m14_3200`, `m14_5830` and `m14_5900` played all 34 pages in the lower box with no head (7:03:06.0). PC shows them in the upper box with Lynne and Sissel.
+
+On the DS a message's own codes choose its box and head (code 0x1b, `func_02018078` and its neighbours), and each script loads one language file. Several scripts can name the same message, but not every one of their files holds it. The converter kept the last script that names a message. For these seven, that was `st03_game036` or `st14_demo031`, whose files don't hold them, and it read no speakers without saying so. The pauses of a message come from the same file.
+
+The class: every talk message of a remastered bake that reads the cartridge, in every language. Seven of 2,288 were affected.
+
+Guard: `scripts_that_hold_their_messages` chooses among the scripts whose file holds the message, in each language. The bake stops when the cartridge has a message only in a file none of its scripts use. `tests/tools/test_talk_ds_files.py` checks the choice, the speakers, another language and the stop.
+
+### 421. Effects ignored the angle, the side and the node their script gave them
+
+Missile's barks appeared about 26 DS pixels from his mouth and faced the wrong way (video 0:46:26.1, 0:47:13.5, 5:32:34.9). Smoke in the last rooms rose the wrong way (7:56:56.3 to 7:57:01.4).
+
+Native: op 0xb0 calls `func_020276fc`, which hands `func_02052ad8` the effect's own angle, a mirror flag, a node to hold and a node to point at. A motion table spawns effects with the same words (code 0xfff8 in `func_02007cd4`). `func_02066574` turns the movie against the clock by its own angle, and turns a mirrored one over first. An effect that holds its actor follows the side that actor faces. One that lets go is placed once, with its offset mirrored. The port read only the offset.
+
+The class: every movie effect a script or a motion table spawns. On the story route 198, 207, 175 and 238 change place, and 18 more effects now turn or mirror.
+
+Guard: `tests/unit/test_effects_turn_and_mirror.c` covers scripts, motion tables, both sides and a second spawn of the same name. `script_replay --cues` prints `effect_turned`.
+
+### 422. Static and camera marks were placed in the room
+
+The static of a bad line and the marks of a security camera moved with the room's camera, and the static was drawn behind the old room's panel (video 0:52:38.5 to 0:52:41.3, 2:41:04.1 to 2:41:46.0).
+
+Native: `func_02066b80` marks effects 5, 0x0a to 0x0e, 0x2a, 0x2b, 0x3c, 0x3f, 0x55, 0x7f and 0xf0. `func_02066574` places those from the middle of the DS screen with y pointing up, and leaves out the camera.
+
+The class: every effect with that mark, held in `script_effect_is_on_the_screen`, which root cause 388 added for the same mark. Its y now points up, as in `func_02066574`, and both kinds go over the panels of a call. A ring with that mark shows the DS player where to tap, and the PC version draws none, so the port draws none.
+
+Guard: `tests/unit/test_effects_placed_on_the_screen.c`.
+
+### 423. A security camera's picture kept its colours
+
+The tape of the junkyard played in full colour (video 2:41:04.1 to 2:43:14.9). PC shows it in blue.
+
+Native: op 0x13 with value 6 makes `func_0200d3a0` turn each palette colour into a brightness with half the red and seven eighths of the green. The port handled only value 1, the grey filter.
+
+The class: both scenes that ask for value 6, `st11_game000` and `st11_game002`. Everything that turns grey with the room takes the blue tone through `scene_view_color_of_art`. Movie effects keep their own colours, as on PC.
+
+Guard: `tests/unit/test_portraits_and_marks_turn_grey.c` checks a portrait and an overlay under both filters.
+
+### 424. Thirteen effect sheets had the wrong size or place
+
+Barks, sparks, dust and flames were drawn at twice their size or away from their spot (video 0:46:26.1, 7:56:56.3).
+
+Each sheet has a scale field the converter read and ignored. At 0.5 a sheet holds four texels per DS pixel. Two more sheets hold that size and say nothing. Three others lie wholly outside the shapes their own timeline places, which are where the DS movie draws.
+
+The class: every remastered sheet. The converter now applies the scale, halves a sheet with no scale that is larger than its shapes, and moves one that never touches them. The thirteen now match the boxes of their DS movies.
+
+Guard: `tests/tools/test_effect_sheets.py`.
+
+### 425. The lesson at the crossing gate closed before its first page
+
+After the first move to the crossing gate, `m01_0130` in `st01_game000` has 12 pages, and none showed (video 0:02:38.7, PC 0:02:25.0 to 0:03:01.0).
+
+Native: op 0x39 waits while the message object exists (`func_02011254`), also while its last page waits for the script's Forward. Opening a message (`func_02014a8c`) puts the new object in the old one's place. The port let op 0x39 pass as soon as that last page was up (root cause 100). The script then opened the lesson 10 ticks after its Forward, while the old talk still had 3 ticks to live, and the old close shut the lesson.
+
+The class: every talk that opens while an earlier one is closing. A replay of the whole game finds only this one, and 24 talks end on a paused page. Their scripts send the Forward before op 0x39 or from a "pause in" handler, so the wait always ends.
+
+Guard: a new talk drops the old close, and op 0x39 waits until the talk has closed. `tests/unit/test_talk_wait.c` runs the two talks with and without op 0x39. A talk that closes before its last page without being asked to marks `talk_closed_early`, which fails `tools/route_check.py`.
+
+### 426. Shouts were drawn at the size of the words around them
+
+61 pages in each language shout one short line, such as "Miss Kamila!!!" (`m14_3001` page 1). PC draws them about 1.64 times as large as other talk text, centred in the box and all at once, and the DS shows a finished picture of the words. Both of our sets typed them in the usual font, at the usual size, from the left.
+
+Native: each of these pages carries code 0x2e and two codes 0x17 around its words. 0x17 (`func_0201721c`) turns double width on and off, but only while byte +0x5c is clear. 0x2e (`func_02018684`) sets +0x5c. It makes a 3D sprite of texture `(value - first) * 5 + 0x2e1` in `cpac_3d.bin` (`func_0201bf24`, `func_0201c1c8`). The first value is 0x29 for English and 0x58, 0x88, 0xb8 or 0xe8 for French, German, Italian and Spanish (`func_0201c150`). Each language but English has one value that uses texture 0x408 and moves its later pictures one place back. The sprite is 256x40, centred at (128, 170), or at (152, 26) under a head. The letters still go by at the text's speed, undrawn, so a sound or a wait after them keeps its time. In the remaster's text the same pages say `double_panel`, `double` and `double_end`, and the bake dropped all three. Code 0x04 (`func_020183d4`, the remaster's `s0`) sets the delay after each letter. Zero shows the page at once, up to the next wait. Two pages of `m01_0110` use it, and the bake dropped that too.
+
+The class: every talk code or tag that changes how the words are drawn, in both sets and every language. A tag nobody handles stops the remastered bake, and a DS code nobody handles stops the DS bake. The narration tags (`mono_pos_set`, `mono_type_set`, `paragraph_end`) are the only ones still let through. They occur in no talk page, and `narration.py` reads them on monologue pages. The same sweep found that `CUE_OF_CODE` named the page sound as code 0x26. Native's handler for it, `func_02018188`, is code 0x2b. Code 0x26 appears in no message, and the 7 page sounds of the DS set never played.
+
+Guard: `talk_assets.py` gives a shout's letters a flag and bakes them as their own glyphs at 49 px, centred. It stops on a page that mixes the two sizes. `ds_shouts.py` finds each picture as native does and cuts it at empty columns into pieces, one glyph each. It pads them to the number of hidden letters, and `ds_set_text.py` sets them at native's place. The DS atlas is now DXT5: with the pictures, it would be 8 to 16 MB as RGBA. Page rows end in a pace field: 1 draws all the words once the first letter is due, and 2 shows them up to the next wait in one step (`script_talk.c`). The whole-game bakes give every language 61 picture pages and 2 at once pages, with no line out of its box. Tests: `tests/tools/test_ds_shouts.py`, `tests/tools/test_talk_page_effects.py`, `tests/tools/test_ds_set_text.py`, `tests/tools/test_message_sounds.py` and `tests/unit/test_talk_page_effects.c`, with 7 mutations.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

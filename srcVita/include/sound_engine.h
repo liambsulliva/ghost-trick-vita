@@ -26,6 +26,7 @@ void sound_request_place(unsigned int id, int volume, int pan);
 void sound_request_mute(unsigned int id, int is_muted);
 int sound_is_live(unsigned int id);
 void sound_request_stop_loop(const char *loop_tag, int fade_ticks);
+void sound_request_stop_clip(const char *clip_name);
 void sound_request_fade_out(int fade_ticks);
 void sound_request_stop(void);
 void sound_shutdown(void);

@@ -53,6 +53,7 @@ struct sound_start {
 
 struct sound_stop {
     char loop_tag[ASSET_NAME_MAX];
+    char clip_name[ASSET_NAME_MAX];
     int fade_ticks;
     int is_for_every_sound;
 };
@@ -374,7 +375,7 @@ int sound_is_live(unsigned int id)
     return is_live;
 }
 
-static void request_stop(const char *loop_tag, int fade_ticks, int is_for_every_sound)
+static void request_stop(const char *loop_tag, const char *clip_name, int fade_ticks, int is_for_every_sound)
 {
     struct sound_stop *stop;
     int is_full;
@@ -384,24 +385,30 @@ static void request_stop(const char *loop_tag, int fade_ticks, int is_for_every_
     if (!is_full) {
         stop = &mailbox.stops[mailbox.stop_count];
         snprintf(stop->loop_tag, ASSET_NAME_MAX, "%s", loop_tag);
+        snprintf(stop->clip_name, ASSET_NAME_MAX, "%s", clip_name);
         stop->fade_ticks = fade_ticks;
         stop->is_for_every_sound = is_for_every_sound;
         mailbox.stop_count = mailbox.stop_count + 1;
     }
     audio_mailbox_unlock();
     if (is_full) {
-        run_log_write(LOG_FOR_TOOLS_SOUND_DROPPED, loop_tag, "stop_queue_full");
+        run_log_write(LOG_FOR_TOOLS_SOUND_DROPPED, clip_name[0] != '\0' ? clip_name : loop_tag, "stop_queue_full");
     }
 }
 
 void sound_request_stop_loop(const char *loop_tag, int fade_ticks)
 {
-    request_stop(loop_tag, fade_ticks, 0);
+    request_stop(loop_tag, "", fade_ticks, 0);
+}
+
+void sound_request_stop_clip(const char *clip_name)
+{
+    request_stop("", clip_name, 0, 0);
 }
 
 void sound_request_fade_out(int fade_ticks)
 {
-    request_stop("*", fade_ticks, 1);
+    request_stop("*", "", fade_ticks, 1);
 }
 
 void sound_request_stop(void)
@@ -1010,6 +1017,9 @@ static int stop_covers(const struct sound_stop *stop, const struct sound_voice *
 {
     if (stop->is_for_every_sound) {
         return 1;
+    }
+    if (stop->clip_name[0] != '\0') {
+        return strcmp(voice->clip->name, stop->clip_name) == 0;
     }
     if (stop->loop_tag[0] == '*') {
         return voice->loop_tag[0] != '\0' && (voice->loop_tag[0] != '*' || voice->clip->has_loop_points);

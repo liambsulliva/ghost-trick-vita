@@ -379,7 +379,7 @@ static struct cached_texture *find_waiting_entry_wanted_soonest(void)
     return soonest;
 }
 
-static int name_asks_for_grayscale(const char *name)
+int texture_cache_name_asks_for_grayscale(const char *name)
 {
     size_t name_length;
     size_t suffix_length;
@@ -426,7 +426,7 @@ static int join_language_texture_path(char *path, const char *file_name)
 static void art_name_of(const char *name, char *file_name)
 {
     snprintf(file_name, ASSET_NAME_MAX, "%s", name);
-    if (name_asks_for_grayscale(file_name)) {
+    if (texture_cache_name_asks_for_grayscale(file_name)) {
         file_name[strlen(file_name) - strlen(TEXTURE_CACHE_GRAYSCALE_SUFFIX)] = '\0';
     }
 }
@@ -444,7 +444,7 @@ static void start_read(struct cached_texture *entry)
         mark_missing(entry, "path_too_long", 0);
         return;
     }
-    if (!background_reader_submit(entry->request_id, path, name_asks_for_grayscale(entry->name))) {
+    if (!background_reader_submit(entry->request_id, path, texture_cache_name_asks_for_grayscale(entry->name))) {
         retry_later(entry, "read_queue_full");
         return;
     }

@@ -67,6 +67,7 @@ struct scene_stage {
     int soul_mode_is_on;
     int soul_ghost;
     int mono_mode_is_on;
+    int camera_tone_is_on;
     int world_is_covered;
     int background_color_level;
     int background_loops;
@@ -89,6 +90,7 @@ void scene_stage_set_soul_ghost(int ghost);
 int scene_stage_soul_ghost(void);
 void scene_stage_set_soul_mode(int is_on);
 void scene_stage_set_mono_mode(int is_on);
+void scene_stage_set_camera_tone(void);
 void scene_stage_fade_to_mono(int ticks);
 int scene_stage_is_all_grey(void);
 void scene_stage_set_world_covered(int is_on);

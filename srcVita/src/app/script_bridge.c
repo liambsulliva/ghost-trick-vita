@@ -54,6 +54,7 @@ static float mask_fade_alpha;
 static int zoom_ticks_left;
 #define NO_SOUL_TEXTURE "-"
 #define SCREEN_FILTER_GRAYSCALE 1
+#define SCREEN_FILTER_CAMERA 6
 #define ALL_SOUND_LOOPS "*"
 
 static int soul_vision_is_on;
@@ -177,6 +178,10 @@ static void on_camera_shaken(int x, int y)
 
 static void on_screen_filter_changed(int mode)
 {
+    if (mode == SCREEN_FILTER_CAMERA) {
+        scene_stage_set_camera_tone();
+        return;
+    }
     scene_stage_set_mono_mode(mode == SCREEN_FILTER_GRAYSCALE);
 }
 
@@ -193,6 +198,16 @@ static void on_sounds_stopped(int fade_ticks)
 static void on_named_sounds_stopped(const char *tag, int fade_ticks)
 {
     sound_request_stop_loop(tag, fade_ticks);
+}
+
+static void on_sound_kind_stopped(int kind)
+{
+    const char *name;
+
+    name = script_tables_sound_name(tables, kind);
+    if (name != NULL) {
+        sound_request_stop_clip(name);
+    }
 }
 
 static void on_music_volume_changed(int volume, int ticks)
@@ -852,7 +867,7 @@ static void on_music_prepared(int id)
     music_request_prepare(name);
 }
 
-static void play_music(int id, int fade_in_ticks)
+static void play_music(int id, int volume, int fade_in_ticks)
 {
     const char *name;
     char number[16];
@@ -864,17 +879,17 @@ static void play_music(int id, int fade_in_ticks)
         return;
     }
     write_cue("music", name);
-    music_request_play_fading_in(name, 1, fade_in_ticks);
+    music_request_play_at(name, 1, volume, fade_in_ticks);
 }
 
 static void on_music_started(int id)
 {
-    play_music(id, 0);
+    play_music(id, SCRIPT_MUSIC_VOLUME_FULL, 0);
 }
 
-static void on_music_faded_in(int id, int fade_in_ticks)
+static void on_music_started_at(int id, int volume, int fade_in_ticks)
 {
-    play_music(id, fade_in_ticks);
+    play_music(id, volume, fade_in_ticks);
 }
 
 static void on_music_stopped(int fade_ticks)
@@ -1172,6 +1187,7 @@ static const struct script_outputs bridge_outputs = {
     .effect_level_set = script_view_effect_level_set,
     .effect_fade_out_started = script_view_effect_fade_out_started,
     .effect_stepping_changed = script_view_effect_stepping_changed,
+    .effect_turned = script_view_effect_turned,
     .effect_placed = script_view_effect_placed,
     .effect_seeked = script_view_effect_seeked,
     .effect_scaled = script_view_effect_scaled,
@@ -1185,8 +1201,9 @@ static const struct script_outputs bridge_outputs = {
     .balloon_shaken = on_balloon_shaken,
     .music_prepared = on_music_prepared,
     .music_started = on_music_started,
-    .music_faded_in = on_music_faded_in,
+    .music_started_at = on_music_started_at,
     .music_stopped = on_music_stopped,
+    .sound_kind_stopped = on_sound_kind_stopped,
     .music_volume_changed = on_music_volume_changed,
     .sound_started = on_sound_started,
     .sound_placed = sound_request_place,
@@ -1200,6 +1217,7 @@ static const struct script_outputs bridge_outputs = {
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,
     .soul_core_marked = timed_soul_core_marked,
+    .soul_start_pulsed = script_view_soul_start_pulsed,
     .soul_mark_changed = timed_soul_mark_changed,
     .soul_flash_changed = script_view_soul_flash_changed,
     .film_frame_changed = script_view_film_frame_changed,
@@ -1215,7 +1233,9 @@ static const struct script_outputs bridge_outputs = {
     .soul_sparks_changed = script_view_soul_sparks_changed,
     .soul_object_styled = timed_soul_object_styled,
     .marked = on_marked,
-    .talk_changed = on_talk_changed
+    .talk_changed = on_talk_changed,
+    .talk_window_shaken = script_view_talk_window_shaken,
+    .talk_plate_changed = script_view_talk_plate_changed
 };
 
 const struct script_outputs *script_bridge_outputs(void)

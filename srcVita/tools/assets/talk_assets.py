@@ -10,6 +10,7 @@ import chapter_assets
 import line_renderer
 import message_cues
 import message_file
+import message_sounds
 import narration
 import own_labels
 import texture_encoder
@@ -17,6 +18,8 @@ import texture_encoder
 TALK_FILE = "scripts/talk.txt"
 FONT_TEXTURE = "talk_font"
 PIXELS_PER_EM = 30
+LARGE_PIXELS_PER_EM = 49
+LARGE_MARK = "\x1f"
 LINE_PITCH = 36
 BOTTOM_BOX_TOP = 412
 BOTTOM_BOX_HEIGHT = 132
@@ -33,10 +36,25 @@ COLOR_SYSTEM_GREEN = 3
 COLOR_OF_TAG = {"c1": 1, "c2": 2, "c3": COLOR_SYSTEM_GREEN}
 COLOR_SHIFT = 13
 COLOR_AS_IS = 4
-IGNORED_VERBS = ("s0", "mes_se_play", "mesquake_win")
+LARGE_TEXT = 8
+SLIDING_FACE_VERB = "cutin"
+FADING_FACE_VERB = "cutin_fadein"
+FACE_VERBS = (SLIDING_FACE_VERB, FADING_FACE_VERB)
+PAUSE_ENDING_VERBS = ("auto_end", "auto_pf")
+MESSAGE_VERBS = ("TRCK", "TRCKEND")
+NARRATION_VERBS = ("mono_pos_set", "mono_type_set", "paragraph_end")
+SIZE_VERBS = ("double", "double_end")
+PICTURE_VERB = "double_panel"
+NO_DELAY_VERB = "s0"
+TEXT_TYPES = 0
+TEXT_IS_A_PICTURE = 1
+TEXT_HAS_NO_DELAY = 2
 QUAKE_LEVEL_OF_TYPE = {"iQuake::LEVEL_M": 1, "iQuake::LEVEL_L": 2}
 QUAKE_LEVEL_UNLESS_NAMED = 1
 QUAKE_FRAMES_UNLESS_NAMED = 40
+FADE_TICKS_OF_NAME = {"MES_FADE_FAST": 30}
+CUE_FLASHES = 1
+CUE_FADES_THE_TEXT_AWAY = 2
 WAIT_TICKS_OF_NAME = {"MES_PF_WAIT_NORMAL": 140, "MES_PF_WAIT_SHORT": 100}
 ALIGNED_LEFT = "line"
 ALIGNED_CENTER = "center"
@@ -44,13 +62,17 @@ ALIGNED_RIGHT = "right"
 ALIGNMENT_OF_TAG = {"center": ALIGNED_CENTER, "right": ALIGNED_RIGHT}
 LINE_ROWS = (ALIGNED_LEFT, ALIGNED_CENTER, ALIGNED_RIGHT)
 BOX_IS_HIDDEN_THROUGHOUT = -1
-ATTRIBUTE_PATTERN = re.compile(r"(\w+)=\"([^\"]*)\"")
+ATTRIBUTE_PATTERN = re.compile(r"(\w+)\s*=\s*\"([^\"]*)\"")
 NEW_PAGE_CODE = 0x02
 FACE_CODE = 0x08
 POSE_CODE = 0x19
 HEAD_CODE = 0x1b
 FACE_ATTRIBUTE = "CutInOrFace"
 FADE_ATTRIBUTE = "CutInFade"
+FADE_WITH_A_SOUND = 0xffff
+FADE_WITH_A_SOUND_TICKS = 15
+NO_SOUND = 0
+NAMED_SOUND_PATTERN = re.compile(r"\s*<TRCK\s+mes_se_play\b")
 CUTIN_SYMBOL_PREFIX = "iCutin::"
 HEAD_SYMBOL_PREFIX = "iFacePanel::"
 BOX_BOTTOM = 0
@@ -69,7 +91,9 @@ ENDING_PAUSE_THEN_NEXT = 1
 ENDING_PAUSE_THEN_CLOSE = 2
 ENDING_HOLD_THEN_CLOSE = 3
 ENDING_BY_ITSELF = 4
-TAG_PATTERN = re.compile(r"<\s*(\w+)\s+(\w+)((?:\s+\w+=\"[^\"]*\")*)\s*/?\s*>")
+ENDING_PAUSE_THEN_PRESS = 5
+ENDINGS_WITH_A_PAUSE = (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE, ENDING_PAUSE_THEN_PRESS)
+TAG_PATTERN = re.compile(r"<\s*(\w+)\s+(\w+)((?:\s+\w+\s*=\s*\"[^\"]*\")*)\s*/?\s*>")
 ICON_TAG_PATTERN = re.compile(r"<ICON (\w+)>")
 ICON_CROSS = "\ue000"
 ICON_L = "\ue001"
@@ -91,17 +115,26 @@ SUPERSAMPLE = line_renderer.SUPERSAMPLE
 
 
 def new_section(window_is_off=False):
-    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
+    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pace": TEXT_TYPES, "more_pauses_after": 0, "pauses_so_far": 0, "face": None, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
 
 
 def has_text(section):
     return any(not character.isspace() for character, _ in section["characters"])
 
 
-def note_text_after_pauses(section):
-    if not has_text(section) and section["pauses_so_far"] > 0:
-        section["pauses_before"] = section["pauses_so_far"]
-        section["ending"] = ENDING_PRESS
+#* a page holds what stands before a pause on screen until the script forwards it, func_020181c8
+def begin_again_after_a_pause(sections):
+    if not has_text(sections[-1]) and sections[-1]["pauses_so_far"] > 0:
+        sections[-1]["ending"] = ENDING_PAUSE_THEN_NEXT
+        sections.append(new_section(sections[-1]["window_is_off"]))
+
+
+def show_face(sections, verb, attribute_text):
+    if sections[-1]["face"] is not None:
+        turn_page_by_itself(sections[-1], len(sections[-1]["characters"]), 0)
+        sections.append(new_section(sections[-1]["window_is_off"]))
+    attributes = dict(ATTRIBUTE_PATTERN.findall(attribute_text))
+    sections[-1]["face"] = {"symbol": attributes["id"], "code": POSE_CODE if verb == FADING_FACE_VERB else FACE_CODE, "frames": int(attributes.get("frame", 0)), "sound_follows": False}
 
 
 def add_wait(section, position, ticks):
@@ -113,18 +146,40 @@ def add_wait(section, position, ticks):
 
 def add_flash(section, position):
     cues = section["cues"]
-    if position == 0 and not cues:
+    if position == 0 and not any(cue[1] or cue[2] == CUE_FLASHES for cue in cues):
         section["flashes"] = 1
     elif cues and cues[-1][0] == position and not cues[-1][2]:
-        cues[-1][2] = 1
+        cues[-1][2] = CUE_FLASHES
     else:
-        cues.append([position, 0, 1])
+        cues.append([position, 0, CUE_FLASHES])
+
+
+def fade_the_text_away(section, position, ticks):
+    section["cues"].append([position, ticks, CUE_FADES_THE_TEXT_AWAY])
+
+
+def add_sound(section, position, cue):
+    section["cues"].append([position, 0] + cue)
+
+
+def window_effect_fields(section):
+    if section["pace"] != TEXT_TYPES:
+        return " %d %d %d" % (section["quake_moves_the_window"], section["white_to_black_frames"], section["pace"])
+    if not section["quake_moves_the_window"] and not section["white_to_black_frames"]:
+        return ""
+    return " %d %d" % (section["quake_moves_the_window"], section["white_to_black_frames"])
+
+
+def pause_for_the_script(section):
+    section["ending"] = ENDING_PAUSE_THEN_NEXT if section["ending"] == ENDING_BY_ITSELF else ENDING_PAUSE_THEN_PRESS
 
 
 def turn_page_by_itself(section, position, ticks):
     if section["ending"] == ENDING_PRESS:
         add_wait(section, position, ticks)
         section["ending"] = ENDING_BY_ITSELF
+    elif section["ending"] == ENDING_PAUSE_THEN_PRESS:
+        section["ending"] = ENDING_PAUSE_THEN_NEXT
 
 
 def end_message_by_itself(section):
@@ -136,25 +191,25 @@ def finish_window(section):
         section["hidden_cues"] = BOX_IS_HIDDEN_THROUGHOUT
 
 
-def cue_rows(section):
-    return ["cue %d %d %d" % tuple(cue) for cue in section["cues"]]
+def cue_rows(section, numbers=None):
+    return ["cue " + " ".join(str(value) for value in cue[:2] + message_sounds.with_numbers(cue[2:], numbers or {})) if len(cue) > 3 else "cue %d %d %d" % tuple(cue) for cue in section["cues"]]
 
 
 def add_plain_text(section, text, color, alignment=ALIGNED_LEFT):
-    if text.strip():
-        note_text_after_pauses(section)
+    if color & LARGE_TEXT:
+        alignment = ALIGNED_CENTER
     for character in text.replace("\r", ""):
         if character != "\n" and not character.isspace():
             section["alignments"].setdefault(sum(1 for other, _ in section["characters"] if other == "\n"), alignment)
         section["characters"].append((character, color))
 
 
-def ticks_of_tag(verb, attribute_text):
+def ticks_of_tag(verb, attribute_text, names=WAIT_TICKS_OF_NAME):
     value = dict(ATTRIBUTE_PATTERN.findall(attribute_text)).get("time", "0")
-    if value in WAIT_TICKS_OF_NAME:
-        return WAIT_TICKS_OF_NAME[value]
+    if value in names:
+        return names[value]
     if not value.isdigit():
-        raise message_file.MessageFileError("%s waits for a time this tool does not know: %s" % (verb, value))
+        raise message_file.UnreadTagError("%s waits for a time this tool does not know: %s" % (verb, value))
     return int(value)
 
 
@@ -162,20 +217,24 @@ def set_quake(section, attribute_text):
     attributes = dict(ATTRIBUTE_PATTERN.findall(attribute_text))
     kind = attributes.get("type")
     if kind is not None and kind not in QUAKE_LEVEL_OF_TYPE:
-        raise message_file.MessageFileError("a talk page shakes at a level this tool does not know: " + kind)
+        raise message_file.UnreadTagError("a talk page shakes at a level this tool does not know: " + kind)
     section["quake_level"] = QUAKE_LEVEL_OF_TYPE[kind] if kind is not None else QUAKE_LEVEL_UNLESS_NAMED
     section["quake_frames"] = int(attributes.get("frame", QUAKE_FRAMES_UNLESS_NAMED))
 
 
 def apply_verb(sections, verb, color, attribute_text=""):
+    if verb not in PAUSE_ENDING_VERBS:
+        begin_again_after_a_pause(sections)
     section = sections[-1]
     position = len(section["characters"])
     if verb in COLOR_OF_TAG:
-        return COLOR_OF_TAG[verb]
+        return COLOR_OF_TAG[verb] | color & LARGE_TEXT
+    if verb in SIZE_VERBS + (PICTURE_VERB, NO_DELAY_VERB):
+        return set_the_words_apart(section, verb, color)
     if verb == "mes_white_in":
         section["reveal_is_fade"] = 1
     elif verb == "mes_pause":
-        section["ending"] = ENDING_PAUSE_THEN_NEXT
+        pause_for_the_script(section)
         section["pauses_so_far"] += 1
     elif verb == "mes_wait_set":
         add_wait(section, position, ticks_of_tag(verb, attribute_text))
@@ -191,7 +250,34 @@ def apply_verb(sections, verb, color, attribute_text=""):
         add_flash(section, position)
     elif verb == "mesquake":
         set_quake(section, attribute_text)
+        section["quake_moves_the_window"] = 0
+    elif verb == "mesquake_win":
+        set_quake(section, attribute_text)
+        section["quake_moves_the_window"] = 1
+    elif verb == "mes_nakata_fade":
+        section["white_to_black_frames"] = int(dict(ATTRIBUTE_PATTERN.findall(attribute_text))["frame"])
+    elif verb == "mes_white_out":
+        fade_the_text_away(section, position, ticks_of_tag(verb, attribute_text, FADE_TICKS_OF_NAME))
+    elif verb in FACE_VERBS:
+        show_face(sections, verb, attribute_text)
+    elif verb in message_sounds.CUE_OF_TAG:
+        add_sound(section, position, message_sounds.cue_of_tag(verb, attribute_text))
+    elif verb not in NARRATION_VERBS:
+        raise message_file.UnreadTagError("a talk page has a tag this tool does not know: " + verb)
     return color
+
+
+#* func_0201721c doubles the letters, func_02018684 shows them at once as one centred picture, and func_020183d4 sets the delay after each letter
+def set_the_words_apart(section, verb, color):
+    if verb == PICTURE_VERB:
+        section["pace"] = TEXT_IS_A_PICTURE
+    elif verb == NO_DELAY_VERB:
+        section["pace"] = TEXT_HAS_NO_DELAY
+    return color | LARGE_TEXT if verb == "double" else color & ~LARGE_TEXT if verb == "double_end" else color
+
+
+def names_a_sound(raw_text, position=0):
+    return NAMED_SOUND_PATTERN.match(raw_text, position) is not None
 
 
 def parse_page(raw_text):
@@ -200,25 +286,35 @@ def parse_page(raw_text):
     alignment = ALIGNED_LEFT
     position = 0
     for match in ANY_TAG_PATTERN.finditer(raw_text):
+        if raw_text[position:match.start()].strip():
+            begin_again_after_a_pause(sections)
         add_plain_text(sections[-1], raw_text[position:match.start()], color, alignment)
         position = match.end()
         icon = ICON_TAG_PATTERN.fullmatch(match.group(0))
         if icon is not None:
             if icon.group(1) not in CHARACTER_OF_ICON:
                 raise line_renderer.LineRenderError("a talk shows an icon with no button: " + icon.group(1))
-            note_text_after_pauses(sections[-1])
+            begin_again_after_a_pause(sections)
             sections[-1]["characters"].append((CHARACTER_OF_ICON[icon.group(1)], color))
             continue
         parts = TAG_PATTERN.fullmatch(match.group(0))
         if parts is None:
+            if match.group(0).startswith("<TRCK"):
+                raise message_file.UnreadTagError("a talk page has a tag this tool cannot read: " + match.group(0))
+            continue
+        if parts.group(1) not in MESSAGE_VERBS:
             continue
         verb = parts.group(2)
         if verb in ALIGNMENT_OF_TAG:
             alignment = ALIGNMENT_OF_TAG[verb] if parts.group(1) != "TRCKEND" else ALIGNED_LEFT
         elif parts.group(1) != "TRCKEND":
             color = apply_verb(sections, verb, color, parts.group(3))
+            if verb in FACE_VERBS:
+                sections[-1]["face"]["sound_follows"] = names_a_sound(raw_text, position)
         elif verb in COLOR_OF_TAG:
-            color = COLOR_BLACK
+            color = COLOR_BLACK | color & LARGE_TEXT
+    if raw_text[position:].strip():
+        begin_again_after_a_pause(sections)
     add_plain_text(sections[-1], raw_text[position:], color, alignment)
     return [section_lines(section) for section in sections]
 
@@ -296,11 +392,11 @@ def wrap_to_box(section, widest, width_of):
             cue[0] = wrapped_count
 
 
-def measure_advance(font_path, work_folder, character):
+def measure_advance(font_path, work_folder, character, pixels_per_em=PIXELS_PER_EM):
     path = os.path.join(work_folder, "advance.txt")
     with open(path, "w", encoding="utf-8") as output:
         output.write(character)
-    result = subprocess.run(["magick", "-size", "16x16", "xc:none", "-font", font_path, "-pointsize", "%g" % (PIXELS_PER_EM * SUPERSAMPLE), "-debug", "annotate", "-annotate", "+0+0", "@" + path, "null:"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = subprocess.run(["magick", "-size", "16x16", "xc:none", "-font", font_path, "-pointsize", "%g" % (pixels_per_em * SUPERSAMPLE), "-debug", "annotate", "-annotate", "+0+0", "@" + path, "null:"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     os.remove(path)
     origins = [float(value) for value in ORIGIN_PATTERN.findall(result.stderr.decode("utf-8", "replace"))]
     if result.returncode != 0 or not origins:
@@ -342,19 +438,21 @@ def render_icon_glyph(font_path, work_folder, character):
     return {"advance": width + ICON_GAP, "width": width, "height": ICON_SIZE, "left": 0, "top": baseline_row - ICON_TOP_ABOVE_BASELINE, "pixels": bytes(pixels)}
 
 
-def render_glyph(font_path, work_folder, character):
+def render_glyph(font_path, work_folder, glyph_name):
+    character = glyph_name.lstrip(LARGE_MARK)
+    pixels_per_em = LARGE_PIXELS_PER_EM if glyph_name != character else PIXELS_PER_EM
     if character in CHARACTER_OF_ICON.values():
         return render_icon_glyph(font_path, work_folder, character)
-    baseline_row, line_height = line_renderer.line_box(PIXELS_PER_EM)
-    canvas_width = PIXELS_PER_EM * 4 * SUPERSAMPLE
+    baseline_row, line_height = line_renderer.line_box(pixels_per_em)
+    canvas_width = pixels_per_em * 4 * SUPERSAMPLE
     canvas_height = line_height * 2 * SUPERSAMPLE
-    origin_x = PIXELS_PER_EM * SUPERSAMPLE
+    origin_x = pixels_per_em * SUPERSAMPLE
     path = os.path.join(work_folder, "glyph.txt")
     rgba_path = os.path.join(work_folder, "glyph.rgba")
     with open(path, "w", encoding="utf-8") as output:
         output.write(character)
-    arguments = ["magick", "-size", "%dx%d" % (canvas_width, canvas_height), "xc:none", "-font", font_path, "-pointsize", "%g" % (PIXELS_PER_EM * SUPERSAMPLE), "-fill", "white", "-annotate", "+%d+%d" % (origin_x, baseline_row * SUPERSAMPLE), "@" + path]
-    advance = measure_advance(font_path, work_folder, character)
+    arguments = ["magick", "-size", "%dx%d" % (canvas_width, canvas_height), "xc:none", "-font", font_path, "-pointsize", "%g" % (pixels_per_em * SUPERSAMPLE), "-fill", "white", "-annotate", "+%d+%d" % (origin_x, baseline_row * SUPERSAMPLE), "@" + path]
+    advance = measure_advance(font_path, work_folder, character, pixels_per_em)
     glyph = {"advance": int(round(advance)), "width": 0, "height": 0, "left": 0, "top": 0, "pixels": b""}
     if character.strip():
         left, top, width, height = line_renderer.read_ink_box(arguments)
@@ -411,7 +509,7 @@ def build_atlas(glyphs):
 
 
 def bake_font_atlas(fonts, work_folder, record, code, font_path, characters, font_texture=FONT_TEXTURE):
-    settings = {"font": bake_record.sha256_of_bytes(fonts.pack_bytes(font_path)), "pixels_per_em": PIXELS_PER_EM}
+    settings = {"font": bake_record.sha256_of_bytes(fonts.pack_bytes(font_path)), "pixels_per_em": PIXELS_PER_EM, "large_pixels_per_em": LARGE_PIXELS_PER_EM}
     if fonts.fallbacks.get(font_path):
         settings["fallbacks"] = [bake_record.sha256_of_bytes(fonts.pack_bytes(path)) for path in fonts.fallbacks[font_path]]
     relative_path = "textures/" + font_texture + ".gtex"
@@ -420,9 +518,9 @@ def bake_font_atlas(fonts, work_folder, record, code, font_path, characters, fon
     current = record.read_if_current(relative_path, key) if "glyph_rows" in details else None
     if current is not None:
         return bake_record.result_of_own_size(font_texture, current), details["glyph_rows"]
-    fonts.require(font_path, "".join(character for character in characters if character not in CHARACTER_OF_ICON.values()), may_fall_back=True)
+    fonts.require(font_path, "".join(character.lstrip(LARGE_MARK) for character in characters if character not in CHARACTER_OF_ICON.values()), may_fall_back=True)
     decoded_font = fonts.decoded_path(font_path)
-    glyphs = [render_glyph(decoded_font if character in CHARACTER_OF_ICON.values() else fonts.decoded_path(fonts.font_for(font_path, character)), work_folder, character) for character in characters]
+    glyphs = [render_glyph(decoded_font if character in CHARACTER_OF_ICON.values() else fonts.decoded_path(fonts.font_for(font_path, character.lstrip(LARGE_MARK))), work_folder, character) for character in characters]
     pixels, width, height, placed = build_atlas(glyphs)
     blocks = texture_encoder.encode_rgba(work_folder, font_texture, width, height, pixels, "dxt5")
     gtex_bytes = asset_writers.gtex_bytes(width, height, asset_writers.FORMAT_DXT5, blocks)
@@ -435,7 +533,7 @@ def layouts_by_ds_page(language_plain, offset):
     layouts = [None]
     for code, parameters in message_cues.control_codes(language_plain, offset):
         if code == FACE_CODE or code == POSE_CODE:
-            layouts[-1] = {"code": code, "value": parameters[0]}
+            layouts[-1] = {"code": code, "value": parameters[0], "frames": parameters[1] if code == POSE_CODE else 0}
         elif code == HEAD_CODE:
             layouts[-1] = {"code": code, "value": parameters[0]}
         elif code == NEW_PAGE_CODE:
@@ -447,19 +545,19 @@ def pauses_of_ds_message(language_plain, offset):
     import ds_set_text
     import ds_text
 
-    fields = [ds_set_text.talk_page_fields(page) for page in ds_set_text.page_items(ds_text.message_items(language_plain, offset))]
+    fields = [ds_set_text.fields_of_step(step) for page in ds_set_text.page_items(ds_text.message_items(language_plain, offset)) for step in ds_set_text.steps_of_page(page)]
     return sum(pauses_of_page(one_page) for one_page in fields)
 
 
 def pauses_of_page(page):
-    return page["pauses_before"] + (1 if page["ending"] in (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE) else 0)
+    return 1 if page["ending"] in ENDINGS_WITH_A_PAUSE else 0
 
 
 def add_the_pauses_the_script_waits_for(label, sections, ds_pauses):
     missing = ds_pauses - sum(pauses_of_page(section) for section in sections)
     if missing == 0:
         return
-    paused = [section for section in sections if section["ending"] in (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE)]
+    paused = [section for section in sections if section["ending"] in ENDINGS_WITH_A_PAUSE]
     if missing < 0 or not paused:
         raise message_file.MessageFileError("talk %s pauses %d times where the DS script waits for %d" % (label, ds_pauses - missing, ds_pauses))
     paused[-1]["more_pauses_after"] = missing
@@ -492,7 +590,7 @@ def read_ds_faces(section):
 def layout_of_attributes(attributes, symbols):
     value = attributes.get(FACE_ATTRIBUTE, "")
     if value.startswith(CUTIN_SYMBOL_PREFIX) and value in symbols:
-        return {"code": POSE_CODE if attributes.get(FADE_ATTRIBUTE) else FACE_CODE, "value": symbols[value]}
+        return {"code": POSE_CODE if attributes.get(FADE_ATTRIBUTE) else FACE_CODE, "value": symbols[value], "frames": FADE_WITH_A_SOUND}
     if value.startswith(HEAD_SYMBOL_PREFIX) and value in symbols:
         return {"code": HEAD_CODE, "value": symbols[value]}
     return None
@@ -524,21 +622,72 @@ def centered_left(line, center_x, glyph_rows, glyph_of):
     return int(round(center_x - width / 2))
 
 
-def layout_of_page(section, layouts, label, page_index):
+class UnknownHeadError(Exception):
+    pass
+
+
+def head_of(section, value, label):
+    head = section.get("head_faces", {}).get(str(value))
+    if head is None and value not in section.get("heads_without_a_picture", []):
+        raise UnknownHeadError("%s shows head %d, which is neither in head_faces nor in heads_without_a_picture" % (label, value))
+    return head
+
+
+#* func_020542c0 swaps a face in place and fades it in, or slides it, and func_02018078 leaves its sound out when the message names one next
+def fade_and_sound(code, frames, sound, sound_follows):
+    named = NO_SOUND if sound_follows else sound
+    if code != POSE_CODE:
+        return 0, named
+    if frames == FADE_WITH_A_SOUND:
+        return FADE_WITH_A_SOUND_TICKS, named
+    return max(frames, 1), NO_SOUND
+
+
+def layout_of_page(section, layouts, label, page_index, sound_follows=False):
     entries = layouts.get(label, [])
     entry = entries[page_index] if page_index < len(entries) else None
-    changes_instantly = entry is not None and entry["code"] == POSE_CODE
-    if entry is None and page_index > 0 and entries:
+    is_inherited = entry is None
+    if is_inherited and page_index > 0:
         entry = next((value for value in reversed(entries[:page_index]) if value is not None), None)
+    return layout_of_entry(section, entry, label, is_inherited, sound_follows)
+
+
+def layout_of_entry(section, entry, label, is_inherited=False, sound_follows=False):
+    layout = {"face": None, "flip": 0, "box": BOX_BOTTOM, "fade_ticks": 0, "sound": NO_SOUND}
     if entry is None:
-        return None, 0, BOX_BOTTOM, 0
+        return layout
     if entry["code"] == HEAD_CODE:
-        head = section.get("head_faces", {}).get(str(entry["value"]))
-        return head, 0, BOX_TOP_WITH_HEAD if head is not None else BOX_TOP_ALONE, 0
+        head = head_of(section, entry["value"], label)
+        sound = section.get("head_sounds", {}).get(str(entry["value"]), NO_SOUND)
+        return dict(layout, face=head, box=BOX_TOP_WITH_HEAD if head is not None else BOX_TOP_ALONE, sound=NO_SOUND if sound_follows else sound)
     if entry["value"] not in section["face_rows"]:
-        return None, 0, BOX_BOTTOM, 0
-    path, flip = section["face_rows"][entry["value"]]
-    return path, flip, BOX_BOTTOM, 1 if changes_instantly else 0
+        return layout
+    path, flip, sound = section["face_rows"][entry["value"]]
+    fade_ticks, sound = fade_and_sound(FACE_CODE if is_inherited else entry["code"], entry.get("frames", 0), sound, sound_follows)
+    return dict(layout, face=path, flip=flip, fade_ticks=fade_ticks, sound=sound)
+
+
+#* a page whose text places its portraits starts with the portrait already on screen
+def forget_the_page_layout(layouts, label, page_index):
+    entries = layouts.setdefault(label, [])
+    entries.extend([None] * (page_index + 1 - len(entries)))
+    entries[page_index] = None
+
+
+def layouts_of_sections(section, sections, page_layout, label):
+    layouts = []
+    layout = page_layout
+    last_entry = None
+    for one_section in sections:
+        face = one_section.pop("face")
+        if face is not None:
+            if face["symbol"] not in section["portrait_symbols"]:
+                raise message_file.UnreadTagError("%s shows a portrait this tool does not know: %s" % (label, face["symbol"]))
+            last_entry = {"code": face["code"], "value": section["portrait_symbols"][face["symbol"]], "frames": face["frames"]}
+            layout = layout_of_entry(section, last_entry, label, sound_follows=face["sound_follows"])
+        layouts.append(layout)
+        layout = dict(layout, fade_ticks=0)
+    return layouts, last_entry
 
 
 def glyph_shapes_of_rows(rows):
@@ -657,12 +806,27 @@ def lines_outside_their_box(rows):
     return outside
 
 
-def line_tops(line_count, box_top, box_height):
-    baseline_row, _ = line_renderer.line_box(PIXELS_PER_EM)
-    pitch = min(LINE_PITCH, (box_height - 2 * LEAST_MARGIN_ABOVE - PIXELS_PER_EM) / max(line_count - 1, 1))
-    block_height = (line_count - 1) * pitch + PIXELS_PER_EM
+def glyph_name(character, color):
+    return LARGE_MARK + character if color & LARGE_TEXT else character
+
+
+def glyph_names(line):
+    return [glyph_name(character, color) for character, color in line]
+
+
+def pixels_per_em_of(label, lines):
+    sizes = {LARGE_PIXELS_PER_EM if color & LARGE_TEXT else PIXELS_PER_EM for line in lines for character, color in line if not character.isspace()}
+    if len(sizes) > 1:
+        raise message_file.UnreadTagError(label + " has words of two sizes on one page, which this tool cannot place")
+    return sizes.pop() if sizes else PIXELS_PER_EM
+
+
+def line_tops(line_count, box_top, box_height, pixels_per_em=PIXELS_PER_EM):
+    baseline_row, _ = line_renderer.line_box(pixels_per_em)
+    pitch = min(LINE_PITCH * pixels_per_em / PIXELS_PER_EM, (box_height - 2 * LEAST_MARGIN_ABOVE - pixels_per_em) / max(line_count - 1, 1))
+    block_height = (line_count - 1) * pitch + pixels_per_em
     first_ink_top = box_top + (box_height - block_height) / 2
-    first_top = first_ink_top - (baseline_row - PIXELS_PER_EM * narration.TALLEST_INK_ABOVE_BASELINE_EM)
+    first_top = first_ink_top - (baseline_row - pixels_per_em * narration.TALLEST_INK_ABOVE_BASELINE_EM)
     return [int(round(first_top + index * pitch)) for index in range(line_count)]
 
 
@@ -706,20 +870,25 @@ def parse_all_pages(packs, section, text_key):
             except message_file.MessageFileError:
                 skipped = skipped + 1
                 continue
-            face, flip, box_kind, changes_instantly = layout_of_page(section, faces, label, page_index)
-            if face is not None and face not in used_faces:
-                used_faces.append(face)
-            parsed[label].append((sections, face, flip, box_kind, changes_instantly))
-            for one_section in sections:
+            if any(one_section["face"] is not None for one_section in sections):
+                forget_the_page_layout(faces, label, page_index)
+            page_layout = layout_of_page(section, faces, label, page_index, names_a_sound(raw_text))
+            layouts, tagged_entry = layouts_of_sections(section, sections, page_layout, label)
+            if tagged_entry is not None:
+                faces[label][page_index] = tagged_entry
+            parsed[label].append((sections, layouts))
+            for one_section, layout in zip(sections, layouts):
+                if layout["face"] is not None and layout["face"] not in used_faces:
+                    used_faces.append(layout["face"])
                 for line in one_section["lines"]:
-                    characters.update(character for character, _ in line)
+                    characters.update(glyph_names(line))
     for label, ds_pauses in read_from_ds_messages(section, pauses_of_ds_message).items():
         add_the_pauses_the_script_waits_for(label, [one_section for page in parsed.get(label, []) for one_section in page[0]], ds_pauses)
     if skipped:
         print("talk pages skipped: %d" % skipped)
     for label, line in section.get("system_lines", {}).items():
         one_section = system_line_section(section["system_line_texts"][label], line)
-        parsed[label] = [([one_section], None, 0, BOX_BOTTOM, 0)]
+        parsed[label] = [([one_section], [layout_of_entry(section, None, label)])]
         for one_line in one_section["lines"]:
             characters.update(character for character, _ in one_line)
     return parsed, characters, used_faces
@@ -736,24 +905,26 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
     glyph_of = {character: index for index, character in enumerate(ordered_characters)}
 
     def width_of(line):
-        return sum(glyph_rows[glyph_of[character]][GLYPH_ROW_ADVANCE] for character, _ in line)
+        return sum(glyph_rows[glyph_of[name]][GLYPH_ROW_ADVANCE] for name in glyph_names(line))
 
     rows = ["font " + font_texture]
     rows.extend("glyph " + " ".join(str(value) for value in row) for row in glyph_rows)
+    rows.extend(message_sounds.balloon_sound_rows(section.get("balloon_sounds", {})))
     for label, pages in parsed.items():
         rows.append("talk " + label)
-        for sections, face, flip, box_kind, changes_instantly in pages:
-            face_name = chapter_assets.face_texture_name(face) if face is not None else NO_FACE
-            for one_section in sections:
+        for sections, layouts in pages:
+            for one_section, layout in zip(sections, layouts):
+                box_kind = layout["box"]
+                face_name = chapter_assets.face_texture_name(layout["face"]) if layout["face"] is not None else NO_FACE
                 box_top = TOP_BOX_TOP if box_kind != BOX_BOTTOM else BOTTOM_BOX_TOP
                 box_height = TOP_BOX_HEIGHT if box_kind != BOX_BOTTOM else BOTTOM_BOX_HEIGHT
                 text_left = {BOX_BOTTOM: BOTTOM_TEXT_LEFT, BOX_TOP_ALONE: TOP_TEXT_LEFT, BOX_TOP_WITH_HEAD: TOP_WITH_HEAD_TEXT_LEFT}[box_kind]
                 wrap_to_box(one_section, BOX_WIDTH_OF[box_kind] - LEAST_LEFT_MARGIN - LEAST_RIGHT_MARGIN, width_of)
-                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"], one_section["hidden_cues"]))
-                rows.extend(cue_rows(one_section))
-                tops = line_tops(len(one_section["lines"]), box_top, box_height)
+                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, layout["flip"], box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), layout["fade_ticks"], one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], layout["sound"], one_section["more_pauses_after"], one_section["hidden_cues"]) + window_effect_fields(one_section))
+                rows.extend(cue_rows(one_section, section.get("sound_numbers")))
+                tops = line_tops(len(one_section["lines"]), box_top, box_height, pixels_per_em_of(label, one_section["lines"]))
                 for line, alignment, top in zip(one_section["lines"], one_section["alignments"], tops):
-                    codes = " ".join(str(glyph_of[character] | (color << COLOR_SHIFT)) for character, color in line)
+                    codes = " ".join(str(glyph_of[glyph_name(character, color)] | ((color & ~LARGE_TEXT) << COLOR_SHIFT)) for character, color in line)
                     line_left = centered_left(line, one_section["center_x"], glyph_rows, glyph_of) if "center_x" in one_section else text_left
                     rows.append("%s %d %d %d %s" % (alignment, line_left, top, len(line), codes))
     rows, _ = even_left_margins(rows, list(section.get("system_lines", {})), section.get("box_corner", 0))
