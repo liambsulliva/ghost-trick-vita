@@ -62,6 +62,10 @@ static int zoom_ticks_left;
 static int soul_vision_is_on;
 static int mask_is_on;
 #define NO_MOVIE_SOUND -1
+//* the ten year rewind halves the music under its own sound, func_ov004_020d75f8
+#define FINAL_MOVIE_SOUND_KIND 491
+#define FINAL_MOVIE_MUSIC_VOLUME 128
+#define FINAL_MOVIE_MUSIC_TICKS 30
 //* native func_020472f0 raises its grey by 0x800 a tick up to 0x1f000 when a script gives no time
 #define GREY_WORLD_TICKS 62
 
@@ -905,6 +909,10 @@ static void start_movie_with_its_sound(const char *name)
     movie = script_tables_find_movie(tables, name);
     movie_sound_kind_waiting = movie != NULL ? movie->sound_kind : NO_MOVIE_SOUND;
     movie_started_at_tick = tick;
+    if (movie_sound_kind_waiting == FINAL_MOVIE_SOUND_KIND) {
+        write_cue("music_volume", name);
+        music_request_volume(FINAL_MOVIE_MUSIC_VOLUME, FINAL_MOVIE_MUSIC_TICKS);
+    }
 }
 
 static void stop_the_movie_and_its_sound(void)
