@@ -480,6 +480,39 @@ static void test_a_stop_for_every_sound_fades_untagged_ones_and_keeps_the_port(v
     finish();
 }
 
+static void test_a_sound_started_right_after_stopping_every_sound_still_plays(void)
+{
+    unsigned int first;
+    unsigned int second;
+
+    set_up();
+    add_clip("other");
+    add_loop_points("other", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    first = start_tagged("ping", "se_first");
+    pump(2);
+    sound_request_fade_out(0);
+    second = start_tagged("other", "*");
+    pump(WINDOW_GRAINS);
+    CHECK(!sound_is_live(first));
+    CHECK(sound_is_live(second));
+    CHECK_INT(count_in_log("sound started name=other"), 1);
+    CHECK(strstr(log_text(), "sound stopped") == NULL);
+    finish();
+}
+
+static void test_a_sound_requested_right_after_closing_the_port_plays_when_it_reopens(void)
+{
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    sound_request_stop();
+    sound_request_play("ping");
+    pump(6);
+    CHECK_INT(count_in_log("sound started name=ping"), 1);
+    CHECK(strstr(log_text(), "sound dropped") == NULL);
+    finish();
+}
+
 static void test_a_muted_sound_goes_on_in_silence_and_comes_back(void)
 {
     unsigned int id;
@@ -1226,6 +1259,8 @@ int main(void)
     test_a_loop_every_stop_reaches_loops_and_a_scene_change_ends_only_the_loop();
     test_a_stop_with_a_fade_plays_on_until_the_fade_ends();
     test_a_stop_for_every_sound_fades_untagged_ones_and_keeps_the_port();
+    test_a_sound_started_right_after_stopping_every_sound_still_plays();
+    test_a_sound_requested_right_after_closing_the_port_plays_when_it_reopens();
     test_a_muted_sound_goes_on_in_silence_and_comes_back();
     test_a_sound_is_live_from_its_request_until_it_ends();
     test_a_new_sound_takes_the_voice_of_one_that_is_fading_out();

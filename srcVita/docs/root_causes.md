@@ -2558,6 +2558,16 @@ The class: any sound parameter carried by a script op or motion word that the br
 
 Guard: `src/app/script_sounds.c` tracks live script sounds, applies `func_0202b074` and `func_02061a10`, and updates `sound_engine.c` with volume, pan and mute state. `pcm_mix_add_with_gain` ramps left and right gains across each grain for placement glides, mute fades and op 0x10c and 0x10e fades. Loops with `.loop` points now loop under `*` too, and stage-clear stops them without cutting off one-shots. `tests/unit/test_script_sounds.c`, `tests/unit/test_sound_engine.c` and `tests/unit/test_pcm_mix.c` cover the native curve, re-placement, halting, fades and `*` loops.
 
+### 323. Stopping every sound closed the port and swallowed a sound started on the same tick
+
+In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern also dropped `gim_049` at tick 368077 and closed the port 25 times in the run.
+
+Native: `func_02023fdc` case `0x10e` calls `func_0202a16c`, which stops or fades active sound slots without closing the audio hardware, so a sound started right after plays normally.
+
+The class: closing the sound port for an in-script stop, or draining queued starts on the step that closes the port.
+
+Guard: `op_10e` with `*` and movie skips call `sound_request_fade_out`, which keeps the port open and runs stops and starts in order in `stop_and_start_in_the_order_asked`. `take_requests` also leaves queued starts and stops in the mailbox while `stop_was_asked` closes the port, so any sound requested right after `sound_request_stop` still plays once the port reopens. `tests/unit/test_sound_engine.c` covers both paths.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

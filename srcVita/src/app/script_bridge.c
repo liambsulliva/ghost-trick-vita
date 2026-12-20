@@ -847,7 +847,7 @@ static void stop_the_movie_and_its_sound(void)
 {
     script_view_movie_stopped();
     movie_sound_kind_waiting = NO_MOVIE_SOUND;
-    sound_request_stop();
+    sound_request_fade_out(0);
     write_cue("movie", "skipped");
 }
 

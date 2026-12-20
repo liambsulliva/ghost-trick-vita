@@ -408,6 +408,7 @@ void sound_request_stop(void)
     mailbox.stop_was_asked = 1;
     mailbox.port_is_wanted = 0;
     mailbox.start_count = 0;
+    mailbox.stop_count = 0;
     audio_mailbox_unlock();
 }
 
@@ -464,7 +465,7 @@ static void take_requests(struct sound_requests *requests)
     requests->clips_are_waiting = mailbox.clips_handled < mailbox.clips_asked;
     requests->stop_count = 0;
     requests->start_count = 0;
-    if (port_is_open || port_has_failed) {
+    if ((port_is_open && !requests->stop_was_asked) || port_has_failed) {
         requests->stop_count = mailbox.stop_count;
         memcpy(requests->stops, mailbox.stops, (size_t)mailbox.stop_count * sizeof(mailbox.stops[0]));
         mailbox.stop_count = 0;
