@@ -5,6 +5,7 @@
 #include "spotlight_mask.h"
 
 #define SCENE_BEAM_MAX SPOTLIGHT_MASK_TRIANGLE_MAX
+#define SCENE_WHITE_WIPE_FULL_SIZE 8.0f
 
 struct scene_ramp {
     float value;
@@ -41,6 +42,9 @@ struct scene_effects {
     struct scene_ramp iris_alpha;
     struct scene_ramp brightness;
     struct scene_ramp flash_level;
+    struct scene_ramp grey_level;
+    float white_wipe_size;
+    float white_wipe_alpha;
     struct scene_ramp dissolve_progress;
     float dissolve_end_zoom;
     int dissolve_is_on;
@@ -59,6 +63,9 @@ float scene_effects_cover_amount(const struct scene_effects *effects);
 void scene_effects_set_mask(struct scene_effects *effects, int should_be_on);
 void scene_effects_stop_iris(struct scene_effects *effects);
 void scene_effects_set_flash(struct scene_effects *effects, float level);
+void scene_effects_set_white_wipe(struct scene_effects *effects, float size, float alpha);
+void scene_effects_set_grey(struct scene_effects *effects, float level);
+void scene_effects_fade_to_grey(struct scene_effects *effects, int ticks);
 const struct scene_beam *scene_effects_find_beam(const struct scene_effects *effects, const char *name);
 void scene_effects_start_iris(struct scene_effects *effects, float x, float y, float radius, int ticks);
 void scene_effects_create_iris(struct scene_effects *effects, float x, float y, float radius, float alpha);

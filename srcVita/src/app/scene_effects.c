@@ -85,6 +85,7 @@ void scene_effects_advance(struct scene_effects *effects, unsigned long long ela
     ramp_advance(&effects->iris_alpha, elapsed_us);
     ramp_advance(&effects->brightness, elapsed_us);
     ramp_advance(&effects->flash_level, elapsed_us);
+    ramp_advance(&effects->grey_level, elapsed_us);
     ramp_advance(&effects->dissolve_progress, elapsed_us);
     if (effects->dissolve_progress.value >= 1.0f) {
         effects->dissolve_is_on = 0;
@@ -184,7 +185,10 @@ static float mask_cover_amount(const struct scene_effects *effects)
 //* how much of the whole picture one flat color hides, 0 while a beam or an open iris still shows some of it
 float scene_effects_cover_amount(const struct scene_effects *effects)
 {
-    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - effects->flash_level.value);
+    float wipe_cover;
+
+    wipe_cover = effects->white_wipe_size >= SCENE_WHITE_WIPE_FULL_SIZE ? effects->white_wipe_alpha : 0.0f;
+    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - effects->flash_level.value) * (1.0f - wipe_cover);
 }
 
 void scene_effects_set_cover_mask(struct scene_effects *effects, int should_be_on, int is_opaque, float fade_alpha, int fade_is_white)
@@ -234,6 +238,22 @@ void scene_effects_stop_iris(struct scene_effects *effects)
 void scene_effects_set_flash(struct scene_effects *effects, float level)
 {
     ramp_set(&effects->flash_level, level);
+}
+
+void scene_effects_set_white_wipe(struct scene_effects *effects, float size, float alpha)
+{
+    effects->white_wipe_size = size;
+    effects->white_wipe_alpha = alpha;
+}
+
+void scene_effects_set_grey(struct scene_effects *effects, float level)
+{
+    ramp_set(&effects->grey_level, level);
+}
+
+void scene_effects_fade_to_grey(struct scene_effects *effects, int ticks)
+{
+    ramp_begin(&effects->grey_level, 1.0f, ticks);
 }
 
 const struct scene_beam *scene_effects_find_beam(const struct scene_effects *effects, const char *name)

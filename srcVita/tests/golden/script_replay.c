@@ -53,6 +53,7 @@ static void on_camera(int x, int y) { CUE("camera %d %d", x, y); }
 static void on_camera_moved(int x, int y) { (void)x; (void)y; }
 static void on_actor(const struct script_actor_view *actor) { CUE("actor %s table=%x frame=%d into=%d x=%d y=%d level=%d visible=%d", actor->name, actor->table_offset, actor->frame_word_index, actor->ticks_into_frame, actor->x, actor->y, actor->level, actor->is_visible); }
 static void on_brightness(int level) { CUE("brightness %d", level); }
+static void on_white_wipe(float size, float alpha) { CUE("white_wipe size=%.2f alpha=%.2f", size, alpha); }
 static void on_mask_fade(int alive, int alpha) { CUE("mask_fade alive=%d alpha=%d", alive, alpha); }
 static void on_beam_created(const char *name, float ax, float ay, float bx, float by, float width, float cover) { (void)cover; CUE("beam_create %s %.1f %.1f %.1f %.1f %.1f", name, ax, ay, bx, by, width); }
 static void on_beam_width(const char *name, float width, int ticks) { CUE("beam_width %s %.1f ticks=%d", name, width, ticks); }
@@ -306,6 +307,7 @@ static const struct script_outputs recording_outputs = {
     .camera_moved = on_camera_moved,
     .actor_changed = on_actor,
     .brightness_changed = on_brightness,
+    .white_wipe_changed = on_white_wipe,
     .mask_fade_changed = on_mask_fade,
     .beam_created = on_beam_created,
     .beam_width_ramped = on_beam_width,

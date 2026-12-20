@@ -68,11 +68,10 @@
 #define PHONE_EFFECT_END_AFTER_TICKS 18
 #define WHITE_WIPE_EFFECT 50
 #define GREY_WORLD_EFFECT 53
-#define WHITE_WIPE_IN_TICKS 48
-#define WHITE_WIPE_FULL_EVENT_TICK 210
-#define WHITE_WIPE_READY_TO_LEAVE_TICK 252
+#define WHITE_WIPE_FULL_EVENT_TICK 60
+#define WHITE_WIPE_READY_TO_LEAVE_TICK 110
 #define WHITE_WIPE_OUT_TICKS 90
-#define WHITE_WIPE_GREY_AFTER_TICKS 42
+#define WHITE_WIPE_FIRST_SIZE 0.1f
 #define CAMERA_FREE_SPEED_PIXELS 4
 #define FREE_CAMERA_CORE_SLACK 1.0f
 #define BALLOON_NAMED_BY_LABEL "label"
@@ -346,6 +345,7 @@ static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
     int index;
+    int is_scripted_view;
     int slot;
 
     soul = &machine->soul;
@@ -394,19 +394,14 @@ static void report_soul_view(struct script_machine *machine)
             machine->outputs->soul_mark_changed(0, NO_CORE_INFO, 0, 0.0f, 0.0f);
         }
     }
-    if (machine->phone_view_is_on && machine->outputs->soul_object_styled != NULL) {
-        for (index = 0; index < machine->object_count; index++) {
-            if (machine->objects[index].actor.exists) {
-                machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, 0, 0, 0, 1);
-            }
-        }
-    }
-    if (!soul->is_on && !machine->demo_soul_is_on) {
+    //* native func_02033800 and func_02037274 take the core color off every object in a scripted view and the phone book
+    is_scripted_view = machine->phone_view_is_on || machine->demo_soul_is_on;
+    if (!soul->is_on && !is_scripted_view) {
         return;
     }
     for (index = 0; index < machine->object_count; index++) {
         if (machine->outputs->soul_object_styled != NULL && machine->objects[index].actor.exists) {
-            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, soul->is_on && index == soul->active_object, core_is_for_the_dead(machine, index), machine->phone_view_is_on);
+            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, soul->is_on && index == soul->active_object, core_is_for_the_dead(machine, index), is_scripted_view);
         }
         if (!soul->is_on || machine->outputs->soul_core_marked == NULL) {
             continue;
@@ -1215,18 +1210,48 @@ static int is_phone_border_effect(int effect_id)
     return effect_id >= FIRST_PHONE_BORDER_EFFECT && effect_id <= LAST_PHONE_BORDER_EFFECT;
 }
 
+//* cartridge movie 0x8f, which native func_0204748c plays at one frame a tick, as percent of its size at frame 30
+static const short white_wipe_growth[WHITE_WIPE_FULL_EVENT_TICK + 1] = {
+    10, 10, 10, 10, 10, 11, 11, 12, 13, 14, 15, 17, 19, 21, 24, 26, 30, 33, 37, 41, 45,
+    50, 55, 60, 65, 71, 76, 82, 88, 94, 100, 146, 191, 236, 280, 324, 366, 407, 446, 483, 519,
+    552, 584, 613, 640, 664, 686, 706, 724, 739, 752, 763, 772, 780, 786, 790, 794, 796, 798, 799, 800,
+};
+
+static void set_the_white_wipe(struct script_machine *machine, float size, float alpha)
+{
+    struct script_soul *soul;
+
+    soul = &machine->soul;
+    if (soul->white_wipe_size == size && soul->white_wipe_alpha == alpha) {
+        return;
+    }
+    soul->white_wipe_size = size;
+    soul->white_wipe_alpha = alpha;
+    if (machine->outputs->white_wipe_changed != NULL) {
+        machine->outputs->white_wipe_changed(size, alpha);
+    }
+}
+
+static void grow_the_white_wipe(struct script_machine *machine, int tick)
+{
+    float size;
+
+    size = (float)white_wipe_growth[tick < WHITE_WIPE_FULL_EVENT_TICK ? tick : WHITE_WIPE_FULL_EVENT_TICK] / 100.0f;
+    set_the_white_wipe(machine, size, size < 1.0f ? (size - WHITE_WIPE_FIRST_SIZE) / (1.0f - WHITE_WIPE_FIRST_SIZE) : 1.0f);
+}
+
 static void step_the_white_wipe(struct script_machine *machine)
 {
     struct script_soul *soul;
 
     soul = &machine->soul;
     if (soul->white_wipe_name[0] == '\0') {
-        soul->white_wipe_level = 0;
+        set_the_white_wipe(machine, 0.0f, 0.0f);
         return;
     }
     if (soul->white_wipe_out_ticks == 0) {
         soul->white_wipe_ticks = soul->white_wipe_ticks + 1;
-        soul->white_wipe_level = soul->white_wipe_ticks >= WHITE_WIPE_IN_TICKS ? NATIVE_BRIGHTNESS_SCALE : soul->white_wipe_ticks * NATIVE_BRIGHTNESS_SCALE / WHITE_WIPE_IN_TICKS;
+        grow_the_white_wipe(machine, soul->white_wipe_ticks);
         if (soul->white_wipe_ticks == WHITE_WIPE_FULL_EVENT_TICK) {
             script_machine_send(machine, "*", "SYSTEM", "TIMELIMIT W/I");
         }
@@ -1235,21 +1260,21 @@ static void step_the_white_wipe(struct script_machine *machine)
         }
         return;
     }
-    if (soul->white_wipe_out_ticks <= WHITE_WIPE_OUT_TICKS) {
-        soul->white_wipe_level = (WHITE_WIPE_OUT_TICKS - soul->white_wipe_out_ticks) * NATIVE_BRIGHTNESS_SCALE / WHITE_WIPE_OUT_TICKS;
-        if (soul->white_wipe_out_ticks == WHITE_WIPE_OUT_TICKS) {
+    if (soul->white_wipe_out_ticks <= soul->white_wipe_leave_ticks) {
+        set_the_white_wipe(machine, soul->white_wipe_size, (float)(soul->white_wipe_leave_ticks - soul->white_wipe_out_ticks) / (float)soul->white_wipe_leave_ticks);
+        if (soul->white_wipe_out_ticks == soul->white_wipe_leave_ticks) {
             script_machine_send(machine, "*", "SYSTEM", "TIMELIMIT W/O");
         }
     }
-    if (soul->white_wipe_out_ticks == WHITE_WIPE_OUT_TICKS + WHITE_WIPE_GREY_AFTER_TICKS && machine->outputs->effect_spawned != NULL) {
-        machine->outputs->effect_spawned(GREY_WORLD_EFFECT, soul->white_wipe_name, 0.0f, 0.0f);
+    if (soul->white_wipe_out_ticks == soul->white_wipe_leave_ticks + soul->white_wipe_grey_delay_ticks && machine->outputs->effect_spawned != NULL) {
+        machine->outputs->effect_spawned(GREY_WORLD_EFFECT, soul->white_wipe_name, soul->white_wipe_x, 0.0f);
     }
-    if (soul->white_wipe_out_ticks <= WHITE_WIPE_OUT_TICKS + WHITE_WIPE_GREY_AFTER_TICKS) {
+    if (soul->white_wipe_out_ticks <= soul->white_wipe_leave_ticks + soul->white_wipe_grey_delay_ticks) {
         soul->white_wipe_out_ticks = soul->white_wipe_out_ticks + 1;
     }
 }
 
-void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name)
+void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name, float x, float y, int delay_ticks)
 {
     script_pills_effect_spawned(machine, effect_id, name);
     if (effect_id == WHITE_WIPE_EFFECT) {
@@ -1257,6 +1282,9 @@ void script_soul_effect_spawned(struct script_machine *machine, int effect_id, c
         machine->soul.white_wipe_ticks = 0;
         machine->soul.white_wipe_out_ticks = 0;
         machine->soul.white_wipe_is_held = 0;
+        machine->soul.white_wipe_x = x;
+        machine->soul.white_wipe_leave_ticks = y >= 1.0f ? (int)y : WHITE_WIPE_OUT_TICKS;
+        machine->soul.white_wipe_grey_delay_ticks = delay_ticks > 0 ? delay_ticks : 0;
     }
     if (is_phone_border_effect(effect_id)) {
         schedule_native_event(machine, &machine->soul.phone_event, name, "ready", PHONE_EFFECT_READY_AFTER_TICKS);

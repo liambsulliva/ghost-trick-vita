@@ -525,7 +525,11 @@ struct script_soul {
     int white_wipe_ticks;
     int white_wipe_out_ticks;
     int white_wipe_is_held;
-    int white_wipe_level;
+    int white_wipe_leave_ticks;
+    int white_wipe_grey_delay_ticks;
+    float white_wipe_x;
+    float white_wipe_size;
+    float white_wipe_alpha;
     struct script_exchange exchange;
 };
 
@@ -875,7 +879,7 @@ void script_soul_set_countdown_interval(struct script_machine *machine, int inte
 void script_soul_set_fate_level(struct script_machine *machine, int level);
 void script_soul_bring_out_the_side_hourglass(struct script_machine *machine);
 int script_soul_step_eyecatch(struct script_machine *machine);
-void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name);
+void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name, float x, float y, int delay_ticks);
 void script_soul_effect_deleted(struct script_machine *machine, const char *name);
 void script_soul_effect_signalled(struct script_machine *machine, const char *name);
 int script_soul_waits_on_the_player(const struct script_machine *machine);

@@ -212,7 +212,7 @@ static void cover_the_world(int cover, int is_on)
     } else if (cover == 2) {
         machine.film_frame_is_on = is_on;
     } else if (is_on) {
-        script_soul_effect_spawned(&machine, PHONE_SPLIT_EFFECT, "split");
+        script_soul_effect_spawned(&machine, PHONE_SPLIT_EFFECT, "split", 0.0f, 0.0f, 0);
     } else {
         script_soul_effect_deleted(&machine, "split");
     }

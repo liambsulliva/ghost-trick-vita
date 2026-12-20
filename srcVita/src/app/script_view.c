@@ -1019,7 +1019,7 @@ static const struct cached_texture *fx_page_texture(const struct script_fx_movie
     const struct cached_texture *texture;
 
     fx_page_name(movie, page, name);
-    if (scene_stage_view()->mono_mode_is_on && !soul_is_on) {
+    if (scene_stage_is_all_grey() && !soul_is_on) {
         strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, sizeof(name) - strlen(name) - 1u);
     }
     texture = texture_cache_use_or_start_loading(name);

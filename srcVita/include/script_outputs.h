@@ -153,6 +153,7 @@ struct script_outputs {
     void (*mask_fade_color_changed)(int is_white);
     void (*actor_changed)(const struct script_actor_view *actor);
     void (*brightness_changed)(int signed_level);
+    void (*white_wipe_changed)(float size, float alpha);
     void (*background_color_level_changed)(int level);
     void (*mask_fade_changed)(int is_alive, int alpha);
     void (*beam_created)(const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width, float cover_alpha);
@@ -192,7 +193,7 @@ struct script_outputs {
     void (*soul_cursor_moved)(int is_shown, float x, float y, float from_x, float from_y, int motion);
     void (*soul_core_marked)(int object_index, int slot, float x, float y, int is_dead, float opacity);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);
-    void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_phone_view);
+    void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view);
     void (*soul_flash_changed)(float alpha);
     void (*film_frame_changed)(int is_on, int with_slide);
     void (*film_scroll_paused)(int is_paused);
