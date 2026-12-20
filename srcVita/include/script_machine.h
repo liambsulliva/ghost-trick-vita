@@ -629,6 +629,7 @@ struct script_machine {
     const char *active_core_name;
     struct script_narration narration;
     int narration_started_this_tick;
+    int narration_stops_the_world;
     struct script_fade fades[SCRIPT_FADE_MAX];
     int fade_count;
     int brightness;

@@ -8,8 +8,6 @@
 #define PILL_SLIDING_OUT 3
 #define PILL_PRESSED 4
 #define PILL_WAIT_BEFORE_SLIDE_IN 3
-#define FIRST_PILL_EFFECT 99
-#define PILL_EFFECT_COUNT 4
 #define BIT(id) (1u << (unsigned int)(id))
 #define ALL_ON_BUTTONS (BIT(SCRIPT_PILL_GHOST) | BIT(SCRIPT_PILL_BACK) | BIT(SCRIPT_PILL_NOTEBOOK) | BIT(SCRIPT_PILL_TRICK) | BIT(SCRIPT_PILL_EXCHANGE) | BIT(SCRIPT_PILL_UNLOCK))
 
@@ -21,7 +19,21 @@ enum pill_group {
     GROUP_DEMO_MODE_PLAY
 };
 
-static const enum script_pill_id pills_of_effects[PILL_EFFECT_COUNT] = { SCRIPT_PILL_GHOST, SCRIPT_PILL_BACK, SCRIPT_PILL_HOURGLASS, SCRIPT_PILL_NOTEBOOK };
+struct pill_effect {
+    int effect_id;
+    enum script_pill_id pill;
+};
+
+static const struct pill_effect pill_effects[] = {
+    { 99, SCRIPT_PILL_GHOST },
+    { 100, SCRIPT_PILL_BACK },
+    { 101, SCRIPT_PILL_HOURGLASS },
+    { 102, SCRIPT_PILL_NOTEBOOK },
+    { 242, SCRIPT_PILL_CICEL },
+    { 243, SCRIPT_PILL_MISSILE },
+};
+
+#define PILL_EFFECT_COUNT ((int)(sizeof(pill_effects) / sizeof(pill_effects[0])))
 
 void script_pills_reset(struct script_machine *machine)
 {
@@ -80,14 +92,14 @@ void script_pills_unregister_all(struct script_machine *machine)
 
 void script_pills_effect_spawned(struct script_machine *machine, int effect_id, const char *name)
 {
-    int slot;
+    int index;
 
-    slot = effect_id - FIRST_PILL_EFFECT;
-    if (slot < 0 || slot >= PILL_EFFECT_COUNT) {
-        return;
+    for (index = 0; index < PILL_EFFECT_COUNT; index++) {
+        if (pill_effects[index].effect_id == effect_id) {
+            machine->soul.pills_shown_by_effect = machine->soul.pills_shown_by_effect | BIT(pill_effects[index].pill);
+            machine->soul.pill_effect_names[pill_effects[index].pill] = name;
+        }
     }
-    machine->soul.pills_shown_by_effect = machine->soul.pills_shown_by_effect | BIT(pills_of_effects[slot]);
-    machine->soul.pill_effect_names[pills_of_effects[slot]] = name;
 }
 
 void script_pills_effect_deleted(struct script_machine *machine, const char *name)

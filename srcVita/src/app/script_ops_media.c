@@ -47,6 +47,11 @@ void script_narration_report_to_outputs(void *listener, const char *label, enum 
     }
 }
 
+static int the_narration_stops_the_world(const struct script_machine *machine)
+{
+    return !machine->demo_soul_is_on && !machine->soul.is_on && !script_machine_handles(machine, "Monologue", "DirectStart");
+}
+
 static void start_narration(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     const struct script_cue_message *message;
@@ -61,8 +66,11 @@ static void start_narration(struct script_machine *machine, struct script_vm *vm
         script_machine_note(machine, vm, "missing_cue", label);
         return;
     }
-    machine->pause_bit = 1;
-    machine->mode_byte = SCRIPT_MODE_NARRATION;
+    machine->narration_stops_the_world = the_narration_stops_the_world(machine);
+    if (machine->narration_stops_the_world) {
+        machine->pause_bit = 1;
+        machine->mode_byte = SCRIPT_MODE_NARRATION;
+    }
     script_narration_start(&machine->narration, vm->source->cues, message, machine->timing);
     machine->narration_started_this_tick = 1;
 }

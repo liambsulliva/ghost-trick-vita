@@ -2921,6 +2921,36 @@ The class: every talk and narration in the remastered set. The DS set reads the 
 
 Guard: the first page's `MesChain` attribute holds the number of pages. `files_by_label` compares it with the pages it found for all 2718 talks and stops the bake on a difference. A word by word comparison with the cartridge found no other lost page, only the touch and button lines that the remaster rewrote. `tests/tools/test_own_labels.py` covers the names, the order and the count.
 
+### 365. An ordinary talk said "message end", and a room faded before its narration
+
+In Chapter 6 the office went black before Cabanela walked out, and the three narration cards that close the scene never came (2:46:46.3). The same early fade is what hid the empty doorway.
+
+`st11_game000` ends on a handler that waits for `message|end` and then fades out and loads the next script. Just before it, the scene holds a talk (`m11_0125`) and then opens the narration (`m11_0180`). Only the narration box sends `message|end`: `func_02054de0` and `func_02054e3c`, the destructors of the class that op 0x5d makes (`func_020118a8`, `func_02054d30`). The talk box has no such message. The port sent it when a talk closed as well, so the last talk ended the scene.
+
+The class: every handler for `message|end`. There are four, in `st01_game010`, `st01_game014`, `st06_game004` and `st11_game000`, and each one follows a narration. Only the last has a talk while its handler listens.
+
+Guard: `script_talk_close_when_due` sends nothing. `tests/unit/test_narration_world.c` opens a talk and a narration in front of such a handler and checks that only the narration wakes it.
+
+### 366. A narration card set the world going inside a scripted red view
+
+Chapter 5 opened with the detective's whole reprimand in red, and his shout "Fool!" never showed (1:46:44.5 to 1:47:13.1). PC shows the red room held still for a pan, then normal colours, then the shout.
+
+Op 0xe2 opens the red view for a demo and stops the world (`func_02010384`), and op 0xe3 lets it go. Native's op 0x5d (`func_020118a8`) stops the world and starts `pGameMainMonologue` only when `pGameMainNormal` is the state in charge and nothing listens for `Monologue|DirectStart`. Otherwise it just shows the card. The port always stopped the world and always set it going again when the card closed. Inside the red view that released the room two seconds before op 0xe3. The reprimand began, op 0xe3 waited behind the talk, and the red view hides balloons.
+
+The class: every card between ops 0xe2 and 0xe3. Those are in `st02_game000`, `st02_game010`, `st02_game024`, `st14_game000`, `st14_game050`, `st04_game000`, `st03_game003`, `st09_game001`, `st09_game010`, `st09_game020`, `st07_game000`, `st05_game001` and `st13_game020`. The last scene of `st15_demo000` listens for `Monologue|DirectStart`, so its card leaves the world moving.
+
+Guard: `the_narration_stops_the_world` in `script_ops_media.c` follows the native test. `tests/unit/test_narration_world.c` checks that the world never runs before op 0xe3, and that a card in normal play still stops the world and lets it go.
+
+### 367. Two tutorials named a button and showed a blank
+
+Jowd asked "Do you see this  here?" (3:53:49.5) and Missile said "...just tap !" (5:37:54.5). The switch button that PC slides in under Missile's two pages was missing as well.
+
+The remaster writes a button in a talk as an icon tag. The converter knew five of the eight names and dropped the rest without a word: `COMEHERE` (Jowd's call), `SWITCH1` and `SWITCH2` (the change between Sissel and Missile). All three are TRIANGLE on the Vita (root cause 63). The button under the pages is `uTutorialButton`, which effects 99 to 102, 242 and 243 all make. The port handled the first four.
+
+The class: every icon tag in the 60 message files, 26 in all, and every effect of that class.
+
+Guard: the converter draws a TRIANGLE for the three names and stops the bake on a name it doesn't know. `script_pills.c` keys the buttons by effect id, with 242 for Sissel and 243 for Missile, and a press on one that a tutorial shows does nothing. `tests/tools/test_talk_icon_buttons.py` ties each name to the button that `script_input.c` wires to its action, and `tests/unit/test_character_switch.c` covers the two effects.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
