@@ -4,6 +4,7 @@
 #include "script_tables.h"
 #include "text_lines.h"
 
+#define NOTES_THAT_PICK_THEIR_OWN_SIDE 0x7b
 #define FIRST_EFFECT_IN_BOTH_VIEWS 1
 #define LAST_EFFECT_IN_BOTH_VIEWS 13
 #define SOUL_CORE_CLASS_ID 0x4080f0cdu
@@ -728,6 +729,34 @@ int script_effect_shows_in(int effect_id, int soul_is_on)
     default:
         return !soul_is_on || (effect_id >= FIRST_EFFECT_IN_BOTH_VIEWS && effect_id <= LAST_EFFECT_IN_BOTH_VIEWS);
     }
+}
+
+//* native func_02066b80 marks these effects, and func_02066574 measures their place from the middle of the DS screen with y pointing up
+int script_effect_is_placed_on_the_screen(int effect_id)
+{
+    switch (effect_id) {
+    case 0x05:
+    case 0x0a:
+    case 0x0b:
+    case 0x0c:
+    case 0x0d:
+    case 0x0e:
+    case 0x2a:
+    case 0x2b:
+    case 0x3c:
+    case 0x3f:
+    case 0x55:
+    case 0x7f:
+    case 0xf0:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+int script_effect_turns_over(int effect_id)
+{
+    return effect_id != NOTES_THAT_PICK_THEIR_OWN_SIDE;
 }
 
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id)

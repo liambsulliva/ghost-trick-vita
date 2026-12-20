@@ -56,6 +56,7 @@ static float mask_fade_alpha;
 static int zoom_ticks_left;
 #define NO_SOUL_TEXTURE "-"
 #define SCREEN_FILTER_GRAYSCALE 1
+#define SCREEN_FILTER_CAMERA 6
 #define ALL_SOUND_LOOPS "*"
 
 static int soul_vision_is_on;
@@ -174,6 +175,10 @@ static void on_camera_moved(int x, int y)
 
 static void on_screen_filter_changed(int mode)
 {
+    if (mode == SCREEN_FILTER_CAMERA) {
+        scene_stage_set_camera_tone();
+        return;
+    }
     scene_stage_set_mono_mode(mode == SCREEN_FILTER_GRAYSCALE);
 }
 
@@ -1154,6 +1159,7 @@ static const struct script_outputs bridge_outputs = {
     .effect_level_set = script_view_effect_level_set,
     .effect_fade_out_started = script_view_effect_fade_out_started,
     .effect_stepping_changed = script_view_effect_stepping_changed,
+    .effect_turned = script_view_effect_turned,
     .effect_placed = script_view_effect_placed,
     .effect_seeked = script_view_effect_seeked,
     .effect_scaled = script_view_effect_scaled,

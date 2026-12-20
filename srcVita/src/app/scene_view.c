@@ -13,6 +13,8 @@
 #include "texture_cache.h"
 
 #define ALARM_FILTER_GREEN_AND_BLUE 0.6f
+#define CAMERA_TONE_RED 0.56f
+#define CAMERA_TONE_GREEN 0.92f
 #define OFF_SCREEN_MARGIN_DS_PIXELS 120.0f
 #define READ_AHEAD_TICKS 120u
 #define LOWER_THAN_ANY_LAYER INT_MIN
@@ -273,7 +275,7 @@ static void draw_texture_or_placeholder(const char *texture_name, struct rendere
         return;
     }
     if (texture->state == CACHED_TEXTURE_READY) {
-        draw_page_area(texture_name, texture, screen_area, texture_area, white, 0);
+        draw_page_area(texture_name, texture, screen_area, texture_area, scene_view_color_of_art(texture_name, white), 0);
     }
 }
 
@@ -291,6 +293,16 @@ struct held_pose {
     int frames_waiting;
     int frames_absent;
 };
+
+//* the slopes of native func_0200d3a0 with its small offsets averaged in, for a security camera's picture
+struct renderer_color scene_view_color_of_art(const char *texture_name, struct renderer_color color)
+{
+    if (scene_stage_view()->camera_tone_is_on && texture_cache_name_asks_for_grayscale(texture_name)) {
+        color.red = color.red * CAMERA_TONE_RED;
+        color.green = color.green * CAMERA_TONE_GREEN;
+    }
+    return color;
+}
 
 static struct renderer_color color_at_level(int level)
 {
@@ -320,7 +332,7 @@ static int draw_when_ready(const char *texture_name, struct renderer_rect screen
     if (texture->state != CACHED_TEXTURE_READY) {
         return 0;
     }
-    draw_page_area(texture_name, texture, screen_area, texture_area, color, is_flat);
+    draw_page_area(texture_name, texture, screen_area, texture_area, is_flat ? color : scene_view_color_of_art(texture_name, color), is_flat);
     return 1;
 }
 

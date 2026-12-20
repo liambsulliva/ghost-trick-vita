@@ -64,6 +64,12 @@ static void on_iris_alpha(const char *name, float alpha, int ticks) { CUE("iris_
 static void on_iris_radius(const char *name, float radius, int ticks) { CUE("iris_radius %s %.1f ticks=%d", name, radius, ticks); }
 static void on_iris_deleted(const char *name) { CUE("iris_delete %s", name); }
 static void on_effect(int id, const char *name, float x, float y) { CUE("effect %d %s %.1f %.1f", id, name, x, y); }
+static void on_effect_turned(const char *name, float degrees, int is_mirrored)
+{
+    if (degrees != 0.0f || is_mirrored) {
+        CUE("effect_turned %s %.1f mirrored=%d", name, degrees, is_mirrored);
+    }
+}
 static void on_narration(const char *label, enum script_narration_event event, int group) { CUE("narration %s event=%d group=%d", label, (int)event, group); }
 static void on_balloon_opened(int slot, const char *label, int kind, float x, float y) { CUE("balloon_open slot=%d label=%s kind=%d anchor %.2f %.2f", slot, label != NULL ? label : "-", kind, x, y); }
 static void on_balloon_closed(int slot) { CUE("balloon_close slot=%d", slot); }
@@ -322,6 +328,7 @@ static const struct script_outputs recording_outputs = {
     .iris_alpha_ramped = on_iris_alpha,
     .iris_deleted = on_iris_deleted,
     .effect_spawned = on_effect,
+    .effect_turned = on_effect_turned,
     .effect_deleted = on_effect_deleted,
     .narration_changed = on_narration,
     .balloon_opened = on_balloon_opened,

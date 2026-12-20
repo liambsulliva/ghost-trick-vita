@@ -340,6 +340,15 @@ struct script_anchored_effect {
     int aim_node;
     float offset_x;
     float offset_y;
+    float own_degrees;
+    int is_mirrored;
+};
+
+struct script_effect_hold {
+    int node;
+    int aim_node;
+    float own_degrees;
+    int is_mirrored;
 };
 
 struct script_pill {
@@ -786,7 +795,8 @@ void script_machine_node_position(const struct script_object *object, int node, 
 int script_machine_vm_is_paused(const struct script_machine *machine, const struct script_vm *vm);
 void script_machine_move_anchored_effects(struct script_machine *machine);
 void script_machine_move_lights(struct script_machine *machine);
-void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name);
+void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name, const struct script_effect_hold *hold);
+float script_machine_turn_degrees(unsigned int word);
 int script_machine_camera_band_snap(const struct script_machine *machine, int object_y);
 void script_machine_note(struct script_machine *machine, const struct script_vm *vm, const char *reason, const char *detail);
 void script_machine_update_camera(struct script_machine *machine);

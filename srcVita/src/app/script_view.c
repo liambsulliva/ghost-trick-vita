@@ -172,6 +172,7 @@
 #define SOUL_BEAM_HALF_WIDTH 16.0f
 #define CHAIN_SEGMENT_SHORTEST 0.5f
 #define CHAIN_TEXTURE_S_SPAN 64.0f
+#define EMPHASIS_MARK_EFFECT 5
 #define SOUL_SPARKS_MOVIE "deadtricklight"
 #define STAFF_SCREEN_TEXTURE "staff_%02d_%02d"
 #define SOUL_STREAM_LENGTH 0.7f
@@ -179,7 +180,8 @@
 #define SOUL_STREAM_RADIUS_LEAST 3.0f
 
 struct view_effect {
-    float aim_degrees;
+    float degrees;
+    int is_mirrored;
     int in_use;
     char name[VIEW_EFFECT_NAME_MAX];
     const struct script_effect_row *row;
@@ -592,6 +594,8 @@ void script_view_effect_spawned(const struct script_effect_row *row, const char 
     effect->fx_movie = row->kind == SCRIPT_EFFECT_MOVIE ? script_tables_find_fx_movie(tables, row->texture_name) : NULL;
     effect->x = x;
     effect->y = y;
+    effect->degrees = 0.0f;
+    effect->is_mirrored = 0;
     effect->age_ticks = 0;
     effect->is_stopped = 0;
     effect->fade_ticks = 0;
@@ -710,7 +714,6 @@ void script_view_effect_moved(const char *name, float x, float y, float aim_degr
         if (effects[index].in_use && strcmp(effects[index].name, name) == 0) {
             effects[index].x = x;
             effects[index].y = y;
-            effects[index].aim_degrees = aim_degrees;
         }
     }
     for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
@@ -718,6 +721,18 @@ void script_view_effect_moved(const char *name, float x, float y, float aim_degr
             class_effects[index].state.x = x;
             class_effects[index].state.y = y;
             class_effects[index].state.aim_degrees = aim_degrees;
+        }
+    }
+}
+
+void script_view_effect_turned(const char *name, float degrees, int is_mirrored)
+{
+    int index;
+
+    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        if (effects[index].in_use && strcmp(effects[index].name, name) == 0) {
+            effects[index].is_mirrored = is_mirrored && script_effect_turns_over(effects[index].row->id);
+            effects[index].degrees = is_mirrored && !effects[index].is_mirrored ? -degrees : degrees;
         }
     }
 }
@@ -1087,7 +1102,9 @@ static const struct cached_texture *fx_page_texture(const struct script_fx_movie
     const struct cached_texture *texture;
 
     fx_page_name(movie, page, name);
-    turn_grey_with_the_room(name);
+    if (!scene_stage_view()->camera_tone_is_on) {
+        turn_grey_with_the_room(name);
+    }
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
         return NULL;
@@ -1113,6 +1130,21 @@ static void add_fx_piece(const struct script_fx_piece *piece, const float *scree
     corners[4] = corners[0];
 }
 
+static int frame_covers_the_ds_screen(const struct script_fx_frame *frame)
+{
+    float top;
+    float bottom;
+    int index;
+
+    top = frame->corners[1];
+    bottom = frame->corners[1];
+    for (index = 1; index < 4; index++) {
+        top = frame->corners[index * 2 + 1] < top ? frame->corners[index * 2 + 1] : top;
+        bottom = frame->corners[index * 2 + 1] > bottom ? frame->corners[index * 2 + 1] : bottom;
+    }
+    return bottom - top >= SCENE_VIEW_DS_SCREEN_HEIGHT;
+}
+
 static void draw_fx_frame(const struct script_fx_movie *movie, const struct script_fx_frame *frame, const struct view_effect *effect)
 {
     struct renderer_vertex corners[FX_PIECES_PER_DRAW * 6];
@@ -1122,22 +1154,35 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
     float screen_corners[8];
     float screen_x;
     float screen_y;
+    float pixels_x;
+    float pixels_y;
     float sine;
     float cosine;
     int batched;
     int index;
 
-    scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
-    sine = sinf(effect->aim_degrees * FX_DEGREES_TO_RADIANS);
-    cosine = cosf(effect->aim_degrees * FX_DEGREES_TO_RADIANS);
+    pixels_x = VITA_PIXELS_PER_DS_PIXEL;
+    pixels_y = VITA_PIXELS_PER_DS_PIXEL;
+    if (script_effect_is_placed_on_the_screen(effect->row->id)) {
+        if (frame_covers_the_ds_screen(frame)) {
+            pixels_x = (float)RENDERER_WIDTH / SCENE_VIEW_DS_SCREEN_WIDTH;
+            pixels_y = (float)RENDERER_HEIGHT / SCENE_VIEW_DS_SCREEN_HEIGHT;
+        }
+        screen_x = (float)RENDERER_WIDTH / 2.0f + effect->x * pixels_x;
+        screen_y = (float)RENDERER_HEIGHT / 2.0f - effect->y * pixels_y;
+    } else {
+        scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
+    }
+    sine = sinf(effect->degrees * FX_DEGREES_TO_RADIANS);
+    cosine = cosf(effect->degrees * FX_DEGREES_TO_RADIANS);
     for (index = 0; index < 4; index++) {
         float x;
         float y;
 
-        x = frame->corners[index * 2] * effect->scale_x;
+        x = frame->corners[index * 2] * (effect->is_mirrored ? -effect->scale_x : effect->scale_x);
         y = frame->corners[index * 2 + 1] * effect->scale_y;
-        screen_corners[index * 2] = screen_x + (x * cosine - y * sine) * VITA_PIXELS_PER_DS_PIXEL;
-        screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * VITA_PIXELS_PER_DS_PIXEL;
+        screen_corners[index * 2] = screen_x + (x * cosine - y * sine) * pixels_x;
+        screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * pixels_y;
     }
     tint = white;
     tint.alpha = frame->alpha;
@@ -1411,7 +1456,12 @@ static void draw_class_effect(const struct class_effect *effect)
         float progress;
         float size;
 
-        scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
+        if (effect->spec->id == EMPHASIS_MARK_EFFECT) {
+            screen_x = (float)RENDERER_WIDTH / 2.0f + effect->x * VITA_PIXELS_PER_DS_PIXEL;
+            screen_y = (float)RENDERER_HEIGHT / 2.0f - effect->y * VITA_PIXELS_PER_DS_PIXEL;
+        } else {
+            scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
+        }
         progress = effect->spec->variant == 3 ? (float)(effect->ticks % 60) / 60.0f : (float)effect->ticks / 70.0f;
         size = (28.0f + 72.0f * progress) * VITA_PIXELS_PER_DS_PIXEL * effect->scale_x;
         color.red = effect->spec->variant == 4 ? 1.0f : 0.9f;
@@ -1556,26 +1606,32 @@ static void draw_class_effects(int are_goggles)
     }
 }
 
-static void draw_effects(void)
+static void draw_script_effects(int are_on_the_screen)
 {
     int index;
 
+    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_placed_on_the_screen(effects[index].row->id) != are_on_the_screen) {
+            continue;
+        }
+        if (effects[index].row->kind == SCRIPT_EFFECT_MOVIE) {
+            draw_fx_movie(&effects[index]);
+        //* a ring on the screen marks where the DS wants a tap, and the remaster draws none
+        } else if (effects[index].row->kind == SCRIPT_EFFECT_RING && !are_on_the_screen) {
+            draw_effect(&effects[index]);
+        }
+    }
+}
+
+static void draw_effects(void)
+{
     if (!soul_is_on && rain_is_alive()) {
         draw_rain();
     }
     draw_dark_cover_effects();
     draw_free_units();
     draw_class_effects(0);
-    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on)) {
-            continue;
-        }
-        if (effects[index].row->kind == SCRIPT_EFFECT_MOVIE) {
-            draw_fx_movie(&effects[index]);
-        } else if (effects[index].row->kind == SCRIPT_EFFECT_RING) {
-            draw_effect(&effects[index]);
-        }
-    }
+    draw_script_effects(0);
     scene_view_draw_light_circles(scene_stage_view());
     draw_class_effects(1);
 }
@@ -1662,7 +1718,7 @@ static void draw_face(const struct script_talk_page *page)
         uv.x = 1.0f;
         uv.width = -1.0f;
     }
-    tint = white;
+    tint = scene_view_color_of_art(name, white);
     tint.alpha = talk.face_alpha;
     renderer_draw_sprite(texture->texture, area, uv, tint);
 }
@@ -1673,7 +1729,7 @@ static void draw_head(const struct script_talk_page *page, float slide_y)
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
     turn_grey_with_the_room(name);
-    draw_named_texture(name, HEAD_X, HEAD_Y + slide_y, HEAD_SIZE, HEAD_SIZE, white);
+    draw_named_texture(name, HEAD_X, HEAD_Y + slide_y, HEAD_SIZE, HEAD_SIZE, scene_view_color_of_art(name, white));
 }
 
 static float cursor_sway(void)
@@ -2570,6 +2626,7 @@ void script_view_draw_on_world(void)
     phone_split_layout(&split);
     draw_effects();
     draw_phone_split_under_the_film(&split);
+    draw_script_effects(1);
     draw_swirl();
     draw_film_frame();
     draw_phone_split_over_the_film(&split);

@@ -222,6 +222,7 @@ struct script_outputs {
     void (*effect_deleted)(const char *name);
     void (*effect_signalled)(const char *name);
     void (*effect_moved)(const char *name, float x, float y, float aim_degrees);
+    void (*effect_turned)(const char *name, float degrees, int is_mirrored);
     void (*effect_placed)(const char *name, float x, float y);
     void (*effect_seeked)(const char *name, int ticks);
     void (*effect_scaled)(const char *name, float scale_x, float scale_y);

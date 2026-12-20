@@ -95,8 +95,52 @@ static void test_a_mark_over_an_actor_turns_grey_with_the_room(void)
     CHECK(is_drawn(MARK TEXTURE_CACHE_GRAYSCALE_SUFFIX));
 }
 
+static const struct fake_draw *draw_of(const char *name)
+{
+    renderer_texture wanted;
+    int index;
+
+    wanted = texture_cache_load_now(name)->texture;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_draw(index)->texture == wanted) {
+            return fake_renderer_draw(index);
+        }
+    }
+    return NULL;
+}
+
+static void check_the_tone(const char *name, int is_blue)
+{
+    const struct fake_draw *draw;
+
+    draw = draw_of(name);
+    CHECK(draw != NULL);
+    if (draw != NULL) {
+        CHECK_INT(draw->color.red < draw->color.green && draw->color.green < draw->color.blue, is_blue);
+        CHECK(draw->color.blue == 1.0f);
+    }
+}
+
+static void test_a_security_camera_shows_its_room_in_blue(void)
+{
+    set_up();
+    scene_layers_show_overlay(scene_stage_layers(), 1, MARK, 100.0f, 60.0f, 20.0f, 20.0f, 0);
+    CHECK(texture_cache_load_now(MARK TEXTURE_CACHE_GRAYSCALE_SUFFIX)->state == CACHED_TEXTURE_READY);
+    scene_stage_set_camera_tone();
+    draw_the_talk(0);
+    check_the_tone(PORTRAIT TEXTURE_CACHE_GRAYSCALE_SUFFIX, 1);
+    fake_renderer_clear_draws();
+    scene_view_draw_covers(scene_stage_view());
+    check_the_tone(MARK TEXTURE_CACHE_GRAYSCALE_SUFFIX, 1);
+    scene_stage_set_mono_mode(1);
+    fake_renderer_clear_draws();
+    scene_view_draw_covers(scene_stage_view());
+    check_the_tone(MARK TEXTURE_CACHE_GRAYSCALE_SUFFIX, 0);
+}
+
 int main(void)
 {
+    test_a_security_camera_shows_its_room_in_blue();
     check_the_portrait(0);
     check_the_portrait(BOX_TOP_WITH_HEAD);
     test_a_mark_over_an_actor_turns_grey_with_the_room();

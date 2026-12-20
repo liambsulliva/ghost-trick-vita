@@ -3149,6 +3149,46 @@ The class: every talk message of a remastered bake that reads the cartridge, in 
 
 Guard: `scripts_that_hold_their_messages` chooses among the scripts whose file holds the message, in each language. The bake stops when the cartridge has a message only in a file none of its scripts use. `tests/tools/test_talk_ds_files.py` checks the choice, the speakers, another language and the stop.
 
+### 421. Effects ignored the angle, the side and the node their script gave them
+
+Missile's barks appeared about 26 DS pixels from his mouth and faced the wrong way (video 0:46:26.1, 0:47:13.5, 5:32:34.9). Smoke in the last rooms rose the wrong way (7:56:56.3 to 7:57:01.4).
+
+Native: op 0xb0 calls `func_020276fc`, which hands `func_02052ad8` the effect's own angle, a mirror flag, a node to hold and a node to point at. A motion table spawns effects with the same words (code 0xfff8 in `func_02007cd4`). `func_02066574` turns the movie against the clock by its own angle, and turns a mirrored one over first. An effect that holds its actor follows the side that actor faces. One that lets go is placed once, with its offset mirrored. The port read only the offset.
+
+The class: every movie effect a script or a motion table spawns. On the story route 198, 207, 175 and 238 change place, and 18 more effects now turn or mirror.
+
+Guard: `tests/unit/test_effects_turn_and_mirror.c` covers scripts, motion tables, both sides and a second spawn of the same name. `script_replay --cues` prints `effect_turned`.
+
+### 422. Static and camera marks were placed in the room
+
+The static of a bad line and the marks of a security camera moved with the room's camera, and the static was drawn behind the old room's panel (video 0:52:38.5 to 0:52:41.3, 2:41:04.1 to 2:41:46.0).
+
+Native: `func_02066b80` marks effects 5, 0x0a to 0x0e, 0x2a, 0x2b, 0x3c, 0x3f, 0x55, 0x7f and 0xf0. `func_02066574` places those from the middle of the DS screen with y pointing up, and leaves out the camera.
+
+The class: every effect with that mark, held in `script_effect_is_placed_on_the_screen`. A movie as tall as the DS screen now fills the Vita's. Both kinds go over the panels of a call. A ring with that mark shows the DS player where to tap, and the PC version draws none, so the port draws none.
+
+Guard: `tests/unit/test_effects_placed_on_the_screen.c`.
+
+### 423. A security camera's picture kept its colours
+
+The tape of the junkyard played in full colour (video 2:41:04.1 to 2:43:14.9). PC shows it in blue.
+
+Native: op 0x13 with value 6 makes `func_0200d3a0` turn each palette colour into a brightness with half the red and seven eighths of the green. The port handled only value 1, the grey filter.
+
+The class: both scenes that ask for value 6, `st11_game000` and `st11_game002`. Everything that turns grey with the room takes the blue tone through `scene_view_color_of_art`. Movie effects keep their own colours, as on PC.
+
+Guard: `tests/unit/test_portraits_and_marks_turn_grey.c` checks a portrait and an overlay under both filters.
+
+### 424. Thirteen effect sheets had the wrong size or place
+
+Barks, sparks, dust and flames were drawn at twice their size or away from their spot (video 0:46:26.1, 7:56:56.3).
+
+Each sheet has a scale field the converter read and ignored. At 0.5 a sheet holds four texels per DS pixel. Two more sheets hold that size and say nothing. Three others lie wholly outside the shapes their own timeline places, which are where the DS movie draws.
+
+The class: every remastered sheet. The converter now applies the scale, halves a sheet with no scale that is larger than its shapes, and moves one that never touches them. The thirteen now match the boxes of their DS movies.
+
+Guard: `tests/tools/test_effect_sheets.py`.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

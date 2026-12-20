@@ -39,6 +39,7 @@ void script_view_effect_fade_out_started(const char *name, int ticks);
 void script_view_effect_stepping_changed(const char *name, int is_stopped);
 void script_view_effect_deleted(const char *name);
 void script_view_effect_moved(const char *name, float x, float y, float aim_degrees);
+void script_view_effect_turned(const char *name, float degrees, int is_mirrored);
 void script_view_effect_placed(const char *name, float x, float y);
 void script_view_effect_seeked(const char *name, int ticks);
 void script_view_effect_scaled(const char *name, float scale_x, float scale_y);

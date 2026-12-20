@@ -174,13 +174,21 @@ static void run_effect_word(struct script_machine *machine, struct script_object
     int y_low;
     int y_high;
     int name_word;
+    int turn;
+    struct script_effect_hold hold;
 
     actor = &object->actor;
+    if (!read_signed_word(actor->table_source, actor->table_word + 7, &turn) || !read_signed_word(actor->table_source, actor->table_word + 8, &hold.is_mirrored) || !read_signed_word(actor->table_source, actor->table_word + 9, &hold.node) || !read_signed_word(actor->table_source, actor->table_word + 10, &hold.aim_node)) {
+        stop_table_for(machine, object, "motion_word_past_code");
+        return;
+    }
+    hold.own_degrees = script_machine_turn_degrees((unsigned int)turn);
+    hold.is_mirrored = hold.is_mirrored != 0;
     if (!read_signed_word(actor->table_source, actor->table_word + 1, &effect_id) || !read_signed_word(actor->table_source, actor->table_word + 2, &x_low) || !read_signed_word(actor->table_source, actor->table_word + 3, &x_high) || !read_signed_word(actor->table_source, actor->table_word + 4, &y_low) || !read_signed_word(actor->table_source, actor->table_word + 5, &y_high) || !read_signed_word(actor->table_source, actor->table_word + 6, &name_word)) {
         stop_table_for(machine, object, "motion_word_past_code");
         return;
     }
-    script_machine_spawn_table_effect(machine, object, effect_id, (float)(int)(((unsigned int)x_low & 0xffffu) | ((unsigned int)x_high << 16)) / ((float)NATIVE_FIXED_ONE), (float)(int)(((unsigned int)y_low & 0xffffu) | ((unsigned int)y_high << 16)) / ((float)NATIVE_FIXED_ONE), script_file_string(&actor->table_source->file, (unsigned int)name_word & 0xffffu));
+    script_machine_spawn_table_effect(machine, object, effect_id, (float)(int)(((unsigned int)x_low & 0xffffu) | ((unsigned int)x_high << 16)) / ((float)NATIVE_FIXED_ONE), (float)(int)(((unsigned int)y_low & 0xffffu) | ((unsigned int)y_high << 16)) / ((float)NATIVE_FIXED_ONE), script_file_string(&actor->table_source->file, (unsigned int)name_word & 0xffffu), &hold);
 }
 
 static void run_sound_word(struct script_machine *machine, struct script_object *object)
