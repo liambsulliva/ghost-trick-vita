@@ -119,6 +119,7 @@ static int set_object_without_reading_ahead(const char *object_name, const char 
         object->hides_in_soul_view = 0;
         object->ghost_copy_level = SCENE_NO_GHOST_COPY;
         object->flash_alpha = 0.0f;
+        object->repeat_width = 0.0f;
     }
     snprintf(object->name, sizeof(object->name), "%s", object_name);
     animation_player_start(&object->player, animation);
@@ -356,7 +357,7 @@ void scene_stage_clear_room(void)
 {
     int index;
 
-    stage.plate_count = 0;
+    scene_stage_clear_plates();
     stage.background_color_level = SCENE_COLOR_LEVEL_NORMAL;
     scene_layers_clear_overlays(&stage.layers);
     for (index = 0; index < SCENE_OBJECT_MAX; index++) {
@@ -370,6 +371,24 @@ void scene_stage_clear_room(void)
 void scene_stage_clear_plates(void)
 {
     stage.plate_count = 0;
+    stage.background_loops = 0;
+}
+
+//* the picture stays where the loop left it until the next room, as func_0200f1e0 only places it again when the camera moves
+void scene_stage_set_background_loop(float position)
+{
+    stage.background_loops = 1;
+    stage.background_loop_position = position;
+}
+
+void scene_stage_set_object_repeat(const char *object_name, float width)
+{
+    struct scene_object *object;
+
+    object = find_object(object_name);
+    if (object != NULL) {
+        object->repeat_width = width;
+    }
 }
 
 void scene_stage_add_plate(const char *texture_name, float x, float y, float width, float height)

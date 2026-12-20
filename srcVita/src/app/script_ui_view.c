@@ -9,6 +9,7 @@
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_ui_view.h"
+#include "script_view.h"
 #include "texture_cache.h"
 
 #define PLAYING_CLIP_MAX 4
@@ -835,7 +836,7 @@ static void draw_side_hud(void)
     float cover;
     float dim;
 
-    cover = scene_stage_cover_amount();
+    cover = 1.0f - (1.0f - scene_stage_cover_amount()) * (1.0f - script_view_clock_cover_amount());
     if (!hud.side_is_on || hud.swirl_is_on || cover >= 1.0f) {
         return;
     }

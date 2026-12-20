@@ -74,6 +74,21 @@ static void test_a_deleted_effect_plays_its_finish_and_goes(void)
     CHECK_INT(drawn_alpha_thousandths(), 0);
 }
 
+//* native func_02066564 sets the close bit on every delete, and func_0202dfc8 jumps to the finish each time it finds it
+static void test_a_second_delete_starts_the_finish_again(void)
+{
+    show_the_body("fxfinish 2 3\n");
+    script_view_effect_deleted("slab");
+    run_ticks(1);
+    CHECK_INT(drawn_alpha_thousandths(), 250);
+    script_view_effect_deleted("slab");
+    CHECK_INT(drawn_alpha_thousandths(), 750);
+    run_ticks(2);
+    CHECK_INT(drawn_alpha_thousandths(), 0);
+    script_view_effect_deleted("slab");
+    CHECK_INT(drawn_alpha_thousandths(), 0);
+}
+
 static void test_a_fade_multiplies_the_alpha_of_the_frame(void)
 {
     show_the_body("fxfinish 2 3\n");
@@ -112,6 +127,7 @@ static void test_movies_that_end_unseen_leave_room_for_the_next(void)
 int main(void)
 {
     test_a_deleted_effect_plays_its_finish_and_goes();
+    test_a_second_delete_starts_the_finish_again();
     test_a_fade_multiplies_the_alpha_of_the_frame();
     test_an_effect_with_no_finish_goes_at_once();
     test_movies_that_end_unseen_leave_room_for_the_next();

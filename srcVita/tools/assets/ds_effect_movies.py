@@ -268,8 +268,8 @@ def draws_of_frame(movie, sprite, frame_index, entered, path, transform, tint, s
     return [draw for draw in draws if draw["rgba"][3] > 0.0 and abs(numpy.linalg.det(draw["shape_to_stage"])) > DEGENERATE and abs(numpy.linalg.det(draw["bitmap_to_shape"])) > DEGENERATE]
 
 
-def corners_in_stage(draw, textures):
-    height, width = textures[draw["bitmap"]].shape[:2]
+def corners_in_stage(draw, textures, texels=1):
+    height, width = (side // texels for side in textures[draw["bitmap"]].shape[:2])
     if draw["rect"] is None:
         x_min, x_max, y_min, y_max = 0, width, 0, height
     else:
@@ -282,7 +282,7 @@ def apply(matrix, points):
     return numpy.stack([matrix[0, 0] * points[0] + matrix[0, 1] * points[1] + matrix[0, 2], matrix[1, 0] * points[0] + matrix[1, 1] * points[1] + matrix[1, 2], numpy.ones(points.shape[1])])
 
 
-def paint(canvas, left, top, draw, textures):
+def paint(canvas, left, top, draw, textures, texels=1):
     bitmap = textures[draw["bitmap"]]
     rows, columns = canvas.shape[:2]
     ys, xs = numpy.mgrid[0:rows, 0:columns]
@@ -298,8 +298,8 @@ def paint(canvas, left, top, draw, textures):
         x_min, x_max, y_min, y_max = draw["rect"]
         inside = (in_shape[0] >= x_min) & (in_shape[0] < x_max) & (in_shape[1] >= y_min) & (in_shape[1] < y_max)
     in_bitmap = apply(to_bitmap, in_shape)
-    u = numpy.floor(in_bitmap[0]).astype(numpy.int64)
-    v = numpy.floor(in_bitmap[1]).astype(numpy.int64)
+    u = numpy.floor(in_bitmap[0] * texels).astype(numpy.int64)
+    v = numpy.floor(in_bitmap[1] * texels).astype(numpy.int64)
     inside &= (u >= 0) & (u < bitmap.shape[1]) & (v >= 0) & (v < bitmap.shape[0])
     source = numpy.zeros((xs.size, RGBA_BYTES), dtype=numpy.float32)
     source[inside] = bitmap[v[inside], u[inside]]
@@ -310,21 +310,24 @@ def paint(canvas, left, top, draw, textures):
     canvas[..., 3:4] = alpha + canvas[..., 3:4] * (1.0 - alpha)
 
 
-def render_frame(draws, textures, bounds):
+def render_frame(draws, textures, bounds, texels=1, smoothing=1):
     left, top, right, bottom = bounds
     canvas = numpy.zeros((bottom - top, right - left, RGBA_BYTES), dtype=numpy.float32)
     for draw in draws:
-        paint(canvas, left, top, draw, textures)
+        paint(canvas, left, top, draw, textures, texels)
+    if smoothing > 1:
+        rows, columns = canvas.shape[0] // smoothing, canvas.shape[1] // smoothing
+        canvas = canvas.reshape(rows, smoothing, columns, smoothing, RGBA_BYTES).mean(axis=(1, 3))
     alpha = canvas[..., 3:4]
     canvas[..., :3] = numpy.where(alpha > 0.0, canvas[..., :3] / numpy.maximum(alpha, 1e-6), 0.0)
     return (numpy.clip(canvas, 0.0, 1.0) * 255.0 + 0.5).astype(numpy.uint8)
 
 
-def bounds_of(draws, textures):
+def bounds_of(draws, textures, texels=1, smoothing=1):
     if not draws:
         return None
-    corners = numpy.concatenate([corners_in_stage(draw, textures) for draw in draws])
-    return (int(numpy.floor(corners[:, 0].min())), int(numpy.floor(corners[:, 1].min())), int(numpy.ceil(corners[:, 0].max())), int(numpy.ceil(corners[:, 1].max())))
+    corners = numpy.concatenate([corners_in_stage(draw, textures, texels) for draw in draws]) / smoothing
+    return tuple(int(side) * smoothing for side in (numpy.floor(corners[:, 0].min()), numpy.floor(corners[:, 1].min()), numpy.ceil(corners[:, 0].max()), numpy.ceil(corners[:, 1].max())))
 
 
 def vertex_quad(draws, vertices):
@@ -344,7 +347,10 @@ def root_frame_at(root, time, length):
     return time if length == len(root["frames"]) else min(time, len(root["frames"]) - 1)
 
 
-def frames_of(movie, textures, vertices, length):
+def frames_of(movie, textures, vertices, length, texels=1, stage_scale=1.0, smoothing=1):
+    if vertices is not None and (texels != 1 or stage_scale != 1.0):
+        raise EffectMovieRefused("a DS effect movie that moves its corners can't be enlarged")
+    stage = numpy.diag([stage_scale * smoothing, stage_scale * smoothing, 1.0])
     root = next(sprite for sprite in movie["sprites"] if sprite["sprite_id"] == ROOT_SPRITE)
     state = {}
     cells = []
@@ -353,7 +359,7 @@ def frames_of(movie, textures, vertices, length):
     for time in range(length):
         frame_index = root_frame_at(root, time, length)
         entered = time == 0 or root_frame_at(root, time - 1, length) != frame_index
-        draws = draws_of_frame(movie, root, frame_index, entered, (), numpy.identity(3), (1.0, 1.0, 1.0, 1.0), state)
+        draws = draws_of_frame(movie, root, frame_index, entered, (), stage, (1.0, 1.0, 1.0, 1.0), state)
         if not draws:
             frames.append(None)
             continue
@@ -363,13 +369,14 @@ def frames_of(movie, textures, vertices, length):
             bounds = bounds_of([draw], textures)
             image = render_frame([draw], textures, bounds)
         else:
-            left, top, right, bottom = bounds_of(draws, textures)
-            image = render_frame(draws, textures, (left, top, right, bottom))
+            left, top, right, bottom = bounds_of(draws, textures, texels, smoothing)
+            image = render_frame(draws, textures, (left, top, right, bottom), texels, smoothing)
+            left, top = left // smoothing, top // smoothing
             if image[..., 3].any():
                 ink_left, ink_top, ink_right, ink_bottom = ink_bounds(image)
                 image = image[ink_top:ink_bottom, ink_left:ink_right]
                 left, top = left + ink_left, top + ink_top
-            corners_stage = effect_file.corners_of_rect(left, top, image.shape[1], image.shape[0])
+            corners_stage = effect_file.corners_of_rect(*(side / stage_scale for side in (left, top, image.shape[1], image.shape[0])))
         if not image[..., 3].any():
             frames.append(None)
             continue

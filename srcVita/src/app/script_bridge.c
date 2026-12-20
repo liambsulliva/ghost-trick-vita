@@ -9,6 +9,7 @@
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_ui_view.h"
+#include "script_background_loop.h"
 #include "script_bridge.h"
 #include "script_classes.h"
 #include "script_player.h"
@@ -26,9 +27,6 @@
 #define PENDING_OVERLAY_MAX 64
 #define OVERLAYS_PER_BALLOON 4
 #define BALLOON_SHAKE_DS_PIXELS_PER_STRENGTH 2.0f
-#define LAYER_PER_LEVEL 256
-#define LEVEL_COUNT 15
-#define CREATION_INDEX_TOP 255
 #define DS_TICKS_PER_FRAME 4
 #define LOGGED_ONCE_MAX 256
 #define LOG_FOR_TOOLS_DISSOLVE "scene dissolve ticks=%d end_zoom=%.3f snapshot=%d snapshot_us=%llu"
@@ -277,13 +275,36 @@ static void on_actor_changed(const struct script_actor_view *actor)
         log_once("no_motion_row", actor->name);
         return;
     }
-    scene_stage_place_object(actor->name, row->animation_name, (float)actor->x, (float)actor->y, (LEVEL_COUNT - actor->level) * LAYER_PER_LEVEL + (CREATION_INDEX_TOP - actor->creation_index), record_of(actor, row->records_per_frame));
+    scene_stage_place_object(actor->name, row->animation_name, (float)actor->x, (float)actor->y, script_class_layer(actor->class_id, actor->level, actor->creation_index), record_of(actor, row->records_per_frame));
     scene_stage_set_object_flipped(actor->name, actor->is_flipped);
     scene_stage_set_object_color_level(actor->name, actor->color_level);
     scene_stage_set_object_color_filter(actor->name, actor->color_filter);
     scene_stage_set_object_keeps_its_colors(actor->name, actor->keeps_its_colors);
     scene_stage_set_object_views(actor->name, script_class_draws_in_living_view(actor->class_id), script_class_draws_in_soul_view(actor->class_id));
     scene_stage_set_object_ghost_copy(actor->name, actor->ghost_copy_level);
+}
+
+static void on_background_loop_moved(int position)
+{
+    scene_stage_set_background_loop((float)position);
+}
+
+static void on_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y)
+{
+    const char *light;
+
+    light = script_class_light_animation(class_id);
+    if (light == NULL) {
+        script_view_free_unit_changed(index, in_use, class_id, x, y);
+        return;
+    }
+    if (!in_use) {
+        scene_stage_remove_object(light);
+        return;
+    }
+    scene_stage_place_object(light, light, x + SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f, y + SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f, script_class_layer(class_id, script_class_default_level(class_id), 0), 0);
+    scene_stage_set_object_repeat(light, (float)SCRIPT_BACKGROUND_LOOP_WIDTH);
+    scene_stage_set_object_views(light, 1, 0);
 }
 
 static void on_background_color_level_changed(int level)
@@ -1126,6 +1147,7 @@ static const struct script_outputs bridge_outputs = {
     .brightness_changed = on_brightness_changed,
     .white_wipe_changed = on_white_wipe_changed,
     .background_color_level_changed = on_background_color_level_changed,
+    .background_loop_moved = on_background_loop_moved,
     .mask_fade_changed = on_mask_fade_changed,
     .beam_created = on_beam_created,
     .beam_pinned = on_beam_pinned,
@@ -1145,7 +1167,7 @@ static const struct script_outputs bridge_outputs = {
     .phone_split_spawned = on_phone_split_spawned,
     .effect_deleted = on_effect_deleted,
     .staff_roll_changed = script_view_staff_roll_changed,
-    .free_unit_changed = script_view_free_unit_changed,
+    .free_unit_changed = on_free_unit_changed,
     .effect_status_set = script_view_effect_status_set,
     .effect_level_set = script_view_effect_level_set,
     .effect_fade_out_started = script_view_effect_fade_out_started,

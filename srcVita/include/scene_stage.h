@@ -50,6 +50,7 @@ struct scene_object {
     int keeps_its_colors;
     int ghost_copy_level;
     float flash_alpha;
+    float repeat_width;
 };
 
 struct scene_stage {
@@ -68,6 +69,8 @@ struct scene_stage {
     int mono_mode_is_on;
     int world_is_covered;
     int background_color_level;
+    int background_loops;
+    float background_loop_position;
     char card_texture[ASSET_NAME_MAX];
     struct scene_effects effects;
     struct scene_layers layers;
@@ -97,6 +100,8 @@ void scene_stage_set_object_keeps_its_colors(const char *object_name, int is_on)
 void scene_stage_set_object_ghost_copy(const char *object_name, int level);
 void scene_stage_set_object_flash(const char *object_name, float alpha);
 void scene_stage_set_background_color_level(int level);
+void scene_stage_set_background_loop(float position);
+void scene_stage_set_object_repeat(const char *object_name, float width);
 int scene_stage_set_object(const char *object_name, const char *animation_name, float x, float y, int layer, int is_flipped);
 void scene_stage_remove_object(const char *object_name);
 void scene_stage_place_object(const char *object_name, const char *animation_name, float x, float y, int layer, int frame_index);

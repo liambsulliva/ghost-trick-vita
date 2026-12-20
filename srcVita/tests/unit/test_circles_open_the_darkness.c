@@ -15,6 +15,10 @@
 
 #define BLACK_DARKNESS 151
 #define NIGHT_GOGGLES 57
+#define DOOR_LIGHT 64
+#define LANTERN 227
+#define DOOR_LIGHT_OPENS_FOR_TICKS 45
+#define OFF_THE_MIDDLE 60.0f
 #define SOUL_GLOW "soul_glow"
 #define MIDDLE_X 128.0f
 #define MIDDLE_Y 96.0f
@@ -53,6 +57,16 @@ static int darkness_at(float world_x, float world_y)
 
     scene_view_world_to_screen(scene_stage_view(), world_x, world_y, &x, &y);
     return fake_renderer_newest_texture_alpha((int)(x * DARK_COVER_WIDTH / RENDERER_WIDTH), (int)(y * DARK_COVER_HEIGHT / RENDERER_HEIGHT));
+}
+
+static void turn_the_light_on(int id, float x, float y)
+{
+    int tick;
+
+    script_view_class_effect_spawned(class_effects_find(id), "light", x, y);
+    for (tick = 0; tick < DOOR_LIGHT_OPENS_FOR_TICKS; tick++) {
+        script_view_advance();
+    }
 }
 
 static void draw_the_room(void)
@@ -125,8 +139,37 @@ static void test_the_ghost_view_s_circles_go_over_its_marks(void)
     CHECK_INT(last_draw_of(CIRCLE_TEXTURE_WIDTH, 0.0f), -1);
 }
 
+static void test_a_light_opens_the_darkness_where_it_stands(void)
+{
+    static const float cameras[] = { 0.0f, 90.0f };
+    int index;
+
+    for (index = 0; index < 2; index++) {
+        float x;
+
+        x = cameras[index] + OFF_THE_MIDDLE;
+        set_up_a_dark_room();
+        scene_stage_set_camera(cameras[index], 0.0f);
+        turn_the_light_on(LANTERN, x, OFF_THE_MIDDLE);
+        draw_the_room();
+        CHECK(darkness_at(x, OFF_THE_MIDDLE) < FULL_ALPHA);
+        CHECK_INT(darkness_at(x + MIDDLE_X, OFF_THE_MIDDLE + MIDDLE_Y), FULL_ALPHA);
+    }
+}
+
+static void test_a_door_s_light_falls_to_its_left(void)
+{
+    set_up_a_dark_room();
+    turn_the_light_on(DOOR_LIGHT, MIDDLE_X, MIDDLE_Y);
+    draw_the_room();
+    CHECK(darkness_at(MIDDLE_X - 6.0f, MIDDLE_Y - 2.0f) < FULL_ALPHA);
+    CHECK_INT(darkness_at(MIDDLE_X + 6.0f, MIDDLE_Y - 2.0f), FULL_ALPHA);
+}
+
 int main(void)
 {
+    test_a_light_opens_the_darkness_where_it_stands();
+    test_a_door_s_light_falls_to_its_left();
     test_every_circle_opens_the_darkness();
     test_the_goggles_show_over_the_circle_s_black();
     test_the_ghost_view_s_circles_go_over_its_marks();

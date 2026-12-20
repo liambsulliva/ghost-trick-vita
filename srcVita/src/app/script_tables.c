@@ -730,6 +730,29 @@ int script_effect_shows_in(int effect_id, int soul_is_on)
     }
 }
 
+//* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the screen and leaves the camera out
+int script_effect_is_on_the_screen(int effect_id)
+{
+    switch (effect_id) {
+    case 0x5:
+    case 0xa:
+    case 0xb:
+    case 0xc:
+    case 0xd:
+    case 0xe:
+    case 0x2a:
+    case 0x2b:
+    case 0x3c:
+    case 0x3f:
+    case 0x55:
+    case 0x7f:
+    case 0xf0:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id)
 {
     int index;

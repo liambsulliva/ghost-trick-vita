@@ -224,6 +224,10 @@ class SpritePages:
         return width, height, page_rgba(frames, places, page, width, height)
 
 
+def rows_of_passing_lights(scripts):
+    return sorted(set((name, resource) for script in scripts.values() for name, resource, _ in chapter_assets.passing_lights_used(script)))
+
+
 def bake_motion_tables(set_description, scripts, arm9, cartridge, record):
     code = bake_record.code_fingerprint(SPRITE_CODE_FILES)
     rows = table_rows(scripts)
@@ -254,6 +258,12 @@ def bake_motion_tables(set_description, scripts, arm9, cartridge, record):
         motion_lines[script_assets.SCRIPTS_FOLDER + "/" + script_assets.script_name(path) + script_assets.MOTIONS_EXTENSION].append("motion %x %s 1" % (offset, name))
         scripts_tables = set_description["scripts"]["motion_tables"].setdefault(path, {})
         scripts_tables[stem] = name
+    for name, resource in rows_of_passing_lights(scripts):
+        frames, places, page_sizes = pages_of_resource(resource, cartridge, arm9, record, code)
+        for page, size in enumerate(page_sizes):
+            texture_paths.append(page_path(resource, page))
+            texture_sizes[page_name(resource, page)] = size
+        animation_texts[name] = asset_writers.anim_text(name, 0, [anim_frame(resource, frames[0], places[0], page_sizes)])
     if refused:
         print("sprite resources with no decoded DS art: %d (%s)" % (len(refused), ", ".join("%d" % resource for resource in sorted(refused)[:12])))
     return {"texture_paths": texture_paths, "texture_sizes": texture_sizes, "animation_texts": animation_texts,

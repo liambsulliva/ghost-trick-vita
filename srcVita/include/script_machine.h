@@ -236,6 +236,8 @@ struct script_object {
 
 struct script_free_unit {
     int in_use;
+    int is_hidden;
+    int scroll;
     struct script_actor actor;
 };
 
@@ -641,6 +643,8 @@ struct script_machine {
     int fade_count;
     int brightness;
     int background_color_level;
+    int background_loops;
+    int background_loop_position;
     int reported_brightness;
     int mask_fade_is_alive;
     int mask_fade_alpha;
@@ -779,6 +783,7 @@ void script_machine_pan_camera_to_balloon_owner(struct script_machine *machine, 
 #define PAUSE_CLASS_FREE 3
 
 void script_machine_node_position(const struct script_object *object, int node, float *x, float *y);
+int script_machine_world_is_halted(const struct script_machine *machine);
 int script_machine_vm_is_paused(const struct script_machine *machine, const struct script_vm *vm);
 void script_machine_move_anchored_effects(struct script_machine *machine);
 void script_machine_move_lights(struct script_machine *machine);

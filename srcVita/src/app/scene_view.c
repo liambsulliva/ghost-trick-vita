@@ -13,6 +13,7 @@
 #include "texture_cache.h"
 
 #define ALARM_FILTER_GREEN_AND_BLUE 0.6f
+#define COPIES_TO_THE_LEFT 2
 #define OFF_SCREEN_MARGIN_DS_PIXELS 120.0f
 #define READ_AHEAD_TICKS 120u
 #define LOWER_THAN_ANY_LAYER INT_MIN
@@ -212,6 +213,11 @@ static struct screen_view view_of_stage(const struct scene_stage *stage)
     } else {
         view.left = view_start_along_axis(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS, view.art.left, view.art.right);
         view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, lowest_row);
+    }
+    if (stage->background_loops) {
+        view.left = centred_left;
+        view.art.left = view.left;
+        view.art.right = view.left + SCENE_VIEW_WIDTH_IN_DS_PIXELS;
     }
     view.moved_x = centred_left - view.left;
     view.moved_y = centred_top - view.top;
@@ -463,6 +469,34 @@ static void draw_plates(const struct scene_stage *stage, const struct screen_vie
     }
 }
 
+static float width_of_the_room(const struct scene_stage *stage)
+{
+    struct world_rect room;
+    int index;
+
+    room = rect_of_plate(&stage->plates[0]);
+    for (index = 1; index < stage->plate_count; index++) {
+        grow_rect_to_include_plate(&room, &stage->plates[index]);
+    }
+    return room.right - room.left;
+}
+
+static void draw_background(const struct scene_stage *stage, const struct screen_view *view)
+{
+    struct screen_view moved;
+    int copy;
+
+    if (!stage->background_loops || stage->plate_count == 0) {
+        draw_plates(stage, view);
+        return;
+    }
+    moved = *view;
+    for (copy = -1; copy <= 1; copy++) {
+        moved.left = view->left + stage->background_loop_position - (float)copy * width_of_the_room(stage);
+        draw_plates(stage, &moved);
+    }
+}
+
 static struct held_pose held_poses[SCENE_OBJECT_MAX];
 
 static void read_art_ahead(const struct scene_stage *stage, const struct scene_object *object)
@@ -494,7 +528,7 @@ static void read_art_ahead(const struct scene_stage *stage, const struct scene_o
     }
 }
 
-static void draw_object(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
+static void draw_object_once(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
 {
     const struct animation_frame *frame;
     struct held_pose *held;
@@ -566,6 +600,22 @@ static void draw_object(const struct scene_stage *stage, const struct screen_vie
         return;
     }
     held->frames_absent = held->frames_absent + 1;
+}
+
+static void draw_object(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
+{
+    struct screen_view moved;
+    int copy;
+
+    if (object->repeat_width <= 0.0f) {
+        draw_object_once(stage, view, object);
+        return;
+    }
+    moved = *view;
+    for (copy = -COPIES_TO_THE_LEFT; copy <= 1; copy++) {
+        moved.left = view->left - (float)copy * object->repeat_width;
+        draw_object_once(stage, &moved, object);
+    }
 }
 
 static int find_lowest_layer_above(const struct scene_stage *stage, int layer, int *found_layer)
@@ -1161,7 +1211,7 @@ static void draw_world_layers(const struct scene_stage *stage)
     }
     view = view_of_stage(stage);
     objects_view = view_for_objects(stage, &view);
-    draw_plates(stage, &view);
+    draw_background(stage, &view);
     draw_objects_in_layer_order(stage, &objects_view);
     draw_black_around_art(&view);
 }

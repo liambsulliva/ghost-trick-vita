@@ -51,6 +51,7 @@ void script_view_draw_on_covers(void);
 int script_view_screen_still_is_waiting(void);
 int script_view_wants_snapshot(void);
 int script_view_movie_covers_the_screen(void);
+float script_view_clock_cover_amount(void);
 int script_view_movie_is_waiting_for_frames(void);
 void script_view_snapshot_taken(void);
 

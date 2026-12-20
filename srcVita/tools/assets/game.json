@@ -3909,6 +3909,114 @@
       "ticks_per_frame": 16
     }
   ],
+  "cartridge_effects": {
+    "pictures": {
+      "glow": {
+        "source": "natives/android/gui/ui010200/tex/ig_010207_00_iml4.tex.691230823",
+        "crop": [
+          40,
+          40,
+          116,
+          116
+        ]
+      },
+      "ring": {
+        "source": "natives/android/gui/ui010200/tex/ig_010207_00_iml4.tex.691230823",
+        "crop": [
+          197,
+          1,
+          182,
+          182
+        ]
+      },
+      "cloud": {
+        "source": "natives/android/gui/ui010200/tex/ig_010208_iml4.tex.691230823",
+        "crop": [
+          1,
+          1,
+          406,
+          461
+        ]
+      },
+      "burst": {
+        "source": "natives/android/gui/ui010200/tex/ig_010208_iml4.tex.691230823",
+        "crop": [
+          410,
+          1,
+          474,
+          470
+        ]
+      },
+      "bubble": {
+        "source": "natives/android/gui/ui010200/tex/ig_010208_iml4.tex.691230823",
+        "crop": [
+          0,
+          462,
+          276,
+          330
+        ]
+      },
+      "question": {
+        "source": "natives/android/gui/ui010200/tex/ig_010208_iml4.tex.691230823",
+        "crop": [
+          279,
+          472,
+          160,
+          275
+        ]
+      },
+      "exclamation": {
+        "source": "natives/android/gui/ui010200/tex/ig_010208_iml4.tex.691230823",
+        "crop": [
+          886,
+          1,
+          136,
+          270
+        ]
+      }
+    },
+    "effects": {
+      "5": {
+        "1": "ring",
+        "3": "glow"
+      },
+      "6": {
+        "1": "ring"
+      },
+      "8": {
+        "1": "glow",
+        "3": "ring"
+      },
+      "9": {
+        "1": "glow"
+      },
+      "61": {
+        "1": "exclamation",
+        "3": "burst"
+      },
+      "62": {
+        "1": "question",
+        "3": "cloud"
+      },
+      "207": {
+        "1": "bubble",
+        "5": "exclamation"
+      }
+    },
+    "videos": [
+      {
+        "id": 43,
+        "also_shows": [
+          42
+        ],
+        "name": "timeloop",
+        "file": "timeloop_1440x1080",
+        "fps": 12,
+        "width": 512,
+        "height": 384
+      }
+    ]
+  },
   "flipbooks": [
     {
       "name": "soul_dim",

@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "script_background_loop.h"
 #include "script_classes.h"
 #include "script_machine.h"
 #include "ds_units.h"
@@ -1674,7 +1675,11 @@ static void run_exception_command(struct script_machine *machine, const char *ar
     if (set_long_hand(machine, arg)) {
         return;
     }
-    if (strcmp(arg, "CoreHoseiOff") == 0) {
+    if (strcmp(arg, "BgLoopOn") == 0) {
+        script_background_loop_set(machine, 1);
+    } else if (strcmp(arg, "BgLoopOff") == 0) {
+        script_background_loop_set(machine, 0);
+    } else if (strcmp(arg, "CoreHoseiOff") == 0) {
         machine->soul.camera_follow_is_off = 1;
     } else if (strcmp(arg, "CoreHoseiOn") == 0) {
         machine->soul.camera_follow_is_off = 0;
