@@ -12,7 +12,7 @@ BANNER_KINDS = {
     "KANRYO": {"texture": "banner_averted", "size": (714.0, 154.0), "y": 10.0, "delay": 0, "frames": 114},
     "KOSHIN": {"texture": "banner_changed", "size": (708.0, 154.0), "y": 7.5, "delay": 10, "frames": 124},
 }
-HOURGLASS_LARGE_SCALE = 0.25
+HOURGLASS_LARGE_SCALE = 0.5
 
 
 def constant(value):
@@ -74,7 +74,7 @@ def digit_clip(name, digit_texture, widths, heights):
     label_right = [(0, 0.0), (9, 0.0), (19, 456.0), (20, 463.5), (21, 435.0), (23, 456.0)]
     return {"name": name, "frames": 80, "elements": [
         element("rect", "-", WHITE, x=constant(VITA_CENTER_X), y=constant(VITA_CENTER_Y), w=constant(VITA_WIDTH), h=constant(544.0), alpha=[(12, 0.0), (13, 1.0), (14, 0.0)]),
-        element("hourglass", "ui_hourglass", WHITE, x=constant(491.0), y=constant(VITA_CENTER_Y), w=[(0, 0.125), (10, 0.25)], alpha=[(0, 1.0), (26, 1.0), (58, 0.0)]),
+        element("hourglass", "ui_hourglass", WHITE, x=constant(491.0), y=constant(VITA_CENTER_Y), w=[(0, HOURGLASS_LARGE_SCALE / 2.0), (10, HOURGLASS_LARGE_SCALE)], alpha=[(0, 1.0), (26, 1.0), (58, 0.0)]),
     ] + ring_elements + [
         element("sprite", "digit_label", WHITE, x=[(frame, right - label_width / 2.0) for frame, right in label_right], y=constant(275.5), w=constant(label_width), h=constant(134.375), alpha=[(0, 1.0), (58, 1.0), (80, 0.0)]),
         element("sprite", digit_texture, WHITE, x=constant(590.0), y=constant(252.5), w=[(frame, value * VITA_PIXELS_PER_GUI_UNIT) for frame, value in zip(frames, widths)], h=[(frame, value * VITA_PIXELS_PER_GUI_UNIT) for frame, value in zip(frames, heights)], alpha=[(0, 0.0), (16, 0.0), (30, 1.0), (58, 1.0), (80, 0.0)]),
