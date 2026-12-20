@@ -3061,6 +3061,16 @@ A paused world keeps the body, so the talk that opens Chapter 1's rescue plays w
 
 Guard: `script_ghost_copies_show_for_a_moment` runs for every body and start core at those moments. `tests/unit/test_ghost_copy.c` checks the hold, the fade, the return, a paused world, the banner, an ordinary mark, the vortex, and a soul that has left.
 
+### 376. Most heads were missing from the box at the top
+
+At least 230 pages showed the box at the top with no head, among them Missile, Jowd, the minister and the girl in the park, and seven pages in the ending put Ray's lamp beside a voice that has no picture (8:26:14.5). Root cause 261 had read the native table (`func_0201d95c`, `data_02099cb0`) for the DS set only. The remastered set still listed four of its eleven heads, and it gave the plain box (value 5) the lamp.
+
+The remaster keeps the native order: its texture list has the heads as 482 to 492 where the DS has 310 to 320, and all eleven pictures match side by side. Its symbols name the values too, from `iFacePanel::MISSILE` (2) to `iFacePanel::KANON_NOPERSON` (14).
+
+The class: every page in the box at the top, in every chapter.
+
+Guard: `head_faces` in `game.json` lists all eleven, `heads_without_a_picture` lists 0, 5, 6 and 14, and the bake stops on any other value. `tests/tools/test_head_faces.py` checks both lists against the native rows.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

@@ -569,6 +569,17 @@ def centered_left(line, center_x, glyph_rows, glyph_of):
     return int(round(center_x - width / 2))
 
 
+class UnknownHeadError(Exception):
+    pass
+
+
+def head_of(section, value, label):
+    head = section.get("head_faces", {}).get(str(value))
+    if head is None and value not in section.get("heads_without_a_picture", []):
+        raise UnknownHeadError("%s shows head %d, which is neither in head_faces nor in heads_without_a_picture" % (label, value))
+    return head
+
+
 def layout_of_page(section, layouts, label, page_index):
     entries = layouts.get(label, [])
     entry = entries[page_index] if page_index < len(entries) else None
@@ -578,7 +589,7 @@ def layout_of_page(section, layouts, label, page_index):
     if entry is None:
         return None, 0, BOX_BOTTOM, 0
     if entry["code"] == HEAD_CODE:
-        head = section.get("head_faces", {}).get(str(entry["value"]))
+        head = head_of(section, entry["value"], label)
         return head, 0, BOX_TOP_WITH_HEAD if head is not None else BOX_TOP_ALONE, 0
     if entry["value"] not in section["face_rows"]:
         return None, 0, BOX_BOTTOM, 0
