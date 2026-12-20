@@ -295,6 +295,10 @@ MUTATIONS = [
     ("src/app/script_soul.c", "outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT)", "outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK)"),
     ("src/app/script_soul.c", "    machine->retry_fades_in_from_black = 1;", "    machine->retry_fades_in_from_black = 0;"),
     ("src/app/script_fades.c", "#define RETRY_FADE_IN_FRAMES 15", "#define RETRY_FADE_IN_FRAMES 30"),
+    ("src/app/script_tables.c", "    case 0x5:\n    case 0xa:", "    case 0xa:"),
+    ("src/app/script_view.c", "        *screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * VITA_PIXELS_PER_DS_PIXEL;", "        *screen_x = effect->x * VITA_PIXELS_PER_DS_PIXEL;"),
+    ("src/app/script_view.c", "return (float)RENDERER_WIDTH / ((float)DS_VIEW_WIDTH * VITA_PIXELS_PER_DS_PIXEL);", "return 1.0f;"),
+    ("src/app/script_view.c", "#define CLOCK_EFFECT 0x2b", "#define CLOCK_EFFECT 0x7f"),
     ("src/app/script_view.c", "    view.center_x = view.center_x * COVER_PIXELS_PER_SCREEN_PIXEL;", "    view.center_x = DARK_COVER_WIDTH * 0.5f;"),
     ("src/app/script_view.c", "    view.center_y = view.center_y * COVER_PIXELS_PER_SCREEN_PIXEL;", "    view.center_y = DARK_COVER_HEIGHT * 0.5f;"),
     ("src/app/class_effects.c", "(effect->is_flipped ? 1.0f : -1.0f) * ((float)effect->width", "(effect->is_flipped ? -1.0f : 1.0f) * ((float)effect->width"),
@@ -632,6 +636,8 @@ MUTATIONS = [
 ]
 
 PYTHON_MUTATIONS = [
+    ("tools/assets/cartridge_effects.py", "        if str(bitmap) in pictures:", "        if False:"),
+    ("tools/assets/cartridge_effects.py", "\"after_last\": \"loop\"", "\"after_last\": \"hold\""),
     ("tools/assets/message_file.py", "ENTRY_COUNT_OFFSET = 16", "ENTRY_COUNT_OFFSET = 20"),
     ("tools/assets/message_file.py", "LANGUAGE_COUNT_OFFSET = 24", "LANGUAGE_COUNT_OFFSET = 28"),
     ("tools/assets/message_file.py", "STRING_AREA_OFFSET = 32", "STRING_AREA_OFFSET = 40"),

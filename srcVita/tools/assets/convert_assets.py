@@ -16,6 +16,7 @@ import asset_writers
 import audio_file
 import bake_record
 import bubble_art
+import cartridge_effects
 import class_movies
 import ds_backdrops
 import ds_effect_movies
@@ -581,6 +582,9 @@ def convert_set_description(set_description, output_folder, apk_folder, text_key
             texture_results, failures = convert_all_textures(packs, jobs, work_folder, record)
             effect_results, set_description["effect_movie_text"] = effect_pieces.bake_all(packs, set_description.get("effect_movies_to_bake", []), work_folder, record, effect_code_fingerprint(), encode_effect_page)
             texture_results = texture_results + effect_results
+            cartridge_results, cartridge_rows, cartridge_text = cartridge_effects.bake(set_description, packs, ds_rom_path, work_folder, record, TEXTURE_TOOL_PATH)
+            set_description = dict(set_description, effects=set_description.get("effects", []) + cartridge_rows, effect_movie_text=set_description["effect_movie_text"] + cartridge_text)
+            texture_results = texture_results + cartridge_results
             narration_lines, text_results, text_failures = convert_text_textures(packs, set_description, messages, work_folder, record)
             oval_descriptions, base_balloons = bubble_art.sized_oval_descriptions(set_description, {result["name"]: (result["width"], result["height"]) for result in text_results}, narration.lines_of_bubbles(set_description, messages))
             composed_results, composed_failures = convert_composed_textures(packs, set_description.get("composed_textures", []) + oval_descriptions, work_folder, record)

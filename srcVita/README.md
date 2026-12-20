@@ -456,8 +456,7 @@ These are the known differences from the original. Bug-fix releases work through
 
 **Effects**
 
-- Effects 8 (`efc_tsunagu`) and 9 (`efc_chain`) have no art in the remaster: none of its 144 effect lists has a row for their kinds (0xd8 and 0xcf), so they are not drawn.
-- Effects 5, 6 (the ripple), 42, 43, 61, 62 and 207 (the dog's bark) have no art in the remaster either and are not drawn.
+- Effects 5, 6, 8, 9, 61, 62 and 207 take their movement from the cartridge. A remastered set made without a cartridge dump draws a plain glow for them.
 - These class effects have no port and are not drawn: 50, 54, 56, 57, 59, 64, 65, 99 to 102, 118, 119, 146 to 151, 165 to 168, 191 to 193, 227 to 229, 242, 243 and 270.
 
 **Not in the port**

@@ -2656,7 +2656,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. The walkthrough also shows a 4:3 clock loop behind the talk at 8:59:20, which is probably `timeloop_1440x1080` and the art for ids 42 and 43.
+Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -3221,6 +3221,26 @@ The class: every lantern, torch, helmet light, door light and dark box (effects 
 
 Guard: `tests/unit/test_circles_open_the_darkness.c` checks that a light opens the darkness where it stands at two camera positions, and that a door's light falls to its left.
 
+### 387. Nine effects had no art in the remaster's lists
+
+The "?" above Jowd (video 5:17:02), the "!" above a startled person, the ripple, the dog's bark, the emphasis mark, the two effects that tie a soul to a core and the clock behind Ray's last talk (video 8:24:06.6) were a plain glow, or nothing. No effect list in the Android package has a row for ids 5, 6, 8, 9, 42, 43, 61, 62 and 207, so the bake skipped them and `class_effects.c` drew a burst.
+
+The package does hold the pictures. They are in `ig_010207_00` and `ig_010208`, and the clock is the video `timeloop_1440x1080`. The cartridge holds the movement. `cartridge_effects.py` finds every spawned id with no row, plays the cartridge's movie for it and puts the package's sharper picture where the cartridge's picture has ink. `game.json` names the pictures. An id with no picture there still gets the cartridge's own art.
+
+A set made without a cartridge dump keeps the burst, and the bake prints the ids. The clock needs no cartridge.
+
+The class: every spawned effect with no row in a remaster list. It needs a bake of the remastered set.
+
+Guard: `tests/tools/test_cartridge_effects.py` checks the picture swap, the places, the timing and the clock's frames. `check_undrawn_effects.py` fails when only some of the nine have rows.
+
+### 388. Effects that belong to the screen moved with the camera
+
+The clock played around the top left corner of the room, and the static over a phone call moved with the camera. `func_02066b80` marks 13 effect ids (5, 10 to 14, 42, 43, 60, 63, 85, 127 and 240). For those, `func_02066574` measures from the middle of the screen and leaves the camera out. The port placed every effect in the room.
+
+`script_effect_is_on_the_screen` now holds that list. A movie as large as the whole DS screen, such as the clock or the red alert (127), also grows to fill the Vita's wider view. Without that the room shows on both sides of it. The clock's key is above the side label's, so the side label and the hourglass stay hidden until the clock fades.
+
+Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks the 13 ids and ten others at two camera positions, the size on the wide view, and the side label under the clock and during its fade.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
@@ -3263,7 +3283,6 @@ Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume,
 - Action selection for player mark layouts: 14 shapes exist. The port uses the rising line in the ghost view and for a core with no action, and the flat line in the living world for a core with one, each to the left or right by position. The footage fits neither rule. The cot, tire, refrigerator, mannequin and cart get the rising line. The ladder, streetlight, wrecking ball, bowl, umbrella and dictionary get the flat one, and the umbrella's is flat in both views. The shape looks chosen per core, and where the remaster keeps the choice is not found.
 - The ghost view's action icon. The footage draws a red cross beside the action there and a button in the living world. The port draws only the button.
 - Effect classes with no port yet, named from the class registry in the RAM dump: `uPhoneBorderEffect` (id 59), `uBlackDarkness` (ids 151, 228, 229), `uLanternLightBlackSt02_01` (id 119, 57 sites in stage 2), `uNightVisionGoggle` (57), `uElectricTorch` (56). Class ids group by factory in `data_020ac194`; key any port by factory, as the chapter cards are.
-- Plain effect kinds with no row in any remaster effect list (root cause 250 lists them all): kind 3 (id 6, the ripple, 50 sites in nine stages), 0x83 (id 207, the dog's bark) and 0x86 (id 61, `ST06_EXCLAMATION`). Where the remaster draws them from is not found.
 - Telephone lines and neon (root cause 78): free units are tracked but not drawn. The line art comes from `func_0205693c` on the sprite set at `data_020cf724`, with `uTelephoneCore`'s icon at `data_020cfe2c`; neither set is mapped to a remaster texture yet.
 - Op 0x9f (case at `0x020253bc`): on a `uGimmick`, writes `words[2]` into the top half of core `words[1]`'s `+0x14` word (`func_02026700`); the enable bit 0 of that word is ops 0x9d and 0x9e. What reads the top half is not found, so it is not ported (state nothing reads).
 - Op 0x5b (14 scripts, always after op 0x4d) is native `func_02010874`: it clears the eight balloon slot words at `game+0xe1c` and closes the balloons with the force bit set (`func_020109c8`); the port closes every balloon, as op 0x57 does. Whether a closing animation plays is not traced.

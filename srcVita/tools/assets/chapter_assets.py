@@ -772,6 +772,11 @@ def spawned_effect_movies(packs, scripts, tables, ids_with_rows):
     return [{"id": effect_id, "effect": name, "found_in_scripts": True} for effect_id, name in movies.items()]
 
 
+def effects_with_no_remaster_row(scripts, tables, ids_with_rows):
+    spawned = set(effect_id for script in scripts.values() for effect_id in spawned_effect_ids(script))
+    return [effect_id for effect_id in sorted(spawned - set(ids_with_rows) - {0}) if tables_of(tables).effect_list_row(effect_id) is not None]
+
+
 def numbered_message_files(packs, pattern):
     paths = []
     for number in range(MESSAGE_FILE_NUMBER_LIMIT):
@@ -1063,6 +1068,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     staff_textures, expanded["staff_roll_text"] = staff_roll_rows(packs, scripts)
     expanded["screen_textures"] = list(expanded.get("screen_textures", [])) + staff_textures
     expanded["effect_movies"] = list(set_description.get("effect_movies", [])) + spawned_effect_movies(packs, scripts, remaster["tables"] if remaster is not None else effect_rows, effect_ids_with_rows(expanded))
+    expanded["cartridge_effect_ids"] = effects_with_no_remaster_row(scripts, remaster["tables"] if remaster is not None else effect_rows, effect_ids_with_rows(expanded))
     file_cache = {}
     files_cache = {}
     entries_cache = {}
