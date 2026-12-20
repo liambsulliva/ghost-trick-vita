@@ -7,8 +7,8 @@
 #include "clock.h"
 #include "file.h"
 #include "file_path.h"
+#include "held_memory.h"
 #include "loop_file.h"
-#include "memory.h"
 #include "pcm_mix.h"
 #include "pcm_ramp.h"
 #include "playback_speed.h"
@@ -40,7 +40,7 @@
 #define LOG_FOR_TOOLS_SOUND_WINDOW "sound window index=%u at=%llu grains=%u wall_us=%llu late=%u voices_max=%d started=%u dropped=%u mix_us_max=%llu block_us_max=%llu gap_us_max=%llu period_us_max=%llu"
 #define LOG_FOR_TOOLS_SOUND_STOPPED "sound stopped reason=%s submitted=%llu grains=%u late=%u"
 
-#define SOUND_PCM_BUDGET_BYTES (32ull * 1024ull * 1024ull)
+#define SOUND_PCM_BUDGET_BYTES ((unsigned long long)HELD_CLIPS_BYTES)
 
 struct sound_start {
     char name[ASSET_NAME_MAX];
@@ -528,7 +528,7 @@ static struct sound_clip *claim_clip(const char *name)
 static void free_frames_of(struct sound_clip *clip)
 {
     clip_bytes_total = clip_bytes_total - (unsigned long long)clip->frames_held * BYTES_PER_FRAME;
-    mem_free(clip->frames);
+    held_memory_give_back_clip(clip->frames);
     clip->frames = NULL;
     clip->frames_held = 0;
 }
@@ -562,7 +562,7 @@ static int read_clip_file(const char *name, unsigned char **data, unsigned int *
         return 0;
     }
     do {
-        result = file_read_whole(path, data, size);
+        result = held_memory_read_file(HELD_SOUND_FILE, path, data, size);
     } while (result == FILE_ERR_MEMORY && evict_least_recent_clip());
     if (result == FILE_ERR_MEMORY) {
         run_log_write("sound out_of_memory name=%s", name);
@@ -611,7 +611,7 @@ static int make_frames_for(struct sound_clip *clip, unsigned int frame_count)
         }
     }
     do {
-        clip->frames = mem_alloc(frame_count * BYTES_PER_FRAME);
+        clip->frames = held_memory_take_clip(frame_count * BYTES_PER_FRAME);
     } while (clip->frames == NULL && evict_least_recent_clip());
     if (clip->frames == NULL) {
         run_log_write("sound out_of_memory name=%s", clip->name);
@@ -673,7 +673,7 @@ static int load_clip(struct sound_clip *clip)
         is_loaded = decode_clip(clip, size, read_us);
         vorbis_stream_close(&stream);
     }
-    mem_free(data);
+    held_memory_give_back(data);
     return is_loaded;
 }
 

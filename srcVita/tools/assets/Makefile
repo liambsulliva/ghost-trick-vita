@@ -21,7 +21,7 @@ LDLIBS := -lm
 # Host tools keep what they load until they exit. macOS runs no leak check, so Linux skips it too.
 export ASAN_OPTIONS ?= detect_leaks=0
 MUSIC_REFERENCE_FLAGS := -std=c99 -D_POSIX_C_SOURCE=200809L -O2 -Wall -Wextra -ffp-contract=off -I$(INCLUDE_FOLDER)
-LOG_WRITER_SOURCES := $(TESTS_FOLDER)/music_log_writer.c $(MUSIC_SOURCES) $(APP_FOLDER)/music_engine.c $(APP_FOLDER)/sound_engine.c $(APP_FOLDER)/audio_volume.c $(APP_FOLDER)/playback_speed.c $(APP_FOLDER)/pcm_mix.c $(APP_FOLDER)/file_path.c $(APP_FOLDER)/loop_file.c $(APP_FOLDER)/run_log.c $(TEST_FAKES_FOLDER)/fake_audio.c $(TEST_FAKES_FOLDER)/fake_platform.c
+LOG_WRITER_SOURCES := $(TESTS_FOLDER)/music_log_writer.c $(MUSIC_SOURCES) $(APP_FOLDER)/held_memory.c $(APP_FOLDER)/music_engine.c $(APP_FOLDER)/sound_engine.c $(APP_FOLDER)/audio_volume.c $(APP_FOLDER)/playback_speed.c $(APP_FOLDER)/pcm_mix.c $(APP_FOLDER)/file_path.c $(APP_FOLDER)/loop_file.c $(APP_FOLDER)/run_log.c $(TEST_FAKES_FOLDER)/fake_audio.c $(TEST_FAKES_FOLDER)/fake_platform.c
 
 TEXTURE_TOOL := $(TOOLS_BUILD_FOLDER)/texture_tool
 MUSIC_REFERENCE := $(TOOLS_BUILD_FOLDER)/music_reference

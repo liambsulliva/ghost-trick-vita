@@ -9,6 +9,7 @@
 #include "file.h"
 #include "game_settings.h"
 #include "frame_stats.h"
+#include "held_memory.h"
 #include "input.h"
 #include "keep_awake.h"
 #include "memory.h"
@@ -552,6 +553,7 @@ int main(void)
 #endif
     run_log_open(LOG_PATH);
     run_log_write("build id=%s", build_info_id());
+    run_log_write("memory held_blocks=%d", held_memory_reserve());
     system_watch_start();
 #ifdef DEBUG_BUILD
     screen_recorder_load();

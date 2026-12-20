@@ -165,8 +165,28 @@ static void test_drawing_evicts_a_read_ahead_guess_before_a_texture_drawn_lately
     CHECK(guessed->state == CACHED_TEXTURE_LOADING);
 }
 
+static void test_a_held_picture_does_not_age_out_its_textures(void)
+{
+    struct texture_cache_totals totals;
+    const struct cached_texture *drawn;
+    int frame;
+
+    reset_with_budget(SMALL_BYTES);
+    drawn = texture_cache_load_now("a");
+    for (frame = 0; frame < FRAMES_PAST_THE_DRAWN_SPARING; frame++) {
+        texture_cache_hold_frame();
+    }
+    texture_cache_keep_or_start_reading_ahead("b");
+    finish_reads();
+    texture_cache_read_totals(&totals);
+    CHECK_INT(totals.evictions, 0);
+    CHECK_INT(fake_renderer_textures_created(), 1);
+    CHECK(drawn->state == CACHED_TEXTURE_READY);
+}
+
 int main(void)
 {
+    test_a_held_picture_does_not_age_out_its_textures();
     test_drawing_evicts_a_read_ahead_guess_before_a_texture_drawn_lately();
     test_only_drawn_loads_count_as_drawn_art_loading();
     test_read_ahead_never_evicts_a_texture_drawn_this_second();

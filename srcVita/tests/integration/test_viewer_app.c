@@ -2768,6 +2768,26 @@ static void test_a_pause_on_a_held_frame_still_draws(void)
     viewer_app_stop();
 }
 
+static void test_a_held_picture_does_not_age_the_textures_it_shows(void)
+{
+    const struct cached_texture *backdrop;
+    unsigned int frame_before;
+
+    play_up_to_a_room_change();
+    backdrop = texture_cache_load_now("pause_backdrop");
+    CHECK(backdrop != NULL);
+    texture_cache_use_or_start_loading("pause_backdrop");
+    frame_before = backdrop != NULL ? backdrop->last_used_frame : 0;
+    CHECK(script_player_is_holding_for_art());
+    run_frames(1);
+    texture_cache_use_or_start_loading("pause_backdrop");
+    CHECK(backdrop != NULL && backdrop->last_used_frame == frame_before);
+    run_frames(1);
+    texture_cache_use_or_start_loading("pause_backdrop");
+    CHECK(backdrop != NULL && backdrop->last_used_frame == frame_before + 1);
+    viewer_app_stop();
+}
+
 static void test_without_a_folder_listing_the_chain_still_loads(void)
 {
     int misses_before;
@@ -2951,6 +2971,7 @@ int main(void)
     test_without_a_folder_listing_the_chain_still_loads();
     test_a_room_change_keeps_the_old_picture_until_the_script_runs_again();
     test_a_pause_on_a_held_frame_still_draws();
+    test_a_held_picture_does_not_age_the_textures_it_shows();
     test_stopping_while_the_chain_reads_waits_for_the_read();
     test_a_long_chain_read_leaves_the_audio_its_whole_wait();
     test_the_chain_is_read_from_its_pack_in_one_open();

@@ -69,6 +69,9 @@ void log_sink_write(const char *text, unsigned int size)
 {
     FILE *log;
 
+    if (log_path[0] == '\0') {
+        return;
+    }
     make_folders_above(log_path);
     log = fopen(log_path, "ab");
     if (log != NULL) {

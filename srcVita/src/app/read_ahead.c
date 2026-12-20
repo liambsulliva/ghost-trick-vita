@@ -1,22 +1,30 @@
 #include <stdio.h>
 #include <string.h>
 #include "asset_name.h"
+#include "crc32.h"
 #include "read_ahead.h"
+#include "run_log.h"
 #include "text_lines.h"
 #include "texture_cache.h"
 
 #define READ_AHEAD_NAME_MAX 48
 #define READ_AHEAD_LINE_MAX 192
-#define READ_AHEAD_ANCHOR_PREFIX "game"
-#define READ_AHEAD_LINE_SCAN "ahead %47s %u " ASSET_NAME_SCAN
 #define READ_AHEAD_NEXT_SCAN "next %47s"
 #define READ_AHEAD_NEXT_PREFIX "next "
 #define READ_AHEAD_NEXT_FOR_SCAN "next_for %d %47s"
+#define NO_POINT -1
+#define NO_CHAPTER_MARK -1
 
-struct read_ahead_entry {
-    char anchor[READ_AHEAD_NAME_MAX];
-    unsigned int offset_ticks;
-    char texture_name[ASSET_NAME_MAX];
+/*
+ * The timeline lists, in the order a whole-game replay drew them, the art each scene uses. Its
+ * lines are "scene <tick> <script>", "act <tick> <act>" and "art <tick> <texture>". Scenes and acts
+ * are the points a player passes too, so each one says where in the timeline the player is.
+ */
+struct timeline_point {
+    unsigned int tick;
+    unsigned int name_hash;
+    unsigned int line_start;
+    int scene;
 };
 
 struct read_ahead_plan {
@@ -25,81 +33,114 @@ struct read_ahead_plan {
     unsigned int text_size;
 };
 
-static struct read_ahead_entry entries[READ_AHEAD_ENTRY_MAX];
-static int entry_count;
+static struct timeline_point points[READ_AHEAD_POINT_MAX];
+static int point_count;
+static const char *timeline;
+static unsigned int timeline_size;
+static int current_point = NO_POINT;
+static unsigned int reached_at_tick;
+static unsigned int window_start;
 static struct read_ahead_plan plans[READ_AHEAD_PLAN_MAX];
 static int plan_count;
-static char current_script[READ_AHEAD_NAME_MAX];
 static char next_script[READ_AHEAD_NAME_MAX];
-static char current_anchor[READ_AHEAD_NAME_MAX];
-static unsigned int anchor_tick;
+static unsigned int lookahead_ticks = READ_AHEAD_LOOKAHEAD_TICKS;
 
 void read_ahead_clear(void)
 {
-    entry_count = 0;
+    point_count = 0;
+    timeline = NULL;
+    timeline_size = 0;
+    current_point = NO_POINT;
     plan_count = 0;
-    current_script[0] = '\0';
     next_script[0] = '\0';
-    current_anchor[0] = '\0';
-    anchor_tick = 0;
 }
 
-static int read_entries_of(const struct read_ahead_plan *plan, int is_kept)
+static unsigned int hash_of(const char *name, unsigned int length)
 {
-    char line[READ_AHEAD_LINE_MAX];
-    struct read_ahead_entry entry;
-    unsigned int offset;
-    int count;
-
-    count = 0;
-    offset = 0;
-    while (offset < plan->text_size) {
-        offset = text_lines_read_next(plan->text, plan->text_size, offset, line, sizeof(line));
-        if (strncmp(line, READ_AHEAD_NEXT_PREFIX, strlen(READ_AHEAD_NEXT_PREFIX)) != 0 && strncmp(line, "next", 4) == 0) {
-            continue;
-        }
-        if (is_kept && sscanf(line, READ_AHEAD_NEXT_SCAN, next_script) == 1) {
-            continue;
-        }
-        if (sscanf(line, READ_AHEAD_LINE_SCAN, entry.anchor, &entry.offset_ticks, entry.texture_name) != 3) {
-            continue;
-        }
-        count = count + 1;
-        if (is_kept && entry_count < READ_AHEAD_ENTRY_MAX) {
-            entries[entry_count] = entry;
-            entry_count = entry_count + 1;
-        }
-    }
-    return count;
+    return crc32_add(0u, (const unsigned char *)name, length);
 }
 
-int read_ahead_add_text(const char *script_name, const char *text, unsigned int text_size)
+static unsigned int end_of_line(unsigned int line_start)
+{
+    const char *end;
+
+    end = memchr(&timeline[line_start], '\n', timeline_size - line_start);
+    return end == NULL ? timeline_size : (unsigned int)(end - timeline);
+}
+
+static int read_line(unsigned int line_start, unsigned int line_end, unsigned int *tick, const char **name, unsigned int *name_length)
+{
+    const char *text;
+    const char *end;
+
+    text = memchr(&timeline[line_start], ' ', line_end - line_start);
+    end = &timeline[line_end];
+    if (text == NULL) {
+        return 0;
+    }
+    *tick = 0;
+    for (text = text + 1; text < end && *text >= '0' && *text <= '9'; text++) {
+        *tick = *tick * 10u + (unsigned int)(*text - '0');
+    }
+    if (text >= end || *text != ' ') {
+        return 0;
+    }
+    *name = text + 1;
+    *name_length = (unsigned int)(end - *name);
+    return *name_length > 0;
+}
+
+int read_ahead_use_timeline(const char *text, unsigned int text_size)
+{
+    unsigned int line_start;
+    unsigned int line_end;
+    int scene;
+
+    timeline = text;
+    timeline_size = text_size;
+    point_count = 0;
+    current_point = NO_POINT;
+    scene = NO_POINT;
+    for (line_start = 0; line_start < text_size; line_start = line_end + 1) {
+        struct timeline_point *point;
+        const char *name;
+        unsigned int name_length;
+
+        line_end = end_of_line(line_start);
+        if (line_end - line_start < 5 || memcmp(&text[line_start], "art ", 4) == 0) {
+            continue;
+        }
+        if (point_count >= READ_AHEAD_POINT_MAX) {
+            run_log_write("read_ahead timeline_is_cut points=%d", point_count);
+            break;
+        }
+        point = &points[point_count];
+        if (!read_line(line_start, line_end, &point->tick, &name, &name_length)) {
+            continue;
+        }
+        if (memcmp(&text[line_start], "scene ", 6) == 0) {
+            scene = point_count;
+        }
+        point->name_hash = hash_of(name, name_length);
+        point->line_start = line_start;
+        point->scene = scene;
+        point_count = point_count + 1;
+    }
+    return point_count;
+}
+
+void read_ahead_add_text(const char *script_name, const char *text, unsigned int text_size)
 {
     struct read_ahead_plan *plan;
 
     if (plan_count >= READ_AHEAD_PLAN_MAX) {
-        return 0;
+        return;
     }
     plan = &plans[plan_count];
     snprintf(plan->script_name, sizeof(plan->script_name), "%s", script_name);
     plan->text = text;
     plan->text_size = text_size;
     plan_count = plan_count + 1;
-    return read_entries_of(plan, 0);
-}
-
-static void read_the_plan_of(const char *script_name)
-{
-    int index;
-
-    entry_count = 0;
-    next_script[0] = '\0';
-    for (index = 0; index < plan_count; index++) {
-        if (strcmp(plans[index].script_name, script_name) == 0) {
-            read_entries_of(&plans[index], 1);
-            return;
-        }
-    }
 }
 
 const char *read_ahead_next_script_of(const char *script_name, int chapter_mark)
@@ -138,27 +179,81 @@ const char *read_ahead_next_script(void)
     return next_script;
 }
 
-int read_ahead_entry_count(void)
+unsigned int read_ahead_planned_tick(unsigned int tick)
 {
-    return entry_count;
+    unsigned int planned;
+    int next;
+
+    if (current_point == NO_POINT) {
+        return 0;
+    }
+    planned = points[current_point].tick + (tick > reached_at_tick ? tick - reached_at_tick : 0u);
+    for (next = current_point + 1; next < point_count && points[next].tick <= points[current_point].tick; next++) {
+    }
+    if (next < point_count && planned > points[next].tick) {
+        return points[next].tick;
+    }
+    return planned;
+}
+
+static unsigned int distance(unsigned int first, unsigned int second)
+{
+    return first > second ? first - second : second - first;
+}
+
+static int nearest_point(unsigned int name_hash, int is_scene, unsigned int planned_tick)
+{
+    int scene;
+    int nearest;
+    int index;
+
+    scene = current_point == NO_POINT ? NO_POINT : points[current_point].scene;
+    nearest = NO_POINT;
+    for (index = is_scene ? 0 : scene; index < point_count && (is_scene || points[index].scene == scene); index++) {
+        if (points[index].name_hash != name_hash || (points[index].scene == index) != is_scene) {
+            continue;
+        }
+        if (nearest == NO_POINT || distance(points[index].tick, planned_tick) < distance(points[nearest].tick, planned_tick)) {
+            nearest = index;
+        }
+    }
+    return nearest;
+}
+
+static void move_to(int point, unsigned int tick)
+{
+    unsigned int kept_from;
+    int index;
+
+    current_point = point;
+    reached_at_tick = tick;
+    if (point == NO_POINT) {
+        return;
+    }
+    kept_from = points[point].tick > READ_AHEAD_KEEP_BEHIND_TICKS ? points[point].tick - READ_AHEAD_KEEP_BEHIND_TICKS : 0u;
+    for (index = point; index > 0 && points[index].tick > kept_from; index--) {
+    }
+    window_start = points[index].line_start;
 }
 
 void read_ahead_note_mark(const char *what, const char *name, unsigned int tick)
 {
+    unsigned int name_hash;
+    int point;
+
+    name_hash = hash_of(name, (unsigned int)strlen(name));
     if (strcmp(what, "script_begun") == 0) {
-        snprintf(current_script, sizeof(current_script), "%s", name);
-        read_the_plan_of(name);
-        snprintf(current_anchor, sizeof(current_anchor), "*");
-        anchor_tick = tick;
+        snprintf(next_script, sizeof(next_script), "%s", read_ahead_next_script_of(name, NO_CHAPTER_MARK));
+        move_to(nearest_point(name_hash, 1, read_ahead_planned_tick(tick)), tick);
         return;
     }
-    if (strcmp(what, "act_begun") == 0 && strncmp(name, READ_AHEAD_ANCHOR_PREFIX, strlen(READ_AHEAD_ANCHOR_PREFIX)) == 0) {
-        snprintf(current_anchor, sizeof(current_anchor), "%s", name);
-        anchor_tick = tick;
+    if ((strcmp(what, "act_begun") == 0 || strcmp(what, "talk_begun") == 0) && current_point != NO_POINT) {
+        point = nearest_point(name_hash, 0, read_ahead_planned_tick(tick));
+        if (point != NO_POINT) {
+            move_to(point, tick);
+        }
     }
 }
-
-static unsigned int lookahead_ticks = READ_AHEAD_LOOKAHEAD_TICKS;
 
 void read_ahead_set_lookahead_scale(int scale)
 {
@@ -167,26 +262,39 @@ void read_ahead_set_lookahead_scale(int scale)
 
 int read_ahead_step(unsigned int tick)
 {
-    unsigned int elapsed;
-    int index;
+    char texture_name[ASSET_NAME_MAX];
+    unsigned int planned_tick;
+    unsigned int line_start;
+    unsigned int line_end;
     int requested;
 
-    if (current_script[0] == '\0' || tick < anchor_tick) {
+    if (current_point == NO_POINT) {
         return 0;
     }
-    elapsed = tick - anchor_tick;
+    planned_tick = read_ahead_planned_tick(tick);
     requested = 0;
-    for (index = 0; index < entry_count; index++) {
-        const struct read_ahead_entry *entry;
+    for (line_start = window_start; line_start < timeline_size; line_start = line_end + 1) {
+        const char *name;
+        unsigned int name_length;
+        unsigned int due_tick;
 
-        entry = &entries[index];
-        if (entry->offset_ticks > elapsed + lookahead_ticks || entry->offset_ticks + READ_AHEAD_KEEP_BEHIND_TICKS < elapsed) {
+        line_end = end_of_line(line_start);
+        if (line_end == line_start || !read_line(line_start, line_end, &due_tick, &name, &name_length)) {
             continue;
         }
-        if (strcmp(entry->anchor, current_anchor) != 0) {
+        if (due_tick > planned_tick + lookahead_ticks) {
+            break;
+        }
+        if (due_tick + READ_AHEAD_KEEP_BEHIND_TICKS < planned_tick) {
+            window_start = line_end + 1;
             continue;
         }
-        texture_cache_keep_or_start_reading_ahead(entry->texture_name);
+        if (memcmp(&timeline[line_start], "art ", 4) != 0 || name_length >= sizeof(texture_name)) {
+            continue;
+        }
+        memcpy(texture_name, name, name_length);
+        texture_name[name_length] = '\0';
+        texture_cache_keep_or_start_reading_ahead(texture_name);
         requested = requested + 1;
     }
     return requested;

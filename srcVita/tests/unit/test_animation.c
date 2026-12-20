@@ -193,13 +193,27 @@ static void test_animation_only_asks_for_memory_for_its_own_frames(void)
 
     fake_memory_reset();
     text = text_with_frames(3, &size);
-    fake_memory_set_largest_block(3 * sizeof(struct animation_frame));
+    fake_memory_set_largest_block(3 * sizeof(struct animation_frame) + sizeof("a"));
     CHECK_INT(animation_parse(text, size, &animation), ANIMATION_OK);
     animation_free_frames(&animation);
-    fake_memory_set_largest_block(3 * sizeof(struct animation_frame) - 1);
+    fake_memory_set_largest_block(3 * sizeof(struct animation_frame) + sizeof("a") - 1);
     CHECK_INT(animation_parse(text, size, &animation), ANIMATION_ERR_NO_MEMORY);
     fake_memory_reset();
     free(text);
+}
+
+static void test_frames_in_a_row_with_one_picture_share_its_name(void)
+{
+    static struct animation animation;
+    const char text[] = "frame walk_a 1 0 0 1 1 0 0 1 1\nframe walk_a 1 0 0 1 1 0 0 1 1\nframe walk_b 1 0 0 1 1 0 0 1 1\nframe walk_a 1 0 0 1 1 0 0 1 1\n";
+
+    fake_memory_reset();
+    CHECK_INT(animation_parse(text, sizeof(text) - 1, &animation), ANIMATION_OK);
+    CHECK(animation.frames[0].texture_name == animation.frames[1].texture_name);
+    CHECK_TEXT(animation.frames[2].texture_name, "walk_b");
+    CHECK_TEXT(animation.frames[3].texture_name, "walk_a");
+    animation_free_frames(&animation);
+    CHECK_INT(fake_memory_blocks_in_use(), 0);
 }
 
 static void test_animation_that_fails_to_parse_keeps_no_memory(void)
@@ -233,6 +247,7 @@ int main(void)
     test_animation_parses_all_fields();
     test_animation_holds_as_many_frames_as_its_file_has_up_to_the_limit();
     test_animation_only_asks_for_memory_for_its_own_frames();
+    test_frames_in_a_row_with_one_picture_share_its_name();
     test_animation_that_fails_to_parse_keeps_no_memory();
     test_clearing_the_library_gives_back_every_block();
     test_animation_rejects_bad_input();

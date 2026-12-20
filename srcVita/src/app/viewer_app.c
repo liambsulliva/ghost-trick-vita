@@ -806,10 +806,14 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
     int chapter;
     int start_is_tapped;
 
-    script_player_begin_frame();
     start_is_tapped = start_button_is_tapped(input);
     texture_cache_upload_finished_reads(UPLOADS_PER_FRAME);
-    texture_cache_begin_frame();
+    if (script_player_is_holding_for_art()) {
+        texture_cache_hold_frame();
+    } else {
+        texture_cache_begin_frame();
+    }
+    script_player_begin_frame();
     update_steps_end(UPDATE_STEP_READS);
     if (input->pressed != 0) {
         run_log_write("input pressed buttons=0x%04x", input->pressed);
