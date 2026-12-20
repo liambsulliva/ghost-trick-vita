@@ -97,6 +97,8 @@ MUTATIONS = [
     ("src/app/script_soul.c", "if (machine->pause_bit || machine->mode_byte != SCRIPT_MODE_NORMAL) {\n        return;\n    }\n    known", "if (machine->pause_bit) {\n        return;\n    }\n    known"),
     ("src/app/script_soul.c", " || machine->talk.phase != SCRIPT_TALK_CLOSED;", ";"),
     ("src/app/script_soul.c", "if (another_screen_replaces_normal_play(machine)) {", "if (0) {"),
+    ("src/app/script_player.c", "        //* func_0202682c holds the game until the still has its picture\n        if (script_view_screen_still_is_waiting()) {", "        if (0) {"),
+    ("src/app/script_view.c", "    return still_is_wanted && !still_is_ready;", "    return 0;"),
     ("src/app/scene_view.c", "plate->y + plate->height > stage->camera_y", "1"),
     ("src/app/scene_view.c", "draw_black_around_art(&view);", ""),
     ("src/app/scene_view.c", "renderer_draw_filled_rect(whole_screen_area(), black);", ""),

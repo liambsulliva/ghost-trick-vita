@@ -3121,7 +3121,7 @@ Native also holds the game from op 0xf3 until the still has its picture (`func_0
 
 The class: a cover laid over a still. 25 scripts run op 0x10 or 0x12 between a still and the word that drops it. `script_view_draw_on_covers` now draws the cover above the still, unless the still was taken with the cover already in it. `run_ticks` waits for a draw while a still has no picture.
 
-Guard: `tests/unit/test_light_above_the_covers.c` lays the cover over a still, takes a still that already has it, and checks when the still counts as waiting.
+Guard: `tests/unit/test_light_above_the_covers.c` lays the cover over a still, takes a still that already has it, and checks when the still counts as waiting. `tests/integration/test_viewer_app.c` (`test_the_game_waits_for_a_draw_once_a_still_is_asked_for`) plays op 0xf3 through the app and checks that the frame stops at the tick that asks for the still.
 
 ### 397. Missile's controls were Sissel's
 
