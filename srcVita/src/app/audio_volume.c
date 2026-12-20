@@ -28,3 +28,17 @@ void audio_volume_scale(enum audio_port_kind kind, short *samples, unsigned int 
         samples[index] = (short)((int)samples[index] * volume / AUDIO_VOLUME_FULL);
     }
 }
+
+void audio_volume_scale_mix(enum audio_port_kind kind, int *samples, unsigned int sample_count)
+{
+    unsigned int index;
+    int volume;
+
+    volume = audio_volume_of(kind);
+    if (volume >= AUDIO_VOLUME_FULL) {
+        return;
+    }
+    for (index = 0; index < sample_count; index++) {
+        samples[index] = samples[index] * volume / AUDIO_VOLUME_FULL;
+    }
+}

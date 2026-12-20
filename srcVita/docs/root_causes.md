@@ -2622,7 +2622,7 @@ Guard: `src/app/script_sounds.c` tracks live script sounds, applies `func_0202b0
 
 ### 330. Stopping every sound closed the port and swallowed a sound started on the same tick
 
-In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern also dropped `gim_049` at tick 368077 and closed the port 25 times in the run.
+In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern closed the port 25 times in the run. At tick 368077 it only delayed a sound: `gim_049` started 26 ms after its cue, on the reopened port.
 
 Native: `func_02023fdc` case `0x10e` calls `func_0202a16c`, which stops or fades active sound slots without closing the audio hardware, so a sound started right after plays normally.
 
@@ -3184,6 +3184,30 @@ Native op 0xbe can pin a light to the DS screen, and the script places it for th
 The class: every pinned light and beam whose view can't centre the camera. `view_of_stage` now records how far the art moved, and `ds_x_to_screen` and `ds_y_to_screen` move the light by the same amount.
 
 Guard: `tests/unit/test_pinned_light_draw.c` puts a pinned light at the edge of a narrow room and checks that it falls on the same art as a light placed in the world.
+
+### 501. Music turned down to nothing ended, and the order to raise it muted a later song
+
+In the full recording `bgm12_new` and `bgm08_new` started in st04_game010 (video 3:20:21.5 and 3:23:04.9) and played only zeros until they closed. `bgm28_new`, between them, ended as soon as its volume reached 0.
+
+The engine took any ramp that reached 0 as a stop and closed the track, so a later op 0x109 had no song to raise. That order stayed in the mailbox and was applied to the next track as it started. An order to go to 0 therefore muted a song it was never meant for.
+
+Native op 0x109 (`func_0202a080`) only sets the volume of the song that is playing. It does nothing when no song plays and never stops one. Ops 0x106 and 0x107 (`func_020120b0`) give each new song its own volume. Only op 0x108 (`func_02012110`) stops one.
+
+The class: every op 0x109, 133 in all. 47 of them, in 28 scripts, go to 0.
+
+Guard: the engine closes a track only after a stop, and a new track drops the volume orders given before it. `tests/unit/test_music_engine.c` checks that silent music plays on and comes back, that it still stops when asked, that an older order can't mute a new track, and that an order given while the track loads still counts.
+
+### 502. Loud effects that overlap were cut flat one by one
+
+In the full recording three copies of `gim_396` in the submarine's hold (video 6:53:12.1) put 7,887 samples near the limit in 3.5 s, against 177 for one copy. Both meteor impacts and the hatch at 7:22:33.0 did the same.
+
+The effects mixer added each voice into 16-bit samples and cut the sum to fit after every voice. A later voice could not cancel a peak that was already cut. The player's volume came last, so a low volume played the same distortion quietly.
+
+The remaster's clips are mastered close to full scale, and several decode past it on their own (`gim_437` peaks at +0.9 dB, the DS version at -5.4 dB). Any two loud ones therefore overflow. The flat peaks inside `gim_437` are in the remaster's own file and stay.
+
+The class: every moment when loud effects overlap, in both sets.
+
+Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume, then `pcm_mix_finish` turns the whole mix down for a peak that does not fit and brings the level back over about a third of a second. This is the port's own choice, because the native code does not show how the DS mix sounds at these levels. `tests/unit/test_pcm_mix.c` checks cancelled peaks, balance, shape and recovery, and `tests/unit/test_sound_engine.c` checks that a loud mix at low volume matches the clip.
 
 ## Still open
 
