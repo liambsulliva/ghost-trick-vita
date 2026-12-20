@@ -3005,6 +3005,16 @@ The port hid the whole interface while a call splits the screen. The call's own 
 
 Guard: `tests/unit/test_script_ui_view.c` draws the timer under a film and during a call.
 
+### 399. The phone menu was drawn twice as it opened
+
+The menu opened inside the red flash, and a second copy of it tilted and spun behind the first (8 of 9 traces and 13 of 14 lists, video 1:33:06.2 and 0:36:51.8). In the PC version it slides in once the flash is over (1:41:52.9).
+
+Op 0x77 opens the menu and the ghost view in the same step. The flash takes its picture of the screen on tick 11 and spins that picture. The menu was on the screen by then, so the picture held a copy of it.
+
+The class: every phone menu, because op 0x77 opens them all. `script_phone_book_takes_input` waits 15 ticks, which is when the PC menu comes in, and the menu is drawn only once it takes input.
+
+Guard: `tests/unit/test_phone_book.c` presses a button on every tick of the flash and checks that the menu stays shut.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

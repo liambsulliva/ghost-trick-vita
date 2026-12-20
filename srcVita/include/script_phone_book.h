@@ -6,9 +6,12 @@
 #define SCRIPT_PHONE_TRACE_GO_THERE 0
 #define SCRIPT_PHONE_TRACE_STAY_HERE 1
 #define SCRIPT_PHONE_TRACE_CHOICES 2
+//* the flash into the ghost view takes its picture on tick 11, and the PC menu slides in on tick 15
+#define SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS 15
 
 struct script_phone_book {
     int places[SCRIPT_PHONE_BOOK_MOST];
+    unsigned int opened_at;
     int count;
     int cursor;
     int answers;
