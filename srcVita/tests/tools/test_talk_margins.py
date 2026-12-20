@@ -55,6 +55,25 @@ class TalkMarginTests(unittest.TestCase):
         self.assertEqual(talk_assets.TOP_BOX_TOP, edges["BOX_TOP_Y"])
         self.assertEqual(talk_assets.TOP_BOX_HEIGHT, edges["BOX_TOP_HEIGHT"])
 
+    def test_lines_outside_their_box_catches_top_box_overflow_and_wrap_fixes_it(self):
+        top = talk_assets.TOP_BOX_TOP
+        long_codes = " ".join(["0"] * 50)
+        rows = ["font f"] + GLYPHS + ["talk over", "page - 0 %d 0 0 1 0 0 0 0 0" % talk_assets.BOX_TOP_WITH_HEAD, "line %d %d 50 %s" % (talk_assets.TOP_WITH_HEAD_TEXT_LEFT, top + 20, long_codes)]
+        outside = talk_assets.lines_outside_their_box(rows)
+        self.assertEqual([label for label, _ in outside], ["over"])
+        section = talk_assets.parse_page("Tap and hold the screen and then\r\ndrag in any direction you want.")[0]
+        talk_assets.wrap_to_box(section, 250, lambda line: len(line) * 10)
+        self.assertTrue(all(len(line) * 10 <= 250 for line in section["lines"]))
+
+    def test_meswin_off_waits_and_auto_end_parse_into_hidden_cues_and_self_ending(self):
+        sections = talk_assets.parse_page('<TRCK meswin disp="off" /><TRCK mes_wait_set time="40" /><TRCK meswin disp="on" />Hi<TRCK auto_end />')
+        self.assertEqual(len(sections), 1)
+        self.assertEqual(sections[0]["hidden_cues"], 1)
+        self.assertEqual(sections[0]["cues"], [[0, 40, 0]])
+        self.assertEqual(sections[0]["ending"], talk_assets.ENDING_BY_ITSELF)
+        hidden = talk_assets.parse_page('<TRCK meswin disp="off" /><TRCK mes_wait_set time="40" /><TRCK auto_end />')[0]
+        self.assertEqual(hidden["hidden_cues"], talk_assets.BOX_IS_HIDDEN_THROUGHOUT)
+
 
 if __name__ == "__main__":
     unittest.main()

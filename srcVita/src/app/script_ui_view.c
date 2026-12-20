@@ -154,7 +154,9 @@
 #define TAP_OVAL_WITH_TAIL_CELL_HEIGHT 216.0f
 #define TAP_OVAL_WIDTH 139.0f
 #define TAP_OVAL_HEIGHT 74.0f
-#define TAP_OVAL_WITH_TAIL_HEIGHT 124.0f
+#define TAP_OVAL_WITH_TAIL_WIDTH 113.0f
+#define TAP_OVAL_WITH_TAIL_HEIGHT 123.0f
+#define TAP_OVAL_ABOVE_TAIL_HEIGHT (TAP_OVAL_WITH_TAIL_HEIGHT * TAP_OVAL_CELL_HEIGHT / TAP_OVAL_WITH_TAIL_CELL_HEIGHT)
 #define TAP_MARK_CELL_X 230.0f
 #define TAP_MARK_CELL_Y 113.0f
 #define TAP_MARK_CELL_SIZE 46.0f
@@ -163,13 +165,15 @@
 #define TAP_MARKS_X 480.0f
 #define TAP_MARKS_Y 52.5f
 #define TAP_DOT_SIZE 12.0f
-#define TAP_DOT_SPACING 28.0f
-#define TAP_DOTS_ABOVE_MIDDLE 25.0f
-#define TAP_DOTS_ABOVE_ANCHOR -66.0f
+#define TAP_DOT_SPACING 28.5f
+#define TAP_DOTS_ABOVE_MIDDLE 13.5f
+#define TAP_DOTS_ABOVE_ANCHOR 3.0f
+#define HINT_BALLOON_ABOVE_ANCHOR 66.0f
 #define TAP_CONTENT_SHOWS_AT 10
-#define TAP_GLYPH_RIGHT_OF_MIDDLE 34.0f
+#define TAP_MARKS_GLYPH_RIGHT_OF_MIDDLE 34.0f
+#define TAP_DOTS_GLYPH_RIGHT_OF_MIDDLE 24.0f
 #define TAP_MARKS_GLYPH_BELOW_MIDDLE 20.0f
-#define TAP_DOTS_GLYPH_BELOW_MIDDLE -8.0f
+#define TAP_DOTS_GLYPH_BELOW_MIDDLE 4.0f
 #define TAP_SQUARE_GLYPH_X 80.0f
 #define TAP_TRIANGLE_GLYPH_X 120.0f
 #define TAP_GLYPH_CELL 40.0f
@@ -949,7 +953,7 @@ static void tap_balloon_center(const struct tap_balloon *balloon, float *x, floa
         return;
     }
     scene_view_world_to_screen(scene_stage_view(), balloon->anchor_x, balloon->anchor_y, x, y);
-    *y = *y + TAP_DOTS_ABOVE_ANCHOR;
+    *y = *y - (balloon->kind == SCRIPT_BALLOON_KIND_TAP_HINT ? HINT_BALLOON_ABOVE_ANCHOR : TAP_DOTS_ABOVE_ANCHOR);
 }
 
 static void draw_tap_balloon(const struct tap_balloon *balloon)
@@ -964,6 +968,7 @@ static void draw_tap_balloon(const struct tap_balloon *balloon)
     float height_scale;
     float x;
     float y;
+    float full_width;
     float full_height;
     int is_marks;
     int shows_square;
@@ -987,8 +992,9 @@ static void draw_tap_balloon(const struct tap_balloon *balloon)
         height_scale = 1.0f - closed;
     }
     tap_balloon_center(balloon, &x, &y);
+    full_width = is_marks ? TAP_OVAL_WIDTH : TAP_OVAL_WITH_TAIL_WIDTH;
     full_height = is_marks ? TAP_OVAL_HEIGHT : TAP_OVAL_WITH_TAIL_HEIGHT;
-    draw_tap_balloon_art(art, x, y, TAP_OVAL_WIDTH * width_scale, full_height * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, is_marks ? TAP_OVAL_CELL_HEIGHT : TAP_OVAL_WITH_TAIL_CELL_HEIGHT, white);
+    draw_tap_balloon_art(art, x, y, full_width * width_scale, full_height * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, is_marks ? TAP_OVAL_CELL_HEIGHT : TAP_OVAL_WITH_TAIL_CELL_HEIGHT, white);
     if (balloon->age_ticks < TAP_CONTENT_SHOWS_AT || balloon->closing_ticks > 0) {
         return;
     }
@@ -1014,7 +1020,7 @@ static void draw_tap_balloon(const struct tap_balloon *balloon)
             draw_tap_balloon_art(art, x + (float)index * TAP_DOT_SPACING, y - TAP_DOTS_ABOVE_MIDDLE, TAP_DOT_SIZE, TAP_DOT_SIZE, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_CELL_HEIGHT, black);
         }
     }
-    glyph.x = x + TAP_GLYPH_RIGHT_OF_MIDDLE;
+    glyph.x = x + (is_marks ? TAP_MARKS_GLYPH_RIGHT_OF_MIDDLE : TAP_DOTS_GLYPH_RIGHT_OF_MIDDLE);
     glyph.y = y + (is_marks ? TAP_MARKS_GLYPH_BELOW_MIDDLE : TAP_DOTS_GLYPH_BELOW_MIDDLE);
     glyph.width = TAP_GLYPH_SIZE;
     glyph.height = TAP_GLYPH_SIZE;
@@ -1117,13 +1123,19 @@ int script_ui_view_tap_balloon_kind_at(float x, float y)
         const struct tap_balloon *balloon;
         float center_x;
         float center_y;
+        int is_hit;
 
         balloon = &tap_balloons[index];
         if (!balloon->is_open || balloon->closing_ticks > 0) {
             continue;
         }
         tap_balloon_center(balloon, &center_x, &center_y);
-        if (point_is_in_box(x, y, center_x - TAP_OVAL_WIDTH / 2.0f, center_y - TAP_OVAL_HEIGHT / 2.0f, TAP_OVAL_WIDTH, TAP_OVAL_HEIGHT)) {
+        if (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS) {
+            is_hit = point_is_in_box(x, y, center_x - TAP_OVAL_WIDTH / 2.0f, center_y - TAP_OVAL_HEIGHT / 2.0f, TAP_OVAL_WIDTH, TAP_OVAL_HEIGHT);
+        } else {
+            is_hit = point_is_in_box(x, y, center_x - TAP_OVAL_WITH_TAIL_WIDTH / 2.0f, center_y - TAP_OVAL_WITH_TAIL_HEIGHT / 2.0f, TAP_OVAL_WITH_TAIL_WIDTH, TAP_OVAL_ABOVE_TAIL_HEIGHT);
+        }
+        if (is_hit) {
             return balloon->kind;
         }
     }
@@ -1144,6 +1156,15 @@ void script_ui_view_tap_balloon_opened(int slot, int kind, float anchor_x, float
     tap_balloons[slot].kind = kind;
     tap_balloons[slot].age_ticks = 0;
     tap_balloons[slot].closing_ticks = 0;
+    tap_balloons[slot].anchor_x = anchor_x;
+    tap_balloons[slot].anchor_y = anchor_y;
+}
+
+void script_ui_view_tap_balloon_moved(int slot, float anchor_x, float anchor_y)
+{
+    if (slot < 0 || slot >= TAP_BALLOON_MAX) {
+        return;
+    }
     tap_balloons[slot].anchor_x = anchor_x;
     tap_balloons[slot].anchor_y = anchor_y;
 }

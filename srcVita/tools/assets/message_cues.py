@@ -139,9 +139,11 @@ def remaster_page(text):
 
 
 def remaster_cue_text(pages_of_label):
+    import message_file
+
     lines = []
     for label, pages in pages_of_label.items():
         lines.append("message " + label)
         for text in pages:
-            lines.append(page_line(remaster_page(text)))
+            lines.extend(page_line(remaster_page(page)) for page in message_file.split_at_automatic_pages(text))
     return "\n".join(lines) + "\n"

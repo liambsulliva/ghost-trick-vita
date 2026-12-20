@@ -15,9 +15,18 @@ static struct script_machine machine;
 static struct script_talk_book book;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
-static const char strings[] = "\0\0talk_flash\0talk_quake\0talk_plain\0talk_old_row\0";
+static const char strings[] = "\0\0talk_flash\0talk_quake\0talk_plain\0talk_old_row\0talk_hidden\0talk_cues\0";
 
-static const struct script_outputs outputs = { 0 };
+static struct script_talk_view last_view;
+
+static void on_talk_changed(const struct script_talk_view *view)
+{
+    last_view = *view;
+}
+
+static const struct script_outputs outputs = {
+    .talk_changed = on_talk_changed
+};
 
 static unsigned int offset_of(const char *text)
 {
@@ -69,7 +78,18 @@ static void white_out_then_talk(const char *label)
         "line 0 0 3 0 0 0\n"
         "talk talk_old_row\n"
         "page - 0 0 0 0 1 0\n"
-        "line 0 0 3 0 0 0\n";
+        "line 0 0 3 0 0 0\n"
+        "talk talk_hidden\n"
+        "page - 0 0 0 4 1 0 0 0 0 0 0 1\n"
+        "cue 0 5 0\n"
+        "line 0 0 3 0 0 0\n"
+        "page - 0 0 0 0 0 0 0 0 0 0 0 -1\n"
+        "talk talk_cues\n"
+        "page - 0 0 0 4 1 0 0 0 0 0 0 0\n"
+        "cue 2 4 1\n"
+        "line 0 0 4 0 0 0 0\n"
+        "page - 0 0 0 0 1 0 0 0 0 0 0 0\n"
+        "line 0 0 2 0 0\n";
     unsigned int words[WORD_MAX];
     unsigned int count;
 
@@ -85,6 +105,7 @@ static void white_out_then_talk(const char *label)
     words[count++] = 0x2f;
     words[count++] = 6000;
     words[count++] = 0x0;
+    memset(&last_view, 0, sizeof(last_view));
     CHECK(script_talk_book_parse(book_text, sizeof(book_text) - 1, &book));
     script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     machine.talk_book = &book;
@@ -147,11 +168,48 @@ static void test_a_page_row_baked_before_the_effects_still_reads(void)
     CHECK_INT(machine.brightness, NATIVE_WHITE);
 }
 
+static void test_a_hidden_box_stays_hidden_for_its_cues_and_throughout(void)
+{
+    white_out_then_talk("talk_hidden");
+    run_ticks(10);
+    while (machine.talk.phase != SCRIPT_TALK_REVEALING) {
+        script_machine_tick(&machine);
+    }
+    CHECK_INT(last_view.box_is_hidden, 1);
+    run_ticks(6);
+    CHECK_INT(machine.talk.page_index, 0);
+    CHECK_INT(last_view.box_is_hidden, 0);
+    run_ticks(30);
+    CHECK_INT(machine.talk.page_index, 1);
+    CHECK_INT(last_view.box_is_hidden, 1);
+}
+
+static void test_a_mid_page_cue_holds_text_flashes_and_turns_by_itself(void)
+{
+    int tick;
+    int held_at_two;
+
+    white_out_then_talk("talk_cues");
+    run_ticks(10);
+    held_at_two = 0;
+    for (tick = 0; tick < 60; tick++) {
+        script_machine_tick(&machine);
+        if (machine.talk.page_index == 0 && machine.talk.phase == SCRIPT_TALK_REVEALING && machine.talk.glyphs_shown == 2 && machine.talk.cue_ticks > 0) {
+            held_at_two = 1;
+        }
+    }
+    CHECK(held_at_two);
+    CHECK_INT(machine.brightness, 0);
+    CHECK_INT(machine.talk.page_index, 1);
+}
+
 int main(void)
 {
     test_a_page_that_flashes_brings_a_white_screen_back();
     test_a_page_with_no_flash_leaves_a_white_screen_white();
     test_a_page_that_quakes_shakes_the_screen_for_its_frames();
     test_a_page_row_baked_before_the_effects_still_reads();
+    test_a_hidden_box_stays_hidden_for_its_cues_and_throughout();
+    test_a_mid_page_cue_holds_text_flashes_and_turns_by_itself();
     return test_finish("unit/talk_page_effects");
 }

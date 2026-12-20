@@ -177,8 +177,9 @@ def read_narration_message(request, raw_text):
 
 
 def read_narration_with_later_parts(request, texts):
-    message = read_narration_message(request, texts[request["file"]][request["entry"]])
-    message["later_parts"] = [read_narration_message(request, texts[request["file"]][entry]) for entry in request.get("later_entries", [])]
+    raw_pages = [page for entry in [request["entry"]] + request.get("later_entries", []) for page in message_file.split_at_automatic_pages(texts[request["file"]][entry])]
+    message = read_narration_message(request, raw_pages[0])
+    message["later_parts"] = [read_narration_message(request, page) for page in raw_pages[1:]]
     return message
 
 
@@ -283,6 +284,10 @@ def read_text_messages(packs, set_description, text_key):
         "narration": [read_narration_with_later_parts(request, texts) for request in narration_requests],
         "bubble_text": [literal_message(request) if "literal" in request else read_bubble_message(request, texts[request["file"]][request["entry"]]) for request in bubble_requests],
     }
+
+
+def lines_of_bubbles(set_description, messages):
+    return {request["name"]: message["lines"] for request, message in zip(set_description.get("bubble_text", []), messages["bubble_text"])}
 
 
 def text_texture_names(set_description, messages):

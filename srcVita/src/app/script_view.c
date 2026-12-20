@@ -1594,7 +1594,9 @@ static void draw_talk(void)
         if (page->is_top_box == BOX_TOP_WITH_HEAD && page->has_face) {
             draw_head(page, slide_y);
         }
-        draw_named_texture(BOX_TOP_TEXTURE, box_x, box_y, BOX_TOP_WIDTH, BOX_TOP_HEIGHT, white);
+        if (!talk.box_is_hidden) {
+            draw_named_texture(BOX_TOP_TEXTURE, box_x, box_y, BOX_TOP_WIDTH, BOX_TOP_HEIGHT, white);
+        }
     } else {
         box_right = BOX_BOTTOM_WIDTH;
         slide_y = (1.0f - talk.slide) * (BOX_HEIGHT + BOX_TOP_Y);
@@ -1602,7 +1604,12 @@ static void draw_talk(void)
         if (page->has_face) {
             draw_face(page);
         }
-        draw_named_texture(BOX_BOTTOM_TEXTURE, BOX_BOTTOM_X, box_y, BOX_BOTTOM_WIDTH, BOX_HEIGHT, white);
+        if (!talk.box_is_hidden) {
+            draw_named_texture(BOX_BOTTOM_TEXTURE, BOX_BOTTOM_X, box_y, BOX_BOTTOM_WIDTH, BOX_HEIGHT, white);
+        }
+    }
+    if (talk.box_is_hidden) {
+        return;
     }
     draw_talk_text(&talk, slide_y);
     if (talk.cursor_is_on) {
