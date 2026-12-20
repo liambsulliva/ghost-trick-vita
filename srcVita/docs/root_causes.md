@@ -3139,6 +3139,16 @@ The portrait table (`data_02085724`) names a sound for each portrait, and the he
 
 Guard: the `page` row carries the portrait's sound, or 0. `test_a_sound_named_next_takes_the_portrait_sound_s_place` checks both sets, `tests/tools/test_head_faces.py` the heads and `tests/unit/test_talk_portraits.c` the engine. PC's recording has no audio, so this comes from native code alone.
 
+### 420. Seven talks lost their speakers
+
+`m03_5700`, `m03_5710`, `m14_3120`, `m14_3130`, `m14_3200`, `m14_5830` and `m14_5900` played all 34 pages in the lower box with no head (7:03:06.0). PC shows them in the upper box with Lynne and Sissel.
+
+On the DS a message's own codes choose its box and head (code 0x1b, `func_02018078` and its neighbours), and each script loads one language file. Several scripts can name the same message, but not every one of their files holds it. The converter kept the last script that names a message. For these seven, that was `st03_game036` or `st14_demo031`, whose files don't hold them, and it read no speakers without saying so. The pauses of a message come from the same file.
+
+The class: every talk message of a remastered bake that reads the cartridge, in every language. Seven of 2,288 were affected.
+
+Guard: `scripts_that_hold_their_messages` chooses among the scripts whose file holds the message, in each language. The bake stops when the cartridge has a message only in a file none of its scripts use. `tests/tools/test_talk_ds_files.py` checks the choice, the speakers, another language and the stop.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

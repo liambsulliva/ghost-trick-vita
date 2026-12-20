@@ -896,6 +896,26 @@ def read_language_files(rom, paths, language):
     return plains
 
 
+def ds_labels_of(plain):
+    return set(message_cues.label_targets(lmg_decode.read_labels(plain, lmg_decode.read_header(plain)))) if plain is not None else set()
+
+
+def scripts_that_hold_their_messages(scripts_by_label, language_plains):
+    """Scripts share a label, but the DS gives its message to only some of their language files."""
+    held = {path: ds_labels_of(plain) for path, plain in language_plains.items()}
+    chosen = {}
+    strays = []
+    for name, paths in scripts_by_label.items():
+        label = own_labels.label_of(name)
+        holding = [path for path in paths if label in held.get(path, ())]
+        chosen[name] = (holding or paths)[-1]
+        if not holding and any(label in labels for labels in held.values()):
+            strays.append(name)
+    if strays:
+        raise ChapterBakeError("the DS has these talk messages, but not in the language file of a script that shows them: " + ", ".join(sorted(strays)))
+    return chosen
+
+
 def use_language_text(set_description, rom_path, base_ds, literal_system_lines):
     talk = set_description.get("talk")
     if talk is None:
@@ -910,9 +930,10 @@ def use_language_text(set_description, rom_path, base_ds, literal_system_lines):
     if language == base_ds and not literal_system_lines:
         return
     with ds_rom.DsRom(rom_path) as rom:
-        if language != base_ds and "language_paths" in talk:
-            plains = read_language_files(rom, talk["language_paths"].values(), language)
-            talk["language_files"] = {label: plains.get(path, talk["language_files"].get(label)) for label, path in talk["language_paths"].items()}
+        if language != base_ds and "scripts_by_label" in talk:
+            plains = read_language_files(rom, set_description["scripts"]["files"], language)
+            paths = scripts_that_hold_their_messages(talk["scripts_by_label"], plains)
+            talk["language_files"] = {label: plains.get(path, talk["language_files"].get(label)) for label, path in paths.items()}
         system_lines = {label: line for label, line in talk.get("system_lines", {}).items() if label not in literal_system_lines}
         if language != base_ds and system_lines:
             talk["system_line_texts"] = dict(talk.get("system_line_texts", {}), **read_system_line_texts(rom, system_lines))
@@ -1098,7 +1119,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
                 narration_rows.append({"name": name, "file": entries[label][0][0], "entry": entries[label][0][1], "later_entries": [entry for _, entry in entries[label][1:]]})
         for label in talk_labels_of(script):
             if label in entries:
-                talk_labels[row_name("talk", label, path)] = path
+                talk_labels.setdefault(row_name("talk", label, path), []).append(path)
             else:
                 labels_with_no_text.add(label)
         if balloon_style is not None:
@@ -1136,7 +1157,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     symbols = (remaster["tables"] if remaster is not None else effect_rows.every_table()).tables["symbols"]
     numbers = message_sounds.numbers_of_symbols(symbols)
     balloon_pages = {name: pages for kind, rows in rows_by_kind.items() if str(kind).startswith("balloon") for name, pages in rows.items()}
-    talk_pages = {page for name, path in talk_labels.items() for page in entries_for(path)[own_labels.label_of(name)]}
+    talk_pages = {page for name, paths in talk_labels.items() for page in entries_for(paths[-1])[own_labels.label_of(name)]}
     cues_of_page = message_cues_of_pages(packs, text_key, sorted(talk_pages | {page for pages in balloon_pages.values() for page in pages}), numbers)
     balloon_sounds = {name: message_sounds.balloon_sound([cue for page in pages for cue in cues_of_page[page]]) for name, pages in balloon_pages.items()}
     balloon_sounds = {name: kind for name, kind in balloon_sounds.items() if kind is not None}
@@ -1144,9 +1165,9 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     expanded["music"], section["music_ids"], expanded["sounds"], section["sound_kinds"] = audio_rows(packs, scripts, arm9, cues_of_the_set)
     face_rows = tables_of(arm9).face_rows(packs)
     talk = dict(set_description.get("talk", {}))
-    talk["entries"] = {name: entries_for(path)[own_labels.label_of(name)] for name, path in talk_labels.items()}
-    talk["language_files"] = {label: languages.get(path) for label, path in talk_labels.items()}
-    talk["language_paths"] = dict(talk_labels)
+    talk["entries"] = {name: entries_for(paths[-1])[own_labels.label_of(name)] for name, paths in talk_labels.items()}
+    talk["language_files"] = {label: languages.get(path) for label, path in scripts_that_hold_their_messages(talk_labels, languages).items()}
+    talk["scripts_by_label"] = dict(talk_labels)
     talk["system_line_texts"] = system_line_texts
     talk["face_rows"] = face_rows
     talk["sound_numbers"] = numbers

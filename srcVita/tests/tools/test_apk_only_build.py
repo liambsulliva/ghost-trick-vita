@@ -161,7 +161,7 @@ class RemasterTextTests(unittest.TestCase):
             chapter_assets.literal_system_line_texts({"talk": {"system_lines": {"sys_unknown": {}}}, "languages": "languages.json"})
 
     def test_another_language_without_a_rom_takes_its_literal_lines_and_never_opens_one(self):
-        localized = {"talk": {"system_lines": {"sys_add_data": {}}, "language_paths": {"m01": "st01/a.xml"}}, "scripts": {"language": "fr"}}
+        localized = {"talk": {"system_lines": {"sys_add_data": {}}, "scripts_by_label": {"m01": ["st01/a.xml"]}}, "scripts": {"language": "fr"}}
         with mock.patch.object(chapter_assets.ds_rom, "DsRom", side_effect=AssertionError("opened the ROM")):
             chapter_assets.use_language_text(localized, None, "en", {"sys_add_data": "Nouvelles informations"})
         self.assertEqual(localized["talk"]["system_line_texts"], {"sys_add_data": "Nouvelles informations"})
