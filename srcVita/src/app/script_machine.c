@@ -157,6 +157,10 @@ static void begin_script(struct script_machine *machine, const struct script_sou
         script_flags_clear_chapter(&machine->flags);
     }
     clear_what_the_earlier_scene_left(machine);
+    if (machine->retry_fades_in_from_black) {
+        machine->retry_fades_in_from_black = 0;
+        script_fades_open_a_retry(machine);
+    }
     note_scene_began(machine, source->name);
     begin_vm(&machine->runner, SCRIPT_VM_RUNNER, source, NULL, 0);
     machine->has_runner = 1;
@@ -2143,7 +2147,7 @@ void script_machine_tick(struct script_machine *machine)
     if (script_soul_step_eyecatch(machine)) {
         return;
     }
-    if (script_soul_step_question(machine)) {
+    if (script_soul_step_question(machine) || script_soul_step_the_rewind_of_a_retry(machine)) {
         return;
     }
     if (machine->is_finished) {

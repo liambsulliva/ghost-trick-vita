@@ -3165,6 +3165,18 @@ The class: every effect a script spawns. `script_effect_shows_in` now holds nati
 
 Guard: `tests/unit/test_effects_show_in_their_view.c` spawns an effect of each kind of id and checks which views draw it.
 
+### 382. A retry started the scene again with no rewind film
+
+After a game over the port cut straight to the start of the scene. The PC video shows the short rewind film at all nine retries (1:48:44 to 7:39:08), then white, one or two black frames and a 15-frame fade in.
+
+Native: the retry choice sends `SYSTEM|RESTART` when a script handles it. Otherwise `func_0203b72c` goes to `pGameRestartShort`, whose `func_0203e998` sets `game+8` bit 14 and plays `pGameMainMovieRollbackShort`. `func_02032018` sees that bit, puts back the saved game flags and the countdown (`func_02011478`), keeps the 0x8000 flags, and fades in over 15 frames because the screen is black. The port already handled the flags and the countdown, but left out the film and the fade.
+
+The class: every retry that loads the scene again, after a game over or an hourglass press, with or without a checkpoint. `script_soul_step_the_rewind_of_a_retry` holds the world while the film plays, then loads the scene. A scene with its own `RESTART` handler still plays whatever its script asks for.
+
+In the video the cuts into the rewind are edits, because the film starts at a different frame each time. They are the player's own retries. Native's Fate Changed card never starts a rewind (`func_02031924` only returns to play).
+
+Guard: `tests/unit/test_scene_retry.c` checks the film's class, the held world, the flags, the countdown, the fade, a skipped film and a set without the film.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

@@ -4,6 +4,7 @@
 #define SCRIPT_TITLE_SCENE "GOTO TITLE"
 #define SCRIPT_GAME_TITLE_SCENE "GOTO GAMETITLE"
 #define SCRIPT_MOVIE_CLASS_ROLLBACK 0x5d6fc538u
+#define SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT 0x034157e8u
 
 #include "script_choice.h"
 #include "script_file.h"
@@ -732,6 +733,8 @@ struct script_machine {
     int route_step_after_retry;
     int retries_of_the_scene;
     int scene_is_being_retried;
+    int retry_waits_for_the_rewind;
+    int retry_fades_in_from_black;
     char soul_core_kept_for_the_retry[SCRIPT_SOURCE_NAME_MAX];
     char scene_kept_for_the_retry[SCRIPT_SOURCE_NAME_MAX];
     char checkpoint_scene[SCRIPT_SOURCE_NAME_MAX];
@@ -809,6 +812,7 @@ void script_fades_add(struct script_machine *machine, const struct script_vm *vm
 void script_fades_set_mask(struct script_machine *machine, int target_alpha, int frames);
 void script_fades_end_mask(struct script_machine *machine);
 void script_fades_end_a_movie(struct script_machine *machine, unsigned int class_id);
+void script_fades_open_a_retry(struct script_machine *machine);
 void script_fade_start(struct script_fade *fade, int kind, int frames, int scale);
 int script_fade_step(struct script_fade *fade);
 int script_fade_brightness(const struct script_fade *fade);
@@ -848,6 +852,7 @@ void script_soul_drag_camera(struct script_machine *machine, float delta_x, floa
 void script_soul_note_ghost(struct script_machine *machine);
 void script_soul_note_question_answer(struct script_machine *machine, int is_yes);
 int script_soul_step_question(struct script_machine *machine);
+int script_soul_step_the_rewind_of_a_retry(struct script_machine *machine);
 void script_soul_note_pill(struct script_machine *machine, enum script_pill_id id);
 void script_soul_note_tap(struct script_machine *machine, int tap_group);
 void script_soul_note_character_button(struct script_machine *machine);
