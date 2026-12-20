@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include "script_flags.h"
 #include "script_machine.h"
 #include "script_narration.h"
@@ -99,6 +100,12 @@ static void answer(struct script_machine *machine, const char *event)
 
     machine->phone_book_is_open = 0;
     machine->pause_bit = 0;
+    if (strcmp(event, "cancel") == 0 && machine->phone_view_is_on) {
+        machine->phone_view_is_on = 0;
+        if (!machine->soul.is_on && !machine->demo_soul_is_on && machine->outputs->soul_vision_changed != NULL) {
+            machine->outputs->soul_vision_changed(0, 0);
+        }
+    }
     machine->phone_book.answers = machine->phone_book.answers + 1;
     script_hints_player_did(machine, SCRIPT_ROUTE_PHONE_CALL, NULL);
     if (machine->outputs->marked != NULL) {

@@ -408,12 +408,26 @@ def folder_of_stem(stem, folders):
     lowered = stem.lower()
     if lowered in folders:
         return lowered
+    if lowered.startswith("sr") and "st" + lowered[2:] in folders:
+        return "st" + lowered[2:]
     variant = strip_table_variant(lowered)
     if variant in folders:
         return variant
+    if lowered + "_000" in folders:
+        return lowered + "_000"
     if lowered.endswith("_wait"):
-        wanted = re.compile(r"^st\d\d_" + re.escape(lowered[:-len("_wait")]) + r"_\d{3}$")
+        base = lowered[:-len("_wait")]
+        if base in folders:
+            return base
+        if base + "_000" in folders:
+            return base + "_000"
+        compact = base.replace("_", "")
+        wanted = re.compile(r"^st\d\d_" + re.escape(base) + r"(_\d{3})?$")
         matches = sorted(name for name in folders if wanted.match(name))
+        if matches:
+            return matches[0]
+        wanted_compact = re.compile(r"^st\d\d_" + re.escape(compact) + r"(_\d{3})?$")
+        matches = sorted(name for name in folders if wanted_compact.match(name))
         if matches:
             return matches[0]
     return None
@@ -424,12 +438,18 @@ def resolve_tables(packs, scripts):
     frames_by_folder = collections.defaultdict(set)
     paths_by_folder = {}
     unresolved = []
+    folders_by_script = {}
+    all_folders = {}
     for script_path, script in scripts.items():
-        script_tables = motion_tables.setdefault(script_path, {})
         folders = {}
         for _, path in read_list_or_nothing(packs, "chara", script.list_name()):
             name = os.path.basename(path)[:-len(".user")].lower()
             folders[name] = path
+            all_folders.setdefault(name, path)
+        folders_by_script[script_path] = folders
+    for script_path, script in scripts.items():
+        script_tables = motion_tables.setdefault(script_path, {})
+        folders = folders_by_script[script_path]
         stems_by_begin = collections.defaultdict(list)
         table_rows = []
         for table in script.tables:
@@ -441,6 +461,7 @@ def resolve_tables(packs, scripts):
             table_rows.append((stem, begin, frames_of(table[2])))
         for stem, begin, frames in table_rows:
             folder = next((peer.lower() for peer in stems_by_begin[begin] if peer.lower() in folders), None)
+            source_folders = folders
             if folder is None:
                 folder = folder_of_stem(stem, folders)
             if folder is None:
@@ -449,10 +470,13 @@ def resolve_tables(packs, scripts):
                     if folder is not None:
                         break
             if folder is None:
+                folder = folder_of_stem(stem, all_folders)
+                source_folders = all_folders
+            if folder is None:
                 unresolved.append(stem)
                 continue
             script_tables[stem] = folder
-            paths_by_folder[folder] = folders[folder]
+            paths_by_folder[folder] = source_folders[folder]
             frames_by_folder[folder].update(frames)
     frameless = {folder for folder, path in paths_by_folder.items() if not timeline_file.has_frames(packs.read(resource_list.pack_path_of(path)))}
     for script_tables in motion_tables.values():
