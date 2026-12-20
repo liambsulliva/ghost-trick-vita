@@ -470,6 +470,9 @@ struct script_soul {
     int chain_needs_reset;
     int chain_pick_object;
     int chain_pick_slot;
+    int chain_is_sent;
+    int chain_sent_object;
+    int chain_sent_slot;
     int touch_drags_the_tip;
     int drag_carries_on;
     float pen_x;

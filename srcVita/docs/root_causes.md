@@ -3257,6 +3257,16 @@ The class: `cmn_kirari_00`, `cmn_kirari_01`, `cmn_kogekemuri_00`, `st06_otomore`
 
 Guard: `tests/tools/test_effect_loops.py` checks the size and middle for all three kinds of sheet.
 
+### 450. Missile's chain reached a core past his reach
+
+In the tutorial (video 5:36:32), the script sends Missile's chain to the rugby ball to show it is too far. The port moved his soul onto the ball. Op 0xa6 (`func_020610ac`) sends the chain's tip, and `func_0206167c` stops it at the ghost's reach (`func_020615e8`, 112 for Missile). Naming the soul's own core calls the tip back.
+
+`script_soul_travel_to_core` now moves the soul only to a core within reach. For a core past it, the chain stretches toward the core and stops at the reach until the script calls it back.
+
+The class: every op 0xa6 that names a core past the reach, in st02_game034 and 035, st13_game012, 013 and 022, and st14_game022 and 050.
+
+Guard: `tests/unit/test_soul_placed_on_core.c` checks a send past the reach, the hold, and the return.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

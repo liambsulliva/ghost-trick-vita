@@ -214,6 +214,7 @@ static void arrive_at_core(struct script_machine *machine, int object_index, int
     }
     soul->active_object = object_index;
     soul->active_slot = slot;
+    soul->chain_is_sent = 0;
     soul->reached_object = NO_CORE;
     soul->heard_object = NO_CORE;
     soul->corpse_object = NO_CORE;
@@ -298,15 +299,41 @@ static void drag_soul_to(struct script_machine *machine, int object_index, int s
     soul->drag_ticks_left = SOUL_BEAM_TICKS + soul->drag_stream_ticks;
 }
 
+static int the_chain_can_touch(const struct script_machine *machine, int object_index, int slot)
+{
+    float from_x;
+    float from_y;
+    float to_x;
+    float to_y;
+
+    if (machine->soul.active_object == NO_CORE) {
+        return 1;
+    }
+    core_position(machine, machine->soul.active_object, machine->soul.active_slot, &from_x, &from_y);
+    core_position(machine, object_index, slot, &to_x, &to_y);
+    return sqrtf((to_x - from_x) * (to_x - from_x) + (to_y - from_y) * (to_y - from_y)) <= script_soul_reach(machine) + SOUL_TIP_PICKUP_NEAR;
+}
+
+//* native func_020610ac sends the chain's tip, which stops at the ghost's reach, and naming the soul's own core calls it back
 void script_soul_travel_to_core(struct script_machine *machine, int object_index, int slot)
 {
-    const struct script_soul *soul;
+    struct script_soul *soul;
 
     soul = &machine->soul;
-    if (object_index < 0 || object_index >= machine->object_count || (soul->active_object == object_index && soul->active_slot == slot)) {
+    if (object_index < 0 || object_index >= machine->object_count) {
         return;
     }
-    drag_soul_to(machine, object_index, slot);
+    soul->chain_is_sent = 0;
+    if (soul->active_object == object_index && soul->active_slot == slot) {
+        return;
+    }
+    if (the_chain_can_touch(machine, object_index, slot)) {
+        drag_soul_to(machine, object_index, slot);
+        return;
+    }
+    soul->chain_is_sent = 1;
+    soul->chain_sent_object = object_index;
+    soul->chain_sent_slot = slot;
 }
 
 int script_soul_core_the_scripts_see(const struct script_machine *machine, int *slot)
@@ -888,6 +915,23 @@ static void keep_the_chain_on_the_swap(struct script_machine *machine, float roo
     soul->tip_is_out = soul->chain.state != SOUL_CHAIN_RESTING;
 }
 
+static void hold_the_chain_where_it_was_sent(struct script_machine *machine)
+{
+    struct script_soul *soul;
+    float core_x;
+    float core_y;
+
+    soul = &machine->soul;
+    soul->chain_pick_object = NO_CORE;
+    soul->tip_input_is_held = 0;
+    core_position(machine, soul->chain_sent_object, soul->chain_sent_slot, &core_x, &core_y);
+    soul_chain_aim(&soul->chain, core_x, core_y, script_soul_reach(machine));
+    soul_chain_step(&soul->chain);
+    soul->tip_x = soul->chain.x[SOUL_CHAIN_TIP];
+    soul->tip_y = soul->chain.y[SOUL_CHAIN_TIP];
+    soul->tip_is_out = 1;
+}
+
 static void move_soul_tip(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -904,6 +948,7 @@ static void move_soul_tip(struct script_machine *machine)
     if (!soul->is_on || soul->active_object == NO_CORE) {
         soul->tip_is_out = 0;
         soul->chain_needs_reset = 1;
+        soul->chain_is_sent = 0;
         soul->chain_pick_object = NO_CORE;
         soul->tip_input_is_held = 0;
         soul->drag_carries_on = 0;
@@ -919,6 +964,10 @@ static void move_soul_tip(struct script_machine *machine)
     }
     if (script_exchange_is_on(machine)) {
         keep_the_chain_on_the_swap(machine, root_x, root_y);
+        return;
+    }
+    if (soul->chain_is_sent) {
+        hold_the_chain_where_it_was_sent(machine);
         return;
     }
     input_is_held = 0;
