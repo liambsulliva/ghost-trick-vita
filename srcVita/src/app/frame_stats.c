@@ -11,6 +11,7 @@ static unsigned long long average_us(unsigned long long total_us, unsigned int c
 
 void frame_stats_reset(struct frame_stats *stats)
 {
+    stats->fps_cap = 0;
     stats->frame_count = 0;
     stats->slow_frame_count = 0;
     stats->slow_frame_us = FRAME_STATS_SLOW_FRAME_US;
@@ -27,6 +28,7 @@ void frame_stats_reset(struct frame_stats *stats)
 //* a frame is slow a fifth over its period, which is 20 ms uncapped
 void frame_stats_use_fps_cap(struct frame_stats *stats, int fps_cap)
 {
+    stats->fps_cap = fps_cap;
     stats->slow_frame_us = 1200000ULL / (unsigned long long)fps_cap;
 }
 
@@ -55,11 +57,14 @@ void frame_stats_add_held_frame(struct frame_stats *stats, unsigned long long fr
     stats->total_held_us = stats->total_held_us + frame_us;
 }
 
-//* more than a tenth over the cap, held frames show no new picture so they are left out
+//* more than a tenth over the cap, held frames show no new picture so they are left out, and a window that began under another cap is not judged
 int frame_stats_ran_past_cap(const struct frame_stats *stats, int fps_cap)
 {
     unsigned long long shown;
 
+    if (stats->fps_cap != 0 && stats->fps_cap != fps_cap) {
+        return 0;
+    }
     shown = stats->frame_count - stats->held_frame_count;
     return shown * 10000000ULL > (unsigned long long)fps_cap * 11ULL * stats->total_frame_us;
 }

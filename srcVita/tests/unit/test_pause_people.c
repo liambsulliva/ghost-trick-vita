@@ -34,6 +34,7 @@ static unsigned char notes[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
 static void know(int list, int id, int level)
 {
     notes[list][id] = (unsigned char)(level + 1);
+    pause_people_use_notes(&notes[0][0]);
 }
 
 static void start_people(void)

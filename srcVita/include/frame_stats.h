@@ -6,6 +6,7 @@
 #define FRAME_STATS_TEXT_MAX 256
 
 struct frame_stats {
+    int fps_cap;
     unsigned int frame_count;
     unsigned int slow_frame_count;
     unsigned long long slow_frame_us;

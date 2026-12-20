@@ -215,7 +215,7 @@ static struct view_effect effects[VIEW_EFFECT_MAX];
 static unsigned int age_ticks;
 static int cursor_is_shown;
 static int cursor_motion;
-static const struct script_core_label *mark_label;
+static int mark_core_info;
 static int mark_object_is_shown;
 static int mark_age_ticks;
 static int chain_is_out;
@@ -261,9 +261,18 @@ void script_view_start(const struct script_tables *new_tables)
     still_is_ready = 0;
     playing_movie = NULL;
     movie_stops_at_the_next_tick = 0;
+    movie_last_ready_frame = -1;
     tables = new_tables;
-    sparks_movie = script_tables_find_fx_movie(tables, SOUL_SPARKS_MOVIE);
+    sparks_movie = tables != NULL ? script_tables_find_fx_movie(tables, SOUL_SPARKS_MOVIE) : NULL;
+    sparks_elapsed_ticks = 0;
+    memset(&talk, 0, sizeof(talk));
     talk_is_showing = 0;
+    mark_object_is_shown = 0;
+    chain_is_out = 0;
+    flash_alpha = 0.0f;
+    swirl_is_on = 0;
+    memset(core_marks, 0, sizeof(core_marks));
+    soul_transition_stop();
     soul_is_on = 0;
     soul_cloud_reset(&ds_soul_cloud);
     cursor_is_shown = 0;
@@ -337,10 +346,7 @@ void script_view_mark_changed(int is_shown, int core_info, int age_ticks, float 
     mark_age_ticks = age_ticks;
     mark_x = x;
     mark_y = y;
-    mark_label = NULL;
-    if (is_shown && tables != NULL) {
-        mark_label = script_tables_find_core_label(tables, core_info);
-    }
+    mark_core_info = core_info;
 }
 
 void script_view_film_frame_changed(int is_on, int with_slide)
@@ -1433,7 +1439,7 @@ static float mark_text_left(float text_end_x, float side, float width)
     return left < MARK_SCREEN_MARGIN ? MARK_SCREEN_MARGIN : left;
 }
 
-static void draw_mark_words(float text_end_x, float line_y, float side, float alpha)
+static void draw_mark_words(const struct script_core_label *mark_label, float text_end_x, float line_y, float side, float alpha)
 {
     struct renderer_color tint;
     float left;
@@ -1451,7 +1457,7 @@ static void draw_mark_words(float text_end_x, float line_y, float side, float al
     }
 }
 
-static void draw_mark_leader(float x, float y, float age)
+static void draw_mark_leader(const struct script_core_label *mark_label, float x, float y, float age)
 {
     struct renderer_color tint;
     float side;
@@ -1484,11 +1490,12 @@ static void draw_mark_leader(float x, float y, float age)
         draw_tooltip_line(side > 0.0f ? x : x - reach, y - MARK_LINE_THICKNESS / 2.0f, reach, MARK_LINE_THICKNESS, tint);
         text_end = x + side * reach;
     }
-    draw_mark_words(text_end, line_y, side, show);
+    draw_mark_words(mark_label, text_end, line_y, side, show);
 }
 
 static void draw_mark(void)
 {
+    const struct script_core_label *mark_label;
     float screen_x;
     float screen_y;
 
@@ -1497,8 +1504,9 @@ static void draw_mark(void)
     }
     scene_view_world_to_screen(scene_stage_view(), mark_x, mark_y, &screen_x, &screen_y);
     draw_mark_core(screen_x, screen_y, (float)mark_age_ticks);
+    mark_label = tables != NULL ? script_tables_find_core_label(tables, mark_core_info) : NULL;
     if (mark_label != NULL) {
-        draw_mark_leader(screen_x, screen_y, (float)mark_age_ticks);
+        draw_mark_leader(mark_label, screen_x, screen_y, (float)mark_age_ticks);
     }
 }
 

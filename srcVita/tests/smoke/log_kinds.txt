@@ -15,6 +15,7 @@ fail command smoke_inside_a_flow
 fail command unknown
 fail credits missing
 fail font failed
+fail frame cap_missed
 fail manifest invalid
 fail manifest missing
 fail manifest out_of_memory
@@ -133,6 +134,7 @@ ok frame_change object
 ok input pressed
 ok input start
 ok language carried
+ok log start_us
 ok language use
 ok loop ended
 ok manifest loaded
