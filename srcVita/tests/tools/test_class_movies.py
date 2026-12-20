@@ -30,7 +30,8 @@ class ClassMovieTest(unittest.TestCase):
         with open(os.path.join(ASSET_TOOLS, "game.json")) as source:
             movies = class_movies.add_to_set(json.load(source))["movies"]
         class_ids = [movie["class_id"] for movie in movies if "class_id" in movie]
-        files = [movie["file"] for movie in movies]
+        # both long rollback classes play the same remaster movie
+        files = [movie["file"] for movie in movies if movie["name"] != "final_jump"]
         self.assertEqual(len(class_ids), len(set(class_ids)))
         self.assertEqual(len(files), len(set(files)))
 

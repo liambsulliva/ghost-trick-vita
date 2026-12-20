@@ -21,6 +21,7 @@ TEXT_KEY_FILE_NAME = "text_key.bin"
 TEXT_KEY_SIZE = 16
 ENTRY_NAME_PATTERN = re.compile(r"[A-Za-z0-9_]+")
 
+AUTOMATIC_PAGE_PATTERN = re.compile(r"<TRCK\s+auto_pf\b[^>]*>")
 TAG_PATTERN = re.compile(r"<[^>]*>")
 TRCK_TAG_PATTERN = re.compile(r'<TRCK\s+(\w+)((?:\s+\w+\s*=\s*"[^"]*")*)\s*/>$')
 ATTRIBUTE_PATTERN = re.compile(r'(\w+)\s*=\s*"([^"]*)"')
@@ -192,6 +193,18 @@ def apply_tag(message, verb, attributes):
         message["mono_type"] = number_attribute(verb, attributes, "type", MONO_TYPE_PREFIX)
     else:
         raise MessageFileError("verb this reader does not know: " + verb)
+
+
+def split_at_automatic_pages(raw_text):
+    pieces = []
+    start = 0
+    for match in AUTOMATIC_PAGE_PATTERN.finditer(raw_text):
+        pieces.append(raw_text[start:match.end()])
+        start = match.end()
+    rest = raw_text[start:]
+    if not pieces or TAG_PATTERN.sub("", rest).strip():
+        pieces.append(rest)
+    return pieces[:1] + [piece.removeprefix("\r\n") for piece in pieces[1:]]
 
 
 def split_paragraphs(text_without_tags):

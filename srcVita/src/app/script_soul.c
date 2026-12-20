@@ -1800,7 +1800,8 @@ static int timeleap_is_up(const struct script_machine *machine)
 static void run_timeleap_command(struct script_machine *machine, const char *arg)
 {
     if (strcmp(arg, "BREAK") == 0) {
-        script_machine_set_swirl(machine, 0);
+        //* native func_0203e508 calls func_020110ec only and leaves the vortex up until op 0xdf
+        return;
     } else if (strcmp(arg, "SELECT") == 0 || ((strcmp(arg, "RESTART") == 0 || strcmp(arg, "RESTART FINAL") == 0) && !timeleap_is_up(machine))) {
         if (machine->auto_press == SCRIPT_AUTO_FAST) {
             start_the_time_jump(machine);
@@ -3341,7 +3342,7 @@ static void run_route(struct script_machine *machine)
         soul->route_action_began_at = machine->tick;
         soul->route_talk_ticks = 0;
         mark_route_step(machine, "route_step_began", step);
-        if (!script_hints_can_point_at_step(machine, soul->route_step)) {
+        if ((step->action == SCRIPT_ROUTE_TRICK || step->action == SCRIPT_ROUTE_SWAP || step->action == SCRIPT_ROUTE_DEAD_TALK) && !script_hints_have_passed_step(machine, soul->route_step) && !script_hints_can_point_at_step(machine, soul->route_step)) {
             mark_route_step(machine, "hint_has_no_target", step);
         }
     }

@@ -279,7 +279,18 @@ page <limit> <options> <group_count> <hold of each group>
 
 `<script_name>.motions` maps a motion table to its animation: `motion <table file offset in hex> <animation_name> <records_per_frame>`. `animations/t_<table_name>.anim` is that table's own animation, its name lower case, with records in the table's frame order. A one-frame table takes the first record of its frame, at 1 record per DS frame. A longer table takes all records of each frame, and in a table whose frames step down, each frame's records run in reverse. The VM picks a record as `word_index * records_per_frame + ticks_into_frame * records_per_frame / 4`. These animations are not listed in the manifest.
 
-`rooms.txt` has `plate <room> <texture_name> <x> <y> <width> <height>`. `audio_names.txt` has `music <id> <name>` and `sound <kind> <name>`. `text_lines.txt` has `line <label> <group> <id> <texture_name> <center_x> <top_y>`, in screen pixels, from the narration bake. `balloons.txt` has a `balloon <kind or -1> <label or -> <delay>` line for each row, then one `part <texture_name> <dx> <dy> <width> <height> <after> <grow>` line per part, with `dx` and `dy` in DS pixels from the anchor to the part's centre, and `after` and `grow` in ticks. A balloon with no row draws nothing and logs its name once.
+`rooms.txt` has `plate <room> <texture_name> <x> <y> <width> <height>`. `audio_names.txt` has `music <id> <name>` and `sound <kind> <name>`. `text_lines.txt` has `line <label> <group> <id> <texture_name> <center_x> <top_y>`, in screen pixels, from the narration bake. `balloons.txt` has a `balloon <kind or -1> <label or -> <delay>` line for each row, then one `part <texture_name> <dx> <dy> <width> <height> <after> <grow>` line per part, with `dx` and `dy` in DS pixels from the anchor to the part's centre, and `after` and `grow` in ticks. A remastered label has one row for each kind a script opens it with, and its shape is an `oval_bubble_<l or r>_<width>x<height>` texture, named by the side of its tail. A balloon with no row draws nothing and logs its name once.
+
+`talk.txt` holds every talk: `font <texture_name>`, one `glyph <atlas_x> <atlas_y> <width> <height> <left> <top> <advance>` line per glyph, then each talk with its pages.
+
+```
+talk <label>
+page <face or -> <flipped> <top_box> <fades_in> <ending> <line_count> <instant_face> <flash> <quake_level> <quake_frames> <pauses_before> <more_pauses_after> <hidden_cues>
+cue <glyph> <wait_ticks> <flash>
+line <x> <y> <glyph_count> <code of each glyph>
+```
+
+`ending` is 0 for a press, 1 for a script Forward that turns the page, 2 for a Forward that closes the talk, 3 for a hold that closes it, and 4 for a page that turns or closes by itself once its cues are done. A `cue` waits, flashes or both when the text reaches that glyph. The box stays hidden until the first `hidden_cues` cues are done, or for the whole page when the number is -1.
 
 `chain.preload` lists what a run loads before its first tick, one `animation`, `texture`, `music` or `sound` line per name.
 

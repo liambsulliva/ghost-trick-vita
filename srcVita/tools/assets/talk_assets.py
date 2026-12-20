@@ -1,6 +1,8 @@
+import math
 import os
 import re
 import subprocess
+import unicodedata
 
 import asset_writers
 import bake_record
@@ -26,14 +28,21 @@ ATLAS_WIDTHS = (1024, 2048, 4096)
 ATLAS_HEIGHT_LIMIT = 2048
 ATLAS_CELL_GAP = 4
 COLOR_BLACK = 0
-COLOR_OF_TAG = {"c1": 1, "c2": 2}
 COLOR_SYSTEM_GREEN = 3
+COLOR_OF_TAG = {"c1": 1, "c2": 2, "c3": COLOR_SYSTEM_GREEN}
 COLOR_SHIFT = 13
 COLOR_AS_IS = 4
 IGNORED_VERBS = ("s0", "mes_se_play", "mesquake_win")
 QUAKE_LEVEL_OF_TYPE = {"iQuake::LEVEL_M": 1, "iQuake::LEVEL_L": 2}
 QUAKE_LEVEL_UNLESS_NAMED = 1
 QUAKE_FRAMES_UNLESS_NAMED = 40
+WAIT_TICKS_OF_NAME = {"MES_PF_WAIT_NORMAL": 140, "MES_PF_WAIT_SHORT": 100}
+ALIGNED_LEFT = "line"
+ALIGNED_CENTER = "center"
+ALIGNED_RIGHT = "right"
+ALIGNMENT_OF_TAG = {"center": ALIGNED_CENTER, "right": ALIGNED_RIGHT}
+LINE_ROWS = (ALIGNED_LEFT, ALIGNED_CENTER, ALIGNED_RIGHT)
+BOX_IS_HIDDEN_THROUGHOUT = -1
 ATTRIBUTE_PATTERN = re.compile(r"(\w+)=\"([^\"]*)\"")
 NEW_PAGE_CODE = 0x02
 FACE_CODE = 0x08
@@ -50,11 +59,15 @@ TOP_WITH_HEAD_TEXT_LEFT = 282
 BOX_LEFT = {BOX_BOTTOM: 0.0, BOX_TOP_ALONE: 188.0, BOX_TOP_WITH_HEAD: 255.5}
 BOX_TOP_EDGE = {BOX_BOTTOM: BOTTOM_BOX_TOP, BOX_TOP_ALONE: TOP_BOX_TOP, BOX_TOP_WITH_HEAD: TOP_BOX_TOP}
 BOX_HEIGHT_OF = {BOX_BOTTOM: BOTTOM_BOX_HEIGHT, BOX_TOP_ALONE: TOP_BOX_HEIGHT, BOX_TOP_WITH_HEAD: TOP_BOX_HEIGHT}
-TEXT_RIGHT = 960 - BOTTOM_TEXT_LEFT
+BOX_WIDTH_OF = {BOX_BOTTOM: 960.0, BOX_TOP_ALONE: 584.0, BOX_TOP_WITH_HEAD: 584.0}
+LEAST_LEFT_MARGIN = 16
+LEAST_RIGHT_MARGIN = 12
+LEAST_MARGIN_ABOVE = 6
 ENDING_PRESS = 0
 ENDING_PAUSE_THEN_NEXT = 1
 ENDING_PAUSE_THEN_CLOSE = 2
 ENDING_HOLD_THEN_CLOSE = 3
+ENDING_BY_ITSELF = 4
 TAG_PATTERN = re.compile(r"<\s*(\w+)\s+(\w+)((?:\s+\w+=\"[^\"]*\")*)\s*/?\s*>")
 ICON_TAG_PATTERN = re.compile(r"<ICON (\w+)>")
 ICON_CROSS = "\ue000"
@@ -75,8 +88,8 @@ GLYPH_ROW_ADVANCE = 6
 SUPERSAMPLE = line_renderer.SUPERSAMPLE
 
 
-def new_section():
-    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "characters": []}
+def new_section(window_is_off=False):
+    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
 
 
 def has_text(section):
@@ -89,11 +102,58 @@ def note_text_after_pauses(section):
         section["ending"] = ENDING_PRESS
 
 
-def add_plain_text(section, text, color):
+def add_wait(section, position, ticks):
+    if ticks > 0:
+        section["cues"].append([position, ticks, 0])
+        if section["window_is_off"]:
+            section["hidden_cues"] = len(section["cues"])
+
+
+def add_flash(section, position):
+    cues = section["cues"]
+    if position == 0 and not cues:
+        section["flashes"] = 1
+    elif cues and cues[-1][0] == position and not cues[-1][2]:
+        cues[-1][2] = 1
+    else:
+        cues.append([position, 0, 1])
+
+
+def turn_page_by_itself(section, position, ticks):
+    if section["ending"] == ENDING_PRESS:
+        add_wait(section, position, ticks)
+        section["ending"] = ENDING_BY_ITSELF
+
+
+def end_message_by_itself(section):
+    section["ending"] = ENDING_BY_ITSELF if section["ending"] in (ENDING_PRESS, ENDING_BY_ITSELF) else ENDING_PAUSE_THEN_CLOSE
+
+
+def finish_window(section):
+    if section.pop("window_is_off"):
+        section["hidden_cues"] = BOX_IS_HIDDEN_THROUGHOUT
+
+
+def cue_rows(section):
+    return ["cue %d %d %d" % tuple(cue) for cue in section["cues"]]
+
+
+def add_plain_text(section, text, color, alignment=ALIGNED_LEFT):
     if text.strip():
         note_text_after_pauses(section)
     for character in text.replace("\r", ""):
+        if character != "\n" and not character.isspace():
+            section["alignments"].setdefault(sum(1 for other, _ in section["characters"] if other == "\n"), alignment)
         section["characters"].append((character, color))
+
+
+def ticks_of_tag(verb, attribute_text):
+    value = dict(ATTRIBUTE_PATTERN.findall(attribute_text)).get("time", "0")
+    if value in WAIT_TICKS_OF_NAME:
+        return WAIT_TICKS_OF_NAME[value]
+    if not value.isdigit():
+        raise message_file.MessageFileError("%s waits for a time this tool does not know: %s" % (verb, value))
+    return int(value)
 
 
 def set_quake(section, attribute_text):
@@ -107,6 +167,7 @@ def set_quake(section, attribute_text):
 
 def apply_verb(sections, verb, color, attribute_text=""):
     section = sections[-1]
+    position = len(section["characters"])
     if verb in COLOR_OF_TAG:
         return COLOR_OF_TAG[verb]
     if verb == "mes_white_in":
@@ -114,12 +175,18 @@ def apply_verb(sections, verb, color, attribute_text=""):
     elif verb == "mes_pause":
         section["ending"] = ENDING_PAUSE_THEN_NEXT
         section["pauses_so_far"] += 1
+    elif verb == "mes_wait_set":
+        add_wait(section, position, ticks_of_tag(verb, attribute_text))
+    elif verb == "meswin":
+        if not has_text(section):
+            section["window_is_off"] = "off" in ATTRIBUTE_PATTERN.findall(attribute_text)[0]
     elif verb == "auto_pf":
-        sections.append(new_section())
+        turn_page_by_itself(section, position, ticks_of_tag(verb, attribute_text))
+        sections.append(new_section(section["window_is_off"]))
     elif verb == "auto_end":
-        section["ending"] = ENDING_PAUSE_THEN_CLOSE
+        end_message_by_itself(section)
     elif verb == "mesflash":
-        section["flashes"] = 1
+        add_flash(section, position)
     elif verb == "mesquake":
         set_quake(section, attribute_text)
     return color
@@ -128,9 +195,10 @@ def apply_verb(sections, verb, color, attribute_text=""):
 def parse_page(raw_text):
     sections = [new_section()]
     color = COLOR_BLACK
+    alignment = ALIGNED_LEFT
     position = 0
     for match in ANY_TAG_PATTERN.finditer(raw_text):
-        add_plain_text(sections[-1], raw_text[position:match.start()], color)
+        add_plain_text(sections[-1], raw_text[position:match.start()], color, alignment)
         position = match.end()
         icon = ICON_TAG_PATTERN.fullmatch(match.group(0))
         if icon is not None and icon.group(1) in CHARACTER_OF_ICON:
@@ -140,28 +208,88 @@ def parse_page(raw_text):
         parts = TAG_PATTERN.fullmatch(match.group(0))
         if parts is None:
             continue
-        if parts.group(1) == "TRCKEND":
+        verb = parts.group(2)
+        if verb in ALIGNMENT_OF_TAG:
+            alignment = ALIGNMENT_OF_TAG[verb] if parts.group(1) != "TRCKEND" else ALIGNED_LEFT
+        elif parts.group(1) != "TRCKEND":
+            color = apply_verb(sections, verb, color, parts.group(3))
+        elif verb in COLOR_OF_TAG:
             color = COLOR_BLACK
-        else:
-            color = apply_verb(sections, parts.group(2), color, parts.group(3))
-    add_plain_text(sections[-1], raw_text[position:], color)
+    add_plain_text(sections[-1], raw_text[position:], color, alignment)
     return [section_lines(section) for section in sections]
 
 
 def section_lines(section):
-    lines = []
-    current = []
+    finish_window(section)
+    lines = [[]]
+    glyphs_before = []
     for character, color in section["characters"]:
+        glyphs_before.append((len(lines) - 1, len(lines[-1])))
         if character == "\n":
-            lines.append(current)
-            current = []
+            lines.append([])
         else:
-            current.append((character, color))
-    lines.append(current)
-    section["lines"] = [line for line in lines if "".join(character for character, _ in line).strip()]
+            lines[-1].append((character, color))
+    glyphs_before.append((len(lines) - 1, len(lines[-1])))
+    is_kept = ["".join(character for character, _ in line).strip() != "" for line in lines]
+    first_glyph = [sum(len(lines[index]) for index in range(number) if is_kept[index]) for number in range(len(lines))]
+    for cue in section["cues"]:
+        number, column = glyphs_before[cue[0]]
+        cue[0] = first_glyph[number] + (column if is_kept[number] else 0)
+    section["alignments"] = [section["alignments"].get(number, ALIGNED_LEFT) for number in range(len(lines)) if is_kept[number]]
+    section["lines"] = [line for line, kept in zip(lines, is_kept) if kept]
     del section["characters"]
     del section["pauses_so_far"]
     return section
+
+
+def is_break_before(line, column):
+    character = line[column][0]
+    previous = line[column - 1][0]
+    if previous.isspace():
+        return not character.isspace()
+    return (narration.is_wide_character(character) or narration.is_wide_character(previous)) and not unicodedata.category(character).startswith("P") and not character.isspace()
+
+
+def break_column(line, widest, width_of):
+    best = None
+    for column in range(1, len(line)):
+        kept = line[:column]
+        while kept and kept[-1][0].isspace():
+            kept = kept[:-1]
+        if is_break_before(line, column) and width_of(kept) <= widest:
+            best = column
+    return best
+
+
+def wrap_to_box(section, widest, width_of):
+    if all(width_of(line) <= widest for line in section["lines"]):
+        return
+    glyph_count = sum(len(line) for line in section["lines"])
+    waiting = [list(line) for line in section["lines"]]
+    alignments = list(section["alignments"])
+    wrapped = []
+    wrapped_alignments = []
+    while waiting:
+        line = waiting.pop(0)
+        alignment = alignments.pop(0)
+        column = None if width_of(line) <= widest else break_column(line, widest, width_of)
+        wrapped.append(line if column is None else line[:column])
+        wrapped_alignments.append(alignment)
+        if column is None:
+            continue
+        rest = line[column:]
+        if waiting:
+            glue = [] if narration.is_wide_character(rest[-1][0]) or rest[-1][0].isspace() else [(" ", rest[-1][1])]
+            waiting[0] = rest + glue + waiting[0]
+        else:
+            waiting.append(rest)
+            alignments.append(alignment)
+    section["lines"] = wrapped
+    section["alignments"] = wrapped_alignments
+    wrapped_count = sum(len(line) for line in wrapped)
+    for cue in section["cues"]:
+        if cue[0] == glyph_count:
+            cue[0] = wrapped_count
 
 
 def measure_advance(font_path, work_folder, character):
@@ -416,6 +544,17 @@ def ink_of_line(fields, shapes):
     return x + inked[0][4], y + min(shape[5] for shape in inked), y + max(shape[5] + shape[3] for shape in inked)
 
 
+def ink_right_of_line(fields, shapes):
+    x = int(fields[1])
+    right = None
+    for code in fields[4:]:
+        shape = shapes[int(code) & ((1 << COLOR_SHIFT) - 1)]
+        if shape[2] * shape[3] > 0:
+            right = x + shape[4] + shape[2]
+        x = x + shape[6]
+    return right
+
+
 def pages_of_rows(rows, fixed_talks):
     pages = []
     label = None
@@ -427,9 +566,40 @@ def pages_of_rows(rows, fixed_talks):
             label = fields[1]
         elif fields[0] == "page":
             pages.append({"box": int(fields[3]), "fixed": label in fixed_talks, "lines": []})
-        elif fields[0] == "line" and pages:
+        elif fields[0] in LINE_ROWS and pages:
             pages[-1]["lines"].append(index)
     return pages
+
+
+def shifted_row(row, shift):
+    fields = row.split(" ")
+    fields[0] = ALIGNED_LEFT
+    fields[1] = str(int(fields[1]) + int(round(shift)))
+    return " ".join(fields)
+
+
+def place_page_lines(result, page, shapes, left_margin):
+    box_left = BOX_LEFT[page["box"]]
+    box_right = box_left + BOX_WIDTH_OF[page["box"]]
+    flush = []
+    for index in page["lines"]:
+        fields = result[index].split()
+        ink = ink_of_line(fields, shapes)
+        if ink is None or fields[0] == ALIGNED_LEFT:
+            flush.append((index, ink[0] if ink is not None else None, ink_right_of_line(fields, shapes)))
+            continue
+        right = ink_right_of_line(fields, shapes)
+        wanted = box_right - left_margin if fields[0] == ALIGNED_RIGHT else (box_left + box_right + right - ink[0]) / 2.0
+        result[index] = shifted_row(result[index], wanted - right)
+    lefts = [left for _, left, _ in flush if left is not None]
+    if not lefts:
+        return
+    shift = int(round(box_left + left_margin - min(lefts)))
+    past = max(right for _, _, right in flush if right is not None) + shift - (box_right - LEAST_RIGHT_MARGIN)
+    if past > 0:
+        shift = shift - int(math.ceil(min(past, left_margin - LEAST_LEFT_MARGIN)))
+    for index, _, _ in flush:
+        result[index] = shifted_row(result[index], shift)
 
 
 def even_left_margins(rows, fixed_talks=(), corner=0):
@@ -452,20 +622,38 @@ def even_left_margins(rows, fixed_talks=(), corner=0):
     for page in pages:
         if page["fixed"] or page["ink"] is None or page["box"] not in margins:
             continue
-        shift = int(round(BOX_LEFT[page["box"]] + margins[page["box"]] + corner - page["ink"][0]))
-        for index in page["lines"]:
-            fields = result[index].split(" ")
-            fields[1] = str(int(fields[1]) + shift)
-            result[index] = " ".join(fields)
+        place_page_lines(result, page, shapes, margins[page["box"]] + corner)
     return result, margins
+
+
+def lines_outside_their_box(rows):
+    shapes = glyph_shapes_of_rows(rows)
+    outside = []
+    label = None
+    box = BOX_BOTTOM
+    for row in rows:
+        fields = row.split()
+        if fields[:1] == ["talk"]:
+            label = fields[1]
+        elif fields[:1] == ["page"]:
+            box = int(fields[3])
+        elif fields[:1] == [ALIGNED_LEFT]:
+            ink = ink_of_line(fields, shapes)
+            if ink is None:
+                continue
+            past = max(BOX_LEFT[box] - ink[0], ink_right_of_line(fields, shapes) - BOX_LEFT[box] - BOX_WIDTH_OF[box], BOX_TOP_EDGE[box] - ink[1], ink[2] - BOX_TOP_EDGE[box] - BOX_HEIGHT_OF[box])
+            if past > 0:
+                outside.append((label, "a line is %g px past the edge of its box" % past))
+    return outside
 
 
 def line_tops(line_count, box_top, box_height):
     baseline_row, _ = line_renderer.line_box(PIXELS_PER_EM)
-    block_height = (line_count - 1) * LINE_PITCH + PIXELS_PER_EM
+    pitch = min(LINE_PITCH, (box_height - 2 * LEAST_MARGIN_ABOVE - PIXELS_PER_EM) / max(line_count - 1, 1))
+    block_height = (line_count - 1) * pitch + PIXELS_PER_EM
     first_ink_top = box_top + (box_height - block_height) / 2
     first_top = first_ink_top - (baseline_row - PIXELS_PER_EM * narration.TALLEST_INK_ABOVE_BASELINE_EM)
-    return [int(round(first_top + index * LINE_PITCH)) for index in range(line_count)]
+    return [int(round(first_top + index * pitch)) for index in range(line_count)]
 
 
 def read_all_pages(packs, section, text_key):
@@ -536,7 +724,10 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
     fonts = narration.TextFonts(packs, work_folder, set_description.get("font_fallbacks"))
     result, glyph_rows = bake_font_atlas(fonts, work_folder, record, code, section["font"], ordered_characters, font_texture)
     glyph_of = {character: index for index, character in enumerate(ordered_characters)}
-    failures = []
+
+    def width_of(line):
+        return sum(glyph_rows[glyph_of[character]][GLYPH_ROW_ADVANCE] for character, _ in line)
+
     rows = ["font " + font_texture]
     rows.extend("glyph " + " ".join(str(value) for value in row) for row in glyph_rows)
     for label, pages in parsed.items():
@@ -547,17 +738,16 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
                 box_top = TOP_BOX_TOP if box_kind != BOX_BOTTOM else BOTTOM_BOX_TOP
                 box_height = TOP_BOX_HEIGHT if box_kind != BOX_BOTTOM else BOTTOM_BOX_HEIGHT
                 text_left = {BOX_BOTTOM: BOTTOM_TEXT_LEFT, BOX_TOP_ALONE: TOP_TEXT_LEFT, BOX_TOP_WITH_HEAD: TOP_WITH_HEAD_TEXT_LEFT}[box_kind]
-                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"]))
+                wrap_to_box(one_section, BOX_WIDTH_OF[box_kind] - LEAST_LEFT_MARGIN - LEAST_RIGHT_MARGIN, width_of)
+                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"], one_section["hidden_cues"]))
+                rows.extend(cue_rows(one_section))
                 tops = line_tops(len(one_section["lines"]), box_top, box_height)
-                for line, top in zip(one_section["lines"], tops):
+                for line, alignment, top in zip(one_section["lines"], one_section["alignments"], tops):
                     codes = " ".join(str(glyph_of[character] | (color << COLOR_SHIFT)) for character, color in line)
                     line_left = centered_left(line, one_section["center_x"], glyph_rows, glyph_of) if "center_x" in one_section else text_left
-                    line_width = sum(glyph_rows[glyph_of[character]][GLYPH_ROW_ADVANCE] for character, _ in line)
-                    if line_left + line_width > TEXT_RIGHT:
-                        failures.append((label, "a line is %d px wider than its box" % (line_left + line_width - TEXT_RIGHT)))
-                    rows.append("line %d %d %d %s" % (line_left, top, len(line), codes))
+                    rows.append("%s %d %d %d %s" % (alignment, line_left, top, len(line), codes))
     rows, _ = even_left_margins(rows, list(section.get("system_lines", {})), section.get("box_corner", 0))
-    return {TALK_FILE: ("\n".join(rows) + "\n").encode("ascii")}, [result], failures, used_faces
+    return {TALK_FILE: ("\n".join(rows) + "\n").encode("ascii")}, [result], lines_outside_their_box(rows), used_faces
 
 
 def talk_texture_names(talk_files):

@@ -1,6 +1,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "class_effects.h"
+#include "dark_cover.h"
 #include "film_belts.h"
 #include "fx_playhead.h"
 #include "phone_split.h"
@@ -20,6 +22,15 @@
 #include "ds_units.h"
 
 #define VIEW_EFFECT_MAX 16
+#define VIEW_CLASS_EFFECT_MAX 24
+#define VIEW_FREE_UNIT_MAX 16
+#define FREE_UNIT_TELEPHONE_CORE 0x74c365b4u
+#define FREE_UNIT_TELEPHONE_LINE 0x19062b66u
+#define FREE_UNIT_TELEPHONE_LINE_LEFT 0x30176a2bu
+#define FREE_UNIT_TELEPHONE_LINE_VERT 0x03a43754u
+#define FREE_UNIT_TELEPHONE_LINE_VERT_LEFT 0x39fde920u
+#define FREE_UNIT_NEON_A 0x18a69a8cu
+#define FREE_UNIT_NEON_B 0x64b0a457u
 #define FX_PIECES_PER_DRAW 64
 #define VIEW_EFFECT_NAME_MAX 32
 #define BOX_BOTTOM_TEXTURE "talk_box_bottom"
@@ -175,6 +186,22 @@ struct view_effect {
     int ramp_tick;
 };
 
+struct view_class_effect {
+    int in_use;
+    int is_stopped;
+    char name[VIEW_EFFECT_NAME_MAX];
+    struct class_effect state;
+};
+
+struct view_free_unit {
+    int in_use;
+    unsigned int class_id;
+    float x;
+    float y;
+    int age_ticks;
+    float scroll_x;
+};
+
 struct view_core_mark {
     float x;
     float y;
@@ -252,6 +279,26 @@ static float hint_pulse_x;
 static float hint_pulse_y;
 static float hint_pulse_level;
 
+static struct view_class_effect class_effects[VIEW_CLASS_EFFECT_MAX];
+static struct view_free_unit free_units[VIEW_FREE_UNIT_MAX];
+static struct dark_cover dark_cover_state;
+static unsigned char dark_cover_rgba[DARK_COVER_WIDTH * DARK_COVER_HEIGHT * 4];
+static renderer_texture dark_cover_texture = RENDERER_NO_TEXTURE;
+
+static void clear_dark_cover_texture(void)
+{
+    if (dark_cover_texture != RENDERER_NO_TEXTURE) {
+        renderer_texture_destroy(dark_cover_texture);
+        dark_cover_texture = RENDERER_NO_TEXTURE;
+    }
+    dark_cover_state.drawn_shape_count = -1;
+}
+
+static int class_effect_is_named(const struct view_class_effect *effect, const char *name)
+{
+    return effect->in_use && (name[0] == '*' || (name[0] == '@' && strstr(effect->name, name + 1) != NULL) || strcmp(effect->name, name) == 0);
+}
+
 void script_view_start(const struct script_tables *new_tables)
 {
     film_belts_reset(&film_belts);
@@ -279,6 +326,9 @@ void script_view_start(const struct script_tables *new_tables)
     hint_pulse_is_on = 0;
     age_ticks = 0;
     memset(effects, 0, sizeof(effects));
+    memset(class_effects, 0, sizeof(class_effects));
+    memset(free_units, 0, sizeof(free_units));
+    clear_dark_cover_texture();
     phone_split_index = -1;
     staff_roll_is_drawn = 0;
     rain_field_seed(&rain);
@@ -519,10 +569,48 @@ void script_view_phone_split_spawned(const struct script_effect_row *row, const 
     }
 }
 
+void script_view_class_effect_spawned(const struct class_effect_spec *spec, const char *name, float x, float y)
+{
+    int slot;
+    int index;
+
+    if (spec == NULL || name == NULL) {
+        return;
+    }
+    slot = -1;
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && strcmp(class_effects[index].name, name) == 0) {
+            slot = index;
+            break;
+        }
+        if (!class_effects[index].in_use && slot < 0) {
+            slot = index;
+        }
+    }
+    if (slot < 0) {
+        slot = 0;
+    }
+    memset(&class_effects[slot], 0, sizeof(class_effects[slot]));
+    class_effects[slot].in_use = 1;
+    snprintf(class_effects[slot].name, sizeof(class_effects[slot].name), "%s", name);
+    class_effect_start(&class_effects[slot].state, spec, x, y);
+}
+
 void script_view_effect_signalled(const char *name)
 {
+    int index;
+
     if (phone_split_index >= 0 && strcmp(effects[phone_split_index].name, name) == 0) {
         phone_split_signal_age = effects[phone_split_index].age_ticks;
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effects[index].state.is_signalled = 1;
+            if (class_effects[index].state.spec->kind == CLASS_EFFECT_DOOR_LIGHT) {
+                class_effects[index].state.key = 0;
+                class_effects[index].state.key_ticks = 0;
+            }
+        }
     }
 }
 
@@ -567,6 +655,13 @@ void script_view_effect_moved(const char *name, float x, float y, float aim_degr
             effects[index].aim_degrees = aim_degrees;
         }
     }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && strcmp(class_effects[index].name, name) == 0) {
+            class_effects[index].state.x = x;
+            class_effects[index].state.y = y;
+            class_effects[index].state.aim_degrees = aim_degrees;
+        }
+    }
 }
 
 static int effect_is_named(const struct view_effect *effect, const char *name)
@@ -582,6 +677,12 @@ void script_view_effect_placed(const char *name, float x, float y)
         if (effect_is_named(&effects[index], name)) {
             effects[index].x = x;
             effects[index].y = y;
+        }
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effects[index].state.x = x;
+            class_effects[index].state.y = y;
         }
     }
 }
@@ -610,6 +711,12 @@ void script_view_effect_scaled(const char *name, float scale_x, float scale_y)
         if (effect_is_named(&effects[index], name)) {
             effects[index].scale_x = scale_x;
             effects[index].scale_y = scale_y;
+        }
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effects[index].state.scale_x = scale_x;
+            class_effects[index].state.scale_y = scale_y;
         }
     }
 }
@@ -678,6 +785,11 @@ void script_view_effect_deleted(const char *name)
             delete_effect_at(index);
         }
     }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effects[index].in_use = 0;
+        }
+    }
 }
 
 void script_view_effect_status_set(const char *name, int status)
@@ -689,6 +801,40 @@ void script_view_effect_status_set(const char *name, int status)
             fx_playhead_set_status(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps, status);
         }
     }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effects[index].state.status = status;
+        }
+    }
+}
+
+void script_view_effect_level_set(const char *name, int level, int is_flipped)
+{
+    int index;
+
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effect_set_level(&class_effects[index].state, level, is_flipped);
+        }
+    }
+}
+
+void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y)
+{
+    if (index < 0 || index >= VIEW_FREE_UNIT_MAX) {
+        return;
+    }
+    if (!in_use) {
+        free_units[index].in_use = 0;
+        return;
+    }
+    if (!free_units[index].in_use || free_units[index].class_id != class_id) {
+        memset(&free_units[index], 0, sizeof(free_units[index]));
+    }
+    free_units[index].in_use = 1;
+    free_units[index].class_id = class_id;
+    free_units[index].x = x;
+    free_units[index].y = y;
 }
 
 void script_view_effect_fade_out_started(const char *name, int ticks)
@@ -714,6 +860,11 @@ void script_view_effect_stepping_changed(const char *name, int is_stopped)
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effect_is_named(&effects[index], name)) {
             effects[index].is_stopped = is_stopped;
+        }
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effect_is_named(&class_effects[index], name)) {
+            class_effects[index].is_stopped = is_stopped;
         }
     }
 }
@@ -759,6 +910,24 @@ void script_view_advance(void)
                 if (effects[index].fade_ticks_left <= 0) {
                     delete_effect_at(index);
                 }
+            }
+        }
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && !class_effects[index].is_stopped) {
+            class_effect_step(&class_effects[index].state, 0, 1);
+            if (class_effects[index].state.is_over) {
+                class_effects[index].in_use = 0;
+            }
+        }
+    }
+    for (index = 0; index < VIEW_FREE_UNIT_MAX; index++) {
+        if (free_units[index].in_use) {
+            free_units[index].age_ticks = free_units[index].age_ticks + 1;
+            if (free_units[index].class_id == FREE_UNIT_NEON_A) {
+                free_units[index].scroll_x = fmodf(free_units[index].scroll_x + 7.0f, 256.0f);
+            } else if (free_units[index].class_id == FREE_UNIT_NEON_B) {
+                free_units[index].scroll_x = fmodf(free_units[index].scroll_x + 9.0f, 256.0f);
             }
         }
     }
@@ -997,12 +1166,308 @@ static void draw_rain(void)
     }
 }
 
+static void draw_dark_cover_effects(void)
+{
+    const struct class_effect *active[VIEW_CLASS_EFFECT_MAX];
+    struct class_effect_view view;
+    const struct scene_stage *stage;
+    struct renderer_rect whole;
+    int count;
+    int index;
+
+    count = 0;
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && class_effect_is_dark_or_light(&class_effects[index].state)) {
+            active[count] = &class_effects[index].state;
+            count = count + 1;
+        }
+    }
+    if (count == 0 || soul_is_on) {
+        clear_dark_cover_texture();
+        return;
+    }
+    stage = scene_stage_view();
+    view.center_x = (float)DARK_COVER_WIDTH * 0.5f;
+    view.center_y = (float)DARK_COVER_HEIGHT * 0.5f;
+    view.camera_x = stage->camera_x - stage->object_origin_x;
+    view.camera_y = stage->camera_y - stage->object_origin_y;
+    view.pixels_per_unit = (float)DARK_COVER_HEIGHT / (float)DS_VIEW_HEIGHT;
+    class_effects_darken(&dark_cover_state, active, count, &view);
+    if (dark_cover_finish(&dark_cover_state) || dark_cover_texture == RENDERER_NO_TEXTURE) {
+        int pixel;
+
+        for (pixel = 0; pixel < DARK_COVER_WIDTH * DARK_COVER_HEIGHT; pixel++) {
+            unsigned char white_val;
+            unsigned char alpha_val;
+
+            white_val = dark_cover_state.pixels[pixel * 2];
+            alpha_val = dark_cover_state.pixels[pixel * 2 + 1];
+            dark_cover_rgba[pixel * 4] = white_val;
+            dark_cover_rgba[pixel * 4 + 1] = white_val;
+            dark_cover_rgba[pixel * 4 + 2] = white_val;
+            dark_cover_rgba[pixel * 4 + 3] = alpha_val;
+        }
+        if (dark_cover_texture != RENDERER_NO_TEXTURE) {
+            renderer_texture_destroy(dark_cover_texture);
+        }
+        dark_cover_texture = renderer_texture_create(dark_cover_rgba, DARK_COVER_WIDTH, DARK_COVER_HEIGHT);
+    }
+    if (dark_cover_texture == RENDERER_NO_TEXTURE) {
+        return;
+    }
+    whole.x = 0.0f;
+    whole.y = 0.0f;
+    whole.width = (float)RENDERER_WIDTH;
+    whole.height = (float)RENDERER_HEIGHT;
+    renderer_draw_sprite(dark_cover_texture, whole, whole_texture(), white);
+}
+
+static void draw_class_effect(const struct class_effect *effect)
+{
+    struct renderer_color color;
+    struct renderer_rect area;
+    float screen_x;
+    float screen_y;
+    int index;
+
+    if (effect->spec == NULL || effect->is_over) {
+        return;
+    }
+    switch (effect->spec->kind) {
+    case CLASS_EFFECT_GOGGLES:
+        if (soul_is_on) {
+            return;
+        }
+        color.red = (float)effect->alpha / 31.0f;
+        color.green = 0.0f;
+        color.blue = 0.0f;
+        for (index = 0; index < 16; index++) {
+            int trail_index;
+
+            trail_index = index * 2 + 1;
+            scene_view_world_to_screen(scene_stage_view(), effect->trail_x[trail_index], effect->trail_y[trail_index], &screen_x, &screen_y);
+            color.alpha = (float)(index * 2 + 1) / 31.0f;
+            draw_named_texture(SOUL_GLOW_TEXTURE, screen_x - 10.0f, screen_y - 10.0f, 20.0f, 20.0f, color);
+        }
+        break;
+    case CLASS_EFFECT_SMOKE:
+        if (soul_is_on) {
+            return;
+        }
+        color.red = 0.78f;
+        color.green = 0.78f;
+        color.blue = 0.78f;
+        for (index = 0; index < CLASS_EFFECT_SMOKE_PUFFS; index++) {
+            const struct class_effect_puff *puff;
+            float size;
+
+            puff = &effect->puffs[index];
+            if (!puff->is_alive || puff->alpha <= 0) {
+                continue;
+            }
+            scene_view_world_to_screen(scene_stage_view(), (float)puff->x / 4096.0f, (float)puff->y / 4096.0f, &screen_x, &screen_y);
+            size = ((float)puff->size / 4096.0f) * 64.0f * VITA_PIXELS_PER_DS_PIXEL;
+            color.alpha = ((float)puff->alpha / 65536.0f) * 0.45f;
+            draw_named_texture(SOUL_GLOW_TEXTURE, screen_x - size * 0.5f, screen_y - size * 0.5f, size, size, color);
+        }
+        break;
+    case CLASS_EFFECT_SMOKE_CURTAIN: {
+        float share;
+
+        if (soul_is_on || effect->width <= 0) {
+            return;
+        }
+        share = (float)effect->width / (float)0x40000;
+        area.x = 0.0f;
+        area.y = 0.0f;
+        area.width = effect->spec->variant == 2 ? (float)RENDERER_WIDTH * 0.5f : (float)RENDERER_WIDTH;
+        area.height = (float)RENDERER_HEIGHT * share;
+        color.red = 0.75f;
+        color.green = 0.75f;
+        color.blue = 0.75f;
+        color.alpha = 0.55f * share;
+        renderer_draw_filled_rect(area, color);
+        break;
+    }
+    case CLASS_EFFECT_WATER: {
+        float column_width;
+        float base_screen_y;
+
+        if (soul_is_on) {
+            return;
+        }
+        scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &base_screen_y);
+        column_width = (float)RENDERER_WIDTH / 17.0f + 1.0f;
+        color.red = 6.0f / 31.0f;
+        color.green = 20.0f / 31.0f;
+        color.blue = 20.0f / 31.0f;
+        color.alpha = (float)effect->level / 31.0f;
+        for (index = 0; index < 17; index++) {
+            float top_y;
+
+            top_y = base_screen_y - effect->trail_x[index] * VITA_PIXELS_PER_DS_PIXEL;
+            if (top_y < 0.0f) {
+                top_y = 0.0f;
+            }
+            if (top_y >= (float)RENDERER_HEIGHT) {
+                continue;
+            }
+            area.x = (float)index * ((float)RENDERER_WIDTH / 17.0f);
+            area.y = top_y;
+            area.width = column_width;
+            area.height = (float)RENDERER_HEIGHT - top_y;
+            renderer_draw_filled_rect(area, color);
+        }
+        break;
+    }
+    case CLASS_EFFECT_PLAIN_BURST: {
+        float progress;
+        float size;
+
+        scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
+        progress = effect->spec->variant == 3 ? (float)(effect->ticks % 60) / 60.0f : (float)effect->ticks / 70.0f;
+        size = (28.0f + 72.0f * progress) * VITA_PIXELS_PER_DS_PIXEL * effect->scale_x;
+        color.red = effect->spec->variant == 4 ? 1.0f : 0.9f;
+        color.green = effect->spec->variant == 4 ? 0.25f : 0.95f;
+        color.blue = effect->spec->variant == 4 ? 0.2f : 1.0f;
+        color.alpha = effect->spec->variant == 3 ? 0.55f : (1.0f - progress) * 0.85f;
+        draw_named_texture(SOUL_GLOW_TEXTURE, screen_x - size * 0.5f, screen_y - size * 0.5f, size, size, color);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static void draw_free_units(void)
+{
+    struct renderer_rect area;
+    struct renderer_color color;
+    float screen_x;
+    float screen_y;
+    float thickness;
+    int index;
+
+    thickness = 2.0f * VITA_PIXELS_PER_DS_PIXEL;
+    for (index = 0; index < VIEW_FREE_UNIT_MAX; index++) {
+        const struct view_free_unit *unit;
+
+        unit = &free_units[index];
+        if (!unit->in_use) {
+            continue;
+        }
+        scene_view_world_to_screen(scene_stage_view(), unit->x, unit->y, &screen_x, &screen_y);
+        if (unit->class_id == FREE_UNIT_TELEPHONE_LINE || unit->class_id == FREE_UNIT_TELEPHONE_LINE_LEFT || unit->class_id == FREE_UNIT_TELEPHONE_LINE_VERT || unit->class_id == FREE_UNIT_TELEPHONE_LINE_VERT_LEFT) {
+            float pulse;
+            float head;
+            int dot;
+
+            if (!soul_is_on) {
+                continue;
+            }
+            pulse = 0.65f + 0.35f * sinf((float)unit->age_ticks * 0.12f);
+            color.red = 1.0f;
+            color.green = 0.25f * pulse;
+            color.blue = 0.2f * pulse;
+            color.alpha = 0.85f;
+            if (unit->class_id == FREE_UNIT_TELEPHONE_LINE) {
+                area.x = screen_x;
+                area.y = screen_y - thickness * 0.5f;
+                area.width = (float)RENDERER_WIDTH - screen_x;
+                area.height = thickness;
+                if (area.width > 0.0f) {
+                    renderer_draw_filled_rect(area, color);
+                    head = (float)RENDERER_WIDTH - fmodf((float)unit->age_ticks * 2.0f * VITA_PIXELS_PER_DS_PIXEL, area.width + 60.0f);
+                    for (dot = 0; dot < 15; dot++) {
+                        float dx;
+
+                        dx = head + (float)dot * 4.0f;
+                        if (dx >= screen_x && dx <= (float)RENDERER_WIDTH) {
+                            color.alpha = (float)(15 - dot) / 15.0f;
+                            area.x = dx;
+                            area.width = thickness;
+                            renderer_draw_filled_rect(area, color);
+                        }
+                    }
+                }
+            } else if (unit->class_id == FREE_UNIT_TELEPHONE_LINE_LEFT) {
+                area.x = 0.0f;
+                area.y = screen_y - thickness * 0.5f;
+                area.width = screen_x;
+                area.height = thickness;
+                if (area.width > 0.0f) {
+                    renderer_draw_filled_rect(area, color);
+                }
+            } else if (unit->class_id == FREE_UNIT_TELEPHONE_LINE_VERT) {
+                area.x = screen_x - thickness * 0.5f;
+                area.y = screen_y;
+                area.width = thickness;
+                area.height = (float)RENDERER_HEIGHT - screen_y;
+                if (area.height > 0.0f) {
+                    renderer_draw_filled_rect(area, color);
+                }
+            } else {
+                area.x = screen_x - thickness * 0.5f;
+                area.y = 0.0f;
+                area.width = thickness;
+                area.height = screen_y;
+                if (area.height > 0.0f) {
+                    renderer_draw_filled_rect(area, color);
+                }
+            }
+        } else if (unit->class_id == FREE_UNIT_TELEPHONE_CORE) {
+            float reach;
+            float alpha;
+
+            if (unit->age_ticks > 80) {
+                continue;
+            }
+            reach = (float)unit->age_ticks * 5.0f * VITA_PIXELS_PER_DS_PIXEL;
+            alpha = unit->age_ticks > 50 ? 1.0f - (float)(unit->age_ticks - 50) / 30.0f : 1.0f;
+            color.red = 4.0f / 31.0f;
+            color.green = 1.0f;
+            color.blue = 1.0f;
+            color.alpha = alpha;
+            area.x = (float)RENDERER_WIDTH - reach;
+            if (area.x < screen_x) {
+                area.x = screen_x;
+            }
+            area.y = screen_y - thickness * 0.5f;
+            area.width = (float)RENDERER_WIDTH - area.x;
+            area.height = thickness;
+            if (area.width > 0.0f) {
+                renderer_draw_filled_rect(area, color);
+            }
+        } else if (unit->class_id == FREE_UNIT_NEON_A || unit->class_id == FREE_UNIT_NEON_B) {
+            if (soul_is_on) {
+                continue;
+            }
+            color.red = unit->class_id == FREE_UNIT_NEON_A ? 1.0f : 0.35f;
+            color.green = unit->class_id == FREE_UNIT_NEON_A ? 0.4f : 0.85f;
+            color.blue = 1.0f;
+            color.alpha = 0.35f;
+            area.x = unit->scroll_x * ((float)RENDERER_WIDTH / 256.0f);
+            area.y = 0.0f;
+            area.width = 48.0f;
+            area.height = (float)RENDERER_HEIGHT;
+            renderer_draw_filled_rect(area, color);
+        }
+    }
+}
+
 static void draw_effects(void)
 {
     int index;
 
     if (!soul_is_on && rain_is_alive()) {
         draw_rain();
+    }
+    draw_dark_cover_effects();
+    draw_free_units();
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && !class_effect_is_dark_or_light(&class_effects[index].state)) {
+            draw_class_effect(&class_effects[index].state);
+        }
     }
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effects[index].in_use && effects[index].row->kind == SCRIPT_EFFECT_MOVIE && soul_is_on == effects[index].row->only_in_soul_view) {
@@ -1129,7 +1594,9 @@ static void draw_talk(void)
         if (page->is_top_box == BOX_TOP_WITH_HEAD && page->has_face) {
             draw_head(page, slide_y);
         }
-        draw_named_texture(BOX_TOP_TEXTURE, box_x, box_y, BOX_TOP_WIDTH, BOX_TOP_HEIGHT, white);
+        if (!talk.box_is_hidden) {
+            draw_named_texture(BOX_TOP_TEXTURE, box_x, box_y, BOX_TOP_WIDTH, BOX_TOP_HEIGHT, white);
+        }
     } else {
         box_right = BOX_BOTTOM_WIDTH;
         slide_y = (1.0f - talk.slide) * (BOX_HEIGHT + BOX_TOP_Y);
@@ -1137,7 +1604,12 @@ static void draw_talk(void)
         if (page->has_face) {
             draw_face(page);
         }
-        draw_named_texture(BOX_BOTTOM_TEXTURE, BOX_BOTTOM_X, box_y, BOX_BOTTOM_WIDTH, BOX_HEIGHT, white);
+        if (!talk.box_is_hidden) {
+            draw_named_texture(BOX_BOTTOM_TEXTURE, BOX_BOTTOM_X, box_y, BOX_BOTTOM_WIDTH, BOX_HEIGHT, white);
+        }
+    }
+    if (talk.box_is_hidden) {
+        return;
     }
     draw_talk_text(&talk, slide_y);
     if (talk.cursor_is_on) {

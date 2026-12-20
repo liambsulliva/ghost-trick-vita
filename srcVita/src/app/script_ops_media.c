@@ -3,7 +3,6 @@
 #include "ds_units.h"
 
 #define PARAGRAPH_ARG_COUNT 4
-#define TAP_BALLOON_ICON_KIND 5
 #define FIRST_TAP_BALLOON_SLOT 0
 #define SOUL_BALLOON_SLOT 1
 #define ANY_TAP_GROUP -1
@@ -123,9 +122,9 @@ static struct script_balloon *open_balloon(struct script_machine *machine, struc
     return balloon;
 }
 
-static void open_tap_balloon(struct script_machine *machine, struct script_vm *vm, const char *label, int ticks, int tap_group)
+static void open_tap_balloon_that_talks(struct script_machine *machine, struct script_vm *vm, const char *label, int ticks)
 {
-    open_balloon(machine, vm, label, label == NULL ? TAP_BALLOON_ICON_KIND : 0, ticks, tap_group);
+    open_balloon(machine, vm, label, SCRIPT_BALLOON_KIND_TAP_DOTS, ticks, SCRIPT_TAP_GROUP_LEFT);
 }
 
 static void open_tap_balloon_that_sends(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
@@ -195,12 +194,17 @@ static void open_soul_balloon_that_sends(struct script_machine *machine, struct 
     balloon->tap_arg = script_machine_string(machine, vm, words[4]);
 }
 
+static int a_tap_opens_its_talk(const struct script_balloon *balloon)
+{
+    return balloon->label != NULL && (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS || balloon->kind == SCRIPT_BALLOON_KIND_TAP_DOTS);
+}
+
 static void deliver_the_tap(struct script_machine *machine, int slot)
 {
     struct script_balloon *balloon;
 
     balloon = &machine->balloons[slot];
-    if (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS && balloon->label != NULL) {
+    if (a_tap_opens_its_talk(balloon)) {
         script_talk_open(machine, balloon->label);
     } else if (balloon->tap_target != NULL && balloon->tap_verb != NULL && balloon->tap_arg != NULL) {
         script_machine_send(machine, balloon->tap_target, balloon->tap_verb, balloon->tap_arg);
@@ -324,7 +328,25 @@ void script_balloons_count_down(struct script_machine *machine)
     }
 }
 
-void script_balloons_report_opened(struct script_machine *machine)
+static void report_moved(struct script_machine *machine, int slot)
+{
+    struct script_balloon *balloon;
+    float x;
+    float y;
+
+    balloon = &machine->balloons[slot];
+    if (balloon->is_hidden || balloon->owner_object == SCRIPT_NO_OBJECT || !machine->objects[balloon->owner_object].actor.exists || machine->outputs->balloon_moved == NULL) {
+        return;
+    }
+    balloon_anchor(machine, balloon, &x, &y);
+    if (x != balloon->reported_x || y != balloon->reported_y) {
+        balloon->reported_x = x;
+        balloon->reported_y = y;
+        machine->outputs->balloon_moved(slot, x, y);
+    }
+}
+
+void script_balloons_report_changes(struct script_machine *machine)
 {
     int index;
 
@@ -334,7 +356,11 @@ void script_balloons_report_opened(struct script_machine *machine)
         float anchor_y;
 
         balloon = &machine->balloons[index];
-        if (!balloon->in_use || !balloon->open_is_pending) {
+        if (!balloon->in_use) {
+            continue;
+        }
+        if (!balloon->open_is_pending) {
+            report_moved(machine, index);
             continue;
         }
         balloon->open_is_pending = 0;
@@ -346,6 +372,8 @@ void script_balloons_report_opened(struct script_machine *machine)
             continue;
         }
         balloon_anchor(machine, balloon, &anchor_x, &anchor_y);
+        balloon->reported_x = anchor_x;
+        balloon->reported_y = anchor_y;
         machine->outputs->balloon_opened(index, balloon->label, balloon->kind, anchor_x, anchor_y);
     }
 }
@@ -540,7 +568,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         }
         label = script_machine_string(machine, vm, words[0]);
         if (label != NULL) {
-            open_tap_balloon(machine, vm, label, (int)script_machine_u32(words, 2), SCRIPT_TAP_GROUP_LEFT);
+            open_tap_balloon_that_talks(machine, vm, label, (int)script_machine_u32(words, 2));
         }
         break;
     case 0x4c:

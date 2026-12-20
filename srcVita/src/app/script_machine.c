@@ -2124,6 +2124,7 @@ void script_machine_tick(struct script_machine *machine)
     unsigned long long now_us;
     int index;
 
+    machine->room_was_just_loaded = 0;
     if (script_soul_step_eyecatch(machine)) {
         return;
     }
@@ -2173,7 +2174,7 @@ void script_machine_tick(struct script_machine *machine)
     script_sounds_step(machine);
     step_narration(machine);
     script_talk_step(machine);
-    script_balloons_report_opened(machine);
+    script_balloons_report_changes(machine);
     run_gameapp_queue(machine);
     machine->phase_us[SCRIPT_TICK_PHASE_REST] = clock_now_us() - phase_started_us;
     if (machine->stop_is_requested) {

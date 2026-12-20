@@ -628,9 +628,9 @@ Guard: the pacing bake writes `route <crc32>` of the route_steps.txt it paced, a
 
 Op 0x68 asks for demo mode (request word `game+0xe58` = 2). `func_02011110` applies it: byte 2 of `game+8` becomes 2 (`func_02011080`) and the main state machine enters `pGameMainDemoMode` (type `data_020cd92c`); op 0x67 puts it back in `pGameMainNormalMode` (3). The port's mode byte matches, but it showed the Ghost pill and took the Ghost button only in mode 3. Native `pGameMainDemoMode`'s update (`func_02034260`) shows pill 1, the Ghost pill, when the Trick buttons are enabled (`game+8` bits 13 and 8) and nothing halts the world, and a press on it opens the ghost view through `pGameMainRBMforDemo` (code 0x13). Scripts run timed beats in demo mode that the player catches in the ghost view: Chapter 2's santa ornament swings (op 0x68 in `santa_act00`, op 0x67 only when the swing ends), and the footage opens the view mid-swing, about 1.5 s after the trick, to hop to the bowl. Chapter 2's cart rolls the same way. The route stalled there in every run.
 
-Corrected on 2026-12-20: pill 1 is the hourglass, not Ghost, so native has no Ghost button in demo mode. Root cause 334 takes it away again and corrects the route.
+Corrected on 2026-12-20: pill 1 is the hourglass, not Ghost, so native has no Ghost button in demo mode. Root cause 343 takes it away again and corrects the route.
 
-Guard, until root cause 334: `script_soul_demo_mode_offers_the_ghost_view` held in mode 2 while the world runs, no talk, dead talk, choice, narration or movie is up and input is on. The pill board then shows the Ghost pill (`GROUP_DEMO_MODE_PLAY`) and `take_ghost_button` opens the view, which leaves the mode byte at 2 until the script's own op 0x67. The Trick and notebook pills stay hidden, as native shows only pill 1 there. `tests/unit/test_route_pad.c` opens the view in demo mode and checks it stays shut while input is off. Chapter 2 now plays its whole block with no stall breaker.
+Guard, until root cause 343: `script_soul_demo_mode_offers_the_ghost_view` held in mode 2 while the world runs, no talk, dead talk, choice, narration or movie is up and input is on. The pill board then shows the Ghost pill (`GROUP_DEMO_MODE_PLAY`) and `take_ghost_button` opens the view, which leaves the mode byte at 2 until the script's own op 0x67. The Trick and notebook pills stay hidden, as native shows only pill 1 there. `tests/unit/test_route_pad.c` opens the view in demo mode and checks it stays shut while input is off. Chapter 2 now plays its whole block with no stall breaker.
 
 ### 92. The dead talk a tutorial scene waits for never started
 
@@ -682,7 +682,7 @@ Guard: a panel in the turned list shows over the panel at its index (`panel_at` 
 
 ### 100. A finished message that stays on screen froze the scripts behind it
 
-Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. What releases native's message object at that point is not traced; the footage fixes when.
+Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. The message goes when the wait before its `auto_end` is over (root cause 321).
 
 Guard: `script_talk_holds_the_script` holds the script only until a page that ends the message on a forward is fully shown; op 0x39 and `script_machine_vm_is_paused` use it, and that page lets the world run while it stays on screen until the next talk or a Forward. `tests/unit/test_talk_wait.c` checks both endings. In the scene-skip replay Chapter 12 goes from 7 to 14 of 18 steps; the honest replay plays the same 387 steps.
 
@@ -740,7 +740,7 @@ Guard: `talk_assets.py` bakes a flash flag and the shake's level and frames into
 
 Between chapters (the interlude scripts and the `chapter` card script run op 0x68, demo mode) the Ghost pill sat in the corner of the black screen and of the chapter card, in every chapter. Root cause 91 offers the Ghost pill in demo mode while the world runs; native also asks for `game+8` bits 13 and 8 (`func_02034260` through `func_020322d4` and `func_02013a14`), whose setters are still unread, and on the DS the master brightness (`func_020521d4` on `data_02084fc4`) darkens the pills with the rest of the screen. The port drew pills after the fade and the card.
 
-Guard: `the_picture_is_covered` in `script_ui_view.c` (a card is up, or the fade is full) stops pills from drawing and from answering a tap, as the side label already did. `tests/unit/test_script_ui_view.c` checks a half fade, a full fade and a card. Corrected on 2026-12-20: those bits guard the hourglass, not Ghost. Bit 13 is story flag 0x1020 (`func_02011454`), and `func_02011cdc` sets bit 8 (root cause 334).
+Guard: `the_picture_is_covered` in `script_ui_view.c` (a card is up, or the fade is full) stops pills from drawing and from answering a tap, as the side label already did. `tests/unit/test_script_ui_view.c` checks a half fade, a full fade and a card. Corrected on 2026-12-20: those bits guard the hourglass, not Ghost. Bit 13 is story flag 0x1020 (`func_02011454`), and `func_02011cdc` sets bit 8 (root cause 343).
 
 ### 110. A scripted soul view left people in colour and props white
 
@@ -893,7 +893,7 @@ Reported from the device: the Ghost and Trick pills and the tap balloons stayed 
 
 Guard: `script_machine_picture_is_hidden` is the swirl, the film strip, running narration or a fully black brightness. The pill group is none under it, a swirl hides the pills at once, balloon taps are dropped, and the HUD view carries the flag so the pills and balloons are neither drawn nor touchable. Demo mode offers the Ghost pill only while `a_trick_is_playing_out` is set, which a trick sets and a talk or the return to normal play clears. `tests/unit/test_ui_off_hidden_picture.c`.
 
-Corrected on 2026-12-20: the button demo mode keeps is the hourglass, so a trick that is playing out offers no Ghost pill either (root cause 334).
+Corrected on 2026-12-20: the button demo mode keeps is the hourglass, so a trick that is playing out offers no Ghost pill either (root cause 343).
 
 ### 128. A ghost's core op moved whichever ghost was in play, and a script's own actor was looked up by the name "?"
 
@@ -958,7 +958,7 @@ Guard: the whole-game replay without the stall breaker: 1122 steps done, 0 faile
 
 Chapter 11 is Kamila's old house, `st07_game000_Expand`: the contraption and the talk with Kamila, route steps 1048 to 1171.
 
-- A step that follows a trick's cut scene waits on the act, not on `free` alone. The world is still playable for a tick after the press, and at the time a demo that a trick plays out offered the ghost view (root cause 334 ended that), so a `ghost_on` gated on `free & no_talk` opened the view inside `toyAct030` and froze the toy at its op 0xa9 (wait for the motion table to end); the core stayed 92 pixels from the ball. The step waits on `act:toy:toyAct000`, the act the handler returns to (op 0x23).
+- A step that follows a trick's cut scene waits on the act, not on `free` alone. The world is still playable for a tick after the press, and at the time a demo that a trick plays out offered the ghost view (root cause 343 ended that), so a `ghost_on` gated on `free & no_talk` opened the view inside `toyAct030` and froze the toy at its op 0xa9 (wait for the motion table to end); the core stayed 92 pixels from the ball. The step waits on `act:toy:toyAct000`, the act the handler returns to (op 0x23).
 - A `ghost_on` that waits on a swinging core is pace instant. The fan decoration (`movestarSV`) follows the fan's motion tables, which `fan`'s `sync` and `sync2` handlers change with flags 0x11 and 0x1a; at pace normal the dwell let the swing pass and the step became ready again and again without acting.
 - The dead talk belongs to the object that holds the `SYSTEM DEADTALK` handler. Kamila's is `deadtalk`, a core-only object docked to her (op 0x85), not `book`: native `func_0203bd84` sends DEADTALK to the dead core the soul sits on (`func_02058b4c`) and nothing for a core that is neither dead nor a ghost's own. The hop waits on flag 0x8, which the `SV_START` demo sets when it ends.
 - Its panels are read from the replay's `choice_opened` marks: `m07_0310`, then `m07_0330` in the same place, `m07_0350`, and `panel_2_2` once flag 0x5 is set; flags 0x4 and 0x6 together end the talk (`select_loop`), and `deadtalkAct030` sets flag 0xa, which `game`'s `check` turns into `gameAct050` and the chapter's end.
@@ -1726,7 +1726,6 @@ Native: the USA DS cartridge holds English, French, German, Italian and Spanish 
 The class: every output that holds text or depends on it: narration lines, bubble text, the talk book and its glyph atlas, the HUD and pause sheets, the pause tables, `text_lines.txt`, `balloons.txt`, the preload list, narration cues, and art with words in it. Every chapter, and any new kind of text output.
 
 Guard: the set description names its language file (`"languages": "languages.json"`). After the English pass, `convert_language` (`tools/assets/convert_assets.py`) runs every text stage again on `languages.localized_set`: fonts swapped by the language's font map, `.en` art suffixes swapped, the port's words merged in, the DS cue language switched, and the message slot carried by the text key (`message_file.LanguageKey`). Each stage writes through `languages.LanguageRecord`, so an output with the same bake key as English is reused from the base set, and one that differs lands in `lang/<code>/` and is reused on the next run. `lang/<code>/names.txt` lists the language's files. The app reads every overridden file through `asset_language` (`src/app/asset_language.c`): the texture cache, the script player's tables and the pause tables. The language's talk atlas has its own name (`talk_font_<code>`), so a talk already open keeps the old book until it closes. The font map follows the remaster's slot files (`gui/font/font_*.fslt.4`): New Cinema, Helvetica (bubble text) and Chiaro sit in slots 0 to 2, and each language puts its own font in the same slot (Helvetica becomes Rodin in Japanese, Seolsans Black in Korean, MYingHei W8 in both Chinese sets). The Language list and the button keys are left out of the swap (`languages.KEEPS_ITS_FONTS`): each language name is drawn in a font that has its letters, so "Français" stays in Chiaro when the menus are in Chinese, and L, R and START match the Vita's buttons in every language. The line box rose from 1.0 to 1.125 em above the baseline (`LINE_BOX_ASCENT_EM`), because accented capitals in New Cinema reach 1.06 em and failed the ink check in French, German and Italian; every line's place comes from the same box, so the baselines on screen do not move. Text the chosen font cannot draw now fails the bake (`TextFonts.require`, reading the font's `cmap`), and a talk line wider than its box is named with `failed:`. `tests/tools/test_languages.py` checks that the app, `game.json` and `languages.json` list the same languages in the same order, that every language translates every English port string, and the overlay record, font check, CJK wrapping and atlas sizing; `tests/unit/test_asset_language.c` checks the lookup, the system language map and the texture cache's language folder. An overlay texture sits in the same bucket folder as the base set's, `lang/<code>/textures/<bucket>/<name>.gtex` (`output_folders.disk_path_of`, `join_language_texture_path` in `texture_cache.c`), so a copied set is the install in every language; `tests/unit/test_asset_language.c` and `tests/tools/test_texture_layout.py` check both sides.
-
 
 ### 231. Picking the DS filter on the title relaunched into the remastered set
 
@@ -2647,7 +2646,85 @@ The class: any texture drawn during play that is absent from the read-ahead plan
 
 Guard: `tests/golden/art_timeline.c` records every texture the real app draws across the whole game into one `scripts/art_plan.txt` timeline, synced on scene starts, rare acts, and talk and narration pages (`read_ahead_use_timeline`, `read_ahead_note_mark`). `read_ahead_planned_tick` skips same-tick marks before clamping so simultaneous init acts cannot freeze the window. `texture_cache_hold_frame` advances retry timing without aging `current_frame`, and eviction checks `last_needed_frame` (the later of drawn and read-ahead frames). On the host card-timing model (`tests/tools/art_holds.sh`), whole-game holds dropped from 297.5 s (2,993 unplanned) to 7.3 s paced and 8.7 s under varied reading pace (`--pace-seed 1`), with zero unplanned textures. `tests/unit/test_read_ahead.c`, `tests/unit/test_read_ahead_every_script.c`, `tests/unit/test_read_ahead_room.c`, and `tests/tools/test_read_ahead.py` cover the timeline, clamping, held-frame sparing, and plan generation.
 
-### 333. A chained scene showed its room before the chapter title
+### 333. Class effects, free units, remastered motion tables and hint-target logs
+
+The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids, 7 `free_unit_not_drawn` lines across 7 class hashes, 78 `no_motion_row` lines and 42 `hint_has_no_target` lines.
+- **Effects (U01).** Nine of the 32 class effect ids were already drawn by other paths (`uTimeOverChainEffect` 50 in `script_soul`, `uPhoneBorderEffect` 59 in `phone_split`, `uTutorialButton` 99, 100, 101, 102, 242 and 243 in `script_pills`, and `uFullScreenMonochrome` 54, which shares its factory with 53). The remaining 23 class effects are darkness masks, lights, night-vision goggles, kitchen smoke, smoke curtains and submarine water (`func_0204c304`, `func_0204c548`, `func_0204c798`, `func_0204cbd0`, `func_0204cebc`, `func_0204d014`, `func_0204d2c4`, `func_0204d3d4`, `func_0204d414`, `func_0204d9a4`, `func_0204da38`, `func_0204db84`, `func_0204adbc`, `func_02048924`, `func_02048df4`, `func_0204b560`). Nine plain effect ids (5, 6, 8, 9, 42, 43, 61, 62 and 207) have DS movies in `game_ds` but no row in any remastered effect list, and `game.json` mapped `final_jump` to `timeloop_1440x1080` instead of `longjump_1920x1080`.
+- **Free units (U02).** All seven classes belong to two native families: `uTelephoneCore` and its four line subclasses (`func_02049df4`, `func_02049f40`, `func_0204a228`) and `uObjEffectNeonA` and `uObjEffectNeonB` (`func_020558f8`, `func_02055948`, `func_020559a8`, `func_020559f8`).
+- **Motion rows (U03).** `chapter_assets.resolve_tables` searched only the current script's `chara` resource list and `folder_of_stem` missed `_wait` names with underscores or stage prefixes, `<stem>_000` folders and the `sr14_02lamp_000` prefix typo, leaving 28 tables with remastered art unresolved (needs a rebake to populate `.motions`). The remaining core-only actors dock `onlycore_000`, which has no sprite natively.
+- **Hint targets (U04).** `script_soul.c` checked `script_hints_can_point_at_step` on every route step, including `tap_balloon` (19), `character` (5), `phone_call` while the phone book is already open (2), and `dead_talk` steps (16) whose preceding reach had already started the talk and advanced `hints.next_step`.
+
+Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
+
+Not done: the neon, the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. The neon is known to be wrong. `func_020559a8` and `func_020559f8` load cell resources 7006 and 7007, whose remaster art is `st13_objeffect_neona_000` and `st13_objeffect_neonb_000`, and the walkthrough shows soft ellipses passing behind the van at 3:23:40. The walkthrough also shows a 4:3 clock loop behind the talk at 8:59:20, which is probably `timeloop_1440x1080` and the art for ids 42 and 43.
+
+### 334. Timeleap BREAK cleared the red vortex before topic menus
+
+In Chapter 4 (`st02_game000`, video 1:19:25.0) and five other scenes (`st01_game001`, `st04_game000`, `st14_game030`, `st14_game060`, `st14_game061`), the script sends `GameApp | Timeleap | BREAK` before opening a topic choice menu or clearing the vortex itself with op 0xdf. `run_timeleap_command` in `script_soul.c` turned `swirl_is_on` off on `BREAK`, exposing the office behind "About me" and "Lynne's death". Native `cGameAppCmdTimeleap` (`func_0203e538`) calls `func_0203e508` -> `func_020110ec`, which only resets the state byte at `game+0xe58` to 2 and leaves the vortex active until op 0xdf or `DeadTalk | Finish`.
+
+Guard: `run_timeleap_command` leaves `swirl_is_on` unchanged on `BREAK`. `tests/unit/test_class_effects.c` checks that `Timeleap | BREAK` keeps `swirl_is_on` set.
+
+### 335. Cancelling the phone book left the room red and characters as silhouettes
+
+In Chapter 4 after calling Chicken Kitchen (video 1:33:15.0 to 1:33:37.0), staying in the room (`phone_book_answered cancel`) left the office tinted red and characters as silhouettes through Trick Time and live play until a trip through ghost view. Op 0x77 sets `phone_view_is_on = 1` and calls `soul_vision_changed(1, 1)`, and op 0xec only cleared `phone_view_is_on` when the player chose to travel (`movie`). Native `pGameMainPhoneBook` (`func_02037408`, state `0xd`) restores the saved mode and calls `func_02011340` when exiting with `done == 0` (cancel).
+
+Guard: `answer` in `script_phone_book.c` clears `phone_view_is_on` and calls `soul_vision_changed(0, 0)` on `cancel` when neither `soul.is_on` nor `demo_soul_is_on` is active. `tests/unit/test_class_effects.c` checks that `script_phone_book_stay_here` clears `phone_view_is_on` and notifies `soul_vision_changed(0, 0)`.
+
+### 336. Objects from the old room flashed over the new one
+
+At 18:50 in the Vita recording, the cut to the wide crane shot shows a white pole and yellow cables at the right edge for three frames. They are the flag (`flag` in st01_game012). The script loads room 9 with op 0xc1 and hides every object with op 0x98 right after it.
+
+In native `func_02023fdc`, op 0xc1 ends the script's turn, so op 0x98 runs one update later. The port keeps that timing. The flag stands to the right of the 256 pixels the DS shows, so neither the DS nor the PC can show that update's leftover. The port's view is 384 DS pixels wide and shows it. On the Vita the picture stayed for three frames.
+
+The class: every room change followed by a hide. The whole route has 441 room changes, and in 69 of them at least one object is hidden one tick later.
+
+Guard: `load_room` sets `room_was_just_loaded`, and the player keeps the old picture on screen until the script has run its next tick. It uses the same hold that waits for art. That hold also had a fault: the pause menu returns before the player updates, so a menu opened on a held frame never drew. `script_player_begin_frame` now clears the hold every frame, after the texture cache has read it, so a held picture keeps the protection root cause 332 gives its textures. `tests/integration/test_viewer_app.c` covers the room change, a pause on a held frame and the age of a held picture's textures.
+
+### 337. Talk text ran past its box, and centred lines sat at the left
+
+Chapter 1's touch hint "Tap and hold the screen and then" lost its last letter at the box's right edge. The converter measured every line against the width of the wide bottom box, so nothing stopped a line from leaving the narrow top boxes. 13 lines did, in six languages. The converter also skipped the `center` and `right` tags (message codes 0x03, `func_0201817c`, and 0x2f), so 899 centred lines and 10 right-aligned ones started at the left margin. It skipped the green tag `c3` as well, and the closing tag of a centred line ended a colour that was still running.
+
+The class: every talk line in both sets and all nine languages.
+
+Guard: `wrap_to_box` wraps a line that is too wide for its own box, `even_left_margins` places centred and right-aligned lines and keeps the right margin, and `lines_outside_their_box` stops the bake when any ink leaves a box, in `talk_assets.py` and in `ds_set_text.py`. `tests/tools/test_talk_margins.py` and `tests/tools/test_ds_set_text.py` cover it.
+
+### 338. Talks stopped on pages that end by themselves
+
+Chapter 14's topic buttons came up over Lynne's face with an empty talk box under them, and nearly every ending talk stood on its first page through the staff credits. `auto_end` (message code 0x23, `func_020183e4`) marks a page done with no press and no Forward, and `func_020180ec` then turns to the next page or ends the message. The converter read it as "wait for the script's Forward", which only `mes_pause` (0x21, `func_020181c8`) does. It also dropped three more codes: the waits inside a page (`mes_wait_set`, 0x0c, `func_02015ee4`), the time of an automatic page turn (`auto_pf`, 0x15, `func_0201835c`), and the window's off and on (0x07 and 0x06, `func_0201842c`, `func_02018464`). So 47 pages drew an empty box that native hides. In the narration, `auto_pf` inside one entry (`m15_0110`, `m15_0130`) put two pages on one layout and pushed the second off the bottom of the screen, with a `no_text_lines` note.
+
+The class: every page that ends or turns by itself, waits in the middle or hides its window, and every narration entry with an automatic page turn. This also answers what root cause 100 left open: the line goes when its own wait ends.
+
+Guard: `talk.txt` carries `cue` rows, a count of cues with the window hidden, and its own ending for these pages, and `script_talk.c` steps them. `message_file.split_at_automatic_pages` splits narration entries. `tests/unit/test_talk_page_effects.c`, `tests/unit/test_talk_wait.c`, `tests/tools/test_talk_margins.py`, `tests/tools/test_ds_set_text.py` and `tests/tools/test_choice_talk_labels.py` cover it.
+
+### 339. Speech balloons had one stretched shape, the wrong tail, and stayed where they opened
+
+Every oval balloon in the remastered set was one picture stretched to its text, with the tail to the right. Native draws a left tail for kind 0 and a right one for kind 1 (`func_0201a254`), from end pieces that keep their shape and a taller frame for two or three lines (`func_0201a680`), and works out the place from the speaker and the camera on every frame (`func_02044a0c`, called by `func_02044938`). The PC walkthrough's ovals are 92.5 pixels wide plus 15 for each letter of the longest line, on the Vita's screen. Two-line ones are 36 pixels taller.
+
+Native doesn't keep a balloon on the screen. One whose speaker stands at the edge, or is left behind by a pan, is cut off there, on PC as well.
+
+The class: every oval balloon, every label opened with two kinds (six of them), and every balloon whose speaker moves.
+
+Guard: `bubble_art.sized_oval_descriptions` builds an oval for each size, side and line count, the converter bakes a row for each label and kind, and `script_balloons_report_changes` reports a moved anchor. `tests/tools/test_choice_talk_labels.py` checks the widths against four balloons measured on PC, and `tests/unit/test_soul_balloon.c` the moving anchor.
+
+### 340. Balloons that start a talk printed it instead
+
+Op 0x45 (`func_02010394`) puts a "..." balloon over a character, and a tap opens the talk it names. The port printed the talk's own lines in a speech balloon, and a tap did nothing, for example over Lynne as the camera pans away in Chapter 16 (`m14_5021`). Seven talks from `st03_cabinetdemo` and `st06_demo001` were missing too, because those message files have no number in their names.
+
+The "..." balloon was also in the wrong place and too wide. Native centres it on the same anchor as any other balloon (`func_02044a0c`). The port put it 66 pixels higher, so the top of the screen cut it or the pause button covered its dots. The hint's "?" balloon is the port's own and stays above the core.
+
+The class: every balloon from ops 0x45 and 0x46.
+
+Guard: op 0x45 labels are baked as talks and never as balloon words (`tests/tools/test_choice_talk_labels.py`), `tests/unit/test_soul_balloon.c` taps one and checks that its talk opens, and `tests/unit/test_script_ui_view.c` checks that the balloon sits on its anchor and takes taps there.
+
+### 341. A balloon's words or mark could be drawn under its own shape
+
+In Chapter 14's park, the burst over Lynne stayed empty where PC shows a red "!". A balloon's shape and its words are two overlays, and the words open a few ticks later. Overlays draw in slot order, and a new one took the first free slot. An older balloon closed on the very tick the "!" opened, so the mark got a slot below its burst. Native draws a balloon as one picture, so its parts can't change order.
+
+The class: every balloon that opens while an older one closes.
+
+Guard: `scene_layers.c` keeps the overlay slots sorted by id, and a balloon's ids follow its parts. `tests/unit/test_scene_layers.c` opens a mark into a freed slot and checks the order.
+
+### 342. A chained scene showed its room before the chapter title
 
 In the full recording, the next room showed for up to 1.7 s before the titles of Chapters 4, 5, 6 and 14 (video 1:15:27.0, 1:46:15.2 and 2:15:46.5 among them). The PC version stays black there.
 
@@ -2659,7 +2736,7 @@ In a replay of the whole game, all 18 titles start with the brightness at 0 or r
 
 Guard: `tests/unit/test_screen_brightness.c` chains two scenes, checks that the second starts black and that its fade shows it, and checks that white left by the first scene stays.
 
-### 334. The Ghost button stayed up while a trick played out
+### 343. The Ghost button stayed up while a trick played out
 
 In the full recording the Ghost button stayed lit at bottom left through the prison alarm and Bailey's scream (video 2:24:46.0) and after the chair sparks (3:47:13.0). The PC version hides it (2:35:35.0 and 4:06:39.5).
 
@@ -2671,7 +2748,7 @@ The route had pressed Ghost in the middle of the Santa trick, which no player ca
 
 Guard: `tests/unit/test_ui_off_hidden_picture.c` checks that demo mode shows only the hourglass. `tests/unit/test_route_pad.c` checks that the Ghost button does nothing until a trick gives control back. The whole-game route check fails if a step needs Ghost in demo mode.
 
-### 335. The recording's card still had the old core label table
+### 344. The recording's card still had the old core label table
 
 In the full recording the white ring showed without words in Chapter 4 (video 1:33:23.5 and 1:33:39.0), where the PC version shows Telephone and Dial, then Desk Lamp.
 
@@ -2681,7 +2758,7 @@ The class: any table whose format changes while the card keeps the old set. The 
 
 Guard: `tests/smoke/log_kinds.txt` fails the smoke test on any `script problem` line, so a set with a refused table does not pass on the Mac. After copying a set to the card, read `run.log` for that line before a long recording.
 
-### 336. The side hourglass stayed up through chapter cards and rewind films
+### 345. The side hourglass stayed up through chapter cards and rewind films
 
 In the full recording the hourglass stood beside the Final Chapter title (video 7:56:17.0 to 7:56:20.0) and came back over the opening spotlight (7:56:23.0). The PC version shows only the side label there (8:28:48.0). The port also showed it during the films that open a rescue, at the level the rescue before had left, where the PC version again shows only the label.
 
@@ -2697,7 +2774,7 @@ In a replay of the whole game, the 13 stretches where the PC footage shows only 
 
 Guard: `tests/unit/test_side_hourglass.c` checks the save, the leap, a new scene in the same rescue, the end of a rescue, level 0, and a level op that repeats the level. `tests/unit/test_script_ui_view.c` checks that only the label is drawn while the hourglass is away, and that the empty glass is drawn at level 0.
 
-### 337. The last talk and the room showed around the staff names in the credits
+### 346. The last talk and the room showed around the staff names in the credits
 
 In the full recording a speaker stood over the staff names on nine of the eleven pages before the closing scene (video 8:38:31.3, 8:39:43.5 and 8:41:21.9), and a strip of the last room showed on either side. The PC version shows a clear black card (9:11:17.4).
 
@@ -2705,13 +2782,14 @@ Native: op 0xf8 starts the staff roll's own state (`func_0203dbf0`), which repla
 
 The port drew the page under the side label, the talk and the buttons, so whatever was still up covered it. The page is 720 px wide, as the credits under Options need, and nothing filled the 120 px on either side. The page was drawn after the fade as well, so the names appeared and left at full brightness, and the dark room showed beside them.
 
-There are two causes. This one is the layer. The other is the talk itself, which should have closed before the page: its last page ends by itself (message code 0x23), and the converter read that as a wait for the script. The root cause "Talks stopped on pages that end by themselves" covers it.
+There are two causes. This one is the layer. The other is the talk itself, which should have closed before the page: its last page ends by itself (message code 0x23), and the converter read that as a wait for the script. Root cause 338 covers it.
 
 The class: everything the port draws over the picture while a staff page is up, on every page and in both sets. Now the page is drawn above all of it, on a black screen of the full width, and the script's fade dims it.
 
 Root causes 213 and 297 still hold. The scenes between the pages fill the screen with no bars, because the black belongs to the page and leaves with it. The credits under Options keep their own frame and fade.
 
 Guard: `tests/unit/test_ending_credits_have_no_side_bars.c` opens a talk and the side label under a staff page. It checks that nothing but the page is drawn after the full black, that a half fade and a full fade cover the page, and that the talk is drawn again, with no black, once the page leaves.
+
 
 ## Still open
 

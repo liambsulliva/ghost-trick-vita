@@ -34,6 +34,17 @@ static void pump_sound_on_its_own_clock(int steps)
     fake_clock_set_us(music_clock_us);
 }
 
+//* asks on the sound thread's clock, so the logged wait leaves out how far the two clocks are apart
+static void request_on_the_sound_clock(const char *name)
+{
+    unsigned long long music_clock_us;
+
+    music_clock_us = clock_now_us();
+    fake_clock_set_us(sound_clock_us);
+    sound_request_play(name);
+    fake_clock_set_us(music_clock_us);
+}
+
 static void write_file(const char *path, const unsigned char *data, unsigned int size)
 {
     FILE *output;
@@ -52,10 +63,10 @@ static void play_the_scene(void)
 
     for (grain = 0; grain < MUSIC_GRAINS_PLAYED; grain++) {
         if (grain == FIRST_SOUND_AT_GRAIN) {
-            sound_request_play("ping");
+            request_on_the_sound_clock("ping");
         }
         if (grain == SECOND_SOUND_AT_GRAIN) {
-            sound_request_play("pong");
+            request_on_the_sound_clock("pong");
         }
         if (grain == CAPTURE_AT_GRAIN) {
             run_log_write("capture name=stall result=0 took_us=447409");

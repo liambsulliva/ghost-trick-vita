@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "animation.h"
+#include "class_effects.h"
 #include "clock.h"
 #include "music_engine.h"
 #include "run_log.h"
@@ -432,10 +433,23 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
 {
     const struct script_effect_row *row;
     const struct script_fx_movie *fx_movie;
+    const struct class_effect_spec *class_spec;
     char text[64];
 
     row = script_tables_find_effect(tables, id);
     if (row == NULL) {
+        class_spec = class_effects_find(id);
+        if (class_spec != NULL) {
+            if (class_spec->kind == CLASS_EFFECT_DRAWN_ELSEWHERE) {
+                if (class_spec->variant == 1) {
+                    snprintf(grey_world_effect, sizeof(grey_world_effect), "%s", name);
+                    scene_stage_set_mono_mode(1);
+                }
+                return;
+            }
+            script_view_class_effect_spawned(class_spec, name, x, y);
+            return;
+        }
         snprintf(text, sizeof(text), "%d %s", id, name);
         log_once("effect_not_drawn", text);
         return;
@@ -603,6 +617,36 @@ static void on_balloon_opened(int slot, const char *label, int kind, float ancho
 
         part = &row->parts[index];
         schedule_overlay(tick + (unsigned int)row->delay_ticks + (unsigned int)part->after_ticks, 0, slot * OVERLAYS_PER_BALLOON + index + 1, part, anchor_x + part->dx, anchor_y + part->dy);
+    }
+}
+
+static void move_pending_overlay(int overlay_id, float center_x, float center_y)
+{
+    int index;
+
+    for (index = 0; index < PENDING_OVERLAY_MAX; index++) {
+        if (pending_overlays[index].in_use && pending_overlays[index].overlay_id == overlay_id) {
+            pending_overlays[index].center_x = center_x;
+            pending_overlays[index].center_y = center_y;
+        }
+    }
+}
+
+static void on_balloon_moved(int slot, float anchor_x, float anchor_y)
+{
+    const struct script_balloon_row *row;
+    int index;
+
+    script_ui_view_tap_balloon_moved(slot, anchor_x, anchor_y);
+    row = open_balloon_rows[slot];
+    for (index = 0; row != NULL && index < row->part_count; index++) {
+        const struct script_balloon_part *part;
+        int overlay_id;
+
+        part = &row->parts[index];
+        overlay_id = slot * OVERLAYS_PER_BALLOON + index + 1;
+        move_pending_overlay(overlay_id, anchor_x + part->dx, anchor_y + part->dy);
+        scene_layers_move_overlay(scene_stage_layers(), overlay_id, anchor_x + part->dx - part->width / 2.0f, anchor_y + part->dy - part->height / 2.0f);
     }
 }
 
@@ -1051,7 +1095,9 @@ static const struct script_outputs bridge_outputs = {
     .effect_spawned = timed_effect_spawned,
     .effect_deleted = on_effect_deleted,
     .staff_roll_changed = script_view_staff_roll_changed,
+    .free_unit_changed = script_view_free_unit_changed,
     .effect_status_set = script_view_effect_status_set,
+    .effect_level_set = script_view_effect_level_set,
     .effect_fade_out_started = script_view_effect_fade_out_started,
     .effect_stepping_changed = script_view_effect_stepping_changed,
     .effect_placed = script_view_effect_placed,
@@ -1062,6 +1108,7 @@ static const struct script_outputs bridge_outputs = {
     .effect_moved = timed_effect_moved,
     .narration_changed = on_narration_changed,
     .balloon_opened = on_balloon_opened,
+    .balloon_moved = on_balloon_moved,
     .balloon_closed = on_balloon_closed,
     .balloon_shaken = on_balloon_shaken,
     .music_prepared = on_music_prepared,

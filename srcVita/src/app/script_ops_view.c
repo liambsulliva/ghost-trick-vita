@@ -178,6 +178,9 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
         y = y + offset_y;
     }
     machine->outputs->effect_spawned((int)words[0], name, x, y);
+    if (machine->outputs->effect_level_set != NULL) {
+        machine->outputs->effect_level_set(name, signed_word(words[14]), object != NULL && object->actor.exists ? object->actor.is_flipped : 0);
+    }
     if (machine->outputs->effect_scaled != NULL && (script_machine_u32(words, 5) != NATIVE_FIXED_ONE || script_machine_u32(words, 7) != NATIVE_FIXED_ONE)) {
         machine->outputs->effect_scaled(name, fixed_to_float(script_machine_u32(words, 5)), fixed_to_float(script_machine_u32(words, 7)));
     }
@@ -534,6 +537,7 @@ int script_machine_camera_band_snap(const struct script_machine *machine, int ob
 static void load_room(struct script_machine *machine, const unsigned int *words)
 {
     machine->room = (int)words[0];
+    machine->room_was_just_loaded = 1;
     machine->pan_is_active = 0;
     reset_camera_bands(machine);
     if (machine->room >= 0 && machine->room < SCRIPT_ROOM_ID_MAX) {
