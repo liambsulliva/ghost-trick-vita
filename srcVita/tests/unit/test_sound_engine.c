@@ -77,6 +77,18 @@ static const char *log_text(void)
     return (const char *)fake_files_contents("run.log", &size);
 }
 
+static unsigned int start_sound(const char *name, const char *loop_tag, int volume, int pan, int fade_in_ticks)
+{
+    struct sound_request request = { name, loop_tag, volume, pan, fade_in_ticks };
+
+    return sound_request_start(&request);
+}
+
+static unsigned int start_tagged(const char *name, const char *loop_tag)
+{
+    return start_sound(name, loop_tag, SOUND_VOLUME_FULL, 0, 0);
+}
+
 static int count_in_log(const char *wanted)
 {
     const char *found;
@@ -246,7 +258,7 @@ static void test_a_tagged_sound_whose_clip_has_no_loop_points_plays_once(void)
 {
     set_up();
     prepare_one_clip_and_open_the_port("ping");
-    sound_request_loop("ping", "se_squeak");
+    start_tagged("ping", "se_squeak");
     pump(GRAINS_LONGER_THAN_THE_CLIP);
     CHECK_INT(count_in_log("sound started name=ping"), 1);
     pump(WINDOW_GRAINS * 2);
@@ -258,9 +270,9 @@ static void test_a_tagged_sound_can_be_cut_short_by_its_tag_before_it_ends(void)
 {
     set_up();
     prepare_one_clip_and_open_the_port("ping");
-    sound_request_loop("ping", "se_squeak");
+    start_tagged("ping", "se_squeak");
     pump(2);
-    sound_request_stop_loop("se_squeak");
+    sound_request_stop_loop("se_squeak", 0);
     pump(2);
     CHECK(grain_is_silent(played_grain(grains_played() - 1)));
     finish();
@@ -271,8 +283,8 @@ static void test_a_loop_started_and_stopped_between_two_grains_does_not_play_on(
     set_up();
     add_loop_points("ping", "0 11024\n");
     prepare_one_clip_and_open_the_port("ping");
-    sound_request_loop("ping", "se_rain");
-    sound_request_stop_loop("se_rain");
+    start_tagged("ping", "se_rain");
+    sound_request_stop_loop("se_rain", 0);
     pump(GRAINS_LONGER_THAN_THE_CLIP);
     CHECK(grain_is_silent(played_grain(grains_played() - 1)));
     finish();
@@ -283,10 +295,10 @@ static void test_a_loop_stopped_and_started_again_between_two_grains_plays_on(vo
     set_up();
     add_loop_points("ping", "0 11024\n");
     prepare_one_clip_and_open_the_port("ping");
-    sound_request_loop("ping", "se_rain");
+    start_tagged("ping", "se_rain");
     pump(2);
-    sound_request_stop_loop("se_rain");
-    sound_request_loop("ping", "se_rain");
+    sound_request_stop_loop("se_rain", 0);
+    start_tagged("ping", "se_rain");
     pump(WINDOW_GRAINS * 2);
     CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
     CHECK_HAS_TEXT(log_text(), "voices_max=1 ");
@@ -299,7 +311,7 @@ static void test_a_loop_file_that_points_past_the_clip_is_logged_and_the_sound_p
     add_loop_points("ping", "0 11025\n");
     prepare_one_clip_and_open_the_port("ping");
     CHECK_HAS_TEXT(log_text(), "sound bad_loop_file name=ping");
-    sound_request_loop("ping", "se_rain");
+    start_tagged("ping", "se_rain");
     pump(GRAINS_LONGER_THAN_THE_CLIP + 2);
     CHECK(grain_is_silent(played_grain(grains_played() - 1)));
     finish();
@@ -310,16 +322,217 @@ static void test_a_loop_keeps_playing_until_it_is_stopped_by_its_tag(void)
     set_up();
     add_loop_points("ping", "0 11024\n");
     prepare_one_clip_and_open_the_port("ping");
-    sound_request_loop("ping", "se_rain");
+    start_tagged("ping", "se_rain");
     pump(WINDOW_GRAINS);
     CHECK_INT(count_in_log("sound started name=ping"), 1);
     CHECK_HAS_TEXT(log_text(), "voices_max=1 started=1 dropped=0 ");
-    sound_request_stop_loop("se_other");
+    sound_request_stop_loop("se_other", 0);
     pump(WINDOW_GRAINS);
     CHECK_HAS_TEXT(log_text(), "voices_max=1 started=0 dropped=0 ");
-    sound_request_stop_loop("se_rain");
+    sound_request_stop_loop("se_rain", 0);
     pump(WINDOW_GRAINS * 2);
     CHECK_HAS_TEXT(log_text(), "voices_max=0 started=0 dropped=0 ");
+    finish();
+}
+
+static int scaled_by(short sample, int numerator, int denominator)
+{
+    return (int)sample * numerator / denominator;
+}
+
+static void check_grain_is_the_clip_scaled(const short *grain, int clip_grain, int left_numerator, int right_numerator, int denominator)
+{
+    const short *from;
+    int index;
+    int worst;
+
+    from = &clip_frames[clip_grain * SOUND_GRAIN_FRAMES * 2];
+    worst = 0;
+    for (index = 0; index < GRAIN_SAMPLES; index++) {
+        int off;
+
+        off = grain[index] - scaled_by(from[index], index % 2 == 0 ? left_numerator : right_numerator, denominator);
+        off = off < 0 ? -off : off;
+        worst = off > worst ? off : worst;
+    }
+    CHECK(worst <= 1);
+}
+
+static void test_half_the_volume_is_half_the_loudness(void)
+{
+    int first;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    first = grains_played();
+    start_sound("ping", "", SOUND_VOLUME_FULL / 2, 0, 0);
+    pump(2);
+    check_grain_is_the_clip_scaled(played_grain(first), 0, 1, 1, 2);
+    check_grain_is_the_clip_scaled(played_grain(first + 1), 1, 1, 1, 2);
+    finish();
+}
+
+static void test_a_pan_takes_from_one_side_what_it_gives_the_other(void)
+{
+    int first;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    first = grains_played();
+    start_sound("ping", "", SOUND_VOLUME_FULL / 2, -32, 0);
+    start_sound("ping", "", 0, 0, 0);
+    pump(1);
+    check_grain_is_the_clip_scaled(played_grain(first), 0, 6, 2, 8);
+    finish();
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    first = grains_played();
+    start_sound("ping", "", SOUND_VOLUME_FULL / 2, 63, 0);
+    pump(1);
+    check_grain_is_the_clip_scaled(played_grain(first), 0, 0, 1, 1);
+    finish();
+}
+
+static void test_a_sound_moved_while_it_plays_glides_there_over_one_grain(void)
+{
+    unsigned int id;
+    int first;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    first = grains_played();
+    id = start_sound("ping", "", SOUND_VOLUME_FULL, 0, 0);
+    pump(1);
+    sound_request_place(id, 0, 0);
+    pump(2);
+    CHECK(memcmp(played_grain(first), clip_frames, GRAIN_SAMPLES * sizeof(short)) == 0);
+    CHECK_INT(played_grain(first + 1)[0], clip_frames[SOUND_GRAIN_FRAMES * 2]);
+    CHECK(!grain_is_silent(played_grain(first + 1)));
+    CHECK(grain_is_silent(played_grain(first + 2)));
+    finish();
+}
+
+static void test_a_fade_in_starts_silent_and_ends_at_full_volume(void)
+{
+    int first;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    first = grains_played();
+    start_sound("ping", "", SOUND_VOLUME_FULL, 0, 4);
+    pump(8);
+    CHECK_INT(played_grain(first)[0], 0);
+    CHECK(memcmp(played_grain(first + 1), &clip_frames[SOUND_GRAIN_FRAMES * 2], GRAIN_SAMPLES * sizeof(short)) != 0);
+    CHECK(memcmp(played_grain(first + 7), &clip_frames[7 * SOUND_GRAIN_FRAMES * 2], GRAIN_SAMPLES * sizeof(short)) == 0);
+    finish();
+}
+
+static void test_a_loop_every_stop_reaches_loops_and_a_scene_change_ends_only_the_loop(void)
+{
+    unsigned int loop;
+    unsigned int plain;
+
+    set_up();
+    add_clip("plain");
+    add_loop_points("ping", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    loop = start_tagged("ping", "*");
+    pump(WINDOW_GRAINS);
+    CHECK(sound_is_live(loop));
+    plain = start_tagged("plain", "*");
+    pump(2);
+    sound_request_stop_loop("*", 0);
+    pump(2);
+    CHECK(!sound_is_live(loop));
+    CHECK(sound_is_live(plain));
+    finish();
+}
+
+static void test_a_stop_with_a_fade_plays_on_until_the_fade_ends(void)
+{
+    unsigned int id;
+
+    set_up();
+    add_loop_points("ping", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    id = start_tagged("ping", "se_rain");
+    pump(2);
+    sound_request_stop_loop("se_rain", 60);
+    pump(80);
+    CHECK(sound_is_live(id));
+    CHECK(!grain_is_silent(played_grain(grains_played() - 10)));
+    pump(10);
+    CHECK(!sound_is_live(id));
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    finish();
+}
+
+static void test_a_stop_for_every_sound_fades_untagged_ones_and_keeps_the_port(void)
+{
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    sound_request_play("ping");
+    pump(2);
+    sound_request_fade_out(0);
+    pump(2);
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_SOUND));
+    finish();
+}
+
+static void test_a_muted_sound_goes_on_in_silence_and_comes_back(void)
+{
+    unsigned int id;
+
+    set_up();
+    add_loop_points("ping", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    id = start_tagged("ping", "se_rain");
+    pump(2);
+    sound_request_mute(id, 1);
+    pump(10);
+    CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
+    pump(40);
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    CHECK(sound_is_live(id));
+    sound_request_mute(id, 0);
+    pump(50);
+    CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
+    finish();
+}
+
+static void test_a_sound_is_live_from_its_request_until_it_ends(void)
+{
+    unsigned int id;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    id = start_sound("ping", "", SOUND_VOLUME_FULL, 0, 0);
+    CHECK(sound_is_live(id));
+    pump(2);
+    CHECK(sound_is_live(id));
+    pump(GRAINS_LONGER_THAN_THE_CLIP);
+    CHECK(!sound_is_live(id));
+    CHECK(!sound_is_live(0));
+    finish();
+}
+
+static void test_a_new_sound_takes_the_voice_of_one_that_is_fading_out(void)
+{
+    int index;
+
+    set_up();
+    add_loop_points("ping", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    for (index = 0; index < SOUND_VOICE_MAX; index++) {
+        start_tagged("ping", "se_rain");
+    }
+    pump(1);
+    sound_request_stop_loop("se_rain", 120);
+    sound_request_play("ping");
+    pump(1);
+    CHECK_INT(count_in_log("sound started name=ping"), SOUND_VOICE_MAX + 1);
+    CHECK(strstr(log_text(), "sound dropped") == NULL);
     finish();
 }
 
@@ -857,9 +1070,9 @@ static void test_a_sound_stopped_by_its_tag_while_it_loads_never_plays(void)
     prepare_one_clip_and_open_the_port("ping");
     add_clip("other");
     fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 1);
-    sound_request_loop("other", "se_rain");
+    start_tagged("other", "se_rain");
     pump(2);
-    sound_request_stop_loop("se_rain");
+    sound_request_stop_loop("se_rain", 0);
     pump(1);
     fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 0);
     pump(4);
@@ -1006,6 +1219,16 @@ int main(void)
     test_a_sped_up_sound_is_cut_to_its_share_of_the_clip();
     test_the_wait_before_a_sound_starts_is_logged();
     test_two_sounds_at_once_add_together();
+    test_half_the_volume_is_half_the_loudness();
+    test_a_pan_takes_from_one_side_what_it_gives_the_other();
+    test_a_sound_moved_while_it_plays_glides_there_over_one_grain();
+    test_a_fade_in_starts_silent_and_ends_at_full_volume();
+    test_a_loop_every_stop_reaches_loops_and_a_scene_change_ends_only_the_loop();
+    test_a_stop_with_a_fade_plays_on_until_the_fade_ends();
+    test_a_stop_for_every_sound_fades_untagged_ones_and_keeps_the_port();
+    test_a_muted_sound_goes_on_in_silence_and_comes_back();
+    test_a_sound_is_live_from_its_request_until_it_ends();
+    test_a_new_sound_takes_the_voice_of_one_that_is_fading_out();
     test_one_sound_past_the_voice_limit_is_dropped_and_logged();
     test_a_loop_keeps_playing_until_it_is_stopped_by_its_tag();
     test_a_tagged_sound_whose_clip_has_no_loop_points_plays_once();

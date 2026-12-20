@@ -559,6 +559,22 @@ struct script_hints {
 
 #define COUNTDOWN_KEPT_ACROSS_A_SCRIPT_CHANGE_FLAG 0x1008u
 
+#define SCRIPT_SOUND_MAX 16
+
+struct script_sound {
+    unsigned int id;
+    const struct script_actor *actor;
+    int node;
+    int x;
+    int y;
+    int volume;
+    int pan;
+    int ticks_until_placed;
+    int is_in_the_world;
+    int is_muted;
+    int stays_in_a_halted_world;
+};
+
 struct script_machine {
     const struct script_outputs *outputs;
     enum script_timing timing;
@@ -624,6 +640,7 @@ struct script_machine {
     struct script_balloon balloons[SCRIPT_BALLOON_MAX];
     int balloons_stay_hidden;
     int music_id;
+    struct script_sound sounds[SCRIPT_SOUND_MAX];
     int camera_x;
     int camera_y;
     int camera_band_keys[SCRIPT_CAMERA_BAND_MAX];
@@ -873,6 +890,11 @@ void script_exchange_cancel(struct script_machine *machine);
 void script_exchange_step(struct script_machine *machine);
 void script_exchange_note_core(struct script_machine *machine, int is_target, int object_index, int slot);
 void script_exchange_run_command(struct script_machine *machine, const char *arg);
+void script_sounds_play(struct script_machine *machine, int kind, const char *tag, int volume, int fade_in_ticks);
+void script_sounds_play_at(struct script_machine *machine, int kind, const char *tag, int x, int y);
+void script_sounds_play_on(struct script_machine *machine, int kind, const char *tag, const struct script_actor *actor, int node);
+void script_sounds_let_go_of_actors(struct script_machine *machine);
+void script_sounds_step(struct script_machine *machine);
 void script_talk_open(struct script_machine *machine, const char *label);
 void script_talk_step(struct script_machine *machine);
 void script_talk_note_press(struct script_machine *machine);

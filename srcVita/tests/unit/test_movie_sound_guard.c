@@ -32,6 +32,8 @@ static int sounds_in_log(void)
     return count;
 }
 
+static const struct script_sound_start movie_sound = { MOVIE_SOUND, "", SCRIPT_SOUND_VOLUME_FULL, 0, 0 };
+
 static const struct script_outputs *start_with_a_class_movie(void)
 {
     static const char effects[] = "movie short_jump 20 3 034157e8 82\n";
@@ -55,7 +57,7 @@ static void test_the_same_tick_duplicate_waits_for_the_frames(void)
 
     outputs = start_with_a_class_movie();
     CHECK(outputs->movie_of_class_started(0x034157e8u) > 0);
-    outputs->sound_played(MOVIE_SOUND);
+    outputs->sound_started(&movie_sound);
     script_bridge_finish_tick();
     CHECK_INT(sounds_in_log(), 0);
 }
@@ -67,7 +69,7 @@ static void test_a_later_sound_of_that_kind_still_plays(void)
     outputs = start_with_a_class_movie();
     CHECK(outputs->movie_of_class_started(0x034157e8u) > 0);
     script_bridge_finish_tick();
-    outputs->sound_played(MOVIE_SOUND);
+    outputs->sound_started(&movie_sound);
     CHECK_INT(sounds_in_log(), 1);
 }
 

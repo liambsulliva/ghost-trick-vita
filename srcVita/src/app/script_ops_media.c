@@ -2,8 +2,6 @@
 #include "script_machine.h"
 #include "ds_units.h"
 
-#define SOUND_KIND_NONE 0
-#define SOUND_KIND_REFUSED 33
 #define PARAGRAPH_ARG_COUNT 4
 #define TAP_BALLOON_ICON_KIND 5
 #define FIRST_TAP_BALLOON_SLOT 0
@@ -482,41 +480,33 @@ void script_machine_stop_music(struct script_machine *machine, int fade_ticks)
     }
 }
 
-static void play_sound(struct script_machine *machine, int kind)
+static void play_sound_where_the_words_say(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
-    if (kind == SOUND_KIND_NONE || kind == SOUND_KIND_REFUSED) {
-        return;
-    }
-    if (machine->outputs->sound_played != NULL) {
-        machine->outputs->sound_played(kind);
+    const struct script_actor *actor;
+    const char *tag;
+    int node;
+
+    actor = script_machine_current_actor(machine, vm);
+    tag = script_machine_string(machine, vm, words[3]);
+    node = (int)(short)words[4];
+    if (actor != NULL && node >= 0) {
+        script_sounds_play_on(machine, (int)words[0], tag, actor, node);
+    } else {
+        script_sounds_play_at(machine, (int)words[0], tag, (int)(short)words[1], (int)(short)words[2]);
     }
 }
 
-static void play_named_sound(struct script_machine *machine, struct script_vm *vm, int kind, unsigned int name_word)
+static void stop_named_sounds(struct script_machine *machine, struct script_vm *vm, int fade_ticks, unsigned int name_word)
 {
     const char *tag;
 
     tag = script_machine_string(machine, vm, name_word);
-    if (tag == NULL || tag[0] == '*' || tag[0] == '\0' || machine->outputs->sound_loop_started == NULL) {
-        play_sound(machine, kind);
-        return;
-    }
-    if (kind != SOUND_KIND_NONE && kind != SOUND_KIND_REFUSED) {
-        machine->outputs->sound_loop_started(kind, tag);
-    }
-}
-
-static void stop_named_sounds(struct script_machine *machine, struct script_vm *vm, unsigned int name_word)
-{
-    const char *tag;
-
-    tag = script_machine_string(machine, vm, name_word);
-    if (tag != NULL && tag[0] != '*' && machine->outputs->sound_loop_stopped != NULL) {
-        machine->outputs->sound_loop_stopped(tag);
-        return;
-    }
-    if (machine->outputs->sounds_stopped != NULL) {
-        machine->outputs->sounds_stopped();
+    if (tag != NULL && tag[0] != '*') {
+        if (machine->outputs->named_sounds_stopped != NULL) {
+            machine->outputs->named_sounds_stopped(tag, fade_ticks);
+        }
+    } else if (machine->outputs->sounds_stopped != NULL) {
+        machine->outputs->sounds_stopped(fade_ticks);
     }
 }
 
@@ -614,11 +604,13 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         }
         break;
     case 0x10c:
+        script_sounds_play(machine, (int)words[0], script_machine_string(machine, vm, words[3]), (int)words[1], (int)words[2]);
+        break;
     case 0x10d:
-        play_named_sound(machine, vm, (int)words[0], words[3]);
+        play_sound_where_the_words_say(machine, vm, words);
         break;
     case 0x10e:
-        stop_named_sounds(machine, vm, words[1]);
+        stop_named_sounds(machine, vm, (int)words[0], words[1]);
         break;
     case 0x39:
         if (script_talk_holds_the_script(machine) || script_choice_holds_the_script(machine)) {
@@ -658,7 +650,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         }
         break;
     case 0x10b:
-        play_sound(machine, (int)words[0]);
+        script_sounds_play(machine, (int)words[0], script_machine_string(machine, vm, words[1]), SCRIPT_SOUND_VOLUME_FULL, 0);
         break;
     default:
         break;

@@ -187,14 +187,15 @@ static void run_sound_word(struct script_machine *machine, struct script_object 
 {
     struct script_actor *actor;
     int kind;
+    int node;
 
     actor = &object->actor;
-    if (!read_signed_word(actor->table_source, actor->table_word + 1, &kind)) {
+    if (!read_signed_word(actor->table_source, actor->table_word + 1, &kind) || !read_signed_word(actor->table_source, actor->table_word + 2, &node)) {
         stop_table_for(machine, object, "motion_word_past_code");
         return;
     }
-    if (!actor->is_hard_hidden && machine->outputs->sound_played != NULL) {
-        machine->outputs->sound_played(kind);
+    if (!actor->is_hard_hidden) {
+        script_sounds_play_on(machine, kind, NULL, actor, node);
     }
 }
 

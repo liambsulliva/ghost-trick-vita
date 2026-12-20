@@ -2548,9 +2548,18 @@ Guard: the music engine asks again every second while the script still wants the
 
 When Sissel saves the Justice Minister (video 4:22:06), he sings with the clip the Chicken Kitchen's chef sings with. The game does this itself. Op 0x10b in `st09_game003` (0x2b8a) and op 0x10d in `st04_game100` and `st04_game101` all name sound kind 170, and `func_0202a0c0` looks it up in the one table at `data_02080e84`, which has no row per speaker. All 485 sounds in both baked sets match that table.
 
+### 322. Placed sounds, fades and star-tagged loops ignored their native parameters
+
+Op 0x10d (897 sites) and motion-table sound words give a sound a room point or an actor node, op 0x10c (62 sites) gives a volume and a fade-in length, and op 0x10e gives a fade-out length. The port played all of them at full volume in the centre, cut them off at once on stop, kept world sounds audible while the world was halted, and dropped the `*` tag on ops 0x10b and 0x10d so the seven looping clips started under `*` played only once.
+
+Native: `func_0202b074` computes linear volume (full within 64 DS pixels, silent past 2048) and pan (`-64` to `63`) from the camera. `func_02061a10` re-places active world sounds every 4 ticks via `func_0202abf8` and mutes non-exempt kinds over 30 ticks via `func_0202ac74` while the world is halted. `func_0202a0ec` passes op 0x10c's volume and fade-in length at centre pan.
+
+The class: any sound parameter carried by a script op or motion word that the bridge drops before the mixer sees it.
+
+Guard: `src/app/script_sounds.c` tracks live script sounds, applies `func_0202b074` and `func_02061a10`, and updates `sound_engine.c` with volume, pan and mute state. `pcm_mix_add_with_gain` ramps left and right gains across each grain for placement glides, mute fades and op 0x10c and 0x10e fades. Loops with `.loop` points now loop under `*` too, and stage-clear stops them without cutting off one-shots. `tests/unit/test_script_sounds.c`, `tests/unit/test_sound_engine.c` and `tests/unit/test_pcm_mix.c` cover the native curve, re-placement, halting, fades and `*` loops.
+
 ## Still open
 
-- Placed sounds have no distance or side. Op 0x10d gives a sound a place or an actor to follow, and native sets its volume and pan from the camera (`func_0202b074`: full within 64 DS pixels, silent past 2048) and updates them every 4 ticks (`func_02061a10`). Op 0x10c carries a volume, 50 of 256 for the rock sounds, and op 0x10e a fade length. The port plays all of them at full volume in the centre and stops them at once. The scripts hold 897 of the first op and 62 of the second.
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
 - Talks and balloons the remaster's text lacks (49 labels, root cause 60): bake them from the DS ROM's language file for the script.
 
