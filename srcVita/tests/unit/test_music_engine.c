@@ -1132,9 +1132,72 @@ static void test_a_stop_ends_the_tries_for_a_track_that_did_not_fit(void)
     finish();
 }
 
+static void test_music_turned_down_to_nothing_plays_on_and_comes_back(void)
+{
+    set_up();
+    add_track("song");
+    music_request_play("song", 1);
+    pump(3);
+    music_request_volume(0, 1);
+    pump(20);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK(strstr(log_text(), "music stopped") == NULL);
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    music_request_volume(MUSIC_VOLUME_FULL, 1);
+    pump(2);
+    CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
+    CHECK_INT(count_in_log("music started name=song"), 1);
+    finish();
+}
+
+static void test_silent_music_still_stops_when_asked(void)
+{
+    set_up();
+    add_track("song");
+    music_request_play("song", 1);
+    pump(3);
+    music_request_volume(0, 1);
+    pump(2);
+    music_request_stop(1);
+    pump_until_port_closes();
+    CHECK_HAS_TEXT(log_text(), "music stopped name=song reason=stop ");
+    finish();
+}
+
+static void test_a_new_track_is_not_muted_by_a_volume_order_from_before_it(void)
+{
+    set_up();
+    add_track("song");
+    music_request_volume(0, 160);
+    music_request_play("song", 1);
+    pump(6);
+    CHECK_INT(count_in_log("music ramp "), 1);
+    CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
+    finish();
+}
+
+static void test_a_volume_order_given_while_the_track_loads_still_counts(void)
+{
+    set_up();
+    add_track("song");
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_request_play("song", 1);
+    pump(2);
+    music_request_volume(0, 1);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(8);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    finish();
+}
+
 int main(void)
 {
     decode_linear_reference();
+    test_music_turned_down_to_nothing_plays_on_and_comes_back();
+    test_silent_music_still_stops_when_asked();
+    test_a_new_track_is_not_muted_by_a_volume_order_from_before_it();
+    test_a_volume_order_given_while_the_track_loads_still_counts();
     test_the_playing_thread_never_loads_a_track_itself();
     test_a_newer_wish_during_a_load_wins();
     test_a_track_the_heap_has_no_room_for_is_tried_again_until_it_plays();

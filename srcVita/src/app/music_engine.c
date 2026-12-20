@@ -39,6 +39,7 @@
 
 struct music_wish {
     int volume_generation;
+    int volume_generation_before_the_track;
     int volume_gain;
     int volume_ticks;
     unsigned int generation;
@@ -162,6 +163,7 @@ void music_engine_init(const char *music_folder)
     is_playing = 0;
     is_stopping = 0;
     handled_generation = 0;
+    handled_volume_generation = 0;
     fade_generation = 0;
     thread_line_is_written = 0;
     log_main_thread_facts();
@@ -182,6 +184,7 @@ static void post_wish(const char *name, int should_play, int is_looping, int fad
 {
     audio_mailbox_lock();
     mailbox.generation = mailbox.generation + 1;
+    mailbox.volume_generation_before_the_track = mailbox.volume_generation;
     snprintf(mailbox.track_name, sizeof(mailbox.track_name), "%s", name);
     mailbox.should_play = should_play;
     mailbox.is_looping = is_looping;
@@ -561,7 +564,7 @@ static void play_one_grain(void)
     playback.decode_end_to_submit_us = playback.last_submit_started_us - decode_ended_us;
     if (source.has_ended) {
         finish_playback("end");
-    } else if (pcm_ramp_has_faded_out(&ramp)) {
+    } else if (is_stopping && pcm_ramp_has_faded_out(&ramp)) {
         finish_playback("stop");
     }
 }
@@ -596,6 +599,8 @@ static void start_playing(int is_looping, int fade_in_ticks)
     is_playing = 1;
     is_stopping = 0;
     fade_generation = handled_generation;
+    //* native func_0202a080 reaches only the track that is playing, so a new track drops older volume orders
+    handled_volume_generation = wish_in_hand.volume_generation_before_the_track;
     run_log_write(LOG_FOR_TOOLS_MUSIC_STARTED, loaded_name, is_looping, logged_loop_start(), logged_loop_last());
     memset(grain, 0, sizeof(grain));
     note_window_start();

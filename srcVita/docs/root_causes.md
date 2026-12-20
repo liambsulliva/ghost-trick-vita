@@ -2622,7 +2622,7 @@ Guard: `src/app/script_sounds.c` tracks live script sounds, applies `func_0202b0
 
 ### 330. Stopping every sound closed the port and swallowed a sound started on the same tick
 
-In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern also dropped `gim_049` at tick 368077 and closed the port 25 times in the run.
+In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern closed the port 25 times in the run. At tick 368077 it only delayed a sound: `gim_049` started 26 ms after its cue, on the reopened port.
 
 Native: `func_02023fdc` case `0x10e` calls `func_0202a16c`, which stops or fades active sound slots without closing the audio hardware, so a sound started right after plays normally.
 
@@ -3164,6 +3164,18 @@ Native op 0xec (`func_02023fdc`) only starts the movie's class. The class plays 
 The class: every movie a script starts with op 0xec.
 
 Guard: op 0xec asks for no sound, so the movie table is the only source. `tests/unit/test_ops_ported_for_the_beta.c` checks the op, and `tests/unit/test_movie_sound_guard.c` checks a silent movie and the final one. `tests/tools/test_native_sound_kinds.py` pins which movies have a sound and that the bake includes it. Both sets need a rebake for the final movie's sound.
+
+### 501. Music turned down to nothing ended, and the order to raise it muted a later song
+
+In the full recording `bgm12_new` and `bgm08_new` started in st04_game010 (video 3:20:21.5 and 3:23:04.9) and played only zeros until they closed. `bgm28_new`, between them, ended as soon as its volume reached 0.
+
+The engine took any ramp that reached 0 as a stop and closed the track, so a later op 0x109 had no song to raise. That order stayed in the mailbox and was applied to the next track as it started. An order to go to 0 therefore muted a song it was never meant for.
+
+Native op 0x109 (`func_0202a080`) only sets the volume of the song that is playing. It does nothing when no song plays and never stops one. Ops 0x106 and 0x107 (`func_020120b0`) give each new song its own volume. Only op 0x108 (`func_02012110`) stops one.
+
+The class: every op 0x109, 133 in all. 47 of them, in 28 scripts, go to 0.
+
+Guard: the engine closes a track only after a stop, and a new track drops the volume orders given before it. `tests/unit/test_music_engine.c` checks that silent music plays on and comes back, that it still stops when asked, that an older order can't mute a new track, and that an order given while the track loads still counts.
 
 ## Still open
 
