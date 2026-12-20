@@ -17,7 +17,7 @@
 #define LOAD_ROUNDS 6
 #define UPLOADS_PER_ROUND 64
 #define PATH_MOST 1024
-#define POINT_MOST 64
+#define POINT_MOST 4096
 
 static const struct renderer_color black = { 0.0f, 0.0f, 0.0f, 1.0f };
 static struct input_state no_input;
@@ -84,7 +84,7 @@ int main(int argument_count, char **arguments)
     int frame;
 
     if (argument_count < 4) {
-        fprintf(stderr, "usage: scene_render <set folder> <output folder> <tick:N | step:N | script:NAME | act:NAME> [frames] [frames between]\n");
+        fprintf(stderr, "usage: scene_render <set folder> <output folder> <tick:N[,N...] | step:N | script:NAME | act:NAME> [frames] [frames between]\n");
         return 2;
     }
     assets = arguments[1];
@@ -110,14 +110,16 @@ int main(int argument_count, char **arguments)
     }
     viewer_app_play_script("route");
     script_player_set_auto_play(1);
-    if (!run_fast_to(point, name)) {
-        fprintf(stderr, "the game ended before %s:%s\n", point, name);
-        return 1;
-    }
-    for (index = 0; index < frames; index++) {
-        save_frame(output, arguments[3][0] == 't' ? "tick" : point, index);
-        for (frame = 0; frame < every; frame++) {
-            run_one_frame();
+    for (name = strtok(name, ","); name != NULL; name = strtok(NULL, ",")) {
+        if (!run_fast_to(point, name)) {
+            fprintf(stderr, "the game ended before %s:%s\n", point, name);
+            return 1;
+        }
+        for (index = 0; index < frames; index++) {
+            save_frame(output, arguments[3][0] == 't' ? "tick" : point, index);
+            for (frame = 0; frame < every; frame++) {
+                run_one_frame();
+            }
         }
     }
     run_log_flush();
