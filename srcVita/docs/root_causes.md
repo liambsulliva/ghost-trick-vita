@@ -3027,6 +3027,16 @@ The class: 3,250 tags in the messages, 43 of them in the middle of a page. Each 
 
 Guard: `tests/tools/test_message_sounds.py` has every tag and every code and fails when a converter drops one. A tag the tool can't read stops the bake, and so does a sound or a track with no row in the set. `tests/unit/test_message_sounds.c` plays each cue.
 
+### 373. Portraits and exclamation marks kept their colours in black and white memories
+
+In a black and white film the room turned grey, but ten talk pages drew the speaker in full colour (2:17:47.5, 2:31:44.0, 6:42:22.0, 6:42:30.5 and 6:50:37.5) and the mark over a startled person stayed red (1:33:55.7, 4:42:00.8 and 4:53:25.2).
+
+Native op 0x13 (`func_0200e930`) filters the palettes on screen and keeps the mode, and palettes loaded later go through it too (`func_0202f3a4` stores it and `func_0202f3b0` reads it). A portrait or a mark loaded during the film is therefore grey. Text keeps its red and blue. The port asked for the grey copy of plates, actors and effect pages only.
+
+The class: art drawn over the room that isn't text. That is the portrait at the bottom, the small head at the top and the parts of a balloon.
+
+Guard: the three draws ask for the grey copy under the same test as the effect pages, so a talk in the ghost view keeps its colours. `tests/unit/test_portraits_and_marks_turn_grey.c` checks each one with the filter off, on and off again.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

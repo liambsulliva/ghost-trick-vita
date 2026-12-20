@@ -1046,9 +1046,7 @@ static const struct cached_texture *fx_page_texture(const struct script_fx_movie
     const struct cached_texture *texture;
 
     fx_page_name(movie, page, name);
-    if (scene_stage_is_all_grey() && !soul_is_on) {
-        strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, sizeof(name) - strlen(name) - 1u);
-    }
+    turn_grey_with_the_room(name);
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
         return NULL;
@@ -1070,6 +1068,13 @@ static void add_fx_piece(const struct script_fx_piece *piece, const float *scree
     corners[2].v = piece->v1;
     corners[5].u = piece->u0;
     corners[5].v = piece->v1;
+static void turn_grey_with_the_room(char *name)
+{
+    if (scene_stage_is_all_grey() && !soul_is_on) {
+        strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
+    }
+}
+
     corners[3] = corners[2];
     corners[4] = corners[0];
 }
@@ -1572,7 +1577,9 @@ static void draw_face(const struct script_talk_page *page)
     struct renderer_rect area;
     struct renderer_rect uv;
 
-    texture = texture_cache_use_or_start_loading(page->face_texture);
+    snprintf(name, sizeof(name), "%s", page->face_texture);
+    turn_grey_with_the_room(name);
+    texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
         return;
     }
@@ -1590,7 +1597,11 @@ static void draw_face(const struct script_talk_page *page)
 
 static void draw_head(const struct script_talk_page *page, float slide_y)
 {
-    draw_named_texture(page->face_texture, HEAD_X, HEAD_Y + slide_y, HEAD_SIZE, HEAD_SIZE, white);
+    char name[ASSET_NAME_MAX];
+
+    snprintf(name, sizeof(name), "%s", page->face_texture);
+    turn_grey_with_the_room(name);
+    draw_named_texture(name, HEAD_X, HEAD_Y + slide_y, HEAD_SIZE, HEAD_SIZE, white);
 }
 
 static float cursor_sway(void)
@@ -1601,6 +1612,7 @@ static float cursor_sway(void)
     if (phase > CURSOR_SWAY_TICKS / 2u) {
         phase = CURSOR_SWAY_TICKS - phase;
     }
+    char name[ASSET_NAME_MAX];
     return (float)phase / (float)(CURSOR_SWAY_TICKS / 2u) * CURSOR_SWAY_PIXELS;
 }
 
