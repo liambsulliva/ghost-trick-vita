@@ -1,4 +1,5 @@
 #include <limits.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -123,6 +124,22 @@ static struct world_rect rect_of_camera(const struct scene_stage *stage)
     return rect;
 }
 
+//* art smaller than the DS screen keeps its place on it, like the one picture on the right half of room 152
+static void widen_to_the_ds_screen(struct world_rect *art, const struct scene_stage *stage)
+{
+    struct world_rect camera;
+
+    camera = rect_of_camera(stage);
+    if (art->right - art->left < SCENE_VIEW_DS_SCREEN_WIDTH) {
+        art->left = fminf(art->left, camera.left);
+        art->right = fmaxf(art->right, camera.right);
+    }
+    if (art->bottom - art->top < SCENE_VIEW_DS_SCREEN_HEIGHT) {
+        art->top = fminf(art->top, camera.top);
+        art->bottom = fmaxf(art->bottom, camera.bottom);
+    }
+}
+
 static struct world_rect art_around_camera(const struct scene_stage *stage)
 {
     struct world_rect art;
@@ -142,6 +159,7 @@ static struct world_rect art_around_camera(const struct scene_stage *stage)
             found_plate = 1;
         }
     }
+    widen_to_the_ds_screen(&art, stage);
     return art;
 }
 

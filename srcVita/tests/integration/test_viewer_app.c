@@ -232,12 +232,10 @@ static void test_app_without_assets_shows_placeholder_and_says_so(void)
     CHECK_INT(fake_renderer_textures_alive(), 0);
 }
 
-static void test_browsing_draws_a_small_background_centred_with_the_character_over_it(void)
+static void test_browsing_keeps_a_small_background_in_its_place_with_the_character_over_it(void)
 {
     const struct fake_draw *background;
     const struct fake_draw *character;
-    float background_width;
-    float background_height;
     float left;
     float top;
 
@@ -253,10 +251,8 @@ static void test_browsing_draws_a_small_background_centred_with_the_character_ov
     CHECK(background != NULL);
     CHECK(character != NULL);
     CHECK(index_of_draw_with_texture_width(ROOM_A_WIDTH) < index_of_draw_with_texture_width(CHARACTER_WIDTH));
-    background_width = ROOM_A_WIDTH;
-    background_height = 54.0f;
-    left = ((float)RENDERER_WIDTH - background_width) / 2.0f;
-    top = ((float)RENDERER_HEIGHT - background_height) / 2.0f;
+    left = ((float)RENDERER_WIDTH - 256.0f * VITA_PIXELS_PER_DS_PIXEL) / 2.0f;
+    top = ((float)RENDERER_HEIGHT - 192.0f * VITA_PIXELS_PER_DS_PIXEL) / 2.0f;
     CHECK(nearly_equal(background->screen_area.x, left));
     CHECK(nearly_equal(background->screen_area.y, top));
     CHECK(nearly_equal(background->screen_area.width, ROOM_A_WIDTH));
@@ -2993,7 +2989,7 @@ int main(void)
     test_the_play_script_command_leaves_the_title_and_starts_the_opening();
     test_start_opens_the_pause_menu_only_while_its_button_shows();
     test_app_without_assets_shows_placeholder_and_says_so();
-    test_browsing_draws_a_small_background_centred_with_the_character_over_it();
+    test_browsing_keeps_a_small_background_in_its_place_with_the_character_over_it();
     test_browsing_plays_animation_over_time_and_reports_coverage();
     test_coverage_reports_unplayed_frames();
     test_blank_frames_draw_nothing();

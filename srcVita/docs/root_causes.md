@@ -2975,6 +2975,16 @@ The class: every rewind, in the 14 scenes with a `timeleap` `jump` handler. `scr
 
 Guard: `tests/unit/test_movie_ends.c` runs the rewind and checks that black is all that remains under the fade.
 
+### 395. A picture half as wide as the screen sat across the middle of a call
+
+The call to the lab showed the room across the divider instead of inside its own half (video 6:48:12.6 to 6:48:26.0, room 152). The PC version keeps the desk and phone in the right half (7:18:31.0 to 7:18:43.5).
+
+Native: the call effect covers one half of the screen (`func_02049538`, `func_02049754`). Room 152 has one plate, 128 wide at x 128, so it fills the half the effect leaves. The port centres a room narrower than the view, and it measured the room by its art, so it moved this plate to the middle.
+
+The class: a room whose art is narrower than the DS screen. `widen_to_the_ds_screen` measures such a room as one DS screen, so its art keeps its place there. A sweep of the room table finds room 152 only.
+
+Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a half room and a full one and checks where each lands.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
