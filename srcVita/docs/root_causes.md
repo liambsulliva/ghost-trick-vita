@@ -3071,6 +3071,14 @@ The class: every page in the box at the top, in every chapter.
 
 Guard: `head_faces` in `game.json` lists all eleven, `heads_without_a_picture` lists 0, 5, 6 and 14, and the bake stops on any other value. `tests/tools/test_head_faces.py` checks both lists against the native rows.
 
+### 377. Narration that opens with an empty paragraph sat too low
+
+At the reveal in the lab, "I see..." covered the gunman's face (6:01:52.1), while PC prints both lines above him (6:29:55.0). `m02_3015` starts with an empty paragraph, so that the first words wait for a press. The port left room for it. PC leaves none: without it the two lines come out at 117 and 286 pixels, and PC has them at 117 and 288. The port also counted blank lines when it centred its smaller text.
+
+The class: the first page of `m02_3015`, the last of `m14_7180`, `m03_5001` and `m09_3400c`, and the messages that end with an empty paragraph.
+
+Guard: `clip_sized_ink_tops` gives an empty paragraph no height, and `ink_tops_by_paragraph` centres on lines with text. `tests/tools/test_narration.py` checks an empty paragraph at both ends and the PC position.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
