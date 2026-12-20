@@ -1927,6 +1927,9 @@ void script_machine_set_swirl_with_effect(struct script_machine *machine, int is
     if (with_effect && machine->outputs->swirl_effect_played != NULL) {
         machine->outputs->swirl_effect_played(is_on);
     }
+    if (with_effect && !is_on) {
+        script_ghost_copies_show_for_a_moment(machine);
+    }
 }
 
 //* native func_0203e318 ends the swirl just before the rewind film, whose art replaces the room, so black is left until a room loads

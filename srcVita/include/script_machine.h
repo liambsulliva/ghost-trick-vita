@@ -851,6 +851,7 @@ void script_pills_effect_spawned(struct script_machine *machine, int effect_id, 
 void script_pills_effect_deleted(struct script_machine *machine, const char *name);
 void script_pills_fill_view(const struct script_machine *machine, struct script_hud_view *view);
 void script_soul_start_player_mark(struct script_machine *machine);
+void script_ghost_copies_show_for_a_moment(struct script_machine *machine);
 int script_ghost_start_core_glows(const struct script_actor *actor);
 int script_soul_mark_is_showing(const struct script_machine *machine);
 int script_soul_wants_a_tap(const struct script_machine *machine);

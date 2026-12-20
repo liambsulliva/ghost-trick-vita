@@ -2,6 +2,7 @@
 #include "script_machine.h"
 
 #define GHOST_COPY_FADE_IN_TICKS 60
+#define GHOST_COPY_MOMENT_TICKS 45
 #define GHOST_COPY_FALL_TICKS 100
 #define GHOST_COPY_HOLD_BEFORE_VANISHING 60
 #define GHOST_COPY_VANISH_TICKS 100
@@ -13,6 +14,24 @@ static void script_ghost_copy_fade_out(struct script_ghost_copy *copy)
     copy->vanishes = 1;
     copy->is_fading_in = 0;
     copy->vanish_ticks = 0;
+}
+
+void script_ghost_copies_show_for_a_moment(struct script_machine *machine)
+{
+    int index;
+
+    for (index = 0; index < machine->object_count; index++) {
+        struct script_ghost_copy *copy;
+
+        copy = &machine->objects[index].actor.ghost_copy;
+        if (!copy->exists || copy->is_gone || copy->vanishes) {
+            continue;
+        }
+        copy->hold_ticks = GHOST_COPY_MOMENT_TICKS;
+        copy->fall_ticks = 0;
+        copy->is_fading_in = 0;
+        copy->level = SCRIPT_GHOST_COPY_LEVEL_FULL;
+    }
 }
 
 int script_ghost_copy_shown_level(const struct script_ghost_copy *copy)
@@ -36,7 +55,7 @@ static void make_the_copy(struct script_ghost_copy *copy)
     copy->was_visible = 1;
 }
 
-static void step_the_copy(struct script_ghost_copy *copy, int source_is_visible)
+static void step_the_copy(struct script_ghost_copy *copy, int source_is_visible, int world_is_paused)
 {
     if (!copy->exists || copy->is_gone) {
         return;
@@ -58,6 +77,9 @@ static void step_the_copy(struct script_ghost_copy *copy, int source_is_visible)
             copy->level = SCRIPT_GHOST_COPY_LEVEL_FULL;
             copy->is_fading_in = 0;
         }
+        return;
+    }
+    if (world_is_paused && !copy->vanishes) {
         return;
     }
     if (copy->hold_ticks > 0) {
@@ -191,7 +213,7 @@ void script_ghost_copies_update(struct script_machine *machine)
 
         actor = &machine->objects[index].actor;
         if (actor->exists) {
-            step_the_copy(&actor->ghost_copy, actor->is_visible);
+            step_the_copy(&actor->ghost_copy, actor->is_visible, machine->pause_bit);
         }
     }
 }

@@ -1194,6 +1194,7 @@ int script_soul_step_eyecatch(struct script_machine *machine)
     }
     if (machine->eyecatch_ticks_left == 0 && machine->eyecatch_marks_the_core) {
         machine->eyecatch_marks_the_core = 0;
+        script_ghost_copies_show_for_a_moment(machine);
         script_soul_start_player_mark(machine);
     }
     report_hud(machine);
@@ -1506,6 +1507,7 @@ static void finish_leaving_view_when_due(struct script_machine *machine)
     soul->view_change_ticks_left = soul->view_change_ticks_left - 1;
     if (soul->is_leaving_view && soul->view_change_ticks_left == SOUL_VIEW_LEAVE_TICKS - MARK_AFTER_LEAVING_TICKS && (machine->mode_byte == SCRIPT_MODE_NORMAL || soul->leaving_shows_the_mark)) {
         soul->leaving_shows_the_mark = 0;
+        script_ghost_copies_show_for_a_moment(machine);
         script_soul_start_player_mark(machine);
     }
     if (soul->is_on && soul->view_change_ticks_left == 0 && soul->player_opened_soul_view) {

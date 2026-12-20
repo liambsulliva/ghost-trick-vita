@@ -3045,9 +3045,21 @@ The port drew the player's mark there, the white ring with the "Soul" label. Tha
 
 The class: every rescue, 14 in the recording, through the two start core classes, `uGmkSoulDead` and `uGmkSoulDeadMissile`. `souldead` has no motion row because it is only a core, and it needs none.
 
-The size, colour and timing are measured from the PC version, because the native draw of these classes is not traced. Root cause 86 named `func_020478b0` for it, but `func_0204776c` beside it sets the two hands of a clock. The pulse repeats every 75 ticks: the disc grows from 25 to 33.5 pixels in 36 ticks and shrinks back, and a ring runs from 56 to 87 pixels from tick 21 for 45 ticks.
+Native draws it with its own effect classes, `uSoulDeadEffectCicel` and `uSoulDeadEffectMissile` (class info 0x020cfeb8 and 0x020cff0c). The size, colour and timing are measured from the PC version, because the movie these classes play is not traced. Root cause 86 named `func_020478b0` for it, but `func_0204776c` beside it sets the two hands of a clock. The pulse repeats every 75 ticks: the disc grows from 25 to 33.5 pixels in 36 ticks and shrinks back, and a ring runs from 56 to 87 pixels from tick 21 for 45 ticks.
 
 Guard: the start core glows while the soul is on it and fades with the body after the soul leaves. It waits under the vortex, a talk with the dead, a film and a split-screen call, like the mark. `tests/unit/test_start_core_pulse.c` holds a talk open over it for three cycles, checks both worlds and both classes, and measures the swell and the ring.
+
+### 375. The lavender body stayed on screen after Trick Time
+
+Lynne's body hung over the stairs while she got up and spoke to Kamila (7:02:13.5 to 7:02:50.0), and the girl's body stayed by the bench while the gunman grabbed her (8:00:07.0 to 8:00:24.0). On PC the body and its core fade out early in each scene and come back with the next Trick Time.
+
+Native starts the fade at three moments: the "Trick Time!" banner ends (`func_02031924`), the player closes the ghost view (`func_02033140`), or the red vortex closes with its effect (`func_0200f084`). An ordinary mark doesn't start it. Each one calls `func_020117a8`, which finds the soul's effect (`uSoulDeadEffectCicel`, `uSoulDeadEffectMissile`) and the body's sprite (`uPastDeadSpriteCicel`, `uPastDeadSpriteMissile`). It shows both at full for 45 ticks and then fades them over 100 (`func_020676b4`, and sprite slot 0xb0, `func_02029800`). They stay alive, so the next such moment shows them again. Once the soul has left, the fade that removes them is running and nothing brings them back (sprite slot 0xb4, `func_020118a0`). The PC version shows the same times: in the park the body starts to fade 45 ticks after the banner ends and is gone 100 ticks later. In Lynne's scene the mark returns twice without the body. The port had only the other fade, the one after the soul leaves (root cause 202).
+
+The class: every rescue, through all three moments.
+
+A paused world keeps the body, so the talk that opens Chapter 1's rescue plays with it in view, as on PC. The fade after the soul leaves still runs in the ghost view.
+
+Guard: `script_ghost_copies_show_for_a_moment` runs for every body and start core at those moments. `tests/unit/test_ghost_copy.c` checks the hold, the fade, the return, a paused world, the banner, an ordinary mark, the vortex, and a soul that has left.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
