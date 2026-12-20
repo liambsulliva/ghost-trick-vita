@@ -202,6 +202,7 @@ struct script_outputs {
     void (*screen_still_faded)(float alpha);
     void (*swirl_changed)(int is_on);
     void (*swirl_effect_played)(int is_on);
+    void (*swirl_blacked_out)(void);
     void (*movie_started)(const char *name);
     void (*movie_skipped)(void);
     int (*movie_of_class_started)(unsigned int class_id);

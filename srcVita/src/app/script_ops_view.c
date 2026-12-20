@@ -563,6 +563,9 @@ static void load_room(struct script_machine *machine, const unsigned int *words)
     }
     machine->camera_x = clamped_x(machine, machine->camera_x);
     machine->camera_y = clamped_y(machine, machine->camera_y);
+    if (machine->swirl_is_black) {
+        script_machine_set_swirl(machine, 0);
+    }
     if (machine->outputs->room_loaded != NULL) {
         machine->outputs->room_loaded((int)words[0], machine->camera_x, machine->camera_y);
     }

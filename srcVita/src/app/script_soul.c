@@ -1115,7 +1115,7 @@ static void report_hud(struct script_machine *machine)
     view.soul_view_is_on = machine->soul.is_on;
     view.picture_is_hidden = script_machine_picture_is_hidden(machine);
     view.tap_balloons_are_live = script_balloons_are_live(machine);
-    view.swirl_is_on = machine->swirl_is_on;
+    view.swirl_is_on = machine->swirl_is_on && !machine->swirl_is_black;
     view.active_ghost = machine->soul.active_ghost;
     view.rewind_select_ticks = machine->soul.rewind_select_ticks;
     view.rewind_press_ticks = machine->soul.rewind_press_ticks;
@@ -1811,6 +1811,7 @@ static void run_dead_talk_command(struct script_machine *machine, const char *ar
 
 static void start_the_time_jump(struct script_machine *machine)
 {
+    script_machine_black_out_the_swirl(machine);
     if (machine->outputs->movie_started != NULL && machine->time_jump_movie_ticks > 0) {
         machine->movie_ticks_left = machine->auto_press == SCRIPT_AUTO_FAST ? 0 : machine->time_jump_movie_ticks;
         machine->movie_class_id = SCRIPT_MOVIE_CLASS_ROLLBACK;

@@ -1894,6 +1894,7 @@ static void tear_down_script(struct script_machine *machine)
     machine->soul_vision_message_at = NEVER;
     machine->film_frame_is_on = 0;
     machine->swirl_is_on = 0;
+    machine->swirl_is_black = 0;
     machine->new_art_keeps_its_colors = 0;
     if (machine->demo_soul_is_on) {
         machine->demo_soul_is_on = 0;
@@ -1921,11 +1922,22 @@ void script_machine_set_swirl_with_effect(struct script_machine *machine, int is
         script_pills_hide_at_once(machine);
     }
     machine->swirl_is_on = is_on;
+    machine->swirl_is_black = 0;
     if (machine->outputs->swirl_changed != NULL) {
         machine->outputs->swirl_changed(is_on);
     }
     if (with_effect && machine->outputs->swirl_effect_played != NULL) {
         machine->outputs->swirl_effect_played(is_on);
+    }
+}
+
+//* native func_0203e318 ends the swirl just before the rewind film, whose art replaces the room, so black is left until a room loads
+void script_machine_black_out_the_swirl(struct script_machine *machine)
+{
+    script_machine_set_swirl(machine, 1);
+    machine->swirl_is_black = 1;
+    if (machine->outputs->swirl_blacked_out != NULL) {
+        machine->outputs->swirl_blacked_out();
     }
 }
 

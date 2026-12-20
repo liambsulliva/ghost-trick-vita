@@ -255,6 +255,7 @@ static float flash_alpha;
 static struct film_belts film_belts;
 static int swirl_is_on;
 static unsigned int swirl_started_at_tick;
+static int swirl_is_black;
 static struct rain_field rain;
 static int phone_split_index = -1;
 static int phone_split_signal_age;
@@ -320,6 +321,7 @@ void script_view_start(const struct script_tables *new_tables)
     flash_alpha = 0.0f;
     swirl_is_on = 0;
     memset(core_marks, 0, sizeof(core_marks));
+    swirl_is_black = 0;
     soul_transition_stop();
     soul_is_on = 0;
     soul_cloud_reset(&ds_soul_cloud);
@@ -434,6 +436,12 @@ void script_view_swirl_changed(int is_on)
     }
     swirl_is_on = is_on;
 }
+    swirl_is_black = 0;
+}
+
+void script_view_swirl_blacked_out(void)
+{
+    swirl_is_black = 1;
 
 void script_view_swirl_effect_played(int is_on)
 {
@@ -2143,6 +2151,12 @@ static void draw_swirl(void)
         return;
     }
     glow = white;
+    if (swirl_is_black) {
+        struct renderer_rect screen = { 0.0f, 0.0f, (float)RENDERER_WIDTH, (float)RENDERER_HEIGHT };
+
+        renderer_draw_filled_rect(screen, movie_black);
+        return;
+    }
     if (tables != NULL && swirl_waves_draw(script_tables_find_flipbook(tables, SWIRL_WAVES_FLIPBOOK), age_ticks - swirl_started_at_tick)) {
         glow.alpha = (float)SWIRL_GLOW_ALPHA_OVER_WAVES / (float)NATIVE_ALPHA_FULL;
     }

@@ -1168,6 +1168,7 @@ static const struct script_outputs bridge_outputs = {
     .film_frame_changed = script_view_film_frame_changed,
     .swirl_changed = on_swirl_changed,
     .swirl_effect_played = script_view_swirl_effect_played,
+    .swirl_blacked_out = script_view_swirl_blacked_out,
     .film_scroll_paused = script_view_film_scroll_paused,
     .screen_still_changed = script_view_screen_still_changed,
     .screen_still_faded = script_view_screen_still_faded,

@@ -2965,6 +2965,16 @@ The class: a room with one plate at its corner, which has the room's shape and i
 
 Guard: `tests/tools/test_one_screen_scripts.py` checks the size of such a plate, of a plate with another shape, of one away from the corner and of one that shares its room.
 
+### 394. The vortex stayed up behind the rewind
+
+After a failed rescue the black and red vortex showed again while the rewind faded out (video 1:24:13.8, 2:54:30 and 7:55:37). The PC version fades over plain black (1:36:23 and 8:28:00).
+
+Native: `func_0203e318` turns the vortex off in state 7 (`func_0200f084`), in the same step that starts the rewind film (`func_0203e45c`). Restart, Select, the last restart and the timed rewind all reach it (`func_0203e538`, `func_0203e4a4`). The port left the vortex on until the script turned it off, so it was still there when the film ended.
+
+The class: every rewind, in the 14 scenes with a `timeleap` `jump` handler. `script_machine_black_out_the_swirl` runs where the film starts, so they all pass through it. The screen then stays black until the next room loads or the script changes the vortex.
+
+Guard: `tests/unit/test_movie_ends.c` runs the rewind and checks that black is all that remains under the fade.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
