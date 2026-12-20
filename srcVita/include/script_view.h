@@ -47,6 +47,8 @@ int script_view_soul_screen_position(float *x, float *y);
 void script_view_advance(void);
 void script_view_draw_on_world(void);
 void script_view_draw_on_covers(void);
+//* true from the word that asks for a still until a draw has taken it
+int script_view_screen_still_is_waiting(void);
 int script_view_wants_snapshot(void);
 int script_view_movie_covers_the_screen(void);
 int script_view_movie_is_waiting_for_frames(void);

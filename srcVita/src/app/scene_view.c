@@ -687,6 +687,15 @@ static void log_mask_rect_count_when_large(int rect_count)
     }
 }
 
+static struct renderer_color scripted_cover_color(const struct scene_effects *effects)
+{
+    struct renderer_color cover;
+
+    cover = effects->mask_fade_is_white ? white : black;
+    cover.alpha = effects->mask_fade_alpha;
+    return cover;
+}
+
 static void draw_mask(const struct scene_effects *effects, const struct screen_view *view)
 {
     static struct renderer_rect rects[SPOTLIGHT_MASK_RECT_MAX];
@@ -709,11 +718,14 @@ static void draw_mask(const struct scene_effects *effects, const struct screen_v
         }
     }
     if (effects->mask_uses_cover_alpha && effects->mask_fade_alpha > 0.0f) {
-        struct renderer_color fade;
+        renderer_draw_filled_rects(rects, rect_count, scripted_cover_color(effects));
+    }
+}
 
-        fade = effects->mask_fade_is_white ? white : black;
-        fade.alpha = effects->mask_fade_alpha;
-        renderer_draw_filled_rects(rects, rect_count, fade);
+void scene_view_draw_scripted_cover(const struct scene_effects *effects)
+{
+    if (effects->mask_is_on && !effects->iris_is_on && effects->mask_uses_cover_alpha && effects->mask_fade_alpha > 0.0f) {
+        renderer_draw_filled_rect(whole_screen_area(), scripted_cover_color(effects));
     }
 }
 

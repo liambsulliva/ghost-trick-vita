@@ -2985,6 +2985,18 @@ The class: a room whose art is narrower than the DS screen. `widen_to_the_ds_scr
 
 Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a half room and a full one and checks where each lands.
 
+### 396. A still picture came back behind two pages spoken over black
+
+The minister's argument with his wife stayed on the screen behind both pages of his confession (video 5:21:45.5 to 5:21:54.5). The PC version stays black there (5:47:52.2 to 5:48:03.5).
+
+Native: op 0x10 makes a black cover of its own (`func_02056d68`) and op 0xf3 keeps a still of the screen (`func_02063cac`). `st09_game020` fades both the screen and the cover to black, then brings the screen back, so the cover alone keeps the picture dark. The port drew the cover with the world, and the still above both. The film strips stay above the cover, as they do on the PC.
+
+Native also holds the game from op 0xf3 until the still has its picture (`func_0202682c`, `func_020322b4`). The port ran on, and this script turns the grey off on the next tick, so two ticks in one drawn frame could take the still in colour.
+
+The class: a cover laid over a still. 25 scripts run op 0x10 or 0x12 between a still and the word that drops it. `script_view_draw_on_covers` now draws the cover above the still, unless the still was taken with the cover already in it. `run_ticks` waits for a draw while a still has no picture.
+
+Guard: `tests/unit/test_light_above_the_covers.c` lays the cover over a still, takes a still that already has it, and checks when the still counts as waiting.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

@@ -92,8 +92,24 @@ static void test_a_still_that_holds_a_fade_is_not_faded_twice(void)
     scene_stage_set_fade(0.0f);
 }
 
+static void test_scripted_black_covers_a_still(void)
+{
+    start();
+    take_the_still();
+    CHECK(!script_view_screen_still_is_waiting());
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 1.0f, 0);
+    CHECK_INT(draws_above_the_covers(), 2);
+    CHECK(fake_renderer_draw(1)->color.red == 0.0f && fake_renderer_draw(1)->color.alpha == 1.0f);
+    script_view_screen_still_changed(1);
+    CHECK(script_view_screen_still_is_waiting());
+    script_view_snapshot_taken();
+    CHECK_INT(draws_above_the_covers(), 1);
+    scene_effects_set_cover_mask(scene_stage_effects(), 0, 0, 0.0f, 0);
+}
+
 int main(void)
 {
+    test_scripted_black_covers_a_still();
     test_the_ghost_view_opens_unseen_behind_black_and_a_title();
     test_a_still_goes_white_and_black_with_the_screen();
     test_a_still_that_holds_a_fade_is_not_faded_twice();
