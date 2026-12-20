@@ -5,6 +5,7 @@
 #include "script_tables.h"
 
 void script_bridge_start(const struct script_tables *tables);
+void script_bridge_stop(void);
 const struct script_outputs *script_bridge_outputs(void);
 void script_bridge_finish_tick(void);
 void script_bridge_take_output_times(char *text, unsigned int size);

@@ -415,9 +415,16 @@ void renderer_raise_contrast(void)
     renderer_raise_contrast_in(screen);
 }
 
+static int vblanks_per_frame = 1;
+
 void renderer_set_vblanks_per_frame(int vblanks)
 {
-    (void)vblanks;
+    vblanks_per_frame = vblanks < 1 ? 1 : vblanks;
+}
+
+int smoke_renderer_vblanks_per_frame(void)
+{
+    return vblanks_per_frame;
 }
 
 void renderer_set_vsync(int is_on)

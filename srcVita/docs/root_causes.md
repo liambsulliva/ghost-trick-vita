@@ -2567,6 +2567,24 @@ A scan of the Vita recording for faults of one to three frames also marks these,
 - One clean frame inside every switch to the ghost view. `func_0205da10` draws the red spokes while their counter is below 0x1a, which is 12 updates, and `func_0205db54` first draws the spun picture on update 14. Update 13 shows the plain scene. The PC walkthrough has that frame at 609.893 and 666.482 seconds.
 - The street lamp's light going out for two frames. The baked movies `st01_streetlight` and `ef01_light_001` switch it off, and the PC walkthrough shows the same pattern at 1331.463 and 1358.741 seconds.
 
+### 325. The views kept reading a scene's data after the player freed it
+
+Replaying a chapter from the pause menu freed the scene's tables, script bytes and talk book while the views still pointed at them. The next draw read the mark's label from freed memory, in `draw_mark_leader`. The smoke flow `pause_chapter_replay` caught it under the address sanitizer.
+
+Native takes the scene apart in order. `func_0200fe74` clears the game state, then ends the objects that hang off it, such as the countdown, the clips, the effects and the phone book, and only then does the next scene load.
+
+The class: every pointer that outlives `free_data`, which runs on a chapter replay, a return to the title, a chapter jump and a load. The list was the script view's tables, talk, movies and mark label, the UI view's tables and clips, the bridge's tables and queued overlays, the route pad's dead talk core, the preloaded music name and the pause menu's note levels.
+
+Guard: `free_data` calls `script_bridge_stop` before it frees anything, which points both views at nothing and clears what they kept. The mark keeps a core number and looks its label up at each draw, and the pause menu keeps its own copy of the note levels. `tests/unit/test_views_let_go_of_the_scene.c` frees a scene under the views and draws again.
+
+The smoke test also ignored the 30 fps cap, so it logged `frame cap_missed` in flows that set one. Its stand-in display now waits the number of vblanks the game asks for, and `frame_stats_ran_past_cap` leaves out a window that began under another cap.
+
+### 326. Black sides beside some shots are intended
+
+In a pulled-back or split-screen shot, the picture can end before the screen does and leave black at the sides. The screen shows 341 DS pixels across, and the room art is narrower than that in 72 of the 167 Remastered rooms and 75 of the 169 DS rooms. Of those, 58 and 62 are exactly 256x192, the size of a DS screen. The PC walkthrough always plays in 4:3 with panels at the sides, and its wrecking ball shot at about 1360 seconds shows the same end of the art at the right.
+
+Liam decided to leave the sides black in both sets, with no panels and no zoom, so that they match. No shot is known where the black hides something the player needs. Room 152 is the narrowest, at 128x192, and has not been looked at in play.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

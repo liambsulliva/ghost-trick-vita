@@ -1082,9 +1082,25 @@ const struct script_outputs *script_bridge_outputs(void)
     return &bridge_outputs;
 }
 
-void script_bridge_start(const struct script_tables *new_tables)
+static void point_the_views_at(const struct script_tables *new_tables)
 {
     tables = new_tables;
+    scene_stage_set_world_covered(0);
+    script_view_start(new_tables);
+    script_ui_view_start(new_tables);
+    memset(open_balloon_rows, 0, sizeof(open_balloon_rows));
+    memset(pending_overlays, 0, sizeof(pending_overlays));
+    memset(balloon_shakes, 0, sizeof(balloon_shakes));
+}
+
+//* call this before the scene's tables and talk text are freed, the views keep pointers into both
+void script_bridge_stop(void)
+{
+    point_the_views_at(NULL);
+}
+
+void script_bridge_start(const struct script_tables *new_tables)
+{
     tick = 0;
     card_is_showing = 0;
     card_started_tick = 0;
@@ -1097,10 +1113,7 @@ void script_bridge_start(const struct script_tables *new_tables)
     logged_once_count = 0;
     log_once_full_was_logged = 0;
     movie_sound_kind_waiting = NO_MOVIE_SOUND;
-    script_view_start(new_tables);
-    script_ui_view_start(new_tables);
-    memset(open_balloon_rows, 0, sizeof(open_balloon_rows));
-    memset(pending_overlays, 0, sizeof(pending_overlays));
+    point_the_views_at(new_tables);
     scene_stage_clear_room();
     scene_layers_clear(scene_stage_layers());
     scene_stage_hide_card();

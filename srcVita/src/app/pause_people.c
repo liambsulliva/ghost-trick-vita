@@ -117,7 +117,7 @@ static int card_count;
 static struct thumb thumbs[THUMBS_MOST];
 static int thumb_count;
 static int is_loaded;
-static const unsigned char *note_levels;
+static unsigned char note_levels[SCRIPT_NOTE_LIST_COUNT * SCRIPT_NOTE_ID_COUNT];
 static struct art_entry art_entries[ART_MOST];
 static int art_count;
 static int shown_art[ART_MOST];
@@ -318,7 +318,11 @@ int pause_people_is_loaded(void)
 
 void pause_people_use_notes(const unsigned char *levels_by_list)
 {
-    note_levels = levels_by_list;
+    if (levels_by_list == NULL) {
+        memset(note_levels, 0, sizeof(note_levels));
+        return;
+    }
+    memcpy(note_levels, levels_by_list, sizeof(note_levels));
 }
 
 const unsigned char *pause_people_every_note(void)
@@ -333,7 +337,7 @@ static int level_of(int list, int id)
 {
     unsigned char stored;
 
-    if (note_levels == NULL || id <= 0 || id >= ID_MOST) {
+    if (id <= 0 || id >= ID_MOST) {
         return -1;
     }
     stored = note_levels[list * SCRIPT_NOTE_ID_COUNT + id];

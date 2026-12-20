@@ -1114,6 +1114,10 @@ static void free_data(void)
     if (data == NULL) {
         return;
     }
+    script_bridge_stop();
+    script_route_pad_reset(&route_pad);
+    script_input_reset(&route_input);
+    preload_music_name = NULL;
     read_ahead_clear();
     forget_the_pack();
     for (index = 0; index < data->file_bytes_count; index++) {

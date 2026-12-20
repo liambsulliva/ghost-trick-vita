@@ -250,11 +250,14 @@ static void leave(int code)
 
 void input_poll(struct input_state *state)
 {
+    unsigned long long frame_us;
+
     memset(state, 0, sizeof(*state));
-    now_us = now_us + FRAME_US;
+    frame_us = FRAME_US * (unsigned long long)smoke_renderer_vblanks_per_frame();
+    now_us = now_us + frame_us;
     frames_polled = frames_polled + 1;
     report_bad_draws();
-    smoke_audio_pump(now_us, FRAME_US);
+    smoke_audio_pump(now_us, frame_us);
     if (smoke_run_flows_over() > 0 && !flow_was_over) {
         flow_was_over = 1;
         leave(EXIT_FLOW_OVER);

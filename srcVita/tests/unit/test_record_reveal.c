@@ -39,6 +39,7 @@ static void start(void)
 
 static const char *sissel_face(void)
 {
+    pause_people_use_notes(&notes[0][0]);
     pause_people_enter();
     CHECK_INT(pause_people_entry(PAUSE_PEOPLE_TAB_PEOPLE, 0), 3);
     return pause_people_art();
