@@ -83,7 +83,7 @@ static void test_effect_steps_do_not_hold_the_script(void)
     start_scene("scene opening\nbeam_create left 0 0 0 100 0\nbeam_animate left 0 100 30 600\ndim_to 0.5 600\nflash 1 600\niris 10 20 100 600\nwait 600\n");
     CHECK_INT(scene_player_next_step(), 6);
     CHECK(effects()->beams[0].in_use);
-    CHECK(effects()->iris_is_on);
+    CHECK(effects()->irises[0].in_use);
     CHECK(effects()->flash_level.value == 1.0f);
     stop_scene();
 }
@@ -198,7 +198,7 @@ static void test_stopping_or_replaying_a_scene_clears_every_effect(void)
     CHECK(effects()->mask_is_on);
     scene_player_stop();
     CHECK(!effects()->mask_is_on);
-    CHECK(!effects()->iris_is_on);
+    CHECK(!effects()->irises[0].in_use);
     CHECK(!effects()->beams[0].in_use);
     CHECK(effects()->brightness.value == 1.0f);
     CHECK(effects()->flash_level.value == 0.0f);

@@ -259,8 +259,7 @@ void scene_stage_set_object_views(const char *object_name, int shows_in_living_v
 void scene_stage_set_soul_mode(int is_on)
 {
     stage.soul_mode_is_on = is_on;
-    //* native func_02062510 draws no script light circle while the ghost view or a talk inside it is up
-    stage.effects.iris_waits_for_the_living_view = is_on;
+    stage.effects.ghost_view_is_up = is_on;
 }
 
 void scene_stage_set_mono_mode(int is_on)

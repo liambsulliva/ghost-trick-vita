@@ -28,6 +28,9 @@ RSZ_TABLE_OFFSETS_OFFSET = 24
 STAGE_ORIGIN = (128.0, 96.0)
 BAKED_TEXELS_PER_DS_PIXEL = 2.0
 TICKS_PER_SECOND = 60.0
+SHAPE_BOX_SLACK = 1.0
+NESTED_SPRITES_MOST = 4
+FINISH_LABEL = "finish"
 LAST_SHAPE_PIVOT = {"st01_onpu": (16.3, 28.8)}
 
 OP_END = 0x00
@@ -605,6 +608,18 @@ def loop_jump_rows(playback, baked_frames):
     return [{"frame": playback["frame_count"] - 1, "condition": JUMP_ALWAYS, "value": 0, "target": playback["loop_start"]}]
 
 
+def finish_span(main, labels, baked_per_movie_frame, baked_frames):
+    if FINISH_LABEL not in labels:
+        return None
+    first = labels[FINISH_LABEL]
+    last = baked_frames - 1
+    for script in main["scripts"]:
+        baked_last_of_frame = int(round((script["frame"] + 1) * baked_per_movie_frame)) - 1
+        if baked_last_of_frame >= first and any(call["name"] in ("stop", "removeMovieClip") for call in script["calls"]):
+            last = min(last, baked_last_of_frame)
+    return (first, last) if first <= last else None
+
+
 def playback_of(timeline, main, baked_frames):
     movie_frames = len(main["frames"])
     baked_per_movie_frame = baked_frames / float(movie_frames) if movie_frames else 1.0
@@ -668,7 +683,46 @@ def playback_of(timeline, main, baked_frames):
     if removes_itself_at is not None:
         frame_count = min(frame_count, removes_itself_at + 1)
 
-    return {"labels": labels, "statuses": statuses, "jumps": jumps, "sounds": sounds, "vertices": quad_vertices, "loop_start": loop_start, "after_last": after_last, "frame_count": frame_count}
+    return {"labels": labels, "statuses": statuses, "jumps": jumps, "sounds": sounds, "vertices": quad_vertices, "loop_start": loop_start, "after_last": after_last, "frame_count": frame_count, "finish": finish_span(main, labels, baked_per_movie_frame, baked_frames)}
+
+
+def frames_the_movie_reaches(main, sheet_frames):
+    finish = next((index for index, frame in enumerate(main["frames"]) if frame["label"] == FINISH_LABEL), None)
+    return len(main["frames"]) if finish is not None and finish >= sheet_frames else sheet_frames
+
+
+def alpha_of_movie_frame(main, index):
+    return max((item["rgba"][3] for item in main["frames"][index]["items"]), default=0.0)
+
+
+def placed_shape_points(timeline, sprite, matrix, depth=0):
+    sprites = {each["sprite_id"]: each for each in timeline["sprites"]}
+    points = []
+    for frame in sprite["frames"]:
+        for item in frame["items"]:
+            scale_x, scale_y, skew_a, skew_b, move_x, move_y = item["matrix"]
+            placed = matrix @ np.array([[scale_x, skew_b, move_x], [skew_a, scale_y, move_y], [0.0, 0.0, 1.0]])
+            if item["character_kind"] == "shape":
+                x_min, x_max, y_min, y_max = timeline["shapes"][item["character"]]["rect"]
+                points.extend(placed[:2] @ np.array([x, y, 1.0]) for x, y in corners_of_rect(x_min, y_min, x_max - x_min, y_max - y_min))
+            elif item["character_kind"] == "sprite" and depth < NESTED_SPRITES_MOST:
+                points.extend(placed_shape_points(timeline, sprites[item["character"]], placed, depth + 1))
+    return points
+
+
+def rect_on_placed_shapes(timeline, main, cell_size):
+    """A sheet without offsets fills the box of the shapes its timeline places."""
+    at_two = [side / BAKED_TEXELS_PER_DS_PIXEL for side in cell_size]
+    if at_two == [2 * STAGE_ORIGIN[0], 2 * STAGE_ORIGIN[1]]:
+        return -STAGE_ORIGIN[0], -STAGE_ORIGIN[1], at_two[0], at_two[1]
+    points = np.array(placed_shape_points(timeline, main, np.eye(3)))
+    if len(points) == 0:
+        raise EffectFormatError("a sheet without offsets whose timeline places no shape")
+    low, high = points.min(axis=0), points.max(axis=0)
+    fits = all(side <= room + SHAPE_BOX_SLACK for side, room in zip(at_two, high - low))
+    width, height = at_two if fits else [side / 2.0 for side in at_two]
+    center = (low + high) / 2.0
+    return float(center[0] - width / 2.0 - STAGE_ORIGIN[0]), float(center[1] - height / 2.0 - STAGE_ORIGIN[1]), width, height
 
 
 def read_effect(user_bytes):
@@ -677,8 +731,10 @@ def read_effect(user_bytes):
     timeline = read_timeline(user_bytes)
     main = next(sprite for sprite in timeline["sprites"] if sprite["sprite_id"] == 0)
     movie_frames = len(main["frames"])
-    baked_frames = len(sheet["frame_cells"])
+    sheet_frames = len(sheet["frame_cells"])
+    baked_frames = frames_the_movie_reaches(main, sheet_frames)
     ticks = ticks_per_baked_frame(main["fps"], movie_frames, baked_frames)
+    has_offsets = any(x != 0.0 or y != 0.0 for x, y in sheet["offsets"])
     baked_per_movie_frame = baked_frames / float(movie_frames) if movie_frames else 1.0
 
     playback = playback_of(timeline, main, baked_frames)
@@ -691,16 +747,22 @@ def read_effect(user_bytes):
 
     shift_x, shift_y = sheet["shift"]
     frames = []
-    for index, cell in enumerate(sheet["frame_cells"]):
+    for index in range(baked_frames):
+        cell = sheet["frame_cells"][min(index, sheet_frames - 1)]
+        alpha = 1.0
+        if index >= sheet_frames:
+            alpha = alpha_of_movie_frame(main, index) / (alpha_of_movie_frame(main, sheet_frames - 1) or 1.0)
         offset_x, offset_y = sheet["offsets"][cell]
         page, source = source_of_cell(sheet, cell)
-        blank = offset_x == 0.0 and offset_y == 0.0
+        blank = has_offsets and offset_x == 0.0 and offset_y == 0.0
         quads = []
         if not blank:
             width = source[2] / BAKED_TEXELS_PER_DS_PIXEL
             height = source[3] / BAKED_TEXELS_PER_DS_PIXEL
             left = (offset_x + shift_x) / BAKED_TEXELS_PER_DS_PIXEL - STAGE_ORIGIN[0]
             top = (offset_y + shift_y) / BAKED_TEXELS_PER_DS_PIXEL - STAGE_ORIGIN[1]
+            if not has_offsets:
+                left, top, width, height = rect_on_placed_shapes(timeline, main, source[2:])
             if pivot_points is not None:
                 movie_index = min(int(index / baked_per_movie_frame), movie_frames - 1)
                 point = pivot_points[movie_index]
@@ -712,8 +774,8 @@ def read_effect(user_bytes):
                 matrix = None
             else:
                 corners = corners_of_rect(left, top, width, height)
-                matrix = (1.0 / BAKED_TEXELS_PER_DS_PIXEL, 0.0, 0.0, 1.0 / BAKED_TEXELS_PER_DS_PIXEL, left, top)
-            quads.append({"page": page, "source": source, "corners": corners, "matrix": matrix, "rgba": (1.0, 1.0, 1.0, 1.0), "blend": "alpha"})
+                matrix = (width / source[2], 0.0, 0.0, height / source[3], left, top)
+            quads.append({"page": page, "source": source, "corners": corners, "matrix": matrix, "rgba": (1.0, 1.0, 1.0, alpha), "blend": "alpha"})
         frames.append({"index": index, "cell": cell, "quads": quads})
 
     return {
@@ -737,6 +799,7 @@ def read_effect(user_bytes):
         "after_last": playback["after_last"],
         "labels": playback["labels"],
         "statuses": playback["statuses"],
+        "finish": playback["finish"],
         "jumps": loop_jump_rows(playback, baked_frames),
         "sounds": playback["sounds"],
         "vertices": quad_vertices,

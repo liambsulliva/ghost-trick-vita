@@ -145,8 +145,7 @@
     },
     {
       "id": 31,
-      "effect": "cmn_shig_01",
-      "only_in_soul_view": 1
+      "effect": "cmn_shig_01"
     },
     {
       "effect": "deadtricklight"

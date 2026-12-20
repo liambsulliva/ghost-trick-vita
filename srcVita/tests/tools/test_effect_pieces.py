@@ -27,7 +27,7 @@ def page_with_shown_blocks(width, height, shown):
 def frame_of(page, source, corners=None):
     x, y, width, height = source
     corners = corners or ((0.0, 0.0), (width / 2.0, 0.0), (width / 2.0, height / 2.0), (0.0, height / 2.0))
-    return {"quads": [{"page": page, "source": source, "corners": corners}]}
+    return {"quads": [{"page": page, "source": source, "corners": corners, "rgba": (1.0, 1.0, 1.0, 1.0)}]}
 
 
 def block_grid(page):
@@ -76,6 +76,30 @@ class EffectPiecesTest(unittest.TestCase):
         self.assertEqual([piece["inner"] for piece in pieces], [(0, 0, 32, 32), (160, 96, 192, 128)])
         self.assertEqual(pieces[1]["stored"], (39, 23, 49, 33))
         self.assertEqual(pieces[1]["fractions"], (0.8, 0.6, 0.96, 0.8))
+
+    def test_a_cell_of_one_colour_keeps_one_small_square(self):
+        rows = [bytes([90, 0]) + bytes(6) + bytes([0, 248, 0, 248, 0, 0, 0, 0])] * (32 * 24)
+        rows[5] = bytes([80, 0]) + rows[5][2:]
+        page = effect_pieces.blocks_of(asset_writers.gtex_bytes(128, 96, asset_writers.FORMAT_DXT5, b"".join(rows)))
+        pieces = effect_pieces.pieces_of_cell(page, (0, 0, 128, 96), False)
+        self.assertEqual(len(pieces), 1)
+        left, top, right, bottom = pieces[0]["stored"]
+        self.assertEqual((right - left, bottom - top), (3, 3))
+        self.assertNotIn((5, 0), [(column, row) for column in range(left, right) for row in range(top, bottom)])
+        self.assertEqual(pieces[0]["fractions"], (0.0, 0.0, 1.0, 1.0))
+        rows[700] = bytes([20, 0]) + rows[700][2:]
+        page = effect_pieces.blocks_of(asset_writers.gtex_bytes(128, 96, asset_writers.FORMAT_DXT5, b"".join(rows)))
+        self.assertIsNone(effect_pieces.flat_block_of(page, (0, 0, 128, 96)))
+        rows[700] = rows[0][:8] + bytes([31, 0, 31, 0, 0, 0, 0, 0])
+        page = effect_pieces.blocks_of(asset_writers.gtex_bytes(128, 96, asset_writers.FORMAT_DXT5, b"".join(rows)))
+        self.assertIsNone(effect_pieces.flat_block_of(page, (0, 0, 128, 96)))
+
+    def test_a_frame_names_its_alpha_only_when_it_is_see_through(self):
+        frame = frame_of(0, (0, 0, 64, 64))
+        spans = {(0, (0, 0, 64, 64)): (0, 1)}
+        self.assertEqual(effect_pieces.frame_row(frame, spans), "fxframe 0 1 0 0 32 0 32 32 0 32")
+        frame["quads"][0]["rgba"] = (1.0, 1.0, 1.0, 0.25)
+        self.assertEqual(effect_pieces.frame_row(frame, spans), "fxframe 0 1 0 0 32 0 32 32 0 32 0.25")
 
     def test_neighbouring_squares_join_into_one_run(self):
         page = effect_pieces.blocks_of(page_with_shown_blocks(256, 256, {(1, 1), (9, 1), (17, 1)}))

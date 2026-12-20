@@ -1002,6 +1002,8 @@ static void draw_game_picture(void)
     scene_view_draw_world(scene_stage_view());
     if (script_player_is_active()) {
         script_view_draw_on_world();
+    } else {
+        scene_view_draw_light_circles(scene_stage_view());
     }
     scene_view_draw_covers(scene_stage_view());
     if (script_player_is_active()) {

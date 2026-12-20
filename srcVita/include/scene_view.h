@@ -14,6 +14,12 @@
 #define SCENE_VIEW_DISSOLVE_ANCHOR_X ((float)RENDERER_WIDTH / 2.0f)
 #define SCENE_VIEW_DISSOLVE_ANCHOR_Y (((float)RENDERER_HEIGHT + SCENE_VIEW_DS_SCREEN_HEIGHT * VITA_PIXELS_PER_DS_PIXEL) / 2.0f)
 
+struct scene_view_circle {
+    float center_x;
+    float center_y;
+    float radius;
+};
+
 void scene_view_start(void);
 void scene_view_stop(void);
 int scene_view_visible_art_is_loading(const struct scene_stage *stage);
@@ -21,6 +27,8 @@ void scene_view_screen_to_world(const struct scene_stage *stage, float screen_x,
 void scene_view_world_to_screen(const struct scene_stage *stage, float x, float y, float *screen_x, float *screen_y);
 void scene_view_forget_held_poses(void);
 void scene_view_draw_world(const struct scene_stage *stage);
+void scene_view_draw_light_circles(const struct scene_stage *stage);
+int scene_view_light_circles(const struct scene_stage *stage, struct scene_view_circle *circles);
 void scene_view_draw_covers(const struct scene_stage *stage);
 //* the black or white a script lays over the picture, for a still drawn above the world
 void scene_view_draw_scripted_cover(const struct scene_effects *effects);

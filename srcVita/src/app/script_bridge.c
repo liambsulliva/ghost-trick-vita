@@ -45,7 +45,6 @@ struct pending_overlay {
 
 static const struct script_tables *tables;
 static unsigned int tick;
-#define PHONE_SPLIT_BASE_Y 128.0f
 
 static int card_is_showing;
 static unsigned int card_started_tick;
@@ -390,51 +389,44 @@ static void on_beam_deleted(const char *name)
     scene_effects_delete_beam(scene_stage_effects(), name);
 }
 
-static char drawn_iris_name[ASSET_NAME_MAX];
-
-static void on_iris_created(const char *name, float x, float y, float radius, float alpha)
+static void on_iris_created(const char *name, float x, float y, float radius, float alpha, int shows_in_the_ghost_view)
 {
     write_cue("iris_create", name);
-    snprintf(drawn_iris_name, sizeof(drawn_iris_name), "%s", name);
-    scene_effects_create_iris(scene_stage_effects(), x, y, radius, alpha);
+    scene_effects_create_iris(scene_stage_effects(), name, x, y, radius, alpha, shows_in_the_ghost_view);
 }
 
 static void on_iris_radius_ramped(const char *name, float radius, int ticks)
 {
     write_cue("iris", name);
-    scene_effects_ramp_iris_radius(scene_stage_effects(), radius, ticks);
+    scene_effects_ramp_iris_radius(scene_stage_effects(), name, radius, ticks);
 }
 
 static void on_iris_alpha_ramped(const char *name, float alpha, int ticks)
 {
     write_cue("iris_alpha", name);
-    scene_effects_ramp_iris_alpha(scene_stage_effects(), alpha, ticks);
+    scene_effects_ramp_iris_alpha(scene_stage_effects(), name, alpha, ticks);
 }
 
 static void on_iris_moved(const char *name, float x, float y, int ticks)
 {
     write_cue("iris_move", name);
-    scene_effects_move_iris(scene_stage_effects(), x, y, ticks);
+    scene_effects_move_iris(scene_stage_effects(), name, x, y, ticks);
 }
 
 static void on_iris_placed(const char *name, float x, float y)
 {
-    if (strcmp(name, drawn_iris_name) == 0) {
-        scene_effects_place_iris(scene_stage_effects(), x, y);
-    }
+    scene_effects_place_iris(scene_stage_effects(), name, x, y);
 }
 
 static void on_iris_pinned(const char *name, int is_on_the_screen)
 {
-    if (strcmp(name, drawn_iris_name) == 0) {
-        scene_effects_pin_iris(scene_stage_effects(), is_on_the_screen);
-    }
+    scene_effects_pin_iris(scene_stage_effects(), name, is_on_the_screen);
 }
 
 static void on_iris_deleted(const char *name)
 {
     write_cue("iris_delete", name);
-    scene_effects_stop_iris(scene_stage_effects());
+    scene_effects_delete_iris(scene_stage_effects(), name);
 }
 
 static void start_dissolve(const struct script_effect_row *row, const char *name)
@@ -462,15 +454,24 @@ static void start_card(const char *name, const char *texture_name)
 
 static void on_sound_played(int kind);
 
-static float phone_split_slide_px(float x, float y)
+static void on_phone_split_spawned(int id, const char *name, const struct phone_split_request *request)
 {
+    const struct script_effect_row *row;
     const struct scene_stage *stage;
+    struct phone_split_spawn spawn;
+    float camera_x;
+    float left_px;
+    float top_px;
 
-    stage = scene_stage_view();
-    if (y == 0.0f) {
-        return x * VITA_PIXELS_PER_DS_PIXEL;
+    row = script_tables_find_effect(tables, id);
+    if (row == NULL || row->kind != SCRIPT_EFFECT_PHONE_SPLIT) {
+        return;
     }
-    return ((stage->camera_x - stage->object_origin_x) - (y - PHONE_SPLIT_BASE_Y)) * VITA_PIXELS_PER_DS_PIXEL;
+    stage = scene_stage_view();
+    camera_x = stage->camera_x - stage->object_origin_x;
+    scene_view_world_to_screen(stage, camera_x, stage->camera_y - stage->object_origin_y, &left_px, &top_px);
+    phone_split_plan(request, camera_x, left_px, &spawn);
+    script_view_phone_split_spawned(row, name, &spawn);
 }
 
 static void on_effect_spawned(int id, const char *name, float x, float y)
@@ -511,7 +512,6 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
         start_dissolve(row, name);
         break;
     case SCRIPT_EFFECT_PHONE_SPLIT:
-        script_view_phone_split_spawned(row, name, phone_split_slide_px(x, y));
         break;
     case SCRIPT_EFFECT_MOVIE:
         fx_movie = script_tables_find_fx_movie(tables, row->texture_name);
@@ -1146,6 +1146,7 @@ static const struct script_outputs bridge_outputs = {
     .iris_pinned = on_iris_pinned,
     .iris_deleted = on_iris_deleted,
     .effect_spawned = timed_effect_spawned,
+    .phone_split_spawned = on_phone_split_spawned,
     .effect_deleted = on_effect_deleted,
     .staff_roll_changed = script_view_staff_roll_changed,
     .free_unit_changed = script_view_free_unit_changed,
@@ -1298,7 +1299,7 @@ static void apply_mask_rule(void)
     int should_be_on;
 
     effects = scene_stage_effects();
-    should_be_on = any_beam_exists(effects) || effects->iris_is_on || mask_fade_is_alive || zoom_ticks_left > 0;
+    should_be_on = any_beam_exists(effects) || scene_effects_any_iris(effects) || mask_fade_is_alive || zoom_ticks_left > 0;
     if (should_be_on != mask_is_on) {
         mask_is_on = should_be_on;
         write_cue("mask", should_be_on ? "on" : "off");

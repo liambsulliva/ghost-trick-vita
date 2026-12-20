@@ -17,6 +17,6 @@ struct spotlight_triangle {
 };
 
 int spotlight_mask_black_rects(const struct spotlight_triangle *triangles, int triangle_count, struct renderer_rect *rects);
-int spotlight_mask_rects_around_area(struct renderer_rect area, struct renderer_rect *rects);
+int spotlight_mask_rects_around_area(struct renderer_rect area, struct renderer_rect whole, struct renderer_rect *rects);
 
 #endif

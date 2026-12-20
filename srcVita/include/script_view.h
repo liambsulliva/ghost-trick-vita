@@ -43,7 +43,7 @@ void script_view_effect_placed(const char *name, float x, float y);
 void script_view_effect_seeked(const char *name, int ticks);
 void script_view_effect_scaled(const char *name, float scale_x, float scale_y);
 void script_view_effect_scale_ramp_started(const char *name, int ticks, float scale_x, float scale_y);
-void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, float slide_px);
+void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, const struct phone_split_spawn *spawn);
 void script_view_effect_signalled(const char *name);
 void script_view_chain_moved(const float *x, const float *y, int is_out);
 int script_view_soul_screen_position(float *x, float *y);

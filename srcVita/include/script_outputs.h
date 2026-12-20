@@ -1,6 +1,7 @@
 #ifndef SCRIPT_OUTPUTS_H
 #define SCRIPT_OUTPUTS_H
 
+#include "phone_split.h"
 #include "script_choice.h"
 #include "script_narration.h"
 #include "script_talk.h"
@@ -167,7 +168,7 @@ struct script_outputs {
     void (*beam_base_ramped)(const char *name, float base_x, float base_y, int ticks);
     void (*beam_apex_ramped)(const char *name, float apex_x, float apex_y, int ticks);
     void (*beam_deleted)(const char *name);
-    void (*iris_created)(const char *name, float x, float y, float radius, float alpha);
+    void (*iris_created)(const char *name, float x, float y, float radius, float alpha, int shows_in_the_ghost_view);
     void (*iris_radius_ramped)(const char *name, float radius, int ticks);
     void (*iris_alpha_ramped)(const char *name, float alpha, int ticks);
     void (*iris_moved)(const char *name, float x, float y, int ticks);
@@ -217,6 +218,7 @@ struct script_outputs {
     void (*talk_changed)(const struct script_talk_view *view);
     void (*talk_window_shaken)(int x, int y);
     void (*talk_plate_changed)(int is_up, float white);
+    void (*phone_split_spawned)(int id, const char *name, const struct phone_split_request *request);
     void (*effect_deleted)(const char *name);
     void (*effect_signalled)(const char *name);
     void (*effect_moved)(const char *name, float x, float y, float aim_degrees);

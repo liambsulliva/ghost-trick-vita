@@ -12,6 +12,8 @@ def header_rows(row, effect):
     lines = ["fxmovie %s %s %d %d %d %d" % (row["effect"], asset_writers.format_number(effect["ticks_per_frame"]), AFTER_LAST_CODES[effect["after_last"]], effect["loop_start"] or 0, row.get("sound", -1), len(effect["page_paths"]))]
     lines.extend("fxjump %d %d %d %d" % (jump["frame"], jump["target"], JUMP_CONDITION_CODES[jump["condition"]], jump["value"]) for jump in effect["jumps"])
     lines.extend("fxstatus %d %d" % (status, frame) for status, frame in sorted(effect["statuses"].items()))
+    if effect["finish"] is not None:
+        lines.append("fxfinish %d %d" % effect["finish"])
     return lines
 
 
@@ -35,7 +37,7 @@ def add_to_set(set_description, packs):
             movies_read.add(row["effect"])
             movies.append({"name": row["effect"], "effect": effect, "header": header_rows(row, effect)})
         if "id" in row:
-            effects.append({"id": row["id"], "kind": "movie", "texture": row["effect"], "ticks": 0, "end_zoom": 1, "width": 0, "height": 0, "only_in_soul_view": row.get("only_in_soul_view", 0)})
+            effects.append({"id": row["id"], "kind": "movie", "texture": row["effect"], "ticks": 0, "end_zoom": 1, "width": 0, "height": 0})
     expanded["effects"] = effects
     expanded["effect_movies_to_bake"] = movies
     return expanded

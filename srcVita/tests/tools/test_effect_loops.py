@@ -29,5 +29,54 @@ class EffectLoopTest(unittest.TestCase):
         self.assertEqual(effect_file.loop_jump_rows(playback(10, 0, "loop", jumps), 30), jumps)
 
 
+IDENTITY = (1.0, 1.0, 0.0, 0.0, 0.0, 0.0)
+
+
+def item(character, matrix=IDENTITY, kind="shape", alpha=1.0):
+    return {"character": character, "character_kind": kind, "matrix": matrix, "rgba": (1.0, 1.0, 1.0, alpha)}
+
+
+def movie_frames(labels, length, items=()):
+    return [{"label": labels.get(index, ""), "items": list(items)} for index in range(length)]
+
+
+def main_sprite(labels, length, scripts=(), items=()):
+    return {"sprite_id": 0, "fps": 60, "frames": movie_frames(labels, length, items), "scripts": [{"frame": frame, "calls": [{"name": name, "args": []}], "rows": []} for frame, name in scripts]}
+
+
+class EffectFinishTest(unittest.TestCase):
+    def test_a_finish_runs_to_the_end_or_to_where_the_movie_removes_itself(self):
+        labels = {"finish": 4}
+        self.assertEqual(effect_file.finish_span(main_sprite({2: "finish"}, 6), labels, 2.0, 12), (4, 11))
+        self.assertEqual(effect_file.finish_span(main_sprite({2: "finish"}, 6, [(1, "stop"), (3, "removeMovieClip")]), labels, 2.0, 12), (4, 7))
+        self.assertIsNone(effect_file.finish_span(main_sprite({}, 6), {}, 2.0, 12))
+
+    def test_a_sheet_that_stops_before_the_finish_is_held_through_it(self):
+        self.assertEqual(effect_file.frames_the_movie_reaches(main_sprite({2: "finish"}, 60), 2), 60)
+        self.assertEqual(effect_file.frames_the_movie_reaches(main_sprite({1: "finish"}, 60), 2), 2)
+        self.assertEqual(effect_file.frames_the_movie_reaches(main_sprite({}, 60), 2), 2)
+
+
+class SheetWithoutOffsetsTest(unittest.TestCase):
+    def rect_of(self, shape, items, cell, sprites=()):
+        main = main_sprite({}, 1, items=items)
+        timeline = {"sprites": [main] + list(sprites), "shapes": {2: {"rect": shape}}}
+        return effect_file.rect_on_placed_shapes(timeline, main, cell)
+
+    def test_art_is_centred_on_the_shapes_the_timeline_places(self):
+        mirrored = (1.0, -1.0, 0.0, 0.0, 0.0, 112.0)
+        self.assertEqual(self.rect_of((-2, 126, -82, -2), [item(2, (1.0, 1.0, 0.0, 0.0, 0.0, 80.0)), item(2, mirrored)], (257, 393)), (-130.25, -98.25, 128.5, 196.5))
+
+    def test_art_too_wide_for_its_shapes_was_drawn_at_four_texels(self):
+        self.assertEqual(self.rect_of((64, 192, 80, 112), [item(2)], (431, 58)), (-53.875, -7.25, 107.75, 14.5))
+
+    def test_a_shape_inside_a_sprite_uses_both_matrices(self):
+        inner = dict(main_sprite({}, 1, items=[item(2)]), sprite_id=3)
+        self.assertEqual(self.rect_of((-4, 4, -4, 4), [item(3, (2.0, 2.0, 0.0, 0.0, 28.0, 96.0), "sprite")], (32, 32), [inner]), (-108.0, -8.0, 16.0, 16.0))
+
+    def test_a_cell_the_size_of_the_stage_covers_it(self):
+        self.assertEqual(self.rect_of((0, 128, 0, 192), [item(2)], (512, 384)), (-128.0, -96.0, 256.0, 192.0))
+
+
 if __name__ == "__main__":
     unittest.main()
