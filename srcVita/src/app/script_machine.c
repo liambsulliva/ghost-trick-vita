@@ -449,6 +449,13 @@ static void queue_gameapp(struct script_machine *machine, const struct script_vm
     machine->gameapp_count = machine->gameapp_count + 1;
 }
 
+void script_machine_ask_for_demo_mode(struct script_machine *machine)
+{
+    machine->mode_byte = SCRIPT_MODE_DEMO;
+    machine->mode_a_script_asked_for = SCRIPT_MODE_DEMO;
+    queue_gameapp(machine, NULL, "System", "ChangeMode");
+}
+
 static void send_from_vm(struct script_machine *machine, const struct script_vm *vm, const char *target, const char *verb, const char *arg)
 {
     if (strcmp(target, GAME_APP_TARGET) == 0) {
@@ -537,9 +544,10 @@ static void run_send(struct script_machine *machine, struct script_vm *vm, const
     }
 }
 
-static void delete_object(struct script_object *object)
+static void delete_object(struct script_machine *machine, struct script_object *object)
 {
     object->is_deleted = 1;
+    script_motion_report_gone(machine, &object->actor);
     object->actor.exists = 0;
     object->message_count = 0;
 }
@@ -553,21 +561,21 @@ static void delete_objects_named(struct script_machine *machine, struct script_v
     }
     if (pattern[0] == '?') {
         if (vm->owner != NULL) {
-            delete_object(vm->owner);
+            delete_object(machine, vm->owner);
         }
         return;
     }
     if (pattern[0] == '*' || pattern[0] == '@') {
         for (index = 0; index < machine->object_count; index++) {
             if (!machine->objects[index].is_deleted && (pattern[0] == '*' || strstr(machine->objects[index].name, pattern + 1) != NULL)) {
-                delete_object(&machine->objects[index]);
+                delete_object(machine, &machine->objects[index]);
             }
         }
         return;
     }
     index = script_machine_index_of_object(machine, pattern);
     if (index != SCRIPT_NO_OBJECT) {
-        delete_object(&machine->objects[index]);
+        delete_object(machine, &machine->objects[index]);
     }
 }
 
@@ -1286,9 +1294,7 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         }
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x68:
-        machine->mode_byte = SCRIPT_MODE_DEMO;
-        machine->mode_a_script_asked_for = SCRIPT_MODE_DEMO;
-        queue_gameapp(machine, vm, "System", "ChangeMode");
+        script_machine_ask_for_demo_mode(machine);
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x69:
         vm->condition = machine->mode_byte == SCRIPT_MODE_DEMO;

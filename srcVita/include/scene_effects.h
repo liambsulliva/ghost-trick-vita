@@ -34,6 +34,7 @@ struct scene_effects {
     int mask_fade_is_white;
     int iris_is_on;
     int iris_is_on_the_screen;
+    int iris_waits_for_the_living_view;
     struct scene_ramp iris_x;
     struct scene_ramp iris_y;
     struct scene_ramp iris_radius;

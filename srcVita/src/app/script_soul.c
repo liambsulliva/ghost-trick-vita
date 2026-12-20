@@ -1688,7 +1688,7 @@ static void run_event_frame_command(struct script_machine *machine, const char *
     }
 }
 
-static void start_dead_talk(struct script_machine *machine, int object_index, int with_effect)
+static int put_up_the_dead_talk(struct script_machine *machine, int object_index, int with_effect)
 {
     if (object_index == NO_CORE) {
         object_index = machine->soul.reached_object != NO_CORE ? machine->soul.reached_object : machine->soul.active_object;
@@ -1699,6 +1699,12 @@ static void start_dead_talk(struct script_machine *machine, int object_index, in
     script_hints_player_did(machine, SCRIPT_ROUTE_DEAD_TALK, object_index >= 0 && object_index < machine->object_count ? machine->objects[object_index].name : NULL);
     script_machine_set_swirl_with_effect(machine, 1, with_effect);
     close_the_film_frame(machine);
+    return object_index;
+}
+
+static void start_dead_talk(struct script_machine *machine, int object_index, int with_effect)
+{
+    object_index = put_up_the_dead_talk(machine, object_index, with_effect);
     if (object_index != NO_CORE && !core_is_for_the_dead(machine, object_index)) {
         script_machine_send(machine, "*", "SYSTEM", "CORETALK");
         return;
@@ -1727,7 +1733,8 @@ static void run_dead_talk_command(struct script_machine *machine, const char *ar
         if (!machine->soul.is_on) {
             set_soul_view_with_effect(machine, 1, 0);
         }
-        start_dead_talk(machine, machine->soul.dead_talk_is_on ? machine->soul.dead_talk_object : NO_CORE, 0);
+        //* native func_0203c03c enters func_0203bd84 at state 3, past the state that sends DEADTALK or CORETALK
+        put_up_the_dead_talk(machine, machine->soul.dead_talk_is_on ? machine->soul.dead_talk_object : NO_CORE, 0);
     }
 }
 
@@ -1784,8 +1791,8 @@ static int timeleap_is_up(const struct script_machine *machine)
 static void run_timeleap_command(struct script_machine *machine, const char *arg)
 {
     if (strcmp(arg, "BREAK") == 0) {
-        //* native func_0203e508 calls func_020110ec only and leaves the vortex up until op 0xdf
-        return;
+        //* native func_0203e508 only asks for demo mode, as op 0x68 does, and leaves the vortex up until op 0xdf
+        script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "SELECT") == 0 || ((strcmp(arg, "RESTART") == 0 || strcmp(arg, "RESTART FINAL") == 0) && !timeleap_is_up(machine))) {
         if (machine->auto_press == SCRIPT_AUTO_FAST) {
             start_the_time_jump(machine);

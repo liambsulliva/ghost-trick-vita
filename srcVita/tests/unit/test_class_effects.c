@@ -99,8 +99,12 @@ static void test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color(voi
     script_machine_init(&test_machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     script_machine_set_swirl(&test_machine, 1);
     CHECK_INT(test_machine.swirl_is_on, 1);
+    test_machine.mode_byte = SCRIPT_MODE_NORMAL;
     script_soul_run_command(&test_machine, "Timeleap", "BREAK");
     CHECK_INT(test_machine.swirl_is_on, 1);
+    CHECK(!script_balloons_are_live(&test_machine));
+    script_machine_tick(&test_machine);
+    CHECK_INT(test_machine.mode_byte, SCRIPT_MODE_DEMO);
 
     test_machine.phone_view_is_on = 1;
     script_phone_book_open(&test_machine, 0, 2);
