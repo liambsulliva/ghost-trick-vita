@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "audio_volume.h"
 #include "audio_port.h"
 #include "audio_thread.h"
 #include "clock.h"
@@ -33,6 +34,9 @@
 #define LATE_RETURN_PAST_THE_DEADLINE_US 14000
 #define SLIP_ONE_PORT_OPEN_SHOWED_US 21500
 #define SHORT_REAL_GAP_US 3000
+
+#define LOUD_COPIES 4
+#define GRAINS_UNTIL_THE_LEVEL_IS_BACK (32768 / SOUND_GRAIN_FRAMES + 1)
 
 static short clip_frames[SINE_MONO_FRAMES * 2];
 
@@ -229,7 +233,9 @@ static void test_the_wait_before_a_sound_starts_is_logged(void)
 
 static void test_two_sounds_at_once_add_together(void)
 {
+    static int sum[GRAIN_SAMPLES];
     static short expected[GRAIN_SAMPLES];
+    struct pcm_mix_limiter limiter;
     int first;
 
     set_up();
@@ -239,10 +245,37 @@ static void test_two_sounds_at_once_add_together(void)
     pump(1);
     sound_request_play("ping");
     pump(1);
-    memcpy(expected, &clip_frames[SOUND_GRAIN_FRAMES * 2], sizeof(expected));
-    pcm_mix_add(expected, clip_frames, GRAIN_SAMPLES);
+    pcm_mix_add(sum, &clip_frames[SOUND_GRAIN_FRAMES * 2], GRAIN_SAMPLES);
+    pcm_mix_add(sum, clip_frames, GRAIN_SAMPLES);
+    pcm_mix_limiter_begin(&limiter);
+    pcm_mix_finish(expected, sum, SOUND_GRAIN_FRAMES, &limiter);
     CHECK(memcmp(played_grain(first + 1), expected, sizeof(expected)) == 0);
     CHECK_HAS_TEXT(log_text(), "voice=1 at=");
+    finish();
+}
+
+static void test_a_loud_mix_the_player_turned_down_keeps_its_shape(void)
+{
+    int first;
+    int copy;
+    int index;
+    int peak;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    peak = 0;
+    for (index = 0; index < GRAIN_SAMPLES; index++) {
+        peak = clip_frames[index] > peak ? clip_frames[index] : peak;
+    }
+    CHECK(peak * LOUD_COPIES > 32767);
+    audio_volume_set(AUDIO_PORT_SOUND, AUDIO_VOLUME_FULL / LOUD_COPIES);
+    first = grains_played();
+    for (copy = 0; copy < LOUD_COPIES; copy++) {
+        sound_request_play("ping");
+    }
+    pump(1);
+    CHECK(memcmp(played_grain(first), clip_frames, GRAIN_SAMPLES * sizeof(short)) == 0);
+    audio_volume_set(AUDIO_PORT_SOUND, AUDIO_VOLUME_FULL);
     finish();
 }
 
@@ -600,6 +633,7 @@ static void test_a_finished_voice_is_free_again_and_plays_from_the_top(void)
         sound_request_play("ping");
     }
     pump(GRAINS_LONGER_THAN_THE_CLIP);
+    pump(GRAINS_UNTIL_THE_LEVEL_IS_BACK);
     first_after_replay = grains_played();
     sound_request_play("ping");
     pump(1);
@@ -1252,6 +1286,7 @@ int main(void)
     test_a_sped_up_sound_is_cut_to_its_share_of_the_clip();
     test_the_wait_before_a_sound_starts_is_logged();
     test_two_sounds_at_once_add_together();
+    test_a_loud_mix_the_player_turned_down_keeps_its_shape();
     test_half_the_volume_is_half_the_loudness();
     test_a_pan_takes_from_one_side_what_it_gives_the_other();
     test_a_sound_moved_while_it_plays_glides_there_over_one_grain();
