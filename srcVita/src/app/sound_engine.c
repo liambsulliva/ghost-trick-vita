@@ -23,7 +23,14 @@
 #define LATE_SLACK_US 2000LL
 #define WINDOW_GRAINS 88
 #define IDLE_SLEEP_US 5000
+#define FRAMES_PER_TICK (SOUND_RATE / 60u)
+#define MUTE_TICKS 30
+#define PAN_CENTRE 64
+#define PAN_MOST 127
+#define SOUND_LIVE_MAX (SOUND_VOICE_MAX + SOUND_START_QUEUE_MAX)
 #define QUIT_WAIT_US 500000
+#define LOADER_QUIT_WAIT_US 3000000
+#define DECODE_CHUNK_FRAMES 4096u
 #define LOG_NO_FRAMES "sound decoder_failed name=%s error=no_frames"
 #define LOG_FOR_TOOLS_SOUND_THREAD "sound thread priority=%d mask=0x%08x cpu=%d arm_mhz=%d fpscr=0x%08x"
 #define LOG_FOR_TOOLS_SOUND_PORT "sound port result=0x%08x rate=%d grain=%d mode=%d adopt=%d"
@@ -40,6 +47,21 @@ struct sound_start {
     char loop_tag[ASSET_NAME_MAX];
     unsigned long long requested_us;
     int stops_asked_before;
+    unsigned int id;
+    int fade_in_ticks;
+};
+
+struct sound_stop {
+    char loop_tag[ASSET_NAME_MAX];
+    int fade_ticks;
+    int is_for_every_sound;
+};
+
+struct live_sound {
+    unsigned int id;
+    int volume;
+    int pan;
+    int is_muted;
 };
 
 struct sound_mailbox {
@@ -48,8 +70,10 @@ struct sound_mailbox {
     int clips_handled;
     struct sound_start starts[SOUND_START_QUEUE_MAX];
     int start_count;
-    char loop_stops[SOUND_START_QUEUE_MAX][ASSET_NAME_MAX];
-    int loop_stop_count;
+    struct sound_stop stops[SOUND_START_QUEUE_MAX];
+    int stop_count;
+    struct live_sound live[SOUND_LIVE_MAX];
+    unsigned int latest_id;
     int stop_was_asked;
     int port_is_wanted;
     int should_shut_down;
@@ -58,19 +82,31 @@ struct sound_mailbox {
 struct sound_requests {
     struct sound_start starts[SOUND_START_QUEUE_MAX];
     int start_count;
-    char loop_stops[SOUND_START_QUEUE_MAX][ASSET_NAME_MAX];
-    int loop_stop_count;
-    char clip_to_load[ASSET_NAME_MAX];
-    int has_clip_to_load;
+    struct sound_stop stops[SOUND_START_QUEUE_MAX];
+    int stop_count;
+    struct live_sound live[SOUND_LIVE_MAX];
+    int clips_are_waiting;
     int stop_was_asked;
     int port_is_wanted;
     int should_shut_down;
 };
 
+enum clip_state {
+    CLIP_EMPTY,
+    CLIP_WANTED,
+    CLIP_LOADING,
+    CLIP_READY,
+    CLIP_FAILED
+};
+
 struct sound_clip {
     char name[ASSET_NAME_MAX];
+    enum clip_state state;
+    int voices_on_it;
     short *frames;
-    unsigned int frame_count;
+    unsigned int frames_held;
+    unsigned int frames_ready;
+    unsigned int frames_promised;
     unsigned int loop_start;
     unsigned int loop_last;
     int has_loop_points;
@@ -78,11 +114,22 @@ struct sound_clip {
 };
 
 struct sound_voice {
-    const struct sound_clip *clip;
+    struct sound_clip *clip;
+    unsigned long long requested_us;
+    int has_started;
     unsigned int next_frame;
     unsigned int end_frame;
-    int is_looping;
     char loop_tag[ASSET_NAME_MAX];
+    unsigned int id;
+    int volume;
+    int pan;
+    int is_muted;
+    int level;
+    int target_level;
+    unsigned int level_frames_left;
+    int is_ending;
+    int left_gain;
+    int right_gain;
 };
 
 struct sound_totals {
@@ -115,7 +162,7 @@ static struct sound_mailbox mailbox;
 static struct vorbis_stream stream;
 static struct sound_clip clips[SOUND_CLIP_MAX];
 static int prepare_requests_left_out;
-static int clip_count;
+static int loader_should_stop;
 static unsigned long long clip_bytes_total;
 static struct sound_voice voices[SOUND_VOICE_MAX];
 static struct sound_totals totals;
@@ -126,21 +173,63 @@ static int port_has_failed;
 static int thread_line_is_written;
 
 static int sound_engine_step(void);
+static int sound_loader_step(void);
+
+static enum clip_state state_of(const struct sound_clip *clip)
+{
+    return __atomic_load_n(&clip->state, __ATOMIC_ACQUIRE);
+}
+
+static void set_state(struct sound_clip *clip, enum clip_state state)
+{
+    __atomic_store_n(&clip->state, state, __ATOMIC_RELEASE);
+}
+
+static int voices_on(const struct sound_clip *clip)
+{
+    return __atomic_load_n(&clip->voices_on_it, __ATOMIC_ACQUIRE);
+}
+
+static unsigned int frames_ready_in(const struct sound_clip *clip)
+{
+    return __atomic_load_n(&clip->frames_ready, __ATOMIC_ACQUIRE);
+}
+
+static int loader_is_asked_to_stop(void)
+{
+    return __atomic_load_n(&loader_should_stop, __ATOMIC_ACQUIRE);
+}
+
+static void stop_the_loader(void)
+{
+    __atomic_store_n(&loader_should_stop, 1, __ATOMIC_RELEASE);
+    audio_thread_wait_for_end(AUDIO_THREAD_SOUND_LOADER, LOADER_QUIT_WAIT_US);
+}
 
 void sound_engine_init(const char *sound_folder)
 {
+    unsigned int latest_id;
     int result;
 
     snprintf(folder, sizeof(folder), "%s", sound_folder);
+    latest_id = mailbox.latest_id;
     memset(&mailbox, 0, sizeof(mailbox));
+    mailbox.latest_id = latest_id;
     memset(voices, 0, sizeof(voices));
     prepare_requests_left_out = 0;
-    clip_count = 0;
+    memset(clips, 0, sizeof(clips));
     clip_bytes_total = 0;
+    loader_should_stop = 0;
     port_is_open = 0;
     port_has_failed = 0;
     thread_line_is_written = 0;
-    result = audio_thread_start(AUDIO_THREAD_SOUND, sound_engine_step);
+    result = audio_thread_start(AUDIO_THREAD_SOUND_LOADER, sound_loader_step);
+    if (result >= 0) {
+        result = audio_thread_start(AUDIO_THREAD_SOUND, sound_engine_step);
+        if (result < 0) {
+            stop_the_loader();
+        }
+    }
     worker_is_running = result >= 0;
     if (!worker_is_running) {
         run_log_write("sound thread_failed code=0x%08x", (unsigned int)result);
@@ -188,50 +277,129 @@ int sound_prepare_is_done(void)
     return is_done;
 }
 
-static void request_start(const char *name, const char *loop_tag)
+static struct live_sound *find_live(struct live_sound *live, unsigned int id)
 {
-    int is_full;
+    int index;
 
+    for (index = 0; index < SOUND_LIVE_MAX; index++) {
+        if (live[index].id == id) {
+            return &live[index];
+        }
+    }
+    return NULL;
+}
+
+unsigned int sound_request_start(const struct sound_request *request)
+{
+    struct sound_start *start;
+    struct live_sound *live;
+    unsigned int id;
+
+    if (!worker_is_running) {
+        return 0;
+    }
+    id = 0;
     audio_mailbox_lock();
-    is_full = mailbox.start_count >= SOUND_START_QUEUE_MAX;
-    if (!is_full) {
-        snprintf(mailbox.starts[mailbox.start_count].name, ASSET_NAME_MAX, "%s", name);
-        snprintf(mailbox.starts[mailbox.start_count].loop_tag, ASSET_NAME_MAX, "%s", loop_tag);
-        mailbox.starts[mailbox.start_count].requested_us = clock_now_us();
-        mailbox.starts[mailbox.start_count].stops_asked_before = mailbox.loop_stop_count;
+    live = find_live(mailbox.live, 0);
+    if (mailbox.start_count < SOUND_START_QUEUE_MAX && live != NULL) {
+        mailbox.latest_id = mailbox.latest_id + 1;
+        id = mailbox.latest_id;
+        start = &mailbox.starts[mailbox.start_count];
+        snprintf(start->name, ASSET_NAME_MAX, "%s", request->name);
+        snprintf(start->loop_tag, ASSET_NAME_MAX, "%s", request->loop_tag);
+        start->requested_us = clock_now_us();
+        start->stops_asked_before = mailbox.stop_count;
+        start->id = id;
+        start->fade_in_ticks = request->fade_in_ticks;
+        live->id = id;
+        live->volume = request->volume;
+        live->pan = request->pan;
+        live->is_muted = 0;
         mailbox.start_count = mailbox.start_count + 1;
     }
     mailbox.port_is_wanted = 1;
     audio_mailbox_unlock();
-    if (is_full) {
-        run_log_write(LOG_FOR_TOOLS_SOUND_DROPPED, name, "queue_full");
+    if (id == 0) {
+        run_log_write(LOG_FOR_TOOLS_SOUND_DROPPED, request->name, "queue_full");
     }
+    return id;
 }
 
 void sound_request_play(const char *name)
 {
-    request_start(name, "");
+    struct sound_request request;
+
+    request.name = name;
+    request.loop_tag = "";
+    request.volume = SOUND_VOLUME_FULL;
+    request.pan = 0;
+    request.fade_in_ticks = 0;
+    sound_request_start(&request);
 }
 
-void sound_request_loop(const char *name, const char *loop_tag)
+void sound_request_place(unsigned int id, int volume, int pan)
 {
-    request_start(name, loop_tag);
+    struct live_sound *live;
+
+    audio_mailbox_lock();
+    live = id != 0 ? find_live(mailbox.live, id) : NULL;
+    if (live != NULL) {
+        live->volume = volume;
+        live->pan = pan;
+    }
+    audio_mailbox_unlock();
 }
 
-void sound_request_stop_loop(const char *loop_tag)
+void sound_request_mute(unsigned int id, int is_muted)
 {
+    struct live_sound *live;
+
+    audio_mailbox_lock();
+    live = id != 0 ? find_live(mailbox.live, id) : NULL;
+    if (live != NULL) {
+        live->is_muted = is_muted;
+    }
+    audio_mailbox_unlock();
+}
+
+int sound_is_live(unsigned int id)
+{
+    int is_live;
+
+    audio_mailbox_lock();
+    is_live = id != 0 && find_live(mailbox.live, id) != NULL;
+    audio_mailbox_unlock();
+    return is_live;
+}
+
+static void request_stop(const char *loop_tag, int fade_ticks, int is_for_every_sound)
+{
+    struct sound_stop *stop;
     int is_full;
 
     audio_mailbox_lock();
-    is_full = mailbox.loop_stop_count >= SOUND_START_QUEUE_MAX;
+    is_full = mailbox.stop_count >= SOUND_START_QUEUE_MAX;
     if (!is_full) {
-        snprintf(mailbox.loop_stops[mailbox.loop_stop_count], ASSET_NAME_MAX, "%s", loop_tag);
-        mailbox.loop_stop_count = mailbox.loop_stop_count + 1;
+        stop = &mailbox.stops[mailbox.stop_count];
+        snprintf(stop->loop_tag, ASSET_NAME_MAX, "%s", loop_tag);
+        stop->fade_ticks = fade_ticks;
+        stop->is_for_every_sound = is_for_every_sound;
+        mailbox.stop_count = mailbox.stop_count + 1;
     }
     audio_mailbox_unlock();
     if (is_full) {
         run_log_write(LOG_FOR_TOOLS_SOUND_DROPPED, loop_tag, "stop_queue_full");
     }
+}
+
+void sound_request_stop_loop(const char *loop_tag, int fade_ticks)
+{
+    request_stop(loop_tag, fade_ticks, 0);
+}
+
+void sound_request_fade_out(int fade_ticks)
+{
+    request_stop("*", fade_ticks, 1);
 }
 
 void sound_request_stop(void)
@@ -240,6 +408,7 @@ void sound_request_stop(void)
     mailbox.stop_was_asked = 1;
     mailbox.port_is_wanted = 0;
     mailbox.start_count = 0;
+    mailbox.stop_count = 0;
     audio_mailbox_unlock();
 }
 
@@ -252,26 +421,54 @@ void sound_shutdown(void)
     mailbox.should_shut_down = 1;
     audio_mailbox_unlock();
     audio_thread_wait_for_end(AUDIO_THREAD_SOUND, QUIT_WAIT_US);
+    stop_the_loader();
     worker_is_running = 0;
+}
+
+static int id_is_still_wanted(unsigned int id)
+{
+    int index;
+
+    for (index = 0; index < SOUND_VOICE_MAX; index++) {
+        if (voices[index].clip != NULL && voices[index].id == id) {
+            return 1;
+        }
+    }
+    for (index = 0; index < mailbox.start_count; index++) {
+        if (mailbox.starts[index].id == id) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void forget_the_sounds_that_ended(void)
+{
+    int index;
+
+    for (index = 0; index < SOUND_LIVE_MAX; index++) {
+        if (mailbox.live[index].id != 0 && !id_is_still_wanted(mailbox.live[index].id)) {
+            mailbox.live[index].id = 0;
+        }
+    }
 }
 
 static void take_requests(struct sound_requests *requests)
 {
     audio_mailbox_lock();
+    forget_the_sounds_that_ended();
+    memcpy(requests->live, mailbox.live, sizeof(requests->live));
     requests->stop_was_asked = mailbox.stop_was_asked;
     mailbox.stop_was_asked = 0;
     requests->port_is_wanted = mailbox.port_is_wanted;
     requests->should_shut_down = mailbox.should_shut_down;
-    requests->has_clip_to_load = mailbox.clips_handled < mailbox.clips_asked;
-    if (requests->has_clip_to_load) {
-        memcpy(requests->clip_to_load, mailbox.clip_names[mailbox.clips_handled], ASSET_NAME_MAX);
-    }
-    requests->loop_stop_count = 0;
+    requests->clips_are_waiting = mailbox.clips_handled < mailbox.clips_asked;
+    requests->stop_count = 0;
     requests->start_count = 0;
-    if (port_is_open || port_has_failed) {
-        requests->loop_stop_count = mailbox.loop_stop_count;
-        memcpy(requests->loop_stops, mailbox.loop_stops, (size_t)mailbox.loop_stop_count * sizeof(mailbox.loop_stops[0]));
-        mailbox.loop_stop_count = 0;
+    if ((port_is_open && !requests->stop_was_asked) || port_has_failed) {
+        requests->stop_count = mailbox.stop_count;
+        memcpy(requests->stops, mailbox.stops, (size_t)mailbox.stop_count * sizeof(mailbox.stops[0]));
+        mailbox.stop_count = 0;
         requests->start_count = mailbox.start_count;
         memcpy(requests->starts, mailbox.starts, (size_t)mailbox.start_count * sizeof(mailbox.starts[0]));
         mailbox.start_count = 0;
@@ -286,6 +483,75 @@ static void note_clip_is_handled(void)
     audio_mailbox_unlock();
 }
 
+static struct sound_clip *least_recent_idle_clip(void)
+{
+    struct sound_clip *oldest;
+    int index;
+
+    oldest = NULL;
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        if (state_of(&clips[index]) != CLIP_READY || voices_on(&clips[index]) > 0) {
+            continue;
+        }
+        if (oldest == NULL || clips[index].last_used_us < oldest->last_used_us) {
+            oldest = &clips[index];
+        }
+    }
+    return oldest;
+}
+
+static struct sound_clip *claim_clip(const char *name)
+{
+    struct sound_clip *clip;
+    int index;
+
+    clip = NULL;
+    for (index = 0; index < SOUND_CLIP_MAX && clip == NULL; index++) {
+        if ((state_of(&clips[index]) == CLIP_EMPTY || state_of(&clips[index]) == CLIP_FAILED) && voices_on(&clips[index]) == 0) {
+            clip = &clips[index];
+        }
+    }
+    if (clip == NULL) {
+        clip = least_recent_idle_clip();
+    }
+    if (clip != NULL) {
+        snprintf(clip->name, sizeof(clip->name), "%s", name);
+        __atomic_store_n(&clip->frames_ready, 0, __ATOMIC_RELAXED);
+        clip->frames_promised = 0;
+        clip->has_loop_points = 0;
+        clip->last_used_us = clock_now_us();
+        set_state(clip, CLIP_WANTED);
+    }
+    return clip;
+}
+
+static void free_frames_of(struct sound_clip *clip)
+{
+    clip_bytes_total = clip_bytes_total - (unsigned long long)clip->frames_held * BYTES_PER_FRAME;
+    mem_free(clip->frames);
+    clip->frames = NULL;
+    clip->frames_held = 0;
+}
+
+static int evict_least_recent_clip(void)
+{
+    struct sound_clip *oldest;
+
+    audio_mailbox_lock();
+    oldest = least_recent_idle_clip();
+    if (oldest != NULL) {
+        oldest->name[0] = '\0';
+        set_state(oldest, CLIP_LOADING);
+    }
+    audio_mailbox_unlock();
+    if (oldest == NULL) {
+        return 0;
+    }
+    free_frames_of(oldest);
+    set_state(oldest, CLIP_EMPTY);
+    return 1;
+}
+
 static int read_clip_file(const char *name, unsigned char **data, unsigned int *size)
 {
     char path[FILE_PATH_MAX];
@@ -295,7 +561,9 @@ static int read_clip_file(const char *name, unsigned char **data, unsigned int *
         run_log_write("sound path_too_long name=%s", name);
         return 0;
     }
-    result = file_read_whole(path, data, size);
+    do {
+        result = file_read_whole(path, data, size);
+    } while (result == FILE_ERR_MEMORY && evict_least_recent_clip());
     if (result == FILE_ERR_MEMORY) {
         run_log_write("sound out_of_memory name=%s", name);
     } else if (result != FILE_OK) {
@@ -308,161 +576,180 @@ static void read_loop_points(struct sound_clip *clip)
 {
     int result;
 
-    result = loop_file_read(folder, clip->name, clip->frame_count, &clip->loop_start, &clip->loop_last);
+    result = loop_file_read(folder, clip->name, clip->frames_ready, &clip->loop_start, &clip->loop_last);
     clip->has_loop_points = result == LOOP_FILE_OK;
     if (result == LOOP_FILE_BAD) {
         run_log_write("sound bad_loop_file name=%s", clip->name);
     }
 }
 
-static unsigned int decode_stream_into(short *frames, unsigned int frame_limit)
+static unsigned int decode_stream_into(struct sound_clip *clip, unsigned int frame_limit)
 {
     unsigned int decoded;
+    unsigned int wanted;
     unsigned int got;
 
     decoded = 0;
-    while (decoded < frame_limit) {
-        got = vorbis_stream_read(&stream, &frames[decoded * SAMPLES_PER_FRAME], frame_limit - decoded);
+    while (decoded < frame_limit && !loader_is_asked_to_stop()) {
+        wanted = frame_limit - decoded < DECODE_CHUNK_FRAMES ? frame_limit - decoded : DECODE_CHUNK_FRAMES;
+        got = vorbis_stream_read(&stream, &clip->frames[decoded * SAMPLES_PER_FRAME], wanted);
         if (got == 0) {
             break;
         }
         decoded = decoded + got;
+        __atomic_store_n(&clip->frames_ready, decoded, __ATOMIC_RELEASE);
     }
     return decoded;
 }
 
-static int clip_is_playing(const struct sound_clip *clip)
+static int make_frames_for(struct sound_clip *clip, unsigned int frame_count)
 {
-    int voice;
-
-    for (voice = 0; voice < SOUND_VOICE_MAX; voice++) {
-        if (voices[voice].clip == clip) {
-            return 1;
+    while (clip_bytes_total + (unsigned long long)frame_count * BYTES_PER_FRAME > SOUND_PCM_BUDGET_BYTES) {
+        if (!evict_least_recent_clip()) {
+            run_log_write("sound over_budget name=%s", clip->name);
+            return 0;
         }
     }
-    return 0;
-}
-
-static int evict_least_recent_clip(void)
-{
-    struct sound_clip *oldest;
-    int index;
-
-    oldest = NULL;
-    for (index = 0; index < clip_count; index++) {
-        if (clips[index].name[0] == '\0' || clip_is_playing(&clips[index])) {
-            continue;
-        }
-        if (oldest == NULL || clips[index].last_used_us < oldest->last_used_us) {
-            oldest = &clips[index];
-        }
-    }
-    if (oldest == NULL) {
+    do {
+        clip->frames = mem_alloc(frame_count * BYTES_PER_FRAME);
+    } while (clip->frames == NULL && evict_least_recent_clip());
+    if (clip->frames == NULL) {
+        run_log_write("sound out_of_memory name=%s", clip->name);
         return 0;
     }
-    clip_bytes_total = clip_bytes_total - (unsigned long long)oldest->frame_count * BYTES_PER_FRAME;
-    mem_free(oldest->frames);
-    oldest->frames = NULL;
-    oldest->frame_count = 0;
-    oldest->name[0] = '\0';
+    clip->frames_held = frame_count;
+    clip_bytes_total = clip_bytes_total + (unsigned long long)frame_count * BYTES_PER_FRAME;
     return 1;
 }
 
-static struct sound_clip *free_clip_slot(void)
+static int decode_clip(struct sound_clip *clip, unsigned int size, unsigned long long read_us)
 {
-    int index;
-
-    for (index = 0; index < clip_count; index++) {
-        if (clips[index].name[0] == '\0') {
-            return &clips[index];
-        }
-    }
-    return clip_count < SOUND_CLIP_MAX ? &clips[clip_count] : NULL;
-}
-
-static struct sound_clip *slot_for_new_clip(unsigned int bytes_needed)
-{
-    while (clip_bytes_total + bytes_needed > SOUND_PCM_BUDGET_BYTES || free_clip_slot() == NULL) {
-        if (!evict_least_recent_clip()) {
-            return NULL;
-        }
-    }
-    return free_clip_slot();
-}
-
-static void decode_clip(const char *name, unsigned int size, unsigned long long read_us)
-{
-    struct sound_clip *clip;
     unsigned long long decode_started_us;
+    unsigned int decoded;
 
     decode_started_us = clock_now_us();
     if (stream.sample_rate != SOUND_RATE) {
-        run_log_write("sound wrong_rate name=%s rate=%u", name, stream.sample_rate);
-        return;
+        run_log_write("sound wrong_rate name=%s rate=%u", clip->name, stream.sample_rate);
+        return 0;
     }
     if (stream.frame_count == 0) {
-        run_log_write(LOG_NO_FRAMES, name);
-        return;
+        run_log_write(LOG_NO_FRAMES, clip->name);
+        return 0;
     }
-    clip = slot_for_new_clip(stream.frame_count * BYTES_PER_FRAME);
-    if (clip == NULL) {
-        run_log_write("sound over_budget name=%s", name);
-        return;
+    if (!make_frames_for(clip, stream.frame_count)) {
+        return 0;
     }
-    clip->frames = mem_alloc(stream.frame_count * BYTES_PER_FRAME);
-    if (clip->frames == NULL) {
-        run_log_write("sound out_of_memory name=%s", name);
-        return;
+    clip->frames_promised = stream.frame_count;
+    decoded = decode_stream_into(clip, stream.frame_count);
+    if (decoded == 0) {
+        run_log_write(LOG_NO_FRAMES, clip->name);
+        return 0;
     }
-    clip->frame_count = decode_stream_into(clip->frames, stream.frame_count);
-    if (clip->frame_count == 0) {
-        run_log_write(LOG_NO_FRAMES, name);
-        mem_free(clip->frames);
-        return;
-    }
-    snprintf(clip->name, sizeof(clip->name), "%s", name);
     read_loop_points(clip);
-    clip->last_used_us = clock_now_us();
-    clip_bytes_total = clip_bytes_total + (unsigned long long)clip->frame_count * BYTES_PER_FRAME;
-    if (clip == &clips[clip_count]) {
-        clip_count = clip_count + 1;
-    }
-    run_log_write(LOG_FOR_TOOLS_SOUND_LOADED, name, size, clip->frame_count, stream.channel_count, stream.sample_rate, read_us, clock_now_us() - decode_started_us);
+    run_log_write(LOG_FOR_TOOLS_SOUND_LOADED, clip->name, size, decoded, stream.channel_count, stream.sample_rate, read_us, clock_now_us() - decode_started_us);
+    return 1;
 }
 
-static void load_clip(const char *name)
+static int load_clip(struct sound_clip *clip)
 {
     unsigned long long started_us;
     unsigned long long read_us;
     unsigned char *data;
     unsigned int size;
     int error;
+    int is_loaded;
 
+    free_frames_of(clip);
     started_us = clock_now_us();
-    if (!read_clip_file(name, &data, &size)) {
-        return;
+    if (!read_clip_file(clip->name, &data, &size)) {
+        return 0;
     }
     read_us = clock_now_us() - started_us;
+    is_loaded = 0;
     error = vorbis_stream_open(&stream, data, size);
     if (error != VORBIS_STREAM_OK) {
-        run_log_write("sound decoder_failed name=%s error=%d", name, error);
+        run_log_write("sound decoder_failed name=%s error=%d", clip->name, error);
     } else {
-        decode_clip(name, size, read_us);
+        is_loaded = decode_clip(clip, size, read_us);
         vorbis_stream_close(&stream);
     }
     mem_free(data);
+    return is_loaded;
 }
 
 static struct sound_clip *find_clip(const char *name)
 {
     int index;
 
-    for (index = 0; index < clip_count; index++) {
-        if (clips[index].name[0] != '\0' && strcmp(clips[index].name, name) == 0) {
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        if (state_of(&clips[index]) != CLIP_EMPTY && state_of(&clips[index]) != CLIP_FAILED && strcmp(clips[index].name, name) == 0) {
             return &clips[index];
         }
     }
     return NULL;
+}
+
+static void free_clips(void)
+{
+    int index;
+
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        free_frames_of(&clips[index]);
+        set_state(&clips[index], CLIP_EMPTY);
+    }
+}
+
+static struct sound_clip *clip_a_voice_waits_for(void)
+{
+    struct sound_clip *oldest;
+    int index;
+
+    oldest = NULL;
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        if (state_of(&clips[index]) == CLIP_WANTED && (oldest == NULL || clips[index].last_used_us < oldest->last_used_us)) {
+            oldest = &clips[index];
+        }
+    }
+    return oldest;
+}
+
+static int sound_loader_step(void)
+{
+    struct sound_clip *clip;
+    int is_prepared;
+
+    if (loader_is_asked_to_stop()) {
+        free_clips();
+        return 0;
+    }
+    is_prepared = 0;
+    audio_mailbox_lock();
+    clip = clip_a_voice_waits_for();
+    if (clip == NULL && mailbox.clips_handled < mailbox.clips_asked) {
+        is_prepared = 1;
+        if (find_clip(mailbox.clip_names[mailbox.clips_handled]) == NULL) {
+            clip = claim_clip(mailbox.clip_names[mailbox.clips_handled]);
+        }
+    }
+    if (clip != NULL) {
+        set_state(clip, CLIP_LOADING);
+    }
+    audio_mailbox_unlock();
+    if (clip != NULL) {
+        enum clip_state state;
+
+        state = load_clip(clip) ? CLIP_READY : CLIP_FAILED;
+        if (state == CLIP_FAILED) {
+            free_frames_of(clip);
+        }
+        set_state(clip, state);
+    }
+    if (is_prepared) {
+        note_clip_is_handled();
+    } else if (clip == NULL) {
+        audio_thread_sleep_us(IDLE_SLEEP_US);
+    }
+    return 1;
 }
 
 static void drop_sound(const char *name, const char *reason)
@@ -473,43 +760,146 @@ static void drop_sound(const char *name, const char *reason)
 
 static int find_free_voice(void)
 {
+    int ending;
     int index;
 
+    ending = -1;
     for (index = 0; index < SOUND_VOICE_MAX; index++) {
         if (voices[index].clip == NULL) {
             return index;
         }
+        if (voices[index].is_ending) {
+            ending = index;
+        }
     }
-    return -1;
+    return ending;
 }
 
-static void start_voice(const struct sound_start *start)
+static void release_voice(struct sound_voice *voice)
+{
+    __atomic_fetch_sub(&voice->clip->voices_on_it, 1, __ATOMIC_RELEASE);
+    voice->clip = NULL;
+}
+
+static void release_every_voice(void)
+{
+    int index;
+
+    for (index = 0; index < SOUND_VOICE_MAX; index++) {
+        if (voices[index].clip != NULL) {
+            release_voice(&voices[index]);
+        }
+    }
+}
+
+static struct sound_clip *hold_clip(const char *name)
+{
+    struct sound_clip *clip;
+
+    audio_mailbox_lock();
+    clip = find_clip(name);
+    if (clip == NULL) {
+        clip = claim_clip(name);
+    }
+    if (clip != NULL) {
+        clip->last_used_us = clock_now_us();
+        __atomic_fetch_add(&clip->voices_on_it, 1, __ATOMIC_RELAXED);
+    }
+    audio_mailbox_unlock();
+    return clip;
+}
+
+static void gains_of(const struct sound_voice *voice, int *left, int *right)
+{
+    int volume;
+    int place;
+    int gain;
+
+    volume = voice->volume < 0 ? 0 : (voice->volume > SOUND_VOLUME_FULL ? SOUND_VOLUME_FULL : voice->volume);
+    gain = voice->level * volume / SOUND_VOLUME_FULL;
+    place = PAN_CENTRE + voice->pan;
+    place = place < 0 ? 0 : (place >= PAN_MOST ? 2 * PAN_CENTRE : place);
+    *left = gain * (2 * PAN_CENTRE - place) / PAN_CENTRE;
+    *right = gain * place / PAN_CENTRE;
+}
+
+static void fade_voice(struct sound_voice *voice, int target_level, int ticks)
+{
+    unsigned int frames;
+
+    frames = ticks > 0 ? (unsigned int)ticks * FRAMES_PER_TICK : 0;
+    voice->target_level = target_level;
+    voice->level_frames_left = frames > SOUND_GRAIN_FRAMES ? frames : SOUND_GRAIN_FRAMES;
+}
+
+static void move_the_level(struct sound_voice *voice)
+{
+    long long moved;
+
+    if (voice->level_frames_left <= SOUND_GRAIN_FRAMES) {
+        voice->level = voice->target_level;
+        voice->level_frames_left = 0;
+        return;
+    }
+    moved = (long long)(voice->target_level - voice->level) * SOUND_GRAIN_FRAMES / voice->level_frames_left;
+    voice->level = voice->level + (int)moved;
+    voice->level_frames_left = voice->level_frames_left - SOUND_GRAIN_FRAMES;
+}
+
+static void take_a_voice(const struct sound_start *start)
 {
     struct sound_clip *clip;
     int voice;
 
-    clip = find_clip(start->name);
-    if (clip == NULL) {
-        load_clip(start->name);
-        clip = find_clip(start->name);
-    }
-    if (clip == NULL) {
-        drop_sound(start->name, "not_loaded");
-        return;
-    }
-    clip->last_used_us = clock_now_us();
     voice = find_free_voice();
     if (voice < 0) {
         drop_sound(start->name, "all_voices_busy");
         return;
     }
+    if (voices[voice].clip != NULL) {
+        release_voice(&voices[voice]);
+    }
+    clip = hold_clip(start->name);
+    if (clip == NULL) {
+        drop_sound(start->name, "not_loaded");
+        return;
+    }
+    memset(&voices[voice], 0, sizeof(voices[voice]));
     voices[voice].clip = clip;
-    voices[voice].next_frame = 0;
+    voices[voice].requested_us = start->requested_us;
     memcpy(voices[voice].loop_tag, start->loop_tag, ASSET_NAME_MAX);
-    voices[voice].is_looping = voices[voice].loop_tag[0] != '\0' && clip->has_loop_points;
-    voices[voice].end_frame = voices[voice].is_looping ? clip->loop_last + 1 : playback_speed_frames_to_play(clip->frame_count, SOUND_LEAST_FRAMES_WHEN_SPED_UP, playback_speed_get());
-    window.started = window.started + 1;
-    run_log_write(LOG_FOR_TOOLS_SOUND_STARTED, start->name, voice, totals.frames_submitted, clock_now_us() - start->requested_us);
+    voices[voice].id = start->id;
+    voices[voice].level = start->fade_in_ticks > 0 ? 0 : PCM_MIX_GAIN_FULL;
+    voices[voice].target_level = PCM_MIX_GAIN_FULL;
+    voices[voice].level_frames_left = start->fade_in_ticks > 0 ? (unsigned int)start->fade_in_ticks * FRAMES_PER_TICK : 0;
+}
+
+static void start_the_voices_whose_clips_arrived(void)
+{
+    struct sound_voice *voice;
+    enum clip_state state;
+    int index;
+
+    for (index = 0; index < SOUND_VOICE_MAX; index++) {
+        voice = &voices[index];
+        if (voice->clip == NULL || voice->has_started) {
+            continue;
+        }
+        state = state_of(voice->clip);
+        if (state == CLIP_FAILED) {
+            drop_sound(voice->clip->name, "not_loaded");
+            release_voice(voice);
+            continue;
+        }
+        if (state != CLIP_READY && frames_ready_in(voice->clip) == 0) {
+            continue;
+        }
+        voice->has_started = 1;
+        gains_of(voice, &voice->left_gain, &voice->right_gain);
+        voice->end_frame = playback_speed_frames_to_play(voice->clip->frames_promised, SOUND_LEAST_FRAMES_WHEN_SPED_UP, playback_speed_get());
+        window.started = window.started + 1;
+        run_log_write(LOG_FOR_TOOLS_SOUND_STARTED, voice->clip->name, index, totals.frames_submitted, clock_now_us() - voice->requested_us);
+    }
 }
 
 static int count_busy_voices(void)
@@ -526,37 +916,120 @@ static int count_busy_voices(void)
     return busy;
 }
 
-static void mix_voice_into_grain(struct sound_voice *voice)
+static void place_voices(struct live_sound *live)
 {
-    unsigned int frames_mixed;
+    struct sound_voice *voice;
+    struct live_sound *wanted;
+    int index;
 
-    frames_mixed = 0;
-    while (voice->clip != NULL && frames_mixed < SOUND_GRAIN_FRAMES) {
-        unsigned int frames_left;
-        unsigned int frames;
-
-        frames_left = voice->end_frame - voice->next_frame;
-        frames = frames_left < SOUND_GRAIN_FRAMES - frames_mixed ? frames_left : SOUND_GRAIN_FRAMES - frames_mixed;
-        pcm_mix_add(&grain[frames_mixed * SAMPLES_PER_FRAME], &voice->clip->frames[voice->next_frame * SAMPLES_PER_FRAME], frames * SAMPLES_PER_FRAME);
-        voice->next_frame = voice->next_frame + frames;
-        frames_mixed = frames_mixed + frames;
-        if (voice->next_frame >= voice->end_frame) {
-            if (voice->is_looping) {
-                voice->next_frame = voice->clip->loop_start;
-            } else {
-                voice->clip = NULL;
+    for (index = 0; index < SOUND_VOICE_MAX; index++) {
+        voice = &voices[index];
+        wanted = voice->clip != NULL ? find_live(live, voice->id) : NULL;
+        if (wanted == NULL) {
+            continue;
+        }
+        voice->volume = wanted->volume;
+        voice->pan = wanted->pan;
+        if (wanted->is_muted != voice->is_muted) {
+            voice->is_muted = wanted->is_muted;
+            if (!voice->is_ending) {
+                fade_voice(voice, voice->is_muted ? 0 : PCM_MIX_GAIN_FULL, MUTE_TICKS);
             }
         }
     }
 }
 
-static void stop_tagged_voices(const char *loop_tag)
+static void begin_gain(struct sound_voice *voice, struct pcm_mix_gain *gain)
 {
+    int left;
+    int right;
+
+    left = voice->left_gain;
+    right = voice->right_gain;
+    move_the_level(voice);
+    gains_of(voice, &voice->left_gain, &voice->right_gain);
+    gain->left = left * (1 << PCM_MIX_GAIN_FINE_BITS);
+    gain->right = right * (1 << PCM_MIX_GAIN_FINE_BITS);
+    gain->left_step = (voice->left_gain - left) * (1 << PCM_MIX_GAIN_FINE_BITS) / SOUND_GRAIN_FRAMES;
+    gain->right_step = (voice->right_gain - right) * (1 << PCM_MIX_GAIN_FINE_BITS) / SOUND_GRAIN_FRAMES;
+}
+
+static void mix_frames(short *into, const short *from, unsigned int frames, struct pcm_mix_gain *gain)
+{
+    int full;
+
+    full = PCM_MIX_GAIN_FULL << PCM_MIX_GAIN_FINE_BITS;
+    if (gain->left == full && gain->right == full && gain->left_step == 0 && gain->right_step == 0) {
+        pcm_mix_add(into, from, frames * SAMPLES_PER_FRAME);
+    } else {
+        pcm_mix_add_with_gain(into, from, frames, gain);
+    }
+}
+
+static void mix_voice_into_grain(struct sound_voice *voice)
+{
+    struct pcm_mix_gain gain;
+    unsigned int frames_mixed;
+
+    begin_gain(voice, &gain);
+    frames_mixed = 0;
+    while (voice->clip != NULL && frames_mixed < SOUND_GRAIN_FRAMES) {
+        int is_whole;
+        int is_looping;
+        unsigned int end_frame;
+        unsigned int ready_end;
+        unsigned int frames_ready;
+        unsigned int frames;
+
+        is_whole = state_of(voice->clip) == CLIP_READY;
+        is_looping = is_whole && voice->loop_tag[0] != '\0' && voice->clip->has_loop_points;
+        end_frame = is_looping ? voice->clip->loop_last + 1 : voice->end_frame;
+        frames_ready = frames_ready_in(voice->clip);
+        ready_end = frames_ready < end_frame ? frames_ready : end_frame;
+        frames = ready_end > voice->next_frame ? ready_end - voice->next_frame : 0;
+        frames = frames < SOUND_GRAIN_FRAMES - frames_mixed ? frames : SOUND_GRAIN_FRAMES - frames_mixed;
+        mix_frames(&grain[frames_mixed * SAMPLES_PER_FRAME], &voice->clip->frames[voice->next_frame * SAMPLES_PER_FRAME], frames, &gain);
+        voice->next_frame = voice->next_frame + frames;
+        frames_mixed = frames_mixed + frames;
+        if (is_looping && voice->next_frame >= end_frame) {
+            voice->next_frame = voice->clip->loop_start;
+        } else if (is_whole && voice->next_frame >= ready_end) {
+            release_voice(voice);
+        } else if (frames == 0) {
+            break;
+        }
+    }
+    if (voice->clip != NULL && voice->is_ending && voice->level == 0) {
+        release_voice(voice);
+    }
+}
+
+static int stop_covers(const struct sound_stop *stop, const struct sound_voice *voice)
+{
+    if (stop->is_for_every_sound) {
+        return 1;
+    }
+    if (stop->loop_tag[0] == '*') {
+        return voice->loop_tag[0] != '\0' && (voice->loop_tag[0] != '*' || voice->clip->has_loop_points);
+    }
+    return strcmp(voice->loop_tag, stop->loop_tag) == 0;
+}
+
+static void stop_voices(const struct sound_stop *stop)
+{
+    struct sound_voice *voice;
     int index;
 
     for (index = 0; index < SOUND_VOICE_MAX; index++) {
-        if (voices[index].clip != NULL && voices[index].loop_tag[0] != '\0' && (loop_tag[0] == '*' || strcmp(voices[index].loop_tag, loop_tag) == 0)) {
-            voices[index].clip = NULL;
+        voice = &voices[index];
+        if (voice->clip == NULL || !stop_covers(stop, voice)) {
+            continue;
+        }
+        if (voice->has_started) {
+            voice->is_ending = 1;
+            fade_voice(voice, 0, stop->fade_ticks);
+        } else {
+            release_voice(voice);
         }
     }
 }
@@ -568,13 +1041,13 @@ static void stop_and_start_in_the_order_asked(const struct sound_requests *reque
 
     stop = 0;
     for (start = 0; start < requests->start_count; start++) {
-        for (; stop < requests->starts[start].stops_asked_before && stop < requests->loop_stop_count; stop++) {
-            stop_tagged_voices(requests->loop_stops[stop]);
+        for (; stop < requests->starts[start].stops_asked_before && stop < requests->stop_count; stop++) {
+            stop_voices(&requests->stops[stop]);
         }
-        start_voice(&requests->starts[start]);
+        take_a_voice(&requests->starts[start]);
     }
-    for (; stop < requests->loop_stop_count; stop++) {
-        stop_tagged_voices(requests->loop_stops[stop]);
+    for (; stop < requests->stop_count; stop++) {
+        stop_voices(&requests->stops[stop]);
     }
 }
 
@@ -584,7 +1057,7 @@ static void mix_grain(void)
 
     memset(grain, 0, sizeof(grain));
     for (index = 0; index < SOUND_VOICE_MAX; index++) {
-        if (voices[index].clip != NULL) {
+        if (voices[index].clip != NULL && voices[index].has_started) {
             mix_voice_into_grain(&voices[index]);
         }
     }
@@ -661,7 +1134,7 @@ static void mark_port_closed(const char *reason)
 {
     log_window_if_any();
     run_log_write(LOG_FOR_TOOLS_SOUND_STOPPED, reason, totals.frames_submitted, totals.grains_submitted, totals.late);
-    memset(voices, 0, sizeof(voices));
+    release_every_voice();
     port_is_open = 0;
 }
 
@@ -718,12 +1191,14 @@ static void open_port(void)
     }
 }
 
-static void play_one_grain(const struct sound_requests *requests)
+static void play_one_grain(struct sound_requests *requests)
 {
     unsigned long long mix_started_us;
     int busy;
 
     stop_and_start_in_the_order_asked(requests);
+    place_voices(requests->live);
+    start_the_voices_whose_clips_arrived();
     busy = count_busy_voices();
     if (busy > window.voices_max) {
         window.voices_max = busy;
@@ -733,19 +1208,6 @@ static void play_one_grain(const struct sound_requests *requests)
     if (!submit_grain(clock_now_us() - mix_started_us)) {
         give_up_on_port();
     }
-}
-
-static void free_clips(void)
-{
-    int index;
-
-    for (index = 0; index < clip_count; index++) {
-        if (clips[index].frames != NULL) {
-            mem_free(clips[index].frames);
-        }
-    }
-    clip_count = 0;
-    clip_bytes_total = 0;
 }
 
 static void log_thread_facts_once(void)
@@ -768,7 +1230,7 @@ static int sound_engine_step(void)
     log_thread_facts_once();
     take_requests(&requests);
     if (port_is_open) {
-        if (requests.stop_was_asked || requests.should_shut_down || requests.has_clip_to_load) {
+        if (requests.stop_was_asked || requests.should_shut_down) {
             close_port_cleanly();
         } else {
             play_one_grain(&requests);
@@ -782,15 +1244,9 @@ static int sound_engine_step(void)
         port_has_failed = 0;
     }
     if (requests.should_shut_down) {
-        free_clips();
         return 0;
     }
-    if (requests.has_clip_to_load) {
-        load_clip(requests.clip_to_load);
-        note_clip_is_handled();
-        return 1;
-    }
-    if (requests.port_is_wanted && !port_has_failed) {
+    if (requests.port_is_wanted && !port_has_failed && !requests.clips_are_waiting) {
         open_port();
         return 1;
     }

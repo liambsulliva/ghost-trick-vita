@@ -29,11 +29,14 @@ struct fake_thread {
     audio_thread_step step;
     int start_failure_code;
     int is_alive;
+    int is_held;
 };
 
 static struct fake_port ports[AUDIO_PORT_KIND_COUNT];
 static struct fake_thread threads[AUDIO_THREAD_KIND_COUNT];
 static int mailbox_lock_depth;
+static int loader_is_stepping;
+static int loader_slept;
 
 static void add_event(struct fake_port *port, const char *event)
 {
@@ -53,6 +56,35 @@ void fake_audio_reset(void)
     memset(ports, 0, sizeof(ports));
     memset(threads, 0, sizeof(threads));
     mailbox_lock_depth = 0;
+    loader_is_stepping = 0;
+}
+
+void fake_audio_hold_loader(enum audio_thread_kind loader, int is_held)
+{
+    threads[loader].is_held = is_held;
+}
+
+static int step_thread(enum audio_thread_kind kind)
+{
+    if (!threads[kind].is_alive) {
+        return 0;
+    }
+    if (!threads[kind].step()) {
+        threads[kind].is_alive = 0;
+    }
+    return 1;
+}
+
+static int loader_did_work(enum audio_thread_kind loader)
+{
+    if (threads[loader].is_held || !threads[loader].is_alive) {
+        return 0;
+    }
+    loader_is_stepping = 1;
+    loader_slept = 0;
+    step_thread(loader);
+    loader_is_stepping = 0;
+    return !loader_slept;
 }
 
 int fake_audio_thread_pump(enum audio_thread_kind kind, int step_count)
@@ -63,8 +95,12 @@ int fake_audio_thread_pump(enum audio_thread_kind kind, int step_count)
         if (!threads[kind].is_alive) {
             return step;
         }
-        if (!threads[kind].step()) {
-            threads[kind].is_alive = 0;
+        step_thread(kind);
+        //* a loader that is not held runs beside its worker, and music takes its track within the step that asked for it
+        if (kind == AUDIO_THREAD_SOUND) {
+            loader_did_work(AUDIO_THREAD_SOUND_LOADER);
+        } else if (kind == AUDIO_THREAD_MUSIC && loader_did_work(AUDIO_THREAD_MUSIC_LOADER)) {
+            step_thread(kind);
         }
     }
     return step_count;
@@ -233,6 +269,10 @@ void audio_thread_wait_for_end(enum audio_thread_kind kind, unsigned int limit_u
 
 void audio_thread_sleep_us(unsigned int duration_us)
 {
+    if (loader_is_stepping) {
+        loader_slept = 1;
+        return;
+    }
     fake_clock_advance_us(duration_us);
 }
 

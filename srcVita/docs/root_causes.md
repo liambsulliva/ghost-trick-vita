@@ -2585,6 +2585,48 @@ In a pulled-back or split-screen shot, the picture can end before the screen doe
 
 Liam decided to leave the sides black in both sets, with no panels and no zoom, so that they match. No shot is known where the black hides something the player needs. Room 152 is the narrowest, at 128x192, and has not been looked at in play.
 
+### 327. A sound loading for the first time silenced every other effect
+
+In the full Remastered recording (build `be181080-20261219153217`), 505 `sound window` lines show the voice port left without data for more than 30 ms. At video time 11,676.4 s a playing effect drops from -22 dB to digital silence for a quarter of a second, while `gim_134` is read (60 ms) and decoded (237 ms). 570 sounds also started more than 100 ms after their cue, the latest by 1.19 s. The sound thread (priority 64) read and decoded a clip itself before it mixed the next grain. The music thread did the same with a track's file, its Ogg page check, its decoder setup and its loop points, over 100 ms in 193 of 280 loads, which also kept other threads off CPU 2.
+
+Native: op 0x10b reaches `func_0202a0c0`, which starts a sequence from an archive already in memory (`func_0202a890`), so a sound never waits for another.
+
+The class: any file read, decode or decoder setup on a thread that feeds an audio port.
+
+Guard: `sound_worker` and `music_worker` only mix and submit. `sound_loader` and `music_loader` read and decode at normal priority on CPUs 1 and 2, away from CPU 0, where the recorder runs. A voice holds its clip from the moment it is asked for, so a stop by tag also stops a sound that is still loading, and it starts once the first 4096 frames are decoded. Preparing a clip leaves the port open. The state, frame and voice counts the threads share go through atomic acquire and release. `tests/unit/test_sound_engine.c` and `tests/unit/test_music_engine.c` hold the loader still and check that the playing thread goes on and loads nothing. On the Vita, `gap_us_max` in the `sound window` lines is the check.
+
+### 328. A track that did not fit in memory stayed silent until the script asked for another
+
+73 tracks logged `music out_of_memory` in the same run, `bgm35_new` at the start of the ending among them. The music thread tried once and gave up, so a scene played without music even after memory was free again. A sound that did not fit was dropped while up to 32 MB of idle decoded clips stayed in the heap.
+
+The class: an audio load that gives up after one refusal from the heap.
+
+Guard: the music engine asks again every second while the script still wants the track, and logs `music loaded_after_retry name= tries=`. The sound loader frees idle clips, the least recently used first, before it drops a sound. Both name what failed in their `out_of_memory` line. The same two unit tests cover both. Why the heap refuses is a separate cause.
+
+### Checked and intended: the minister sings with the chef's voice
+
+When Sissel saves the Justice Minister (video 4:22:06), he sings with the clip the Chicken Kitchen's chef sings with. The game does this itself. Op 0x10b in `st09_game003` (0x2b8a) and op 0x10d in `st04_game100` and `st04_game101` all name sound kind 170, and `func_0202a0c0` looks it up in the one table at `data_02080e84`, which has no row per speaker. All 485 sounds in both baked sets match that table.
+
+### 329. Placed sounds, fades and star-tagged loops ignored their native parameters
+
+Op 0x10d (897 sites) and motion-table sound words give a sound a room point or an actor node, op 0x10c (62 sites) gives a volume and a fade-in length, and op 0x10e gives a fade-out length. The port played all of them at full volume in the centre, cut them off at once on stop, kept world sounds audible while the world was halted, and dropped the `*` tag on ops 0x10b and 0x10d so the seven looping clips started under `*` played only once.
+
+Native: `func_0202b074` computes linear volume (full within 64 DS pixels, silent past 2048) and pan (`-64` to `63`) from the camera. `func_02061a10` re-places active world sounds every 4 ticks via `func_0202abf8` and mutes non-exempt kinds over 30 ticks via `func_0202ac74` while the world is halted. `func_0202a0ec` passes op 0x10c's volume and fade-in length at centre pan.
+
+The class: any sound parameter carried by a script op or motion word that the bridge drops before the mixer sees it.
+
+Guard: `src/app/script_sounds.c` tracks live script sounds, applies `func_0202b074` and `func_02061a10`, and updates `sound_engine.c` with volume, pan and mute state. `pcm_mix_add_with_gain` ramps left and right gains across each grain for placement glides, mute fades and op 0x10c and 0x10e fades. Loops with `.loop` points now loop under `*` too, and stage-clear stops them without cutting off one-shots. `tests/unit/test_script_sounds.c`, `tests/unit/test_sound_engine.c` and `tests/unit/test_pcm_mix.c` cover the native curve, re-placement, halting, fades and `*` loops.
+
+### 330. Stopping every sound closed the port and swallowed a sound started on the same tick
+
+In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern also dropped `gim_049` at tick 368077 and closed the port 25 times in the run.
+
+Native: `func_02023fdc` case `0x10e` calls `func_0202a16c`, which stops or fades active sound slots without closing the audio hardware, so a sound started right after plays normally.
+
+The class: closing the sound port for an in-script stop, or draining queued starts on the step that closes the port.
+
+Guard: `op_10e` with `*` and movie skips call `sound_request_fade_out`, which keeps the port open and runs stops and starts in order in `stop_and_start_in_the_order_asked`. `take_requests` also leaves queued starts and stops in the mailbox while `stop_was_asked` closes the port, so any sound requested right after `sound_request_stop` still plays once the port reopens. `tests/unit/test_sound_engine.c` covers both paths.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

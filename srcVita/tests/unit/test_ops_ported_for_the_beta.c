@@ -435,11 +435,12 @@ static int movie_of_class_started(unsigned int class_id)
     return MOVIE_TICKS;
 }
 
-static void sound_played(int kind)
+static unsigned int sound_started(const struct script_sound_start *start)
 {
-    if (kind == CUE_SOUND_KIND) {
+    if (start->kind == CUE_SOUND_KIND) {
         cue_sounds_played = cue_sounds_played + 1;
     }
+    return 0;
 }
 
 static void test_skipping_a_movie_passes_the_waits_and_sounds_its_script_times_to_it(void)
@@ -452,7 +453,7 @@ static void test_skipping_a_movie_passes_the_waits_and_sounds_its_script_times_t
     unsigned int code_size;
 
     movie_outputs.movie_of_class_started = movie_of_class_started;
-    movie_outputs.sound_played = sound_played;
+    movie_outputs.sound_started = sound_started;
     movie_outputs.movie_skipped = movie_skipped;
     count = 0;
     for (index = 0; index < sizeof(movie_with_cues) / sizeof(movie_with_cues[0]); index++) {

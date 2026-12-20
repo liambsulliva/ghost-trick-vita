@@ -316,14 +316,16 @@ Most sound port opens stretch one early period by about 7.3 ms and the next peri
 
 ## How the music thread takes requests
 
-The main thread never touches the decoder. It posts a request to the mailbox and the music worker acts on it.
+The main thread never touches the decoder. It posts a request to the mailbox and the music worker acts on it. The worker plays the track, and a second thread, the music loader, reads the file and sets up the decoder, so a load never holds up a port.
 
 - Each request replaces the last. post_wish overwrites the one struct music_wish in the mailbox and adds 1 to mailbox.generation, so the worker only ever sees the newest request.
 - The worker keeps two counters. handled_generation is the last request it acted on while idle. fade_generation is the last request it has reacted to while playing. start_playing sets fade_generation = handled_generation, so the request that started the music does not fade it straight back out.
 - While playing, a generation different from fade_generation starts a fade from the current gain, over that request's fade_ticks. A newer request during a fade replaces it, again from the current gain.
-- While idle, a generation different from handled_generation is acted on: load the track if it changed, publish prepared_name, and start it if asked to play.
+- While idle, a generation different from handled_generation is acted on: ask the loader for the track if it changed, publish prepared_name once it has loaded, and start it if asked to play. A request that arrives during a load wins when the load ends.
 - A stop goes in this order: the fade reaches zero, one zero grain is sent, the last window is logged, the port drains and closes, and music stopped is logged. Only then does the worker look at the newest request.
-- The worker owns the decoder, the track memory, the grain buffer and the port. The main thread touches only the mailbox and prepared_name, and only while holding audio_mailbox_lock.
+- The worker owns the grain buffer and the port. The decoder and the track memory belong to the loader from the moment a load is asked for until it ends, and to the worker the rest of the time.
+- A track the heap has no room for is tried again every second until the request changes.
+- The main thread touches only the mailbox and prepared_name, and only while holding audio_mailbox_lock.
 - Nothing logs while holding the lock, so a slow log write cannot hold up the other threads.
 - music_starve is the one exception: it does not change the generation, and the worker clears it when it reads it.
 

@@ -165,6 +165,7 @@ static void begin_script(struct script_machine *machine, const struct script_sou
     machine->script_saved_camera_x = 0;
     machine->script_saved_camera_y = 0;
     machine->object_count = 0;
+    script_sounds_let_go_of_actors(machine);
     memset(machine->free_units, 0, sizeof(machine->free_units));
     machine->actor_count = 0;
     machine->gameapp_count = 0;
@@ -1841,6 +1842,7 @@ static void tear_down_script(struct script_machine *machine)
     machine->movie_vm = NULL;
     machine->skipped_movie_vm = NULL;
     machine->object_count = 0;
+    script_sounds_let_go_of_actors(machine);
     memset(machine->free_units, 0, sizeof(machine->free_units));
     machine->actor_count = 0;
     machine->gameapp_count = 0;
@@ -2151,6 +2153,7 @@ void script_machine_tick(struct script_machine *machine)
     script_machine_move_anchored_effects(machine);
     script_machine_move_lights(machine);
     script_machine_update_camera(machine);
+    script_sounds_step(machine);
     step_narration(machine);
     script_talk_step(machine);
     script_balloons_report_opened(machine);

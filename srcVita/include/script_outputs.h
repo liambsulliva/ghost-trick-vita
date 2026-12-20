@@ -126,6 +126,16 @@ struct script_hint_view {
     float pulse_level;
 };
 
+#define SCRIPT_SOUND_VOLUME_FULL 256
+
+struct script_sound_start {
+    int kind;
+    const char *tag;
+    int volume;
+    int pan;
+    int fade_in_ticks;
+};
+
 struct script_outputs {
     void (*fetched)(const struct script_fetch *fetch);
     void (*stage_cleared)(void);
@@ -165,9 +175,12 @@ struct script_outputs {
     void (*music_faded_in)(int id, int fade_in_ticks);
     void (*music_stopped)(int fade_ticks);
     void (*sound_played)(int kind);
-    void (*sounds_stopped)(void);
-    void (*sound_loop_started)(int kind, const char *loop_tag);
-    void (*sound_loop_stopped)(const char *loop_tag);
+    unsigned int (*sound_started)(const struct script_sound_start *start);
+    void (*sound_placed)(unsigned int id, int volume, int pan);
+    void (*sound_muted)(unsigned int id, int is_muted);
+    int (*sound_is_live)(unsigned int id);
+    void (*sounds_stopped)(int fade_ticks);
+    void (*named_sounds_stopped)(const char *tag, int fade_ticks);
     void (*music_volume_changed)(int volume, int ticks);
     void (*soul_vision_changed)(int is_on, int with_effect);
     void (*phone_view_ended)(void);

@@ -5,7 +5,15 @@
 #include "audio_thread.h"
 
 #define THREAD_STACK_SIZE (64 * 1024)
-#define THREAD_PRIORITY 64
+#define PLAYING_PRIORITY 64
+#define LOADING_PRIORITY 0x10000100
+#define LOADING_CPUS (SCE_KERNEL_CPU_MASK_USER_1 | SCE_KERNEL_CPU_MASK_USER_2)
+
+struct thread_setup {
+    const char *name;
+    int priority;
+    int cpu_mask;
+};
 
 static audio_thread_step steps[AUDIO_THREAD_KIND_COUNT];
 static SceUID threads[AUDIO_THREAD_KIND_COUNT];
@@ -24,8 +32,12 @@ static int audio_thread_body(SceSize argument_size, void *arguments)
 
 int audio_thread_start(enum audio_thread_kind kind, audio_thread_step step)
 {
-    static const char *const names[AUDIO_THREAD_KIND_COUNT] = { "music_worker", "sound_worker" };
-    static const int cpu_masks[AUDIO_THREAD_KIND_COUNT] = { SCE_KERNEL_CPU_MASK_USER_2, SCE_KERNEL_CPU_MASK_USER_1 };
+    static const struct thread_setup setups[AUDIO_THREAD_KIND_COUNT] = {
+        [AUDIO_THREAD_MUSIC] = { "music_worker", PLAYING_PRIORITY, SCE_KERNEL_CPU_MASK_USER_2 },
+        [AUDIO_THREAD_SOUND] = { "sound_worker", PLAYING_PRIORITY, SCE_KERNEL_CPU_MASK_USER_1 },
+        [AUDIO_THREAD_MUSIC_LOADER] = { "music_loader", LOADING_PRIORITY, LOADING_CPUS },
+        [AUDIO_THREAD_SOUND_LOADER] = { "sound_loader", LOADING_PRIORITY, LOADING_CPUS },
+    };
     SceUID thread;
     int result;
 
@@ -36,7 +48,7 @@ int audio_thread_start(enum audio_thread_kind kind, audio_thread_step step)
         }
     }
     steps[kind] = step;
-    thread = sceKernelCreateThread(names[kind], audio_thread_body, THREAD_PRIORITY, THREAD_STACK_SIZE, 0, cpu_masks[kind], NULL);
+    thread = sceKernelCreateThread(setups[kind].name, audio_thread_body, setups[kind].priority, THREAD_STACK_SIZE, 0, setups[kind].cpu_mask, NULL);
     if (thread < 0) {
         return thread;
     }

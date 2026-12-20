@@ -129,7 +129,7 @@ static void on_stage_cleared(void)
     mask_fade_alpha = 0.0f;
     mask_fade_is_alive = 0;
     mask_fade_is_white = 0;
-    sound_request_stop_loop(ALL_SOUND_LOOPS);
+    sound_request_stop_loop(ALL_SOUND_LOOPS, 0);
     script_ui_view_stop_clips();
 }
 
@@ -165,24 +165,14 @@ static void on_mask_fade_color_changed(int is_white)
     mask_fade_is_white = is_white;
 }
 
-static void on_sounds_stopped(void)
+static void on_sounds_stopped(int fade_ticks)
 {
-    sound_request_stop();
+    sound_request_fade_out(fade_ticks);
 }
 
-static void on_sound_loop_started(int kind, const char *loop_tag)
+static void on_named_sounds_stopped(const char *tag, int fade_ticks)
 {
-    const char *name;
-
-    name = script_tables_sound_name(tables, kind);
-    if (name != NULL) {
-        sound_request_loop(name, loop_tag);
-    }
-}
-
-static void on_sound_loop_stopped(const char *loop_tag)
-{
-    sound_request_stop_loop(loop_tag);
+    sound_request_stop_loop(tag, fade_ticks);
 }
 
 static void on_music_volume_changed(int volume, int ticks)
@@ -787,7 +777,7 @@ static void on_music_stopped(int fade_ticks)
     music_request_stop(fade_ticks);
 }
 
-static void play_sound(int kind)
+static const char *cued_sound_name(int kind)
 {
     const char *name;
     char number[16];
@@ -796,10 +786,20 @@ static void play_sound(int kind)
     if (name == NULL) {
         snprintf(number, sizeof(number), "%d", kind);
         log_once("no_sound_row", number);
-        return;
+        return NULL;
     }
     write_cue("sound", name);
-    sound_request_play(name);
+    return name;
+}
+
+static void play_sound(int kind)
+{
+    const char *name;
+
+    name = cued_sound_name(kind);
+    if (name != NULL) {
+        sound_request_play(name);
+    }
 }
 
 static int sound_is_the_waiting_movie_sound(int kind)
@@ -813,6 +813,24 @@ static void on_sound_played(int kind)
         return;
     }
     play_sound(kind);
+}
+
+static unsigned int on_sound_started(const struct script_sound_start *start)
+{
+    struct sound_request request;
+
+    if (sound_is_the_waiting_movie_sound(start->kind)) {
+        return 0;
+    }
+    request.name = cued_sound_name(start->kind);
+    if (request.name == NULL) {
+        return 0;
+    }
+    request.loop_tag = start->tag;
+    request.volume = start->volume;
+    request.pan = start->pan;
+    request.fade_in_ticks = start->fade_in_ticks;
+    return sound_request_start(&request);
 }
 
 static void start_movie_with_its_sound(const char *name)
@@ -829,7 +847,7 @@ static void stop_the_movie_and_its_sound(void)
 {
     script_view_movie_stopped();
     movie_sound_kind_waiting = NO_MOVIE_SOUND;
-    sound_request_stop();
+    sound_request_fade_out(0);
     write_cue("movie", "skipped");
 }
 
@@ -1051,8 +1069,11 @@ static const struct script_outputs bridge_outputs = {
     .music_faded_in = on_music_faded_in,
     .music_stopped = on_music_stopped,
     .music_volume_changed = on_music_volume_changed,
-    .sound_loop_started = on_sound_loop_started,
-    .sound_loop_stopped = on_sound_loop_stopped,
+    .sound_started = on_sound_started,
+    .sound_placed = sound_request_place,
+    .sound_muted = sound_request_mute,
+    .sound_is_live = sound_is_live,
+    .named_sounds_stopped = on_named_sounds_stopped,
     .sound_played = on_sound_played,
     .sounds_stopped = on_sounds_stopped,
     .soul_vision_changed = on_soul_vision_changed,

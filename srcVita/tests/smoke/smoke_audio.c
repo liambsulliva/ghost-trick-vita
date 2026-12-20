@@ -18,8 +18,9 @@ struct smoke_port {
 
 static struct smoke_port ports[AUDIO_PORT_KIND_COUNT];
 static audio_thread_step steps[AUDIO_THREAD_KIND_COUNT];
-static const enum audio_port_kind port_of_thread[AUDIO_THREAD_KIND_COUNT] = { AUDIO_PORT_MUSIC, AUDIO_PORT_SOUND };
+static const enum audio_port_kind port_of_thread[] = { AUDIO_PORT_MUSIC, AUDIO_PORT_SOUND };
 static unsigned long long pump_now_us;
+static int thread_slept;
 
 int audio_port_open(enum audio_port_kind kind, int rate, int frames_per_grain)
 {
@@ -94,6 +95,7 @@ void audio_thread_wait_for_end(enum audio_thread_kind kind, unsigned int limit_u
 void audio_thread_sleep_us(unsigned int duration_us)
 {
     (void)duration_us;
+    thread_slept = 1;
 }
 
 void audio_thread_read_facts(struct audio_thread_facts *facts)
@@ -113,13 +115,27 @@ void audio_mailbox_unlock(void)
 {
 }
 
+static void run_loader_until_it_sleeps(enum audio_thread_kind loader)
+{
+    int count;
+
+    thread_slept = 0;
+    for (count = 0; count < STEPS_PER_FRAME_MOST && !thread_slept && steps[loader] != NULL; count++) {
+        if (!steps[loader]()) {
+            steps[loader] = NULL;
+        }
+    }
+}
+
 void smoke_audio_pump(unsigned long long now_us, unsigned long long frame_us)
 {
     int kind;
     int count;
 
     pump_now_us = now_us;
-    for (kind = 0; kind < AUDIO_THREAD_KIND_COUNT; kind++) {
+    run_loader_until_it_sleeps(AUDIO_THREAD_MUSIC_LOADER);
+    run_loader_until_it_sleeps(AUDIO_THREAD_SOUND_LOADER);
+    for (kind = AUDIO_THREAD_MUSIC; kind <= AUDIO_THREAD_SOUND; kind++) {
         for (count = 0; count < STEPS_PER_FRAME_MOST && steps[kind] != NULL; count++) {
             unsigned long long grains_before;
 

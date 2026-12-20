@@ -1068,9 +1068,77 @@ static void test_a_worker_that_cannot_start_never_holds_anything_up(void)
     CHECK_INT(fake_memory_blocks_in_use(), 0);
 }
 
+static void test_the_playing_thread_never_loads_a_track_itself(void)
+{
+    set_up();
+    add_track("song");
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_request_play("song", 1);
+    pump(20);
+    CHECK(strstr(log_text(), "music loaded") == NULL);
+    CHECK_INT(fake_memory_blocks_in_use(), 0);
+    CHECK(!music_prepare_is_done("song"));
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(2);
+    CHECK_HAS_TEXT(log_text(), "music started name=song looping=1");
+    finish();
+}
+
+static void test_a_newer_wish_during_a_load_wins(void)
+{
+    set_up();
+    add_track("old");
+    add_track("new");
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_request_play("old", 1);
+    pump(2);
+    music_request_play("new", 1);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(5);
+    CHECK(strstr(log_text(), "music started name=old") == NULL);
+    CHECK_INT(count_in_log("music started name=new"), 1);
+    finish();
+}
+
+static void test_a_track_the_heap_has_no_room_for_is_tried_again_until_it_plays(void)
+{
+    set_up();
+    add_track("song");
+    fake_memory_set_largest_block(16);
+    music_request_play("song", 1);
+    pump(1);
+    CHECK(music_prepare_is_done("song"));
+    pump(350);
+    CHECK_INT(count_in_log("music out_of_memory name=song"), 1);
+    CHECK(strstr(log_text(), "music started") == NULL);
+    fake_memory_reset();
+    pump(120);
+    CHECK_HAS_TEXT(log_text(), "music loaded_after_retry name=song tries=4");
+    CHECK_INT(count_in_log("music started name=song"), 1);
+    finish();
+}
+
+static void test_a_stop_ends_the_tries_for_a_track_that_did_not_fit(void)
+{
+    set_up();
+    add_track("song");
+    fake_memory_set_largest_block(16);
+    music_request_play("song", 1);
+    pump(1);
+    music_request_stop(0);
+    fake_memory_reset();
+    pump(300);
+    CHECK(strstr(log_text(), "music loaded") == NULL);
+    finish();
+}
+
 int main(void)
 {
     decode_linear_reference();
+    test_the_playing_thread_never_loads_a_track_itself();
+    test_a_newer_wish_during_a_load_wins();
+    test_a_track_the_heap_has_no_room_for_is_tried_again_until_it_plays();
+    test_a_stop_ends_the_tries_for_a_track_that_did_not_fit();
     test_prepare_loads_the_track_and_reports_done_without_opening_the_port();
     test_playback_starts_with_a_zero_grain_then_ramps_in_then_matches_the_decode();
     test_each_window_line_describes_exactly_what_was_submitted();
