@@ -69,10 +69,10 @@ PER_SCRIPT_TEXT_WORD = "{script}"
 SET_WIDE_ENTRIES = "set"
 EXPAND_SUFFIX = "_Expand"
 MESSAGE_FILE_NUMBER_LIMIT = 10000
-ENTRY_PAGE_PATTERN = re.compile(r"^(.*)_(\d\d)$")
 TABLE_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+_\d{3})_(\d{2,3}[a-z]?)$")
 NARRATION_OP = 0x5d
 WORDED_BALLOON_OP = 0x51
+PAGE_COUNT_ATTRIBUTE = "MesChain"
 WORDLESS_BALLOON_OP = 0x52
 THORN_BALLOON_KIND = 2
 THORN_BALLOON_KINDS = (2, 3, 4)
@@ -793,19 +793,27 @@ def message_files_of_the_set(packs, set_description, script_paths, cache):
     return files
 
 
+def check_every_page_is_there(path, pages_by_label, attributes):
+    wrong = []
+    for label, pages in pages_by_label.items():
+        listed = attributes[pages[0]].get(PAGE_COUNT_ATTRIBUTE, len(pages))
+        if max(listed, 1) != len(pages):
+            wrong.append("%s has %d of %d" % (label, len(pages), listed))
+    if wrong:
+        raise ChapterBakeError("talks with pages missing in %s: %s" % (path, ", ".join(wrong[:12])))
+
+
 def files_by_label(packs, text_key, paths):
     pages_by_file = collections.defaultdict(lambda: collections.defaultdict(dict))
     for path in paths:
         prefix = os.path.basename(path).split(".")[0] + "_"
-        for name in message_file.read_entry_names(packs.read(path), text_key):
+        attributes = message_file.read_attributes(packs.read(path), text_key)
+        for name in attributes:
             if not name.startswith(prefix):
                 continue
-            label = name[len(prefix):]
-            match = ENTRY_PAGE_PATTERN.match(label)
-            if match:
-                pages_by_file[match.group(1)][path][int(match.group(2))] = name
-            else:
-                pages_by_file[label][path][0] = name
+            label, page = message_file.label_and_page(name[len(prefix):])
+            pages_by_file[label][path][page] = name
+        check_every_page_is_there(path, {label: list(files[path].values()) for label, files in pages_by_file.items() if path in files}, attributes)
     return pages_by_file
 
 
@@ -813,8 +821,8 @@ def entries_of_a_script(pages_by_file, script_labels=()):
     labels_held = collections.Counter(path for label in script_labels for path in pages_by_file.get(label, ()))
     entries = {}
     for label, files in pages_by_file.items():
-        path = max([path for path, pages in files.items() if 0 in pages] or list(files)[:1], key=lambda path: labels_held[path])
-        entries[label] = [(path, files[path][index]) for index in sorted(files[path])]
+        path = max([path for path, pages in files.items() if message_file.FIRST_PAGE in pages] or list(files)[:1], key=lambda path: labels_held[path])
+        entries[label] = [(path, name) for name in files[path].values()]
     return entries
 
 

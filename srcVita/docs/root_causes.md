@@ -2909,6 +2909,18 @@ The remastered set now has all three kinds, with the "?" from the same sheet as 
 
 Guard: the bake stops when a script opens a kind with no row (`refuse_a_wordless_balloon_with_no_row`, covered in `tests/tools/test_choice_talk_labels.py`). `tests/unit/test_balloon_slots.c` opens marks with timers of 0, 20, 60 and 90 and checks that each leaves after its movie.
 
+### 364. Talks lost the pages the remaster added between two others
+
+Sissel never gave his name in "About me" (1:19:37.0), and the waitress, Lynne, the superintendent, Cabanela and Jowd each lost up to six pages (2:14:30.5, 3:02:20.3, 5:51:25.5, 6:32:09.2 and 6:43:58.0). The text ran ahead of the portraits, and the log had no warning.
+
+On the cartridge one label holds a whole talk. The remaster splits a talk into one entry per page, such as `m02_0110_01`. Where it added a page later, the name got a letter or a second number: `m02_0110_01a`, `m13_1930_01_2`. The converter knew only two digits, so it filed those 26 pages as talks of their own that no script opens. They belong to 13 talks: `m01_0730`, `m02_0110`, `m02_2255`, `m02_3385`, `m02_3820`, `m02_3825`, `m02_3930`, `m02_4130`, `m02_4580`, `m04_0440`, `m09_3500`, `m13_0240` and `m13_1930`. Portraits come from the cartridge page by page, which is why they stayed right while the words moved on.
+
+The order is the file's, not the number's. The waitress's `m04_0440_00a` comes before `m04_0440_00`.
+
+The class: every talk and narration in the remastered set. The DS set reads the cartridge's messages whole and lost nothing.
+
+Guard: the first page's `MesChain` attribute holds the number of pages. `files_by_label` compares it with the pages it found for all 2718 talks and stops the bake on a difference. A word by word comparison with the cartridge found no other lost page, only the touch and button lines that the remaster rewrote. `tests/tools/test_own_labels.py` covers the names, the order and the count.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
