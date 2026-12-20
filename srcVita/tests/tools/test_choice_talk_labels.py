@@ -62,6 +62,12 @@ class SoulBalloonTalkLabelsTest(unittest.TestCase):
         self.assertEqual(script.worded_balloons(), [("said_left", 0), ("said_right", 1)])
         self.assertNotIn(0x45, chapter_assets.BALLOON_LABEL_OPS)
 
+    def test_a_wordless_balloon_with_no_row_stops_the_bake(self):
+        script = ScriptWithStrings([(0, "op", 0x52, [5, 30]), (6, "op", 0x52, [2, 60])], {})
+        chapter_assets.refuse_a_wordless_balloon_with_no_row({"one": script}, [{"kind": 5}, {"kind": 2}])
+        with self.assertRaisesRegex(chapter_assets.ChapterBakeError, "kind 2 in one"):
+            chapter_assets.refuse_a_wordless_balloon_with_no_row({"one": script}, [{"kind": 5}])
+
     def test_sized_oval_descriptions_orient_the_tail_and_keep_the_template_untouched(self):
         template = {
             "name": "oval_bubble",

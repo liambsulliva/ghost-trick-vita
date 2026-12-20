@@ -73,6 +73,7 @@ ENTRY_PAGE_PATTERN = re.compile(r"^(.*)_(\d\d)$")
 TABLE_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+_\d{3})_(\d{2,3}[a-z]?)$")
 NARRATION_OP = 0x5d
 WORDED_BALLOON_OP = 0x51
+WORDLESS_BALLOON_OP = 0x52
 THORN_BALLOON_KIND = 2
 THORN_BALLOON_KINDS = (2, 3, 4)
 TALK_OPS = (0x37, 0x5c, 0xdb)
@@ -313,6 +314,13 @@ def discover_chain(source, entry, stages, follow=(), stop_before=()):
 
 def talk_labels_of(script):
     return script.strings_of_ops(TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((SOUL_BALLOON_TALK_OP, TAP_BALLOON_TALK_OP))
+
+
+def refuse_a_wordless_balloon_with_no_row(scripts, rows):
+    known = {row["kind"] for row in rows}
+    missing = sorted({(operands[0], path) for path, script in scripts.items() for _, _, op, operands in script.operations if op == WORDLESS_BALLOON_OP and operands[0] not in known})
+    if missing:
+        raise ChapterBakeError("balloons with no words and no row: " + ", ".join("kind %d in %s" % item for item in missing))
 
 
 def text_labels_of(script):
@@ -1048,6 +1056,8 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     bubble_rows = []
     balloon_rows = list(set_description.get("balloon_kinds", {}).get("no_label", []))
     balloon_style = set_description.get("balloon_kinds", {}).get("with_label")
+    if balloon_style is not None:
+        refuse_a_wordless_balloon_with_no_row(scripts, balloon_rows)
     for path, script in scripts.items():
         entries = entries_for(path)
         for label in script.strings_of_ops((NARRATION_OP,)):

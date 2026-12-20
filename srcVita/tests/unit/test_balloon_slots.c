@@ -2,6 +2,8 @@
 #include "script_machine.h"
 #include "test_support.h"
 
+#define MOVIE_TICKS 30
+
 static struct script_machine machine;
 static struct script_outputs outputs;
 static struct script_vm vm;
@@ -64,12 +66,32 @@ static void test_a_full_pool_replaces_the_balloon_with_least_time_left(void)
     machine.balloons[5].timer = 3;
     open_timed_balloon(77);
     CHECK_INT(closed[5], 1);
-    CHECK_INT(machine.balloons[5].timer, 77);
+    CHECK_INT(machine.balloons[5].timer, MOVIE_TICKS);
     CHECK_INT(closed[2] + closed[3] + closed[4] + closed[6] + closed[7], 0);
+}
+
+static void test_a_balloon_with_no_words_leaves_when_its_movie_ends(void)
+{
+    static const int timers[] = { 0, 20, 60, 90 };
+    unsigned int index;
+    int tick;
+
+    for (index = 0; index < sizeof(timers) / sizeof(timers[0]); index++) {
+        set_up();
+        open_timed_balloon(timers[index]);
+        for (tick = 1; tick < MOVIE_TICKS; tick++) {
+            script_balloons_count_down(&machine);
+        }
+        CHECK(machine.balloons[2].in_use);
+        script_balloons_count_down(&machine);
+        CHECK(!machine.balloons[2].in_use);
+        CHECK_INT(closed[2], 1);
+    }
 }
 
 int main(void)
 {
+    test_a_balloon_with_no_words_leaves_when_its_movie_ends();
     test_timed_balloons_use_slots_two_to_seven();
     test_a_full_pool_replaces_the_balloon_with_least_time_left();
     return test_finish("unit/balloon_slots");

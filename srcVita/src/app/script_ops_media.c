@@ -9,6 +9,8 @@
 #define SOUL_BALLOON_SLOT 1
 #define ANY_TAP_GROUP -1
 #define LABEL_THAT_CLOSES 0u
+//* a balloon with no words is a 40 frame movie that shows from frame 10, and native keeps it to its end whatever the timer says (func_020449cc)
+#define WORDLESS_BALLOON_TICKS 30
 
 static const char *const paragraph_args[PARAGRAPH_ARG_COUNT] = { "paragraph0", "paragraph1", "paragraph2", "paragraph3" };
 
@@ -688,7 +690,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         }
         break;
     case 0x52:
-        open_balloon(machine, vm, NULL, (int)words[0], (int)words[1], SCRIPT_NO_TAP_GROUP);
+        open_balloon(machine, vm, NULL, (int)words[0], WORDLESS_BALLOON_TICKS, SCRIPT_NO_TAP_GROUP);
         break;
     case 0x53:
         place_balloon(machine, vm, words, SCRIPT_BALLOON_ON_OWNER);

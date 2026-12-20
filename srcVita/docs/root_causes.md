@@ -2895,6 +2895,20 @@ A label keeps its plain row for the first script. A script whose words differ in
 
 Guard: both bakes end with `own_labels.check_every_script_finds_its_text`, which looks up every label of every script as the game does and stops the bake if one finds other words. `tests/tools/test_own_labels.py`, `tests/tools/test_ds_set_text.py` and `tests/tools/test_ds_balloons.py` cover the rows, and `tests/unit/test_balloon_row_kinds.c` and `tests/unit/test_talk_page_effects.c` cover the lookup.
 
+### 363. Balloons with no words followed the script's timer and lacked most of their art
+
+In Chapter 3 the red "!" over the examiner stayed up from 1:11:17.2 to 1:14:57.5 and covered portraits, where PC shows it for half a second. Elsewhere eleven of these marks played their sound and never appeared (0:46:25.6 is the first), and the log named `no_balloon_row kind`.
+
+Op 0x52 opens a balloon with no words. Native `func_02044b48` gives it a movie, effect 0x8c (a cloud with "?") for kind 4 and 0x85 (a burst with "!") for every other kind. The movie has 40 frames and shows from frame 10. When the script's timer runs out, `func_020449cc` only marks such a balloon, and `func_02044800` removes it when the movie ends. So the timer changes nothing. `st01_game020` opens the examiner's mark with a timer of 0, which the port read as "stay forever". Marks with a timer of 60 stayed twice as long as on PC.
+
+The remastered set had a row for kind 5 only. Kind 2 opens the same "!" at 19 places, in `st06_game001`, `st06_game003`, `st03_game000`, `st03_game001`, `st05_game000` and `st05_game001`, and kind 4 opens the "?" at three.
+
+The class: every op 0x52, 128 of them.
+
+The remastered set now has all three kinds, with the "?" from the same sheet as the "!", at the same scale. No PC frame of the "?" was compared.
+
+Guard: the bake stops when a script opens a kind with no row (`refuse_a_wordless_balloon_with_no_row`, covered in `tests/tools/test_choice_talk_labels.py`). `tests/unit/test_balloon_slots.c` opens marks with timers of 0, 20, 60 and 90 and checks that each leaves after its movie.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
