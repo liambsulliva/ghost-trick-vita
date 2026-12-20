@@ -7,6 +7,7 @@ import ds_balloons
 import ds_text
 import ds_textures
 import frame_layout
+import own_labels
 import script_assets
 
 SRC_VITA = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -83,7 +84,7 @@ def solid_columns(picture, row):
 
 
 def compose_one(kind, *lines):
-    rows, images, refused = ds_balloons.compose({("said", kind): "script"}, lambda label, path: message(*lines), fake_font(), FakeTables(), pictures)
+    rows, images, refused = ds_balloons.compose([("said", kind, "script")], lambda label, path: message(*lines), fake_font(), FakeTables(), pictures)
     return rows, images, refused
 
 
@@ -148,6 +149,14 @@ class RowTests(unittest.TestCase):
         self.assertEqual(len(refused), 1)
 
 
+    def test_a_label_two_scripts_word_differently_gets_a_row_for_each(self):
+        counts = {"st06/st06_game001_Expand.xml": 2, "st06/st06_game002_Expand.xml": 6, "st06/st06_game003_Expand.xml": 2}
+        rows, images, _ = ds_balloons.compose([("said", 1, path) for path in counts], lambda label, path: message(letters(counts[path])), fake_font(), FakeTables(), pictures)
+        self.assertEqual([row["label"] for row in rows], ["said", "said-st06_game002"])
+        widths = [images[row["parts"][1]["texture"]].width for row in rows]
+        self.assertLess(widths[0], widths[1])
+
+
 @unittest.skipUnless(os.path.isfile(ROM_PATH), "needs the cartridge")
 class CartridgeTests(unittest.TestCase):
     def test_every_worded_balloon_of_the_game_gets_a_row_for_each_kind_it_opens_with(self):
@@ -168,7 +177,7 @@ class CartridgeTests(unittest.TestCase):
         wanted = ds_balloons.balloon_labels(scripts)
         rows, images, refused = ds_balloons.compose(wanted, book.find, font, ds_balloons.Tables(arm9), cartridge_pictures)
         self.assertEqual(refused, [])
-        self.assertEqual({(row["label"], row["kind"]) for row in rows}, set(wanted))
+        self.assertEqual({(own_labels.label_of(row["label"]), row["kind"]) for row in rows}, {(label, kind) for label, kind, _ in wanted})
         self.assertTrue(all(part["texture"] in images for row in rows for part in row["parts"]))
         said = next(row for row in rows if row["label"] == "m01_0050")
         shape = images[said["parts"][0]["texture"]]

@@ -11,6 +11,7 @@ import line_renderer
 import message_cues
 import message_file
 import narration
+import own_labels
 import texture_encoder
 
 TALK_FILE = "scripts/talk.txt"
@@ -467,9 +468,10 @@ def read_from_ds_messages(section, read):
         identity = id(plain)
         if identity not in targets_by_plain:
             targets_by_plain[identity] = message_cues.label_targets(lmg_decode.read_labels(plain, lmg_decode.read_header(plain)))
-        if label in targets_by_plain[identity]:
+        target = targets_by_plain[identity].get(own_labels.label_of(label))
+        if target is not None:
             try:
-                found[label] = read(plain, targets_by_plain[identity][label])
+                found[label] = read(plain, target)
             except message_cues.CueError:
                 pass
     return found

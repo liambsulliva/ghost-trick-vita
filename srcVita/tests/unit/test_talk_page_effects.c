@@ -203,8 +203,27 @@ static void test_a_mid_page_cue_holds_text_flashes_and_turns_by_itself(void)
     CHECK_INT(machine.talk.page_index, 1);
 }
 
+static void test_a_script_with_its_own_words_opens_its_own_talk(void)
+{
+    static const char book_text[] =
+        "glyph 0 0 8 8 0 0 8\n"
+        "talk dog_talk\npage - 0 0 0 0 1 0 0 0 0\nline 0 0 1 0\n"
+        "talk dog_talk-st06_game004\npage - 0 0 0 0 1 0 0 0 0\nline 0 0 2 0 0\n";
+
+    CHECK(script_talk_book_parse(book_text, sizeof(book_text) - 1, &book));
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.talk_book = &book;
+    machine.scene_name = "st06-st06_game004_Expand";
+    script_talk_open(&machine, "dog_talk");
+    CHECK(machine.talk.message == &book.messages[1]);
+    machine.scene_name = "st06-st06_game001_Expand";
+    script_talk_open(&machine, "dog_talk");
+    CHECK(machine.talk.message == &book.messages[0]);
+}
+
 int main(void)
 {
+    test_a_script_with_its_own_words_opens_its_own_talk();
     test_a_page_that_flashes_brings_a_white_screen_back();
     test_a_page_with_no_flash_leaves_a_white_screen_white();
     test_a_page_that_quakes_shakes_the_screen_for_its_frames();

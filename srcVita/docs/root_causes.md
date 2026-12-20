@@ -2880,6 +2880,21 @@ The class: every time leap that starts outside the ghost view, and every talk th
 
 Guard: the leap reports the colours off when its swirl goes up, and a talk reports them off when it starts and on when it finishes. `tests/unit/test_dead_core_holds_the_tip.c` closes the view before a leap, and `tests/unit/test_dead_talk.c` follows a talk through Finish and Abort.
 
+### 362. A label used by two scripts printed the first script's words
+
+Chapter 3 showed Chapter 2's narration over its own (0:54:59.4), and the woman at the wall shouted "Shut that mutt up!" where PC has "I'll knock this wall down!" (0:55:30.3). The scripts of Chapters 2 and 3 reuse label names such as `monologue`, `madam_mes` and `cicel_00` for different words. The converter kept one row per label for the whole game. Narration and balloons kept the first script's words and talks the last script's, and the DS set kept the first for all three.
+
+Native can't mix them up. A scene loads one language file, and `func_02051dc4` builds its name from the script's own name plus the language, so only that script's labels are in memory.
+
+The class: every narration line, balloon, talk and choice caption whose label means something else in another script. A sweep of all the scripts found these:
+
+- `monologue`, `madam_mes`, `killer_mes`, `tree_mes`, `caster_mes`, `caster_mes2`, `dog_talk`, `dog_talk2` and `cicel_00` to `cicel_04`, all in Chapters 2 and 3.
+- `m03_7900` and `m03_7910`. The guard room's talk with Sissel (`st03_game004`) and the blackboard and framed article in the cells (`st03_game014`, `st03_game015`) share these labels across two files that the remaster gives every stage 3 script.
+
+A label keeps its plain row for the first script. A script whose words differ in any language gets a row of its own, such as `monologue-st06_game004`, and the game looks for that one first. Where two files of one stage hold the same label, the converter takes the file that holds most of the script's other labels. The cartridge's English agrees with that choice for the 2765 talks compared, apart from one where the remaster says to tap instead of touch.
+
+Guard: both bakes end with `own_labels.check_every_script_finds_its_text`, which looks up every label of every script as the game does and stops the bake if one finds other words. `tests/tools/test_own_labels.py`, `tests/tools/test_ds_set_text.py` and `tests/tools/test_ds_balloons.py` cover the rows, and `tests/unit/test_balloon_row_kinds.c` and `tests/unit/test_talk_page_effects.c` cover the lookup.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

@@ -265,6 +265,21 @@ const struct script_talk_message *script_talk_book_find(const struct script_talk
     return NULL;
 }
 
+const struct script_talk_message *script_talk_book_find_for(const struct script_talk_book *book, const char *script, const char *label)
+{
+    const struct script_talk_message *message;
+    char own_label[ASSET_NAME_MAX];
+
+    if (script != NULL) {
+        text_own_label(script, label, own_label, sizeof(own_label));
+        message = script_talk_book_find(book, own_label);
+        if (message != NULL) {
+            return message;
+        }
+    }
+    return script_talk_book_find(book, label);
+}
+
 static const struct script_talk_page *current_page(const struct script_machine *machine)
 {
     const struct script_talk *talk;
@@ -404,7 +419,7 @@ void script_talk_open(struct script_machine *machine, const char *label)
 
     talk = &machine->talk;
     memset(talk, 0, sizeof(*talk));
-    talk->message = script_talk_book_find(machine->talk_book, label);
+    talk->message = script_talk_book_find_for(machine->talk_book, machine->scene_name, label);
     if (talk->message == NULL || talk->message->page_count == 0) {
         script_machine_note(machine, NULL, "no_talk_row", label);
         talk->message = NULL;

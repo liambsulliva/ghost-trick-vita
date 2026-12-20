@@ -143,6 +143,16 @@ def read_entry_names(data, key):
     return [read_entry_and_name(data, string_area, string_area_start, index)[1] for index in range(entry_count)]
 
 
+def read_every_language(data, key):
+    entry_count, language_count, string_area_start = read_header(data)
+    string_area = decode_string_area(data[string_area_start:], key)
+    texts = {}
+    for index in range(entry_count):
+        entry, name = read_entry_and_name(data, string_area, string_area_start, index)
+        texts[name] = tuple(read_text_in_slot(data, string_area, string_area_start, entry, name, slot) for slot in range(language_count))
+    return texts
+
+
 def read_attributes(data, key):
     entry_count, _, string_area_start = read_header(data)
     string_area = decode_string_area(data[string_area_start:], key)

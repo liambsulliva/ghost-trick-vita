@@ -1,3 +1,4 @@
+import operator
 import struct
 
 import asset_writers
@@ -9,6 +10,7 @@ import ds_set_text
 import ds_text
 import ds_textures
 import frame_layout
+import own_labels
 
 TEXTURE_FOLDER = "textures"
 CODE_FILES = ["ds_balloons.py", "ds_text.py", "ds_textures.py", "asset_writers.py"]
@@ -216,15 +218,15 @@ def cropped(picture, box):
 
 
 def balloon_labels(scripts):
-    found = {}
+    found = []
     for path, script in scripts.items():
         for _, _, op, operands in script.operations:
             if op != chapter_assets.WORDED_BALLOON_OP or len(operands) < 3:
                 continue
             label = script.text_of(operands[0])
-            if label is not None and (label, operands[2]) not in found:
-                found[(label, operands[2])] = path
-    return found
+            if label is not None:
+                found.append((label, operands[2], path))
+    return list(dict.fromkeys(found))
 
 
 def part(texture, dx, dy, after, grow):
@@ -253,20 +255,29 @@ def compose(balloons, messages, font, tables, pictures):
     rows = []
     images = {}
     refused = []
-    for (label, kind), path in balloons.items():
+    row_names = own_labels.RowNames(operator.eq)
+    texts_by_kind = {}
+    for label, kind, path in balloons:
         message = messages(label, path)
         if message is None:
             refused.append("%s (no DS text)" % label)
             continue
+        name = row_names.name_for(label, path, message)
+        texts = texts_by_kind.setdefault(kind, {})
+        if name in texts:
+            continue
+        texts[name] = message
         try:
-            row, shape, text_image = balloon_art(label, kind, message, font, tables, pictures)
+            row, shape, text_image = balloon_art(name, kind, message, font, tables, pictures)
         except DsBalloonError as error:
             refused.append("%s (%s)" % (label, error))
             continue
         images.setdefault(shape["name"], shape["picture"])
         if text_image is not None:
-            images[TEXT_NAME % (kind, label)] = text_image
+            images[TEXT_NAME % (kind, name)] = text_image
         rows.append(row)
+    for kind, texts in texts_by_kind.items():
+        own_labels.check_every_script_finds_its_text(texts, [(label, path, messages(label, path)) for label, one_kind, path in balloons if one_kind == kind and messages(label, path) is not None], operator.eq)
     return rows, images, refused
 
 
