@@ -3673,8 +3673,8 @@
       },
       "boss": {
         "white_percent": 66,
-        "dark": "#000317",
-        "bright": "#136ae3",
+        "dark": "#00000a",
+        "bright": "#010e9b",
         "commands": [
           "Boss:On"
         ]

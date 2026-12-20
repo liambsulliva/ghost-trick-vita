@@ -428,7 +428,7 @@ Guard: `script_machine_vm_is_paused` runs class 1 while the view is open or leav
 
 Native keeps the active ghost in game+0xc bits 13-14 (`func_0201132c` reads 1 as Missile; `func_0201424c` sets Missile, `func_02014260` Sissel, `func_02014270` the boss). The `GameApp Exception` commands (`func_02013b18`) choose it: `Missile:On`, then `Missile:Off` or `Cicel:On` for Sissel, and `Boss:On`. The `GameApp Button` commands (`func_020135c8`) show HUD buttons by slot: Jawed 5, Missile 6, Cicel 7. In the ghost view the switch (`func_02035078`) toggles Sissel and Missile when both buttons are registered, and the HUD board (`func_0204f850`) sends `* JAWED CALL` when Jowd's button is pressed. Every core change also sends `SV_CHGCORE_MISSILE` or `SV_CHGCORE_CICEL` after `SV_CHGCORE` (`func_0206001c`). The port knew none of these, so the prison escape (st03_game012, 42 `JAWED CALL` handlers) could not call Jowd, and Missile's scenes in Chapters 14, 15, 17 and 18 had no switch.
 
-Guard: the soul keeps the active ghost and each ghost's last core; Jowd's pill and the Missile and Sissel switch pills sit at the bottom centre with the remaster's icons and TRIANGLE (when no balloon takes it), and the commands, the switch and the call follow the native functions above. `tests/unit/test_character_buttons.c` covers Jowd's call, the switch both ways, the exceptions and the per-ghost cores. Missile's ghost view is green and the boss's dark blue, with scanlines and a sweeping line over both (measured from the footage: Missile dark #000d00 to bright #099c04, the boss #000317 to #136ae3, Sissel #0a0000 to #9b0e01). The converter bakes the green and blue room plates only for rooms of scripts that name `Missile:On` or `Boss:On`, the rooms file carries them after the red plate, and the stage picks the plate by the active ghost the HUD view reports (`tests/tools/test_ghost_plates.py`). Still open: Missile's exchange (pGameMainExchange, op 0xa5), the per-ghost object tints, and the route through Jowd's prison escape (st03_game012, flag 0x10a2 set by its own handler at 0xc74).
+Guard: the soul keeps the active ghost and each ghost's last core; Jowd's pill and the Missile and Sissel switch pills sit at the bottom centre with the remaster's icons and TRIANGLE (when no balloon takes it), and the commands, the switch and the call follow the native functions above. `tests/unit/test_character_buttons.c` covers Jowd's call, the switch both ways, the exceptions and the per-ghost cores. Missile's ghost view is green and the boss's dark blue, with scanlines and a sweeping line over both (measured from the footage: Missile dark #000d00 to bright #099c04, the boss #00000a to #010e9b after root cause 452, Sissel #0a0000 to #9b0e01). The converter bakes the green and blue room plates only for rooms of scripts that name `Missile:On` or `Boss:On`, the rooms file carries them after the red plate, and the stage picks the plate by the active ghost the HUD view reports (`tests/tools/test_ghost_plates.py`). Still open: Missile's exchange (pGameMainExchange, op 0xa5), the per-ghost object tints, and the route through Jowd's prison escape (st03_game012, flag 0x10a2 set by its own handler at 0xc74).
 
 ### 64. A closed balloon left its parts on screen
 
@@ -3274,6 +3274,14 @@ At the end (video 7:55:39), "RESTART FINAL" played the same four-second clock as
 `run_timeleap_command` now marks a RESTART FINAL, and `start_the_time_jump` starts that class's movie with its own sound. The jump waits for that movie's ticks. A set with no such movie keeps the short clock.
 
 Guard: `tests/unit/test_movie_ends.c` checks that only RESTART FINAL starts the long movie and that the jump waits for it.
+
+### 452. The boss's ghost view was pale and green
+
+The six blue ghost scenes in the last chapters (video 7:26:49 to 8:19:25) were light blue, with green at a third to a half of blue. On the PC they stay deep blue, with green at about a tenth of blue and almost no red. The boss's room ramp, `#000317` to `#136ae3`, was measured from earlier footage. Missile's green ramp matches the PC, and so does Sissel's red one with its red and green swapped. The PC's blue is Sissel's ramp with red and blue swapped.
+
+`game.json` now gives the boss `#00000a` to `#010e9b`. The class: every room baked for a script that names `Boss:On`, in both sets. It needs a bake of both sets.
+
+Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sissel's with red swapped for the ghost's colour.
 
 ### 500. Every full-screen movie played the rewind sound
 
