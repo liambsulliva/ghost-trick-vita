@@ -91,12 +91,49 @@ static void test_time_passing_shows_in_normal_play(void)
     CHECK_INT(time_banners, 1);
 }
 
-static void test_a_level_a_cutscene_drops_never_shows(void)
+static void test_a_level_a_cutscene_drops_shows_once_control_returns(void)
 {
     static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_WAIT, 3, OP_DEMO, OP_WAIT, 3, OP_FATE_SET, 3, OP_WAIT, 3, OP_NORMAL_PLAY, OP_WAIT, LONG_WAIT_TICKS, 0 };
 
     play(words, 16);
     CHECK_INT(machine.fate_level, 3);
+    CHECK_INT(time_banners, 1);
+}
+
+static void test_a_level_dropped_in_a_cutscene_waits_for_its_end(void)
+{
+    static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_WAIT, 3, OP_DEMO, OP_FATE_SET, 3, OP_WAIT, LONG_WAIT_TICKS, 0 };
+
+    play(words, 11);
+    CHECK_INT(machine.fate_level, 3);
+    CHECK_INT(time_banners, 0);
+}
+
+static void test_a_level_dropped_before_another_screen_never_shows(void)
+{
+    static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_WAIT, 3, OP_DEMO, OP_WAIT, LONG_WAIT_TICKS, 0 };
+    int *const screens[] = { &machine.soul.is_on, &machine.soul.dead_talk_is_on, &machine.movie_ticks_left, &machine.phone_book_is_open, &machine.narration.is_running };
+    static const struct script_cue_message monologue = { "monologue", 0, 1 };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(screens) / sizeof(screens[0]); index++) {
+        play(words, 9);
+        script_soul_set_fate_level(&machine, 3);
+        machine.narration.message = &monologue;
+        *screens[index] = 5;
+        run_ticks(1);
+        *screens[index] = 0;
+        machine.mode_byte = SCRIPT_MODE_NORMAL;
+        run_ticks(1);
+        CHECK_INT(time_banners, 0);
+    }
+    play(words, 9);
+    script_soul_set_fate_level(&machine, 3);
+    machine.talk.phase = SCRIPT_TALK_WAITING;
+    run_ticks(1);
+    machine.talk.phase = SCRIPT_TALK_CLOSED;
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    run_ticks(1);
     CHECK_INT(time_banners, 0);
 }
 
@@ -173,7 +210,9 @@ static void test_a_held_book_keeps_the_place_new_until_it_opens(void)
 int main(void)
 {
     test_time_passing_shows_in_normal_play();
-    test_a_level_a_cutscene_drops_never_shows();
+    test_a_level_a_cutscene_drops_shows_once_control_returns();
+    test_a_level_dropped_in_a_cutscene_waits_for_its_end();
+    test_a_level_dropped_before_another_screen_never_shows();
     test_a_level_dropped_while_play_is_paused_shows_afterwards();
     test_a_title_takes_the_place_of_the_time_banner();
     test_the_trace_shows_once_for_a_new_place();

@@ -3215,11 +3215,13 @@ Guard: `tests/unit/test_banners_wait_for_play.c` asks for the banner twice, and 
 
 The Time Till Death banner played the moment a script lowered the level, over 12 scenes in the full recording.
 
-Native `func_02032488` keeps its own copy of the level and compares it only in normal play that isn't paused. `func_02032328` copies the current level each time normal play starts again. A drop inside a scene therefore shows no banner, and a drop during play shows one. The port compared the levels inside the op that sets them.
+Native `func_02032488` keeps its own copy of the level and compares it only in normal play that isn't paused. Native `pGameMainNormal` holds both normal play and a scripted demo as its children, so it stays in place while a demo runs. A level that drops in a demo shows its banner when control returns. The ghost view, a talk, a movie, the phone book, a monologue, a dead talk and an exchange each replace `pGameMainNormal`. When one of them ends, `func_02032328` copies the current level, so a drop before or during it shows no banner. The port compared the levels inside the op that sets them.
 
-The class: every change of the fate level. `announce_the_fate_level` now runs once a tick and follows the same two rules.
+The class: every change of the fate level. `announce_the_fate_level` now runs once a tick and follows the same rules. `another_screen_replaces_normal_play` lists the screens that replace normal play.
 
-Guard: `tests/unit/test_banners_wait_for_play.c` lowers the level during play, during a pause and during a scene.
+The banners were compared with the PC version over the whole game. For example, the PC version plays the banner when the driver leaves the van (3:26:43.0), and plays none when a talk follows the drop (3:14:41.5).
+
+Guard: `tests/unit/test_banners_wait_for_play.c` lowers the level during play, during a pause, during a demo and before each of the other screens.
 
 ### 403. White cuts and spotlights covered the film strips
 

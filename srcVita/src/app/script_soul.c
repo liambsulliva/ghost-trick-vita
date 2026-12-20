@@ -1039,13 +1039,22 @@ void script_soul_set_fate_level(struct script_machine *machine, int level)
     machine->fate_level = level;
 }
 
+//* native pGameMainNormal stays through a scripted demo, and only another main screen takes its place
+static int another_screen_replaces_normal_play(const struct script_machine *machine)
+{
+    if (machine->mode_byte != SCRIPT_MODE_NORMAL && machine->mode_byte != SCRIPT_MODE_DEMO) {
+        return 1;
+    }
+    return machine->soul.is_on || machine->soul.is_leaving_view || machine->soul.dead_talk_is_on || script_exchange_is_on(machine) || machine->movie_ticks_left > 0 || machine->phone_book_is_open || machine->narration.is_running || machine->talk.phase != SCRIPT_TALK_CLOSED;
+}
+
 //* native func_02032488 compares the level only in unpaused normal play, and func_02032328 takes the level as it is on the way in
 static void announce_the_fate_level(struct script_machine *machine)
 {
     int known;
     int level;
 
-    if (machine->mode_byte != SCRIPT_MODE_NORMAL || machine->movie_ticks_left > 0 || machine->phone_book_is_open) {
+    if (another_screen_replaces_normal_play(machine)) {
         machine->normal_play_was_left = 1;
         return;
     }
@@ -1054,7 +1063,7 @@ static void announce_the_fate_level(struct script_machine *machine)
         machine->normal_play_was_left = 0;
         machine->fate_level_the_banner_knows = level;
     }
-    if (machine->pause_bit) {
+    if (machine->pause_bit || machine->mode_byte != SCRIPT_MODE_NORMAL) {
         return;
     }
     known = machine->fate_level_the_banner_knows;
