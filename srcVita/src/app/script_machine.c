@@ -1104,6 +1104,9 @@ static void note_entry(struct script_machine *machine, unsigned int list, unsign
     if (list >= SCRIPT_NOTE_LIST_COUNT || id == 0 || id >= SCRIPT_NOTE_ID_COUNT) {
         return;
     }
+    if (list == SCRIPT_PHONE_BOOK_PLACE_LIST && id < SCRIPT_PHONE_BOOK_MOST && machine->note_levels[list][id] == 0) {
+        machine->new_places = machine->new_places | (1u << id);
+    }
     if (level + 1u > machine->note_levels[list][id]) {
         machine->note_levels[list][id] = (unsigned char)(level + 1u);
         machine->note_was_added = 1;

@@ -687,6 +687,7 @@ struct script_machine {
     int chapter_mark;
     unsigned char note_levels[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
     int note_was_added;
+    unsigned int new_places;
     int time_jump_movie_ticks;
     int movie_ticks_left;
     unsigned int movie_class_id;
@@ -713,6 +714,8 @@ struct script_machine {
     int auto_press;
     int route_is_driving;
     int fate_level;
+    int fate_level_the_banner_knows;
+    int normal_play_was_left;
     int fate_previous_level;
     int death_card_place;
     int death_card_clock;

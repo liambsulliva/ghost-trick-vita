@@ -3125,6 +3125,26 @@ The class: any picture whose size is written in `game.json`.
 
 Guard: `tests/tools/test_set_texture_sizes.py` checks every size in the set without game data.
 
+### 401. The number banner played for a place the player already knew
+
+Jowd's banner for a new phone number played a second time in the guard room (video 2:46:15.8).
+
+Native mode 12 in `func_02032488` looks for a place with the new bit (`func_0201260c`, `func_02037194`). `func_0201f974` sets the bit when it creates an entry, and `func_02038578` clears it once the phone book has shown the place. With no new place, native plays no banner and sends `number_get` `cancel`, so the scene goes on. The port played the banner each time a script asked.
+
+The class: every `EyeCatch NumberGet`. `NumberGetForce` still plays each time, as in native. The save keeps the new places.
+
+Guard: `tests/unit/test_banners_wait_for_play.c` asks for the banner twice, and `tests/unit/test_game_save.c` saves and loads the new places.
+
+### 402. The fate level banner played over scenes and dialogue
+
+The Time Till Death banner played the moment a script lowered the level, over 12 scenes in the full recording.
+
+Native `func_02032488` keeps its own copy of the level and compares it only in normal play that isn't paused. `func_02032328` copies the current level each time normal play starts again. A drop inside a scene therefore shows no banner, and a drop during play shows one. The port compared the levels inside the op that sets them.
+
+The class: every change of the fate level. `announce_the_fate_level` now runs once a tick and follows the same two rules.
+
+Guard: `tests/unit/test_banners_wait_for_play.c` lowers the level during play, during a pause and during a scene.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

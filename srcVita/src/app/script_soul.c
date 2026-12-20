@@ -1037,7 +1037,29 @@ void script_soul_set_fate_level(struct script_machine *machine, int level)
     }
     machine->fate_previous_level = previous;
     machine->fate_level = level;
-    if (level >= FATE_LEVEL_LOWEST_WIPE && level <= FATE_LEVEL_HIGHEST_WIPE && previous > level && script_flags_read(&machine->flags, FATE_SECTION_FLAG)) {
+}
+
+//* native func_02032488 compares the level only in unpaused normal play, and func_02032328 takes the level as it is on the way in
+static void announce_the_fate_level(struct script_machine *machine)
+{
+    int known;
+    int level;
+
+    if (machine->mode_byte != SCRIPT_MODE_NORMAL || machine->movie_ticks_left > 0 || machine->phone_book_is_open) {
+        machine->normal_play_was_left = 1;
+        return;
+    }
+    level = machine->fate_level;
+    if (machine->normal_play_was_left) {
+        machine->normal_play_was_left = 0;
+        machine->fate_level_the_banner_knows = level;
+    }
+    if (machine->pause_bit) {
+        return;
+    }
+    known = machine->fate_level_the_banner_knows;
+    machine->fate_level_the_banner_knows = level;
+    if (level >= FATE_LEVEL_LOWEST_WIPE && level <= FATE_LEVEL_HIGHEST_WIPE && known > level && script_flags_read(&machine->flags, FATE_SECTION_FLAG)) {
         start_ui_clip(machine, fate_wipe_clips[level - FATE_LEVEL_LOWEST_WIPE], level, level);
     }
 }
@@ -1151,6 +1173,12 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
         script_machine_note(machine, NULL, "eyecatch_kind_not_ported", kind);
         return;
     }
+    if (strcmp(kind, "NumberGet") == 0 && !script_phone_book_takes_the_trace(machine)) {
+        machine->pause_bit = 0;
+        script_machine_send(machine, "*", "number_get", "cancel");
+        return;
+    }
+    machine->normal_play_was_left = 1;
     start_ui_clip(machine, clip, machine->fate_previous_level, machine->fate_level);
     if (machine->outputs->sound_played != NULL) {
         machine->outputs->sound_played(strcmp(kind, "DestinyUpdate") == 0 ? EYECATCH_SOUND_UPDATE : (strcmp(clip, "BANGO") == 0 ? EYECATCH_SOUND_NUMBER : EYECATCH_SOUND_TRICK));
@@ -3602,6 +3630,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     report_possession_effects(machine);
     send_trick_action_when_due(machine);
     run_countdown(machine);
+    announce_the_fate_level(machine);
     put_the_side_hourglass_away_outside_a_rescue(machine);
     script_pills_step(machine);
     script_hints_step(machine);
