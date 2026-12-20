@@ -2935,6 +2935,16 @@ The replay's route does not bring the marker up in the recorded call, because th
 
 Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a running marker, in the living world and in the ghost view. It checks that nothing shows for three cycles and that the marker returns on the next tick.
 
+### 391. A spotlight placed on the screen was drawn in the world
+
+The pigeon man's lab and the park stayed black for the whole surveillance scene (video 7:50:04.9 to 7:50:44.9, `st14_game060` act `kaba_00`). The PC version shows a spotlight over each room (8:22:23.0 to 8:23:04.0).
+
+Native: op 0xbb passes its 16th operand to the beam as its place (`func_020277d8`, `func_0205a438`, beam `+0x93`). The draw (`func_02063010`) takes the camera off the beam's two ends when the place is 0, and leaves the camera out when it is set. The port read every beam as a place in the room. This beam stands at x 127 on the screen while the lab's camera is at 268 and the park's at 145, so it lit a part of the room the screen did not show.
+
+The class: a placement word in a create op that the port steps over. A sweep of every baked script finds 79 beams, and this is the only one on the screen. The light circles read theirs already.
+
+Guard: `tests/unit/test_light_ops.c` makes a beam with each place. `tests/unit/test_pinned_light_draw.c` draws this beam under the lab's camera. `tests/tools/check_script_modes.py` scans the baked scripts and names any beam place the port has no case for.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

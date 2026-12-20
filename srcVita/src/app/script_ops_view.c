@@ -7,6 +7,9 @@
 #define FATE_LEVEL_FULL 5
 #define BEAM_MODE_COVER_ALPHA 8u
 #define BEAM_CREATE_COVER_ALPHA_WORD 13
+#define BEAM_CREATE_PLACE_WORD 15
+#define BEAM_PLACE_BYTE_MASK 0xffu
+#define BEAM_PLACE_IN_THE_WORLD 0u
 #define FIXED_POINT_BITS 12
 #define RADIUS_UNITS_TO_PIXELS (3.0f / 128.0f)
 #define BEAM_MODE_WIDTH 1
@@ -222,6 +225,9 @@ static void create_beam(struct script_machine *machine, struct script_vm *vm, co
     name = script_machine_string(machine, vm, words[0]);
     if (name != NULL && machine->outputs->beam_created != NULL) {
         machine->outputs->beam_created(name, fixed_to_float(script_machine_u32(words, 1)), fixed_to_float(script_machine_u32(words, 3)), fixed_to_float(script_machine_u32(words, 5)), fixed_to_float(script_machine_u32(words, 7)), radius_to_pixels(script_machine_u32(words, 9)), cover_alpha_of(script_machine_u32(words, BEAM_CREATE_COVER_ALPHA_WORD)));
+    }
+    if (name != NULL && machine->outputs->beam_pinned != NULL) {
+        machine->outputs->beam_pinned(name, (words[BEAM_CREATE_PLACE_WORD] & BEAM_PLACE_BYTE_MASK) != BEAM_PLACE_IN_THE_WORLD);
     }
 }
 

@@ -157,6 +157,7 @@ struct script_outputs {
     void (*background_color_level_changed)(int level);
     void (*mask_fade_changed)(int is_alive, int alpha);
     void (*beam_created)(const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width, float cover_alpha);
+    void (*beam_pinned)(const char *name, int is_on_the_screen);
     void (*beam_width_ramped)(const char *name, float half_width, int ticks);
     void (*beam_cover_ramped)(const char *name, float cover_alpha, int ticks);
     void (*beam_base_ramped)(const char *name, float base_x, float base_y, int ticks);

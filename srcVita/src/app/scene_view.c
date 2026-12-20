@@ -620,6 +620,26 @@ static float world_y_to_screen(const struct screen_view *view, float y)
     return (y - view->top) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
+static float ds_x_to_screen(float x)
+{
+    return (float)RENDERER_WIDTH / 2.0f + (x - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+}
+
+static float ds_y_to_screen(float y)
+{
+    return (float)RENDERER_HEIGHT / 2.0f + (y - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+}
+
+static float beam_x_to_screen(const struct scene_beam *beam, const struct screen_view *view, float x)
+{
+    return beam->is_on_the_screen ? ds_x_to_screen(x) : world_x_to_screen(view, x);
+}
+
+static float beam_y_to_screen(const struct scene_beam *beam, const struct screen_view *view, float y)
+{
+    return beam->is_on_the_screen ? ds_y_to_screen(y) : world_y_to_screen(view, y);
+}
+
 static int find_beam_triangles_on_screen(const struct scene_effects *effects, const struct screen_view *view, struct spotlight_triangle *triangles)
 {
     const struct scene_beam *beam;
@@ -630,10 +650,10 @@ static int find_beam_triangles_on_screen(const struct scene_effects *effects, co
     for (index = 0; index < SCENE_BEAM_MAX; index++) {
         beam = &effects->beams[index];
         if (beam->in_use) {
-            triangles[count].apex_x = world_x_to_screen(view, beam->apex_x.value);
-            triangles[count].apex_y = world_y_to_screen(view, beam->apex_y.value);
-            triangles[count].base_x = world_x_to_screen(view, beam->base_x.value);
-            triangles[count].base_y = world_y_to_screen(view, beam->base_y.value);
+            triangles[count].apex_x = beam_x_to_screen(beam, view, beam->apex_x.value);
+            triangles[count].apex_y = beam_y_to_screen(beam, view, beam->apex_y.value);
+            triangles[count].base_x = beam_x_to_screen(beam, view, beam->base_x.value);
+            triangles[count].base_y = beam_y_to_screen(beam, view, beam->base_y.value);
             triangles[count].half_width = beam->half_width.value * VITA_PIXELS_PER_DS_PIXEL;
             count = count + 1;
         }
@@ -711,8 +731,8 @@ static void draw_iris(const struct scene_effects *effects, const struct screen_v
     struct renderer_color cover;
 
     if (effects->iris_is_on_the_screen) {
-        center_x = (float)RENDERER_WIDTH / 2.0f + (effects->iris_x.value - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
-        center_y = (float)RENDERER_HEIGHT / 2.0f + (effects->iris_y.value - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+        center_x = ds_x_to_screen(effects->iris_x.value);
+        center_y = ds_y_to_screen(effects->iris_y.value);
     } else {
         center_x = world_x_to_screen(view, effects->iris_x.value);
         center_y = world_y_to_screen(view, effects->iris_y.value);
