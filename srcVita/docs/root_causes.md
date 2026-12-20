@@ -3021,7 +3021,7 @@ In the first morgue scene (`st02_game036`, video 6:37:49.0) the slab is empty be
 There were three faults.
 
 - A sheet lists an offset for each cell, and the converter reads a (0, 0) offset as a blank cell. Five sheets have (0, 0) for every cell, because they carry no offsets at all, so every frame was dropped. They are `st02_shitai_00`, `cmn_ef_noise` (the static on calls and tapes), `cmn_ef_noise_wide`, `st03_alert_00` (the prison's red alert) and `st14_haikei_00`.
-- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
+- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. A second delete sets the bit again and starts the finish over, and the port does the same. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
 - A movie that reached its end gave its slot back only when it was drawn. During a fast forward the 16 slots filled up, and later effects never appeared.
 
 The class: every sheet without offsets, every effect a script deletes that has a `finish`, and every effect that ends off screen.
