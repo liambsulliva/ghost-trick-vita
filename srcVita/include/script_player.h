@@ -28,6 +28,7 @@ struct game_save;
 void script_player_resume(const struct game_save *save);
 int script_player_is_showing_next_chapter_card(void);
 enum scene_playback_state script_player_status(void);
+void script_player_begin_frame(void);
 int script_player_is_holding_for_art(void);
 void script_player_load_counts(struct loading_counts *counts);
 void script_player_input_frame(const struct input_state *frame);

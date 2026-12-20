@@ -806,6 +806,7 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
     int chapter;
     int start_is_tapped;
 
+    script_player_begin_frame();
     start_is_tapped = start_button_is_tapped(input);
     texture_cache_upload_finished_reads(UPLOADS_PER_FRAME);
     texture_cache_begin_frame();

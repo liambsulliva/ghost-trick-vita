@@ -1217,6 +1217,11 @@ static int art_gate_holds(unsigned long long elapsed_us)
     return 1;
 }
 
+void script_player_begin_frame(void)
+{
+    is_holding_for_art = 0;
+}
+
 int script_player_is_holding_for_art(void)
 {
     return is_holding_for_art;
@@ -1281,6 +1286,10 @@ void script_player_update(unsigned long long elapsed_us)
             swap_in_the_waiting_talk_book();
             (void)record_reveal_watch(data->machine.talk.message != NULL ? data->machine.talk.message->label : NULL, &data->machine.note_levels[0][0], RECORD_REVEAL_PATH);
             if (phase == PHASE_RUNNING && art_wait_us < ART_WAIT_MOST_US && shown_art_is_loading()) {
+                is_holding_for_art = 1;
+            }
+            //* the op after a room change runs a tick later and often hides the old room's objects
+            if (phase == PHASE_RUNNING && data->machine.room_was_just_loaded) {
                 is_holding_for_art = 1;
             }
         }

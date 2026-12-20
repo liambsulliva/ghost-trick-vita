@@ -2107,6 +2107,7 @@ void script_machine_tick(struct script_machine *machine)
     unsigned long long now_us;
     int index;
 
+    machine->room_was_just_loaded = 0;
     if (script_soul_step_eyecatch(machine)) {
         return;
     }
