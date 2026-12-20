@@ -3249,7 +3249,7 @@ Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks the 13 ids and ten 
 
 ### 389. Effects drawn at twice the size were twice as large
 
-Seven glints from `cmn_kirari_00` (video 4:07:57.4 to 8:10:56.8) landed below and to the right of the watch, the toasts and the capsule, and the red suit in the junkyard (`st01_shitai_00`, video 8:19:31) filled twice its space. Every remaster sheet carries a scale. The converter read it as an unknown float and drew every sheet at 2 texels a DS pixel, about the stage's middle.
+Seven glints from `cmn_kirari_00` (video 4:07:57.4 to 8:10:56.8) landed below and to the right of the watch, the toasts and the capsule, the red suit in the junkyard (`st01_shitai_00`, video 8:19:31) filled twice its space, and the water under the prison floor (`st03_mansui_00`, video 2:26:24.5) lay as a blue strip across the cells above. Every remaster sheet carries a scale. The converter read it as an unknown float and drew every sheet at 2 texels a DS pixel, about the stage's middle.
 
 A sheet with a scale of 0.5 holds art at 4 texels a pixel on a 1024 by 768 canvas. A sheet with a scale of 0 that does not keep the stage's scale holds art at 4 texels a pixel on a 512 by 384 canvas. `texels_and_middle` in `effect_file.py` now reads both fields. Measured against the cartridge's movies, the remaster's movies now land on the DS's places, apart from `cmn_parapara_00`, `cmn_parapara_01` and `st04_niku_00`. Those keep the stage's scale and did not move. Their art differs from the cartridge's, and they match the PC recording.
 
