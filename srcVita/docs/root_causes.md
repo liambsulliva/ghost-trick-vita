@@ -3177,6 +3177,16 @@ In the video the cuts into the rewind are edits, because the film starts at a di
 
 Guard: `tests/unit/test_scene_retry.c` checks the film's class, the held world, the flags, the countdown, the fade, a skipped film and a set without the film.
 
+### 383. A motion started partway showed its first frame
+
+Lynne stood by the pinboard (video 3:08:33.5) when she should crawl. Op 0x118 starts a motion at a later frame. The port moved its clock there, but the view picks a drawing by counting frame words, and the skipped words were not counted. The view then drew frame 0 and stayed behind for the rest of the motion.
+
+Native: `func_02007cd4` walks the same table word by word until it finds the start frame, so every skipped frame is passed.
+
+The class: all 33 uses of op 0x118 in the scripts. `find_the_start_frame` counts each frame word it skips.
+
+Guard: `tests/unit/test_motion_start_frame.c` checks the drawing as well as the frame number.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

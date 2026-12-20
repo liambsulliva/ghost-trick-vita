@@ -387,6 +387,9 @@ static void find_the_start_frame(struct script_machine *machine, struct script_o
             if ((int)(word & ((1u << FRAME_NUMBER_BITS) - 1u)) == actor->start_frame) {
                 break;
             }
+            if ((word >> FRAME_NUMBER_BITS) != 0) {
+                actor->frame_word_index = actor->frame_word_index + 1;
+            }
             actor->table_word = actor->table_word + 1;
             actor->resume_word = actor->table_word;
             continue;
