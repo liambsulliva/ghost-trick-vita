@@ -944,6 +944,9 @@ PYTHON_MUTATIONS = [
     ("tools/assets/audio_file.py", "last = min(last, frame_count - 1)", "last = min(last, frame_count)"),
     ("tools/assets/audio_file.py", "ogg.rfind(OGG_MAGIC)", "ogg.find(OGG_MAGIC)"),
     ("tools/assets/effect_file.py", 'if playback["jumps"] or not loops_inside:', "if True:"),
+    ("tools/assets/effect_file.py", "texels = BAKED_TEXELS_PER_DS_PIXEL / sheet[\"scale\"]", "texels = BAKED_TEXELS_PER_DS_PIXEL"),
+    ("tools/assets/effect_file.py", "return BAKED_TEXELS_PER_DS_PIXEL if sheet[\"keeps_stage_scale\"] else 2 * BAKED_TEXELS_PER_DS_PIXEL, middle", "return BAKED_TEXELS_PER_DS_PIXEL, middle"),
+    ("tools/assets/effect_file.py", "middle = (STAGE_ORIGIN[0] * BAKED_TEXELS_PER_DS_PIXEL, STAGE_ORIGIN[1] * BAKED_TEXELS_PER_DS_PIXEL)", "middle = (0.0, 0.0)"),
 ]
 
 

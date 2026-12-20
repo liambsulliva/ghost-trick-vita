@@ -3247,6 +3247,16 @@ The clock played around the top left corner of the room, and the static over a p
 
 Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks the 13 ids and ten others at two camera positions, the size on the wide view, and the side label under the clock and during its fade.
 
+### 389. Effects drawn at twice the size were twice as large
+
+Seven glints from `cmn_kirari_00` (video 4:07:57.4 to 8:10:56.8) landed below and to the right of the watch, the toasts and the capsule, and the red suit in the junkyard (`st01_shitai_00`, video 8:19:31) filled twice its space. Every remaster sheet carries a scale. The converter read it as an unknown float and drew every sheet at 2 texels a DS pixel, about the stage's middle.
+
+A sheet with a scale of 0.5 holds art at 4 texels a pixel on a 1024 by 768 canvas. A sheet with a scale of 0 that does not keep the stage's scale holds art at 4 texels a pixel on a 512 by 384 canvas. `texels_and_middle` in `effect_file.py` now reads both fields. Measured against the cartridge's movies, the remaster's movies now land on the DS's places, apart from `cmn_parapara_00`, `cmn_parapara_01` and `st04_niku_00`. Those keep the stage's scale and did not move. Their art differs from the cartridge's, and they match the PC recording.
+
+The class: `cmn_kirari_00`, `cmn_kirari_01`, `cmn_kogekemuri_00`, `st06_otomore`, `st6_dogvoice`, `st04_moyasu_00`, `st05_batibati_00`, `st06_batibati_00`, `st01_shitai_00` and `st03_mansui_00`. It needs a bake of the remastered set.
+
+Guard: `tests/tools/test_effect_loops.py` checks the size and middle for all three kinds of sheet.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

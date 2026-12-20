@@ -151,8 +151,8 @@ def read_sheet(r):
     sheet["offsets"] = [r.vec4()[:2] for _ in range(offset_count)]
     sheet["frame_cells"] = r.i32_list()
     sheet["stage"] = (r.i32(), r.i32())
-    sheet["flag"] = r.i32()
-    sheet["unknown_f"] = r.f32()
+    sheet["keeps_stage_scale"] = r.i32()
+    sheet["scale"] = r.f32()
     sheet["shift"] = r.vec4()[:2]
     sheet["mode"] = r.ivec4()[0]
     sheet["unknown_v2"] = r.vec4()[:2]
@@ -725,6 +725,15 @@ def rect_on_placed_shapes(timeline, main, cell_size):
     return float(center[0] - width / 2.0 - STAGE_ORIGIN[0]), float(center[1] - height / 2.0 - STAGE_ORIGIN[1]), width, height
 
 
+def texels_and_middle(sheet):
+    """Art drawn at twice the usual size says so with a scale of a half, or by not keeping the stage's scale."""
+    if sheet["scale"]:
+        texels = BAKED_TEXELS_PER_DS_PIXEL / sheet["scale"]
+        return texels, (STAGE_ORIGIN[0] * texels, STAGE_ORIGIN[1] * texels)
+    middle = (STAGE_ORIGIN[0] * BAKED_TEXELS_PER_DS_PIXEL, STAGE_ORIGIN[1] * BAKED_TEXELS_PER_DS_PIXEL)
+    return BAKED_TEXELS_PER_DS_PIXEL if sheet["keeps_stage_scale"] else 2 * BAKED_TEXELS_PER_DS_PIXEL, middle
+
+
 def read_effect(user_bytes):
     records = read_records(user_bytes)
     sheet = first_of(records, "sheet")
@@ -746,6 +755,7 @@ def read_effect(user_bytes):
     pivot_start = next((p for p in pivot_points if p is not None), None) if pivot else None
 
     shift_x, shift_y = sheet["shift"]
+    texels, (middle_x, middle_y) = texels_and_middle(sheet)
     frames = []
     for index in range(baked_frames):
         cell = sheet["frame_cells"][min(index, sheet_frames - 1)]
@@ -757,10 +767,10 @@ def read_effect(user_bytes):
         blank = has_offsets and offset_x == 0.0 and offset_y == 0.0
         quads = []
         if not blank:
-            width = source[2] / BAKED_TEXELS_PER_DS_PIXEL
-            height = source[3] / BAKED_TEXELS_PER_DS_PIXEL
-            left = (offset_x + shift_x) / BAKED_TEXELS_PER_DS_PIXEL - STAGE_ORIGIN[0]
-            top = (offset_y + shift_y) / BAKED_TEXELS_PER_DS_PIXEL - STAGE_ORIGIN[1]
+            width = source[2] / texels
+            height = source[3] / texels
+            left = (offset_x + shift_x - middle_x) / texels
+            top = (offset_y + shift_y - middle_y) / texels
             if not has_offsets:
                 left, top, width, height = rect_on_placed_shapes(timeline, main, source[2:])
             if pivot_points is not None:
