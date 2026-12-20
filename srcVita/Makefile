@@ -251,10 +251,11 @@ golden: build/tests/golden/script_replay
 coverage: route-check
 	python3 -I tools/coverage_report.py build/golden/route_marks.txt
 
-read-ahead: build/tests/golden/script_replay
-	@mkdir -p build/golden
+read-ahead: build/tests/golden/script_replay build/host/art_timeline
+	@mkdir -p build/golden build/golden/timeline_$(PLAN_SET)
 	python3 -I tools/assets/route_pacing.py build/tests/golden/script_replay tools/assets/$(PLAN_DESCRIPTION).json ../extracted/vita_assets/$(PLAN_SET)/scripts build/golden/cues_paced_$(PLAN_SET).tsv --stop-tick $(PLAN_STOP_TICK) --kept tools/assets/$(PLAN_SET)_pacing.txt
-	python3 -I tools/assets/read_ahead.py build/golden/cues_paced_$(PLAN_SET).tsv ../extracted/vita_assets/$(PLAN_SET)/scripts ../extracted/vita_assets/$(PLAN_SET)/animations
+	ART_HOLD_TICKS=$(PLAN_STOP_TICK) sh tests/tools/art_holds.sh build/host/art_timeline ../extracted/vita_assets/$(PLAN_SET) build/golden/timeline_$(PLAN_SET) --record 1
+	python3 -I tools/assets/read_ahead.py build/golden/cues_paced_$(PLAN_SET).tsv ../extracted/vita_assets/$(PLAN_SET)/scripts ../extracted/vita_assets/$(PLAN_SET)/animations build/golden/timeline_$(PLAN_SET)/part_*.txt
 
 route-check: build/tests/golden/script_replay
 	@mkdir -p build/golden
@@ -277,6 +278,20 @@ build/host/scene_render: $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(TEST_HEAD
 	$(HOST_CC) -std=c99 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -g -O2 -Iinclude -Itests -Itests/fakes -DDEBUG_BUILD -DTEXTURE_FOLDER_BUCKETS=$(TEXTURE_FOLDER_BUCKETS)u $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(HOST_LDLIBS) -o $@
 
 scene-render: build/host/scene_render
+
+TIMELINE_OBJECT_FOLDER := build/host/timeline
+TIMELINE_SRCS := $(APP_SRCS) $(filter-out tests/fakes/fake_reader.c,$(HOST_RENDER_FAKES)) tests/host/host_platform.c tests/golden/null_renderer.c tests/golden/art_timeline.c
+TIMELINE_OBJECTS := $(patsubst %.c,$(TIMELINE_OBJECT_FOLDER)/%.o,$(TIMELINE_SRCS))
+$(TIMELINE_OBJECT_FOLDER)/src/app/texture_cache.o: TIMELINE_NAMES := -Dtexture_cache_use_or_start_loading=timeline_cache_use -Dtexture_cache_keep_or_start_reading_ahead=timeline_cache_read_ahead
+$(TIMELINE_OBJECT_FOLDER)/src/app/script_route_pad.o: TIMELINE_NAMES := -Dscript_route_pad_frame=timeline_route_pad_frame
+$(TIMELINE_OBJECT_FOLDER)/src/app/read_ahead.o: TIMELINE_NAMES := -Dread_ahead_note_mark=timeline_note_mark
+
+$(TIMELINE_OBJECT_FOLDER)/%.o: %.c $(TEST_HEADERS) $(wildcard tests/host/*.h) $(wildcard tests/golden/*.h)
+	@mkdir -p $(dir $@)
+	$(HOST_CC) -std=c99 -D_POSIX_C_SOURCE=200809L -D_DARWIN_C_SOURCE -Wall -Wextra -Werror -g -O2 -Iinclude -Itests -Itests/fakes -DDEBUG_BUILD -DTEXTURE_FOLDER_BUCKETS=$(TEXTURE_FOLDER_BUCKETS)u $(TIMELINE_NAMES) -c $< -o $@
+
+build/host/art_timeline: $(TIMELINE_OBJECTS) build/host/stb_vorbis.o
+	$(HOST_CC) $^ $(HOST_LDLIBS) -o $@
 
 WALK_OBJECT_FOLDER := build/walk_objects
 WALK_SRCS := $(APP_SRCS) $(FAKE_SRCS) tests/golden/choice_walk.c

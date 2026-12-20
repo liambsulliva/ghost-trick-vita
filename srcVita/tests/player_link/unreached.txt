@@ -4,6 +4,7 @@ asset_manifest_find_animation
 asset_manifest_find_background
 asset_sets_running_filter
 game_save_write_chapter_start
+held_memory_forget
 loading_screen_cat_feet_x
 loading_screen_shown_progress
 music_request_starve
@@ -31,7 +32,6 @@ pause_people_tab
 pause_preview_plate
 pause_save_dialog_is_open
 pause_save_selected
-read_ahead_entry_count
 read_ahead_set_lookahead_scale
 read_buffer_forget_reserve
 save_icon_is_showing

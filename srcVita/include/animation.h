@@ -16,7 +16,7 @@
 #define ANIMATION_ERR_NO_MEMORY -5
 
 struct animation_frame {
-    char texture_name[ASSET_NAME_MAX];
+    const char *texture_name;
     unsigned int ticks;
     float x;
     float y;

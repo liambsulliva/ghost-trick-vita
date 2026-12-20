@@ -48,7 +48,7 @@ MUTATIONS = [
     ("src/app/animation.c", "if (result != ANIMATION_OK) {\n        animation_free_frames(animation);\n    }", ""),
     ("src/app/animation_library.c", "animation_free_frames(loaded_animations[index]);", ""),
     ("src/app/texture_cache.c", "entry->state != CACHED_TEXTURE_READY || entry->last_used_frame == current_frame", "entry->state != CACHED_TEXTURE_READY"),
-    ("src/app/texture_cache.c", "return entry->last_used_frame < other->last_used_frame;", "return entry->last_used_frame > other->last_used_frame;"),
+    ("src/app/texture_cache.c", "return last_needed_frame(entry) < last_needed_frame(other);", "return last_needed_frame(entry) > last_needed_frame(other);"),
     ("src/app/texture_cache.c", "totals.bytes_in_use + bytes_needed > budget", "totals.bytes_in_use + bytes_needed > budget * 100"),
     ("src/app/texture_cache.c", "entry->state = CACHED_TEXTURE_MISSING;", "entry->state = CACHED_TEXTURE_READY;"),
     ("src/app/texture_cache.c", "uploads < upload_limit && ", ""),

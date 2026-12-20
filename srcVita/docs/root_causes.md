@@ -2627,6 +2627,22 @@ The class: closing the sound port for an in-script stop, or draining queued star
 
 Guard: `op_10e` with `*` and movie skips call `sound_request_fade_out`, which keeps the port open and runs stops and starts in order in `stop_and_start_in_the_order_asked`. `take_requests` also leaves queued starts and stops in the mailbox while `stop_was_asked` closes the port, so any sound requested right after `sound_request_stop` still plays once the port reopens. `tests/unit/test_sound_engine.c` covers both paths.
 
+### 331. Late-game freezes from shared-heap fragmentation
+
+In an 8-hour-50-minute playthrough on the Vita, 93 `frame long` lines appeared between log 28,000 s and 30,100 s, up to 7.36 s in a single `update`. Music tracks, decoded sound clips, animation bundles (`.anims`), and animation frame arrays all shared the main C heap. After hours of loading and freeing variable-sized buffers, the heap fragmented until unpacking a scene's `.anims` bundle or allocating animation frames failed, so the main thread fell back to `animation read_from_card` and logged 5,844 animation evictions. Native DS code keeps fixed pools for scene animations and sound banks (`func_0200b598`, `func_02007250`) rather than a general heap.
+
+The class: any long-lived or repeated multi-hundred-kilobyte allocation on the Vita's shared C heap during a full playthrough.
+
+Guard: `held_memory.c` reserves fixed blocks at startup for the active music track (`HELD_TRACK`, 14.5 MB), sound file reads (`HELD_SOUND_FILE`, 512 KB), unpacked `.anims` bundles (`HELD_SCRIPT_FILE`, 2 MB), and decoded sound clips (`HELD_CLIPS`, 32 MB), and `animation.c` packs unique frame texture names into each animation's single frame allocation. `tests/unit/test_held_memory.c` and `tests/unit/test_animation.c` cover the fixed pools and packed names.
+
+### 332. Late art and texture holds from incomplete per-scene read-ahead plans
+
+In the full-game recording, `pose absent` fired 1,075 times (448 for 12 frames or more) and texture waits reached 7.59 s with `read_ahead_dropped=127`. Two causes drove this. First, per-scene `.ahead` schedules guessed texture names from static cues and missed 2,993 of 4,533 late textures, could not cross scene boundaries cleanly, and had no sync points during long dialogues when a player reads faster or slower than the recorded pace. Second, while the art gate held the last picture on screen, `texture_cache_begin_frame` kept advancing `current_frame`, so textures still shown on the held frame aged out and read-ahead could evict them. Native DS hardware streams scene assets ahead of the camera and keeps active sprites resident in VRAM (`func_0200b598`).
+
+The class: any texture drawn during play that is absent from the read-ahead plan or evicted while the picture is held for another texture.
+
+Guard: `tests/golden/art_timeline.c` records every texture the real app draws across the whole game into one `scripts/art_plan.txt` timeline, synced on scene starts, rare acts, and talk and narration pages (`read_ahead_use_timeline`, `read_ahead_note_mark`). `read_ahead_planned_tick` skips same-tick marks before clamping so simultaneous init acts cannot freeze the window. `texture_cache_hold_frame` advances retry timing without aging `current_frame`, and eviction checks `last_needed_frame` (the later of drawn and read-ahead frames). On the host card-timing model (`tests/tools/art_holds.sh`), whole-game holds dropped from 297.5 s (2,993 unplanned) to 7.3 s paced and 8.7 s under varied reading pace (`--pace-seed 1`), with zero unplanned textures. `tests/unit/test_read_ahead.c`, `tests/unit/test_read_ahead_every_script.c`, `tests/unit/test_read_ahead_room.c`, and `tests/tools/test_read_ahead.py` cover the timeline, clamping, held-frame sparing, and plan generation.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

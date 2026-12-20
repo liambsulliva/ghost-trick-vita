@@ -27,6 +27,7 @@ struct cached_texture {
     unsigned int memory_bytes;
     unsigned int last_used_frame;
     unsigned int wanted_ahead_until_frame;
+    unsigned int last_wanted_frame;
     int was_drawn;
     unsigned long long requested_at_us;
     int read_is_started;
@@ -50,6 +51,7 @@ struct texture_cache_totals {
 
 void texture_cache_init(const char *texture_folder, unsigned int budget_bytes);
 void texture_cache_begin_frame(void);
+void texture_cache_hold_frame(void);
 const struct cached_texture *texture_cache_use_or_start_loading(const char *name);
 void texture_cache_keep_or_start_reading_ahead(const char *name);
 unsigned int texture_cache_budget_for_free_memory(unsigned int free_bytes);

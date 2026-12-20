@@ -6,6 +6,11 @@
 
 #define ANIMATION_LINE_MAX 256
 
+struct frame_names {
+    char *next;
+    const char *last;
+};
+
 static const char *after_spaces(const char *text)
 {
     while (*text == ' ' || *text == '\t') {
@@ -103,14 +108,14 @@ static int read_plain_decimal(const char **cursor, float *value)
     return 1;
 }
 
-static int read_frame_line_quickly(const char *line, struct animation_frame *frame)
+static int read_frame_line_quickly(const char *line, char *name, struct animation_frame *frame)
 {
     float *const numbers[] = { &frame->x, &frame->y, &frame->width, &frame->height, &frame->u, &frame->v, &frame->u_size, &frame->v_size };
     const char *cursor;
     size_t index;
 
     cursor = line + strlen("frame ");
-    if (!read_word(&cursor, frame->texture_name, sizeof(frame->texture_name)) || !read_count(&cursor, &frame->ticks)) {
+    if (!read_word(&cursor, name, ASSET_NAME_MAX) || !read_count(&cursor, &frame->ticks)) {
         return 0;
     }
     for (index = 0; index < sizeof(numbers) / sizeof(numbers[0]); index++) {
@@ -121,13 +126,13 @@ static int read_frame_line_quickly(const char *line, struct animation_frame *fra
     return 1;
 }
 
-static int read_frame_line(const char *line, struct animation_frame *frame)
+static int read_frame_line(const char *line, char *name, struct animation_frame *frame)
 {
     int fields_read;
 
     fields_read = 10;
-    if (!read_frame_line_quickly(line, frame)) {
-        fields_read = sscanf(line, "frame " ASSET_NAME_SCAN " %u %f %f %f %f %f %f %f %f", frame->texture_name, &frame->ticks, &frame->x, &frame->y, &frame->width, &frame->height, &frame->u, &frame->v, &frame->u_size, &frame->v_size);
+    if (!read_frame_line_quickly(line, name, frame)) {
+        fields_read = sscanf(line, "frame " ASSET_NAME_SCAN " %u %f %f %f %f %f %f %f %f", name, &frame->ticks, &frame->x, &frame->y, &frame->width, &frame->height, &frame->u, &frame->v, &frame->u_size, &frame->v_size);
     }
     if (fields_read != 10) {
         return ANIMATION_ERR_BAD_LINE;
@@ -138,7 +143,20 @@ static int read_frame_line(const char *line, struct animation_frame *frame)
     return ANIMATION_OK;
 }
 
-static int read_one_line(const char *line, struct animation *animation)
+static void note_name(struct frame_names *names, const char *name)
+{
+    size_t size;
+
+    if (names->last != NULL && strcmp(names->last, name) == 0) {
+        return;
+    }
+    size = strlen(name) + 1u;
+    memcpy(names->next, name, size);
+    names->last = names->next;
+    names->next = names->next + size;
+}
+
+static int read_one_line(const char *line, struct animation *animation, struct frame_names *names)
 {
     if (line[0] == '\0') {
         return ANIMATION_OK;
@@ -150,10 +168,13 @@ static int read_one_line(const char *line, struct animation *animation)
         return sscanf(line, "loops %d", &animation->loops) == 1 ? ANIMATION_OK : ANIMATION_ERR_BAD_LINE;
     }
     if (text_line_starts_with(line, "frame ")) {
+        char name[ASSET_NAME_MAX];
         int result;
 
-        result = read_frame_line(line, &animation->frames[animation->frame_count]);
+        result = read_frame_line(line, name, &animation->frames[animation->frame_count]);
         if (result == ANIMATION_OK) {
+            note_name(names, name);
+            animation->frames[animation->frame_count].texture_name = names->last;
             animation->frame_count = animation->frame_count + 1;
         }
         return result;
@@ -161,24 +182,45 @@ static int read_one_line(const char *line, struct animation *animation)
     return ANIMATION_ERR_BAD_LINE;
 }
 
-static unsigned int count_frame_lines(const char *text, unsigned int text_size)
+static unsigned int bytes_a_new_name_takes(const char *line, char *last_name)
+{
+    char name[ASSET_NAME_MAX];
+    const char *cursor;
+
+    cursor = line + strlen("frame ");
+    if (!read_word(&cursor, name, sizeof(name))) {
+        last_name[0] = '\0';
+        return ASSET_NAME_MAX;
+    }
+    if (strcmp(name, last_name) == 0) {
+        return 0;
+    }
+    strcpy(last_name, name);
+    return (unsigned int)strlen(name) + 1u;
+}
+
+static unsigned int count_frame_lines(const char *text, unsigned int text_size, unsigned int *name_bytes)
 {
     char line[ANIMATION_LINE_MAX];
+    char last_name[ASSET_NAME_MAX];
     unsigned int offset;
     unsigned int count;
 
     count = 0;
     offset = 0;
+    *name_bytes = 0;
+    last_name[0] = '\0';
     while (offset < text_size) {
         offset = text_lines_read_next(text, text_size, offset, line, sizeof(line));
         if (text_line_starts_with(line, "frame ")) {
+            *name_bytes = *name_bytes + bytes_a_new_name_takes(line, last_name);
             count = count + 1;
         }
     }
     return count;
 }
 
-static int read_all_lines(const char *text, unsigned int text_size, struct animation *animation)
+static int read_all_lines(const char *text, unsigned int text_size, struct animation *animation, struct frame_names *names)
 {
     char line[ANIMATION_LINE_MAX];
     unsigned int offset;
@@ -187,7 +229,7 @@ static int read_all_lines(const char *text, unsigned int text_size, struct anima
     offset = 0;
     while (offset < text_size) {
         offset = text_lines_read_next(text, text_size, offset, line, sizeof(line));
-        result = read_one_line(line, animation);
+        result = read_one_line(line, animation, names);
         if (result != ANIMATION_OK) {
             return result;
         }
@@ -200,25 +242,30 @@ static int read_all_lines(const char *text, unsigned int text_size, struct anima
 
 int animation_parse(const char *text, unsigned int text_size, struct animation *animation)
 {
+    struct frame_names names;
     unsigned int frame_total;
+    unsigned int name_bytes;
     int result;
 
     animation->name[0] = '\0';
     animation->loops = 0;
     animation->frame_count = 0;
     animation->frames = NULL;
+    names.next = NULL;
+    names.last = NULL;
 
-    frame_total = count_frame_lines(text, text_size);
+    frame_total = count_frame_lines(text, text_size, &name_bytes);
     if (frame_total > ANIMATION_FRAME_MAX) {
         return ANIMATION_ERR_TOO_MANY_FRAMES;
     }
     if (frame_total > 0) {
-        animation->frames = mem_alloc(frame_total * sizeof(struct animation_frame));
+        animation->frames = mem_alloc(frame_total * sizeof(struct animation_frame) + name_bytes);
         if (animation->frames == NULL) {
             return ANIMATION_ERR_NO_MEMORY;
         }
+        names.next = (char *)&animation->frames[frame_total];
     }
-    result = read_all_lines(text, text_size, animation);
+    result = read_all_lines(text, text_size, animation, &names);
     if (result != ANIMATION_OK) {
         animation_free_frames(animation);
     }
