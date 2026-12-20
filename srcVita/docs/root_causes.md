@@ -2627,6 +2627,16 @@ The class: closing the sound port for an in-script stop, or draining queued star
 
 Guard: `op_10e` with `*` and movie skips call `sound_request_fade_out`, which keeps the port open and runs stops and starts in order in `stop_and_start_in_the_order_asked`. `take_requests` also leaves queued starts and stops in the mailbox while `stop_was_asked` closes the port, so any sound requested right after `sound_request_stop` still plays once the port reopens. `tests/unit/test_sound_engine.c` covers both paths.
 
+### 331. Objects from the old room flashed over the new one
+
+At 18:50 in the Vita recording, the cut to the wide crane shot shows a white pole and yellow cables at the right edge for three frames. They are the flag (`flag` in st01_game012). The script loads room 9 with op 0xc1 and hides every object with op 0x98 right after it.
+
+In native `func_02023fdc`, op 0xc1 ends the script's turn, so op 0x98 runs one update later. The port keeps that timing. The flag stands to the right of the 256 pixels the DS shows, so neither the DS nor the PC can show that update's leftover. The port's view is 384 DS pixels wide and shows it. On the Vita the picture stayed for three frames.
+
+The class: every room change followed by a hide. The whole route has 441 room changes, and in 69 of them at least one object is hidden one tick later.
+
+Guard: `load_room` sets `room_was_just_loaded`, and the player keeps the old picture on screen until the script has run its next tick. It uses the same hold that waits for art. That hold also had a fault: the pause menu returns before the player updates, so a menu opened on a held frame never drew. `script_player_begin_frame` now clears the hold at the start of every frame. `tests/integration/test_viewer_app.c` covers the room change and a pause on a held frame.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
