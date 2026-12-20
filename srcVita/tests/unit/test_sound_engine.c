@@ -401,7 +401,7 @@ static void test_a_clip_that_was_not_prepared_is_dropped_and_logged(void)
     set_up();
     prepare_one_clip_and_open_the_port("ping");
     sound_request_play("other");
-    pump(1);
+    pump(2);
     CHECK_HAS_TEXT(log_text(), "sound dropped name=other reason=not_loaded");
     finish();
 }
@@ -421,7 +421,7 @@ static void test_a_missing_file_reports_done_and_the_others_still_load(void)
     pump(1);
     sound_request_play("gone");
     sound_request_play("ping");
-    pump(1);
+    pump(2);
     CHECK_HAS_TEXT(log_text(), "sound dropped name=gone reason=not_loaded");
     CHECK_HAS_TEXT(log_text(), "sound started name=ping");
     finish();
@@ -477,7 +477,7 @@ static void test_running_out_of_memory_logs_and_stays_silent(void)
     CHECK_INT(fake_memory_blocks_in_use(), 0);
     pump(1);
     sound_request_play("ping");
-    pump(1);
+    pump(2);
     CHECK_HAS_TEXT(log_text(), "sound dropped name=ping reason=not_loaded");
     finish();
 
@@ -554,7 +554,7 @@ static void test_a_clip_of_only_headers_is_a_decoder_failure_not_a_memory_failur
     CHECK_INT(fake_memory_blocks_in_use(), 0);
     pump(1);
     sound_request_play("ping");
-    pump(1);
+    pump(2);
     CHECK_HAS_TEXT(log_text(), "sound dropped name=ping reason=not_loaded");
     finish();
 }
@@ -811,20 +811,97 @@ static void test_a_stop_while_the_port_is_closed_forgets_starts_still_waiting(vo
     finish();
 }
 
-static void test_preparing_a_new_clip_while_the_port_is_open_closes_it_first(void)
+static void test_preparing_a_new_clip_while_the_port_is_open_leaves_it_playing(void)
 {
     set_up();
     prepare_one_clip_and_open_the_port("ping");
     add_clip("other");
     sound_request_prepare("other");
-    pump(1);
-    CHECK(!fake_audio_port_is_open(AUDIO_PORT_SOUND));
     CHECK(!sound_prepare_is_done());
     pump(1);
     CHECK(sound_prepare_is_done());
-    pump(1);
     CHECK(fake_audio_port_is_open(AUDIO_PORT_SOUND));
-    CHECK_INT(fake_audio_port_open_count(AUDIO_PORT_SOUND), 2);
+    CHECK_INT(fake_audio_port_open_count(AUDIO_PORT_SOUND), 1);
+    finish();
+}
+
+static void test_a_sound_goes_on_playing_while_another_one_loads(void)
+{
+    int first;
+    int index;
+
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    add_clip("other");
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 1);
+    first = grains_played();
+    sound_request_play("ping");
+    pump(2);
+    sound_request_play("other");
+    pump(SINE_MONO_FRAMES / SOUND_GRAIN_FRAMES - 2);
+    CHECK_INT(grains_played(), first + SINE_MONO_FRAMES / SOUND_GRAIN_FRAMES);
+    for (index = 0; index < SINE_MONO_FRAMES / SOUND_GRAIN_FRAMES; index++) {
+        CHECK(memcmp(played_grain(first + index), &clip_frames[index * SOUND_GRAIN_FRAMES * 2], GRAIN_SAMPLES * sizeof(short)) == 0);
+    }
+    CHECK(strstr(log_text(), "name=other") == NULL);
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 0);
+    pump(3);
+    CHECK_HAS_TEXT(log_text(), "sound started name=other voice=1");
+    CHECK(memcmp(played_grain(grains_played() - 2), clip_frames, GRAIN_SAMPLES * sizeof(short)) == 0);
+    finish();
+}
+
+static void test_a_sound_stopped_by_its_tag_while_it_loads_never_plays(void)
+{
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    add_clip("other");
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 1);
+    sound_request_loop("other", "se_rain");
+    pump(2);
+    sound_request_stop_loop("se_rain");
+    pump(1);
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 0);
+    pump(4);
+    CHECK(strstr(log_text(), "sound started name=other") == NULL);
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    finish();
+}
+
+static void test_a_stop_while_a_clip_loads_lets_go_of_it(void)
+{
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    add_clip("other");
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 1);
+    sound_request_play("other");
+    pump(1);
+    sound_request_stop();
+    pump(1);
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_SOUND));
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 0);
+    sound_request_play("ping");
+    pump(4);
+    CHECK_INT(count_in_log("sound started"), 1);
+    finish();
+}
+
+static void test_a_full_heap_costs_the_idle_clips_before_a_sound_is_dropped(void)
+{
+    set_up();
+    prepare_one_clip_and_open_the_port("ping");
+    add_clip("other");
+    CHECK_INT(fake_memory_blocks_in_use(), 1);
+    fake_memory_set_largest_block(LARGEST_BLOCK_THAT_HOLDS_THE_FILE_BUT_NOT_THE_FRAMES);
+    sound_request_play("other");
+    pump(2);
+    CHECK_INT(fake_memory_blocks_in_use(), 0);
+    CHECK_INT(count_in_log("sound out_of_memory name=other"), 1);
+    CHECK_HAS_TEXT(log_text(), "sound dropped name=other reason=not_loaded");
+    fake_memory_reset();
+    sound_request_play("ping");
+    pump(3);
+    CHECK_HAS_TEXT(log_text(), "sound started name=ping");
     finish();
 }
 
@@ -965,7 +1042,11 @@ int main(void)
     test_a_stop_fades_the_voices_sends_a_zero_grain_drains_and_closes();
     test_a_stop_forgets_voices_and_starts_still_waiting();
     test_a_stop_while_the_port_is_closed_forgets_starts_still_waiting();
-    test_preparing_a_new_clip_while_the_port_is_open_closes_it_first();
+    test_preparing_a_new_clip_while_the_port_is_open_leaves_it_playing();
+    test_a_sound_goes_on_playing_while_another_one_loads();
+    test_a_sound_stopped_by_its_tag_while_it_loads_never_plays();
+    test_a_stop_while_a_clip_loads_lets_go_of_it();
+    test_a_full_heap_costs_the_idle_clips_before_a_sound_is_dropped();
     test_a_port_that_will_not_open_logs_its_code_and_stays_silent();
     test_submit_failures_close_the_port_and_keep_stepping();
     test_shutdown_while_playing_closes_and_frees();

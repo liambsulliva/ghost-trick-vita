@@ -25,7 +25,9 @@
 #define RAMP_IN_FRAMES 512
 #define WINDOW_GRAINS 11
 #define IDLE_SLEEP_US 10000
-#define QUIT_WAIT_US 1000000
+#define QUIT_WAIT_US 3000000
+#define RETRY_AFTER_US 1000000ULL
+#define LOADER_SLEEP_US 5000
 #define NO_LOOP_POINT -1
 #define LOG_FOR_TOOLS_MUSIC_THREAD "music thread priority=%d mask=0x%08x cpu=%d arm_mhz=%d fpscr=0x%08x"
 #define LOG_FOR_TOOLS_MUSIC_PORT "music port result=0x%08x rate=%d grain=%d mode=%d adopt=%d"
@@ -47,6 +49,12 @@ struct music_wish {
     int fade_in_ticks;
     int should_shut_down;
     int starve_ms;
+};
+
+enum track_load_state {
+    TRACK_LOAD_NONE,
+    TRACK_LOAD_ASKED,
+    TRACK_LOAD_DONE
 };
 
 struct playback_totals {
@@ -93,6 +101,13 @@ static short grain[MUSIC_GRAIN_FRAMES * SAMPLES_PER_FRAME] __attribute__((aligne
 static unsigned char *track_data;
 static char loaded_name[ASSET_NAME_MAX];
 static int track_is_loaded;
+static enum track_load_state track_load;
+static char name_to_load[ASSET_NAME_MAX];
+static int loader_should_stop;
+static int track_ran_out_of_memory;
+static int memory_tries;
+static unsigned long long retry_at_us;
+static struct music_wish wish_in_hand;
 static int is_playing;
 static int is_stopping;
 static unsigned int handled_generation;
@@ -100,6 +115,13 @@ static unsigned int fade_generation;
 static int thread_line_is_written;
 
 static int music_engine_step(void);
+static int music_loader_step(void);
+
+static void stop_the_loader(void)
+{
+    __atomic_store_n(&loader_should_stop, 1, __ATOMIC_RELEASE);
+    audio_thread_wait_for_end(AUDIO_THREAD_MUSIC_LOADER, QUIT_WAIT_US);
+}
 
 static void log_main_thread_facts(void)
 {
@@ -133,13 +155,23 @@ void music_engine_init(const char *music_folder)
     track_data = NULL;
     loaded_name[0] = '\0';
     track_is_loaded = 0;
+    __atomic_store_n(&track_load, TRACK_LOAD_NONE, __ATOMIC_RELEASE);
+    loader_should_stop = 0;
+    track_ran_out_of_memory = 0;
+    memory_tries = 0;
     is_playing = 0;
     is_stopping = 0;
     handled_generation = 0;
     fade_generation = 0;
     thread_line_is_written = 0;
     log_main_thread_facts();
-    result = audio_thread_start(AUDIO_THREAD_MUSIC, music_engine_step);
+    result = audio_thread_start(AUDIO_THREAD_MUSIC_LOADER, music_loader_step);
+    if (result >= 0) {
+        result = audio_thread_start(AUDIO_THREAD_MUSIC, music_engine_step);
+        if (result < 0) {
+            stop_the_loader();
+        }
+    }
     worker_is_running = result >= 0;
     if (!worker_is_running) {
         run_log_write("music thread_failed code=0x%08x", (unsigned int)result);
@@ -236,6 +268,7 @@ void music_shutdown(void)
     mailbox.should_shut_down = 1;
     audio_mailbox_unlock();
     audio_thread_wait_for_end(AUDIO_THREAD_MUSIC, QUIT_WAIT_US);
+    stop_the_loader();
     worker_is_running = 0;
 }
 
@@ -299,8 +332,12 @@ static int read_track_file(const char *name, unsigned int *size)
         return 0;
     }
     result = file_read_whole(path, &track_data, size);
-    if (result == FILE_ERR_MEMORY) {
-        run_log_write("music out_of_memory name=%s", name);
+    track_ran_out_of_memory = result == FILE_ERR_MEMORY;
+    if (track_ran_out_of_memory) {
+        if (memory_tries == 0) {
+            run_log_write("music out_of_memory name=%s", name);
+        }
+        memory_tries = memory_tries + 1;
     } else if (result != FILE_OK) {
         run_log_write("music file_missing name=%s code=%d", name, result);
     }
@@ -335,9 +372,33 @@ static void load_track(const char *name)
         release_track();
         return;
     }
+    if (memory_tries > 0) {
+        run_log_write("music loaded_after_retry name=%s tries=%d", name, memory_tries);
+    }
     read_loop_points(name);
     snprintf(loaded_name, sizeof(loaded_name), "%s", name);
     run_log_write(LOG_FOR_TOOLS_MUSIC_LOADED, name, size, read_ended_us - started_us, clock_now_us() - read_ended_us, source.stream.frame_count, source.stream.sample_rate, source.stream.channel_count, logged_loop_start(), logged_loop_last(), source.stream.decoder_bytes);
+}
+
+static int music_loader_step(void)
+{
+    if (__atomic_load_n(&loader_should_stop, __ATOMIC_ACQUIRE)) {
+        return 0;
+    }
+    if (__atomic_load_n(&track_load, __ATOMIC_ACQUIRE) != TRACK_LOAD_ASKED) {
+        audio_thread_sleep_us(LOADER_SLEEP_US);
+        return 1;
+    }
+    load_track(name_to_load);
+    __atomic_store_n(&track_load, TRACK_LOAD_DONE, __ATOMIC_RELEASE);
+    return 1;
+}
+
+static void ask_for_track(const char *name)
+{
+    snprintf(name_to_load, sizeof(name_to_load), "%s", name);
+    track_ran_out_of_memory = 0;
+    __atomic_store_n(&track_load, TRACK_LOAD_ASKED, __ATOMIC_RELEASE);
 }
 
 static void begin_ramp(int start_gain, int target_gain, unsigned int frames)
@@ -546,17 +607,37 @@ static void start_playing(int is_looping, int fade_in_ticks)
     begin_ramp(0, playing_gain, fade_in_ticks > 0 ? (unsigned int)fade_in_ticks * FRAMES_PER_TICK : RAMP_IN_FRAMES);
 }
 
+static void finish_the_wish(void)
+{
+    publish_prepared_name(wish_in_hand.track_name);
+    if (wish_in_hand.should_play && track_is_loaded) {
+        start_playing(wish_in_hand.is_looping, wish_in_hand.fade_in_ticks);
+    }
+}
+
 static void act_on_wish(const struct music_wish *wish)
 {
+    wish_in_hand = *wish;
+    memory_tries = 0;
+    track_ran_out_of_memory = 0;
     if (track_is_loaded && strcmp(loaded_name, wish->track_name) != 0) {
         release_track();
     }
     if (!track_is_loaded && wish->track_name[0] != '\0') {
-        load_track(wish->track_name);
+        ask_for_track(wish->track_name);
+        return;
     }
-    publish_prepared_name(wish->track_name);
-    if (wish->should_play && track_is_loaded) {
-        start_playing(wish->is_looping, wish->fade_in_ticks);
+    finish_the_wish();
+}
+
+static void take_the_loaded_track(const struct music_wish *wish)
+{
+    __atomic_store_n(&track_load, TRACK_LOAD_NONE, __ATOMIC_RELEASE);
+    if (track_ran_out_of_memory) {
+        retry_at_us = clock_now_us() + RETRY_AFTER_US;
+    }
+    if (wish->generation == handled_generation) {
+        finish_the_wish();
     }
 }
 
@@ -595,6 +676,14 @@ static int music_engine_step(void)
         play_one_grain();
         return 1;
     }
+    if (__atomic_load_n(&track_load, __ATOMIC_ACQUIRE) == TRACK_LOAD_ASKED) {
+        audio_thread_sleep_us(IDLE_SLEEP_US);
+        return 1;
+    }
+    if (__atomic_load_n(&track_load, __ATOMIC_ACQUIRE) == TRACK_LOAD_DONE) {
+        take_the_loaded_track(&wish);
+        return 1;
+    }
     if (wish.should_shut_down) {
         release_track();
         return 0;
@@ -602,6 +691,10 @@ static int music_engine_step(void)
     if (wish.generation != handled_generation) {
         handled_generation = wish.generation;
         act_on_wish(&wish);
+        return 1;
+    }
+    if (track_ran_out_of_memory && clock_now_us() >= retry_at_us) {
+        ask_for_track(wish_in_hand.track_name);
         return 1;
     }
     audio_thread_sleep_us(IDLE_SLEEP_US);

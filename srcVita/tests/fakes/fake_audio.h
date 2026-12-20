@@ -11,6 +11,7 @@
 
 void fake_audio_reset(void);
 int fake_audio_thread_pump(enum audio_thread_kind kind, int step_count);
+void fake_audio_hold_loader(enum audio_thread_kind loader, int is_held);
 void fake_audio_thread_fail_start(enum audio_thread_kind kind, int code);
 void fake_audio_port_fail_open(enum audio_port_kind kind, int code);
 void fake_audio_port_fail_submit_after(enum audio_port_kind kind, int grain_count, int code);

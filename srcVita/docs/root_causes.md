@@ -2526,8 +2526,31 @@ Guard: `renderer_end_frame` waits every vblank of a capped frame on the main thr
 
 Still open: fast forward runs under the cap too, so it covers about 143 ticks a second in DS art against about 340 in the remastered set.
 
+### 320. A sound loading for the first time silenced every other effect
+
+In the full Remastered recording (build `be181080-20261219153217`), 505 `sound window` lines show the voice port left without data for more than 30 ms. At video time 11,676.4 s a playing effect drops from -22 dB to digital silence for a quarter of a second, while `gim_134` is read (60 ms) and decoded (237 ms). 570 sounds also started more than 100 ms after their cue, the latest by 1.19 s. The sound thread (priority 64) read and decoded a clip itself before it mixed the next grain. The music thread did the same with a track's file, its Ogg page check, its decoder setup and its loop points, over 100 ms in 193 of 280 loads, which also kept other threads off CPU 2.
+
+Native: op 0x10b reaches `func_0202a0c0`, which starts a sequence from an archive already in memory (`func_0202a890`), so a sound never waits for another.
+
+The class: any file read, decode or decoder setup on a thread that feeds an audio port.
+
+Guard: `sound_worker` and `music_worker` only mix and submit. `sound_loader` and `music_loader` read and decode at normal priority on CPUs 1 and 2, away from CPU 0, where the recorder runs. A voice holds its clip from the moment it is asked for, so a stop by tag also stops a sound that is still loading, and it starts once the first 4096 frames are decoded. Preparing a clip leaves the port open. The state, frame and voice counts the threads share go through atomic acquire and release. `tests/unit/test_sound_engine.c` and `tests/unit/test_music_engine.c` hold the loader still and check that the playing thread goes on and loads nothing. On the Vita, `gap_us_max` in the `sound window` lines is the check.
+
+### 321. A track that did not fit in memory stayed silent until the script asked for another
+
+73 tracks logged `music out_of_memory` in the same run, `bgm35_new` at the start of the ending among them. The music thread tried once and gave up, so a scene played without music even after memory was free again. A sound that did not fit was dropped while up to 32 MB of idle decoded clips stayed in the heap.
+
+The class: an audio load that gives up after one refusal from the heap.
+
+Guard: the music engine asks again every second while the script still wants the track, and logs `music loaded_after_retry name= tries=`. The sound loader frees idle clips, the least recently used first, before it drops a sound. Both name what failed in their `out_of_memory` line. The same two unit tests cover both. Why the heap refuses is a separate cause.
+
+### Checked and intended: the minister sings with the chef's voice
+
+When Sissel saves the Justice Minister (video 4:22:06), he sings with the clip the Chicken Kitchen's chef sings with. The game does this itself. Op 0x10b in `st09_game003` (0x2b8a) and op 0x10d in `st04_game100` and `st04_game101` all name sound kind 170, and `func_0202a0c0` looks it up in the one table at `data_02080e84`, which has no row per speaker. All 485 sounds in both baked sets match that table.
+
 ## Still open
 
+- Placed sounds have no distance or side. Op 0x10d gives a sound a place or an actor to follow, and native sets its volume and pan from the camera (`func_0202b074`: full within 64 DS pixels, silent past 2048) and updates them every 4 ticks (`func_02061a10`). Op 0x10c carries a volume, 50 of 256 for the rock sounds, and op 0x10e a fade length. The port plays all of them at full volume in the centre and stops them at once. The scripts hold 897 of the first op and 62 of the second.
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
 - Talks and balloons the remaster's text lacks (49 labels, root cause 60): bake them from the DS ROM's language file for the script.
 
