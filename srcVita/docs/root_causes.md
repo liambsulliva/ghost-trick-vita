@@ -3145,6 +3145,16 @@ The class: every phone menu, because op 0x77 opens them all. `script_phone_book_
 
 Guard: `tests/unit/test_phone_book.c` presses a button on every tick of the flash and checks that the menu stays shut.
 
+### 380. The minister left his desk while he was on the telephone
+
+When Lynne's panel opened, the minister, his telephone, his papers and the fan vanished from the other panel (video 5:23:25.7 to 5:23:41.5). Cabanela's call opened from the wrong side, covered the minister and kept Jowd and Lynne instead (5:59:44.9 to 6:00:23.7). The PC version keeps the minister at his desk for both calls and opens the second from the right (5:49:38.0 and 6:27:34.0).
+
+Native: effects 48 and 49 both build `uTelephoneChangeEffect` (`func_02049538`), as classes 0x801b and 0x801c. The update (`func_02049754`) takes a picture of the old room and slides it into its panel. When the doors are told to open, `func_02049b04` hides that picture only for class 0x801c. With effect 48 it stays in its half until the script deletes the effect, and the new room's script hides everyone in the old one. Word 13 of op 0xb0 is the side the call opens from, and word 12 chooses whether x and y place the picture. The port dropped the picture for both effects and read neither word.
+
+The class: every split call. Twenty-seven start on the story route: six keep the old room, and eleven open from the right. `phone_split_plan` turns the script's words into the side, the slide and whether the picture stays. It also allows for the Vita's wider view, which a room's edge can hold back by up to 42 DS pixels.
+
+Guard: `tests/unit/test_phone_split_old_room.c` runs op 0xb0 with real words, then checks where the picture and the doors are drawn before and after the doors open. `tests/unit/test_phone_split.c` checks each way native measures the slide.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

@@ -45,7 +45,6 @@ struct pending_overlay {
 
 static const struct script_tables *tables;
 static unsigned int tick;
-#define PHONE_SPLIT_BASE_Y 128.0f
 
 static int card_is_showing;
 static unsigned int card_started_tick;
@@ -445,15 +444,24 @@ static void start_card(const char *name, const char *texture_name)
 
 static void on_sound_played(int kind);
 
-static float phone_split_slide_px(float x, float y)
+static void on_phone_split_spawned(int id, const char *name, const struct phone_split_request *request)
 {
+    const struct script_effect_row *row;
     const struct scene_stage *stage;
+    struct phone_split_spawn spawn;
+    float camera_x;
+    float left_px;
+    float top_px;
 
-    stage = scene_stage_view();
-    if (y == 0.0f) {
-        return x * VITA_PIXELS_PER_DS_PIXEL;
+    row = script_tables_find_effect(tables, id);
+    if (row == NULL || row->kind != SCRIPT_EFFECT_PHONE_SPLIT) {
+        return;
     }
-    return ((stage->camera_x - stage->object_origin_x) - (y - PHONE_SPLIT_BASE_Y)) * VITA_PIXELS_PER_DS_PIXEL;
+    stage = scene_stage_view();
+    camera_x = stage->camera_x - stage->object_origin_x;
+    scene_view_world_to_screen(stage, camera_x, stage->camera_y - stage->object_origin_y, &left_px, &top_px);
+    phone_split_plan(request, camera_x, left_px, &spawn);
+    script_view_phone_split_spawned(row, name, &spawn);
 }
 
 static void on_effect_spawned(int id, const char *name, float x, float y)
@@ -494,7 +502,6 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
         start_dissolve(row, name);
         break;
     case SCRIPT_EFFECT_PHONE_SPLIT:
-        script_view_phone_split_spawned(row, name, phone_split_slide_px(x, y));
         break;
     case SCRIPT_EFFECT_MOVIE:
         fx_movie = script_tables_find_fx_movie(tables, row->texture_name);
@@ -1129,6 +1136,7 @@ static const struct script_outputs bridge_outputs = {
     .iris_pinned = on_iris_pinned,
     .iris_deleted = on_iris_deleted,
     .effect_spawned = timed_effect_spawned,
+    .phone_split_spawned = on_phone_split_spawned,
     .effect_deleted = on_effect_deleted,
     .staff_roll_changed = script_view_staff_roll_changed,
     .free_unit_changed = script_view_free_unit_changed,

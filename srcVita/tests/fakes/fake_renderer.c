@@ -407,16 +407,25 @@ void renderer_draw_triangles(renderer_texture texture, const struct renderer_ver
 
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)
 {
+    struct renderer_rect whole;
+
+    whole.x = 0.0f;
+    whole.y = 0.0f;
+    whole.width = 1.0f;
+    whole.height = 1.0f;
+    renderer_draw_snapshot_part(screen_area, whole, alpha);
+}
+
+void renderer_draw_snapshot_part(struct renderer_rect screen_area, struct renderer_rect part, float alpha)
+{
     struct fake_draw *draw;
-    struct renderer_rect no_area;
     struct renderer_color tint;
 
-    memset(&no_area, 0, sizeof(no_area));
     tint.red = 1.0f;
     tint.green = 1.0f;
     tint.blue = 1.0f;
     tint.alpha = alpha;
-    draw = record_draw(RENDERER_NO_TEXTURE, 0, screen_area, no_area, tint);
+    draw = record_draw(RENDERER_NO_TEXTURE, 0, screen_area, part, tint);
     if (draw != NULL) {
         draw->is_snapshot = 1;
     }

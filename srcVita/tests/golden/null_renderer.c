@@ -147,6 +147,13 @@ void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)
     (void)alpha;
 }
 
+void renderer_draw_snapshot_part(struct renderer_rect screen_area, struct renderer_rect part, float alpha)
+{
+    (void)screen_area;
+    (void)part;
+    (void)alpha;
+}
+
 void renderer_set_vblanks_per_frame(int vblanks)
 {
     (void)vblanks;

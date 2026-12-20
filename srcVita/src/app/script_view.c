@@ -263,7 +263,7 @@ static int phone_split_signal_age;
 static int phone_split_belts_were_on;
 static int phone_split_opened_the_belts;
 static int phone_split_capture_is_ready;
-static float phone_split_slide_px;
+static struct phone_split_spawn phone_split_spawn;
 static const struct script_movie *playing_movie;
 static const struct script_fx_movie *sparks_movie;
 static unsigned int movie_started_at_tick;
@@ -562,7 +562,7 @@ void script_view_effect_spawned(const struct script_effect_row *row, const char 
     }
 }
 
-void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, float slide_px)
+void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, const struct phone_split_spawn *spawn)
 {
     int index;
 
@@ -574,7 +574,7 @@ void script_view_phone_split_spawned(const struct script_effect_row *row, const 
             phone_split_belts_were_on = film_belts_will_stay_on(&film_belts);
             phone_split_opened_the_belts = 0;
             phone_split_capture_is_ready = 0;
-            phone_split_slide_px = slide_px;
+            phone_split_spawn = *spawn;
         }
     }
 }
@@ -631,7 +631,7 @@ static int phone_split_layout(struct phone_split_layout *layout)
         layout->panels_are_up = 0;
         return 0;
     }
-    phone_split_layout_at(effects[phone_split_index].age_ticks, phone_split_signal_age, phone_split_belts_were_on, phone_split_slide_px, layout);
+    phone_split_layout_at(effects[phone_split_index].age_ticks, phone_split_signal_age, phone_split_belts_were_on, &phone_split_spawn, layout);
     return 1;
 }
 
@@ -2375,6 +2375,29 @@ static void draw_movie(void)
     renderer_draw_sprite(texture->texture, movie_area_keeping_its_shape(texture), whole_texture(), white);
 }
 
+static void draw_the_old_room_in_its_panel(const struct phone_split_layout *split)
+{
+    struct renderer_rect area;
+    struct renderer_rect part;
+    float left;
+    float right;
+
+    left = fmaxf(split->capture_x, split->picture_left);
+    right = fminf(split->capture_x + (float)RENDERER_WIDTH, split->picture_right);
+    if (right <= left) {
+        return;
+    }
+    area.x = left;
+    area.y = split->capture_y;
+    area.width = right - left;
+    area.height = (float)RENDERER_HEIGHT;
+    part.x = (left - split->capture_x) / (float)RENDERER_WIDTH;
+    part.y = 0.0f;
+    part.width = area.width / (float)RENDERER_WIDTH;
+    part.height = 1.0f;
+    renderer_draw_snapshot_part(area, part, 1.0f);
+}
+
 static void draw_phone_split_under_the_film(const struct phone_split_layout *split)
 {
     static const struct renderer_color door_black = { 0.0f, 0.0f, 0.0f, 1.0f };
@@ -2384,17 +2407,13 @@ static void draw_phone_split_under_the_film(const struct phone_split_layout *spl
         return;
     }
     if (split->capture_is_shown && phone_split_capture_is_ready) {
-        area.x = split->capture_x;
-        area.y = 0.0f;
-        area.width = (float)RENDERER_WIDTH;
-        area.height = (float)RENDERER_HEIGHT;
-        renderer_draw_snapshot(area, 1.0f);
+        draw_the_old_room_in_its_panel(split);
     }
-    if (split->door_right <= 0.0f) {
+    if (split->door_right <= split->door_left) {
         return;
     }
-    area.x = 0.0f;
-    area.width = split->door_right;
+    area.x = split->door_left;
+    area.width = split->door_right - split->door_left;
     area.y = 0.0f;
     area.height = split->top_door_bottom;
     renderer_draw_filled_rect(area, door_black);

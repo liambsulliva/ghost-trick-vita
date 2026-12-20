@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
+#include "phone_split.h"
 #include "script_machine.h"
 #include "ds_units.h"
 
@@ -154,6 +155,22 @@ void script_machine_spawn_table_effect(struct script_machine *machine, struct sc
     machine->outputs->effect_spawned(effect_id, name, x + offset_x, y + offset_y);
 }
 
+//* only uTelephoneChangeEffect reads these two words as the side it opens from and how it places the old room
+static void spawn_phone_split(struct script_machine *machine, const unsigned int *words, const char *name, float x, float y)
+{
+    struct phone_split_request request;
+
+    if (machine->outputs->phone_split_spawned == NULL) {
+        return;
+    }
+    request.x = x;
+    request.y = y;
+    request.opens_from_the_right = words[13] != 0;
+    request.places_the_picture = words[12] != 0;
+    request.keeps_the_picture = words[0] == PHONE_SPLIT_THAT_KEEPS_THE_OLD_ROOM;
+    machine->outputs->phone_split_spawned((int)words[0], name, &request);
+}
+
 static void spawn_effect(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     const struct script_object *object;
@@ -182,6 +199,9 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
         return;
     }
     machine->outputs->effect_spawned((int)words[0], name, x, y);
+    if (words[0] == PHONE_SPLIT_THAT_KEEPS_THE_OLD_ROOM || words[0] == PHONE_SPLIT_THAT_DROPS_THE_OLD_ROOM) {
+        spawn_phone_split(machine, words, name, x, y);
+    }
     if (machine->outputs->effect_level_set != NULL) {
         machine->outputs->effect_level_set(name, signed_word(words[14]), object != NULL && object->actor.exists ? object->actor.is_flipped : 0);
     }
