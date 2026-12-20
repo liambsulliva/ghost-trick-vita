@@ -3155,6 +3155,16 @@ The class: every light, mask, flash and white wipe in a flashback. `scene_view_l
 
 Guard: `tests/unit/test_light_above_the_covers.c` checks that the strips come after each light and take the black fade.
 
+### 404. The camera stayed still when a script aimed it at the soul's core
+
+While Missile and Sissel talk about the bullet in the finale, the camera left the matching half potato off the left edge (video 8:04:30.5). The PC version centres the soul and shows all three cores.
+
+Op 0xce pans to an object, and the script names it `?`. Native `func_02028170` reads that as the script's own object, and `func_0200faa4` then takes the soul's core because the node is -1. The port looked for an object called `?`, found none and left the camera where it was.
+
+The class: all 30 pans that name `?`, in st07_game000, st07_game002, st07_game003, st13_game012, st13_game013 and st13_game021. The other ops that take an object's name already read `?`.
+
+Guard: `tests/unit/test_pan_to_the_soul_core.c` pans with `?` from a script object that is drawn and from one that isn't.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
