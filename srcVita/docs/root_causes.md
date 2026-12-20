@@ -2852,11 +2852,11 @@ Guard: `put_up_the_dead_talk` opens the talk, and only `start_dead_talk` sends t
 
 ### 353. A room's light circle darkened the vortex
 
-In the prison (`st03_game012`, video 3:51:18.0, route step 879) the talk with the dead opens over black instead of the vortex. The room has a script light circle, which darkens everything outside it, and the port drew that darkness over the ghost view and the talk. Native's light circle (`uScriptPointLight`, draw `func_02062510`) returns at once while `func_0202c394` reports the ghost view's backdrop, which `func_0200ef08` puts up and `func_0200ef60` takes down. A light with its keep byte (`+0x9a`) set would still draw, but the constructors `func_020620b8` and `func_020621a0` clear it and op 0xbe never sets it.
+In the prison (`st03_game012`, video 3:51:18.0, route step 879) the talk with the dead opens over black instead of the vortex. The room has a script light circle, which darkens everything outside it, and the port drew that darkness over the ghost view and the talk. Native's light circle (`uScriptPointLight`, draw `func_02062510`) returns at once while `func_0202c394` reports the ghost view's backdrop, which `func_0200ef08` puts up and `func_0200ef60` takes down. A light with its keep byte (`+0x9a`) set still draws. Op 0xbe's last word sets it, and root cause 357 covers the four lights that do.
 
 The class: every ghost view and every talk with the dead in a room with a light circle.
 
-Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
+Guard: `scene_stage_set_soul_mode` sets `ghost_view_is_up`. While it is set, a circle without the keep byte is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
 
 ### 360. The red band on the Minutes Before Death card was blank
 
@@ -2921,6 +2921,23 @@ The class: all 12 scripts that spawn effect 50 in the route, and every spawn of 
 
 Guard: `script_soul.c` follows the movie's sizes and times and reports them through `white_wipe_changed`. `scene_view.c` draws the disc over the room and under the film strips, the HUD and the talk. The stage ramps the grey by drawing the grey art over the colour art. `tests/unit/test_white_wipe.c` checks the growth, hold, fade, delay and grey time. `tests/unit/test_wipe_grey_and_scripted_view.c` checks the disc on screen, a room change under full white, and the grey ramp. Port's choice: the disc is 1.23 times native's size, because the port's wider view has corners farther from the centre.
 
+### 357. A second light circle put out the first, and darkness covered them both
+
+After the escape talk in the prison (`st03_game012`, route step 883) the living world was completely black behind the buttons. On PC one circle lights Jowd and another follows Sissel's core, and the hunters' goggles and the core's name show over the black. In Chapter 11 (`st07_game000`, PC 4:54:15) "I can't reach my destination" must light the melon box and the trunk in the ghost view, and the port lit neither.
+
+There were four faults.
+
+- Native gives every script light its own object, up to 16 of them, and `func_02062510` draws each one. The port kept one circle, so `core_light`, made right after `joedo_light` with no size yet, replaced it. Deleting any light removed whichever circle was showing.
+- Op 0xbe (`func_02027998`) hands its last word to `func_02062d8c`, which sets the keep byte (`+0x9a`) and picks a mask that also draws in the ghost view. The port ignored the word. `plight_melon`, `plight_trank` and one light each in `st07_game000` and `st13_game022` set it. The prison's lights do not, so the ghost view there stays clear.
+- Lanterns and script circles are one native class (`data_020cfc4c`), and every sheet of darkness is another (`data_020cfc30`). A circle therefore opens any darkness behind it. The port drew effect 151, the prison's full darkness, without the circles' openings.
+- The circles' black covered the goggles' red marks and the core's name. In the living view both belong over it. In the ghost view the core marks go under it.
+
+Where two circles touch, native shrinks the smaller one by an eighth a tick until it is gone, and grows it back when they part.
+
+The class: every room with more than one script light, every script light in a room with a darkness effect, and every light that stays in the ghost view.
+
+Guard: `scene_effects.c` keeps the circles by name and `scene_view.c` draws their union. `script_view.c` opens each circle in the darkness and draws the goggles after the circles. `tests/unit/test_scene_effects.c` checks names, the ghost view rule and the shrinking. `tests/unit/test_pinned_light_draw.c` checks two circles on screen, apart and touching. `tests/unit/test_light_ops.c` checks the last word of op 0xbe. `tests/unit/test_circles_open_the_darkness.c` checks the darkness and the order of circles, goggles and marks. Not done: a lantern does not open a script circle's own black, and no scene in the route has both.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
@@ -2947,7 +2964,6 @@ Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a run
 - Telephone lines and neon (root cause 78): free units are tracked but not drawn. The line art comes from `func_0205693c` on the sprite set at `data_020cf724`, with `uTelephoneCore`'s icon at `data_020cfe2c`; neither set is mapped to a remaster texture yet.
 - Op 0x9f (case at `0x020253bc`): on a `uGimmick`, writes `words[2]` into the top half of core `words[1]`'s `+0x14` word (`func_02026700`); the enable bit 0 of that word is ops 0x9d and 0x9e. What reads the top half is not found, so it is not ported (state nothing reads).
 - Op 0x5b (14 scripts, always after op 0x4d) is native `func_02010874`: it clears the eight balloon slot words at `game+0xe1c` and closes the balloons with the force bit set (`func_020109c8`); the port closes every balloon, as op 0x57 does. Whether a closing animation plays is not traced.
-- The port draws one light circle at a time, the last one created. Native keeps up to 16 and shrinks a circle that sits inside a larger one (`func_02062510`); st03_game012 creates three names (`demo_light`, `core_light` and `joedo_light`). Root cause 240 places the drawn one only.
 - `no_motion_row` for `sofa`, `table`, `ftendoor`, `souldead` and `carcass` is expected: their tables (`st06_sofa`, `table_wait`, `st05_tendoor_wait`, `onlycore_000`) belong to objects that are only a core or whose art is in the room plate, so nothing is drawn natively either.
 - Soul reach (root cause 68): the st05 hop from the dictionary to the lamp (route step 218) is 182 units in the port but one hop in the footage, far past Sissel's native 48, so one of those cores sits in the wrong place or a core between them is missing. The route still places the soul there.
 - When op 0x77's phone book appears. The port opens it as the op runs; native op 0x77 (case `0x020246fa`) calls `func_020123a0`, which only records a pending state on the sequencer (`func_02022f34` writes `+0x28` and `+0x2c`), and `func_02023094` applies it only while the current state's byte `+0xc` is set. In st02_game004, telephone_004_act030 runs `op_077 0 0` and then a wait and a talk (ops 0x2f, 0x37, 0x39) before it jumps to act060, and the footage shows that talk before the book. The route waits for act060 before Go There; what sets the state's `+0xc` byte is not traced.
