@@ -1454,9 +1454,35 @@ int script_ui_view_start_button_is_shown(void)
     return ui_is_showing();
 }
 
+static int clip_opens_with_a_backdrop(const struct ui_clip *clip)
+{
+    const struct ui_element *element;
+
+    if (clip->element_count == 0) {
+        return 0;
+    }
+    element = &tables->ui_clips.elements[clip->first_element];
+    return element->kind == UI_ELEMENT_RECT && ui_element_value(&tables->ui_clips, element, UI_PROP_WIDTH, 0.0f, 0.0f) >= (float)RENDERER_WIDTH && ui_element_value(&tables->ui_clips, element, UI_PROP_HEIGHT, 0.0f, 0.0f) >= (float)RENDERER_HEIGHT;
+}
+
+static void draw_clip_backdrops(void)
+{
+    int index;
+
+    for (index = 0; index < PLAYING_CLIP_MAX; index++) {
+        if (playing[index].clip != NULL && clip_opens_with_a_backdrop(playing[index].clip)) {
+            draw_element(&tables->ui_clips.elements[playing[index].clip->first_element], &playing[index]);
+        }
+    }
+}
+
 void script_ui_view_draw_under_talk(void)
 {
-    if (tables == NULL || hud.is_hidden_for_movie) {
+    if (tables == NULL) {
+        return;
+    }
+    draw_clip_backdrops();
+    if (hud.is_hidden_for_movie) {
         return;
     }
     draw_side_hud();
@@ -1880,7 +1906,7 @@ void script_ui_view_draw(void)
         if (playing[index].clip != NULL) {
             int element;
 
-            for (element = 0; element < playing[index].clip->element_count; element++) {
+            for (element = clip_opens_with_a_backdrop(playing[index].clip); element < playing[index].clip->element_count; element++) {
                 draw_element(&tables->ui_clips.elements[playing[index].clip->first_element + element], &playing[index]);
             }
         }

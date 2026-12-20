@@ -387,6 +387,7 @@ struct script_soul {
     int free_camera_is_forbidden;
     int leaving_shows_the_mark;
     float camera_follow_x;
+    int camera_follow_wait;
     int free_camera_moved_this_tick;
     int free_camera_holds;
     float free_camera_core_x;

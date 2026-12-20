@@ -97,6 +97,7 @@ enum tutorial_mode {
 #define NORMAL_FOLLOW_STEP_Y 4.0f
 #define NORMAL_FOLLOW_FADE 0.953125f
 #define NORMAL_FOLLOW_STOPS_BELOW 0.25f
+#define NORMAL_FOLLOW_WAITS_TICKS 4
 #define LEAP_SPOKES_AFTER_TICKS 87
 #define LEAP_SWIRL_AFTER_TICKS 102
 #define LEAP_MESSAGE_AFTER_TICKS 282
@@ -2335,6 +2336,24 @@ static void follow_core_in_ghost_view(struct script_machine *machine, float core
     follow_point_in_ghost_view(machine, core_x, core_y, GHOST_FOLLOW_LEFT, GHOST_FOLLOW_RIGHT, GHOST_FOLLOW_TOP, GHOST_FOLLOW_BOTTOM);
 }
 
+static int normal_play_is_running(const struct script_machine *machine)
+{
+    return !machine->soul.is_on && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL;
+}
+
+static void count_the_wait_before_following(struct script_machine *machine)
+{
+    struct script_soul *soul;
+
+    soul = &machine->soul;
+    if (!normal_play_is_running(machine)) {
+        soul->camera_follow_wait = NORMAL_FOLLOW_WAITS_TICKS;
+        soul->camera_follow_x = 0.0f;
+    } else if (soul->camera_follow_wait > 0) {
+        soul->camera_follow_wait = soul->camera_follow_wait - 1;
+    }
+}
+
 static void follow_core_in_normal_play(struct script_machine *machine, float core_x, float core_y)
 {
     struct script_soul *soul;
@@ -2346,7 +2365,7 @@ static void follow_core_in_normal_play(struct script_machine *machine, float cor
     int whole_y;
 
     soul = &machine->soul;
-    if (machine->pause_bit || machine->mode_byte != SCRIPT_MODE_NORMAL || machine->room < 0 || machine->room >= SCRIPT_ROOM_ID_MAX) {
+    if (!normal_play_is_running(machine) || soul->camera_follow_wait > 0 || machine->room < 0 || machine->room >= SCRIPT_ROOM_ID_MAX) {
         return;
     }
     bounds = &machine->room_bounds[machine->room];
@@ -2410,6 +2429,7 @@ static void follow_core_with_camera(struct script_machine *machine)
     float core_y;
 
     soul = &machine->soul;
+    count_the_wait_before_following(machine);
     if (machine->auto_press == SCRIPT_AUTO_FAST || soul->camera_follow_is_off || soul->view_follow_is_off || soul->camera_is_locked || machine->pan_is_active || soul->active_object == NO_CORE) {
         return;
     }
