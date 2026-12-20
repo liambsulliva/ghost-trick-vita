@@ -51,7 +51,8 @@ def chars(*codes):
 
 
 class FakeScript:
-    def __init__(self, narration_labels, talk_labels):
+    def __init__(self, narration_labels, talk_labels, balloons=()):
+        self.balloons = balloons
         self.narration_labels = narration_labels
         self.talk_labels = talk_labels
 
@@ -64,6 +65,9 @@ class FakeScript:
 
     def talk_labels_of_choice_panels(self):
         return []
+
+    def worded_balloons(self):
+        return list(self.balloons)
 
 
 class FakeBook:

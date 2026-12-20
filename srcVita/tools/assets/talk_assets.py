@@ -10,6 +10,7 @@ import chapter_assets
 import line_renderer
 import message_cues
 import message_file
+import message_sounds
 import narration
 import own_labels
 import texture_encoder
@@ -34,9 +35,9 @@ COLOR_OF_TAG = {"c1": 1, "c2": 2, "c3": COLOR_SYSTEM_GREEN}
 COLOR_SHIFT = 13
 COLOR_AS_IS = 4
 FACE_VERBS = ("cutin", "cutin_fadein", "double_panel")
-SOUND_VERBS = ("mes_se_play", "mes_se_stop", "pf_se_play", "mes_bgm_play", "mes_bgm_play_vol", "mes_bgm_change_vol", "mes_bgm_stop")
+MESSAGE_VERBS = ("TRCK", "TRCKEND")
 NARRATION_VERBS = ("mono_pos_set", "mono_type_set", "paragraph_end")
-OTHER_VERBS = ("s0",) + FACE_VERBS + SOUND_VERBS + NARRATION_VERBS
+OTHER_VERBS = ("s0", "double", "double_end") + FACE_VERBS + NARRATION_VERBS
 QUAKE_LEVEL_OF_TYPE = {"iQuake::LEVEL_M": 1, "iQuake::LEVEL_L": 2}
 QUAKE_LEVEL_UNLESS_NAMED = 1
 QUAKE_FRAMES_UNLESS_NAMED = 40
@@ -50,7 +51,7 @@ ALIGNED_RIGHT = "right"
 ALIGNMENT_OF_TAG = {"center": ALIGNED_CENTER, "right": ALIGNED_RIGHT}
 LINE_ROWS = (ALIGNED_LEFT, ALIGNED_CENTER, ALIGNED_RIGHT)
 BOX_IS_HIDDEN_THROUGHOUT = -1
-ATTRIBUTE_PATTERN = re.compile(r"(\w+)=\"([^\"]*)\"")
+ATTRIBUTE_PATTERN = re.compile(r"(\w+)\s*=\s*\"([^\"]*)\"")
 NEW_PAGE_CODE = 0x02
 FACE_CODE = 0x08
 POSE_CODE = 0x19
@@ -77,7 +78,7 @@ ENDING_HOLD_THEN_CLOSE = 3
 ENDING_BY_ITSELF = 4
 ENDING_PAUSE_THEN_PRESS = 5
 ENDINGS_WITH_A_PAUSE = (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE, ENDING_PAUSE_THEN_PRESS)
-TAG_PATTERN = re.compile(r"<\s*(\w+)\s+(\w+)((?:\s+\w+=\"[^\"]*\")*)\s*/?\s*>")
+TAG_PATTERN = re.compile(r"<\s*(\w+)\s+(\w+)((?:\s+\w+\s*=\s*\"[^\"]*\")*)\s*/?\s*>")
 ICON_TAG_PATTERN = re.compile(r"<ICON (\w+)>")
 ICON_CROSS = "\ue000"
 ICON_L = "\ue001"
@@ -121,7 +122,7 @@ def add_wait(section, position, ticks):
 
 def add_flash(section, position):
     cues = section["cues"]
-    if position == 0 and not cues:
+    if position == 0 and not any(cue[1] or cue[2] == CUE_FLASHES for cue in cues):
         section["flashes"] = 1
     elif cues and cues[-1][0] == position and not cues[-1][2]:
         cues[-1][2] = CUE_FLASHES
@@ -131,6 +132,10 @@ def add_flash(section, position):
 
 def fade_the_text_away(section, position, ticks):
     section["cues"].append([position, ticks, CUE_FADES_THE_TEXT_AWAY])
+
+
+def add_sound(section, position, cue):
+    section["cues"].append([position, 0] + cue)
 
 
 def window_effect_fields(section):
@@ -160,8 +165,8 @@ def finish_window(section):
         section["hidden_cues"] = BOX_IS_HIDDEN_THROUGHOUT
 
 
-def cue_rows(section):
-    return ["cue %d %d %d" % tuple(cue) for cue in section["cues"]]
+def cue_rows(section, numbers=None):
+    return ["cue " + " ".join(str(value) for value in cue[:2] + message_sounds.with_numbers(cue[2:], numbers or {})) if len(cue) > 3 else "cue %d %d %d" % tuple(cue) for cue in section["cues"]]
 
 
 def add_plain_text(section, text, color, alignment=ALIGNED_LEFT):
@@ -178,7 +183,7 @@ def ticks_of_tag(verb, attribute_text, names=WAIT_TICKS_OF_NAME):
     if value in names:
         return names[value]
     if not value.isdigit():
-        raise message_file.MessageFileError("%s waits for a time this tool does not know: %s" % (verb, value))
+        raise message_file.UnreadTagError("%s waits for a time this tool does not know: %s" % (verb, value))
     return int(value)
 
 
@@ -186,7 +191,7 @@ def set_quake(section, attribute_text):
     attributes = dict(ATTRIBUTE_PATTERN.findall(attribute_text))
     kind = attributes.get("type")
     if kind is not None and kind not in QUAKE_LEVEL_OF_TYPE:
-        raise message_file.MessageFileError("a talk page shakes at a level this tool does not know: " + kind)
+        raise message_file.UnreadTagError("a talk page shakes at a level this tool does not know: " + kind)
     section["quake_level"] = QUAKE_LEVEL_OF_TYPE[kind] if kind is not None else QUAKE_LEVEL_UNLESS_NAMED
     section["quake_frames"] = int(attributes.get("frame", QUAKE_FRAMES_UNLESS_NAMED))
 
@@ -223,8 +228,10 @@ def apply_verb(sections, verb, color, attribute_text=""):
         section["white_to_black_frames"] = int(dict(ATTRIBUTE_PATTERN.findall(attribute_text))["frame"])
     elif verb == "mes_white_out":
         fade_the_text_away(section, position, ticks_of_tag(verb, attribute_text, FADE_TICKS_OF_NAME))
+    elif verb in message_sounds.CUE_OF_TAG:
+        add_sound(section, position, message_sounds.cue_of_tag(verb, attribute_text))
     elif verb not in OTHER_VERBS:
-        raise message_file.MessageFileError("a talk page has a tag this tool does not know: " + verb)
+        raise message_file.UnreadTagError("a talk page has a tag this tool does not know: " + verb)
     return color
 
 
@@ -245,6 +252,10 @@ def parse_page(raw_text):
             continue
         parts = TAG_PATTERN.fullmatch(match.group(0))
         if parts is None:
+            if match.group(0).startswith("<TRCK"):
+                raise message_file.UnreadTagError("a talk page has a tag this tool cannot read: " + match.group(0))
+            continue
+        if parts.group(1) not in MESSAGE_VERBS:
             continue
         verb = parts.group(2)
         if verb in ALIGNMENT_OF_TAG:
@@ -774,6 +785,7 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
 
     rows = ["font " + font_texture]
     rows.extend("glyph " + " ".join(str(value) for value in row) for row in glyph_rows)
+    rows.extend(message_sounds.balloon_sound_rows(section.get("balloon_sounds", {})))
     for label, pages in parsed.items():
         rows.append("talk " + label)
         for sections, face, flip, box_kind, changes_instantly in pages:
@@ -784,7 +796,7 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
                 text_left = {BOX_BOTTOM: BOTTOM_TEXT_LEFT, BOX_TOP_ALONE: TOP_TEXT_LEFT, BOX_TOP_WITH_HEAD: TOP_WITH_HEAD_TEXT_LEFT}[box_kind]
                 wrap_to_box(one_section, BOX_WIDTH_OF[box_kind] - LEAST_LEFT_MARGIN - LEAST_RIGHT_MARGIN, width_of)
                 rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"], one_section["hidden_cues"]) + window_effect_fields(one_section))
-                rows.extend(cue_rows(one_section))
+                rows.extend(cue_rows(one_section, section.get("sound_numbers")))
                 tops = line_tops(len(one_section["lines"]), box_top, box_height)
                 for line, alignment, top in zip(one_section["lines"], one_section["alignments"], tops):
                     codes = " ".join(str(glyph_of[character] | (color << COLOR_SHIFT)) for character, color in line)

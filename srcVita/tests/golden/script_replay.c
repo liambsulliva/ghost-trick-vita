@@ -70,6 +70,8 @@ static void on_balloon_closed(int slot) { CUE("balloon_close slot=%d", slot); }
 static void on_music_prepared(int id) { CUE("music_prepare %d", id); }
 static void on_music_started(int id) { CUE("music_start %d", id); }
 static void on_music_stopped(int fade) { CUE("music_stop %d", fade); }
+static void on_music_volume(int volume, int ticks) { CUE("music_volume %d ticks=%d", volume, ticks); }
+static void on_sound_kind_stopped(int kind) { CUE("sound_stop %d", kind); }
 static void on_sound(int kind) { CUE("sound %d", kind); }
 
 static unsigned int on_sound_started(const struct script_sound_start *start)
@@ -327,6 +329,8 @@ static const struct script_outputs recording_outputs = {
     .music_stopped = on_music_stopped,
     .sound_played = on_sound,
     .sound_started = on_sound_started,
+    .sound_kind_stopped = on_sound_kind_stopped,
+    .music_volume_changed = on_music_volume,
     .soul_vision_changed = on_soul_vision,
     .swirl_changed = on_swirl,
     .screen_filter_changed = on_screen_filter,

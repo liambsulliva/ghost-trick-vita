@@ -12,6 +12,7 @@ import ds_talk_icons
 import ds_text
 import ds_textures
 import lz
+import message_sounds
 import narration
 import own_labels
 import talk_assets
@@ -490,6 +491,8 @@ def talk_page_fields(page, window_is_off=False):
         elif item[1] in (SHAKE_CODE, SHAKE_WITH_WINDOW_CODE) and len(item[2]) == 2:
             fields["quake_level"], fields["quake_frames"] = item[2]
             fields["quake_moves_the_window"] = int(item[1] == SHAKE_WITH_WINDOW_CODE)
+        elif item[1] in message_sounds.CUE_OF_CODE:
+            talk_assets.add_sound(fields, glyph_count, message_sounds.cue_of_code(item[1], item[2]))
         elif item[1] == WHITE_TO_BLACK_CODE:
             fields["white_to_black_frames"] = item[2][0]
         elif item[1] == WHITE_OUT_CODE:
@@ -618,6 +621,33 @@ class MessageBook:
         return self.by_script.get(path, {}).get(label, self.anywhere.get(label))
 
 
+def cues_of_messages(book, scripts):
+    _, talk_labels = labels_of_scripts(scripts)
+    found = [book.find(label, path) for label, path in talk_labels]
+    talk_cues = [cue for message in found if message is not None for cue in message_sounds.cues_of_items(message["items"])]
+    return talk_cues + [[message_sounds.CUE_SOUND, kind, 0, 0] for kind in balloon_sounds(book, scripts).values()]
+
+
+def balloon_sounds(book, scripts):
+    names = own_labels.RowNames(operator.eq)
+    sounds = {}
+    for path, script in scripts.items():
+        for label, _ in script.worded_balloons():
+            message = book.find(label, path)
+            if message is None:
+                continue
+            name = names.name_for(label, path, message)
+            kind = message_sounds.balloon_sound(message_sounds.cues_of_items(message["items"]))
+            if kind is not None:
+                sounds[name] = kind
+    return sounds
+
+
+def read_message_cues(rom_path, scripts, language):
+    with ds_rom.DsRom(rom_path) as rom:
+        return cues_of_messages(MessageBook(rom, scripts, language), scripts)
+
+
 def read_system_messages(rom, system_lines, language):
     one_screen = ds_one_screen.OneScreen(language)
     messages = {}
@@ -676,7 +706,7 @@ def bake_from_messages(record, font, palette, windows, book, scripts, system_lin
     talk_files = {}
     if message_rows:
         glyph_rows = bake_talk_atlas(baker, glyphs)
-        all_rows, _ = talk_assets.even_left_margins(["font " + talk_assets.FONT_TEXTURE] + glyph_rows + message_rows, list(system_lines or {}), corner)
+        all_rows, _ = talk_assets.even_left_margins(["font " + talk_assets.FONT_TEXTURE] + glyph_rows + message_sounds.balloon_sound_rows(balloon_sounds(book, scripts)) + message_rows, list(system_lines or {}), corner)
         outside = [item for item in talk_assets.lines_outside_their_box(all_rows) if item[0] not in narration_lines]
         if outside:
             raise DsSetTextError("DS talk lines run out of their box: " + ", ".join("%s (%s)" % line for line in outside[:12]))

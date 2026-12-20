@@ -15,6 +15,9 @@
 #define PAGE_FIELDS_WITH_MORE_PAUSES 12
 #define PAGE_FIELDS_WITH_HIDDEN_CUES 13
 #define PAGE_FIELDS_WITH_WINDOW_EFFECTS 15
+#define CUE_FIELDS 3
+#define CUE_FIELDS_WITH_SOUND 6
+#define MUSIC_VOLUME_FULL 256
 #define HIDDEN_THROUGHOUT (-1)
 #define WHITE_IN_FADE_KIND 2
 #define FLASH_FRAMES 4
@@ -83,17 +86,37 @@ static int read_cue_row(const char *line, struct script_talk_book *book)
 {
     struct script_talk_cue *cue;
     struct script_talk_page *page;
+    int fields;
 
     if (book->page_count == 0 || book->cue_count >= SCRIPT_TALK_CUE_MAX) {
         return 0;
     }
     cue = &book->cues[book->cue_count];
-    if (sscanf(line, "cue %d %d %d", &cue->glyph, &cue->wait_ticks, &cue->effect) != 3) {
+    cue->value = 0;
+    cue->volume = 0;
+    cue->ticks = 0;
+    fields = sscanf(line, "cue %d %d %d %d %d %d", &cue->glyph, &cue->wait_ticks, &cue->effect, &cue->value, &cue->volume, &cue->ticks);
+    if (fields != (cue->effect >= SCRIPT_TALK_CUE_PLAYS_A_SOUND ? CUE_FIELDS_WITH_SOUND : CUE_FIELDS)) {
         return 0;
     }
     page = &book->pages[book->page_count - 1];
     page->cue_count = page->cue_count + 1;
     book->cue_count = book->cue_count + 1;
+    return 1;
+}
+
+static int read_balloon_sound_row(const char *line, struct script_talk_book *book)
+{
+    struct script_talk_balloon_sound *sound;
+
+    if (book->balloon_sound_count >= SCRIPT_TALK_BALLOON_SOUND_MAX) {
+        return 0;
+    }
+    sound = &book->balloon_sounds[book->balloon_sound_count];
+    if (sscanf(line, "balloon_sound %31s %d", sound->label, &sound->kind) != 2) {
+        return 0;
+    }
+    book->balloon_sound_count = book->balloon_sound_count + 1;
     return 1;
 }
 
@@ -223,6 +246,10 @@ int script_talk_book_parse(const char *text, unsigned int text_size, struct scri
         }
         if (text_line_starts_with(line, "glyph ")) {
             if (!read_glyph_row(line, book)) {
+                return 0;
+            }
+        } else if (text_line_starts_with(line, "balloon_sound ")) {
+            if (!read_balloon_sound_row(line, book)) {
                 return 0;
             }
         } else if (text_line_starts_with(line, "font ")) {
@@ -545,6 +572,17 @@ static void play_sound(struct script_machine *machine, int kind)
     }
 }
 
+//* a radio talk names its own page sound, and it lasts for one page turn, func_020187bc
+static void play_the_page_sound(struct script_machine *machine)
+{
+    if (machine->talk.page_sound != 0) {
+        script_sounds_play(machine, machine->talk.page_sound, NULL, SCRIPT_SOUND_VOLUME_FULL, 0);
+        machine->talk.page_sound = 0;
+        return;
+    }
+    play_sound(machine, SOUND_KIND_PAGE_PRESS);
+}
+
 static int halves_per_tick(enum script_text_speed speed)
 {
     if (speed == SCRIPT_TEXT_SLOW) {
@@ -567,6 +605,69 @@ static int a_cue_is_due(const struct script_machine *machine, const struct scrip
     return !page->reveal_is_fade || cue->glyph == 0 || machine->talk.fade_ticks >= FADE_IN_TICKS;
 }
 
+static void start_the_music(struct script_machine *machine, const struct script_talk_cue *cue)
+{
+    if (machine->music_id == cue->value) {
+        return;
+    }
+    script_machine_fade_in_music(machine, cue->value, cue->ticks);
+    if (cue->volume != MUSIC_VOLUME_FULL && machine->outputs->music_volume_changed != NULL) {
+        machine->outputs->music_volume_changed(cue->volume, cue->ticks);
+    }
+}
+
+static void run_the_cue(struct script_machine *machine, const struct script_talk_cue *cue)
+{
+    switch (cue->effect) {
+    case SCRIPT_TALK_CUE_FLASHES:
+        flash_white(machine);
+        break;
+    case SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY:
+        machine->talk.text_is_gone = 1;
+        break;
+    case SCRIPT_TALK_CUE_PLAYS_A_SOUND:
+        //* func_0201824c leaves the sound out while the player holds the text's fast forward
+        if (!machine->text_is_fast_forwarded) {
+            script_sounds_play(machine, cue->value, NULL, SCRIPT_SOUND_VOLUME_FULL, 0);
+        }
+        break;
+    case SCRIPT_TALK_CUE_STOPS_A_SOUND:
+        if (machine->outputs->sound_kind_stopped != NULL) {
+            machine->outputs->sound_kind_stopped(cue->value);
+        }
+        break;
+    case SCRIPT_TALK_CUE_STARTS_MUSIC:
+        start_the_music(machine, cue);
+        break;
+    case SCRIPT_TALK_CUE_CHANGES_THE_MUSIC_VOLUME:
+        if (machine->outputs->music_volume_changed != NULL) {
+            machine->outputs->music_volume_changed(cue->volume, cue->ticks);
+        }
+        break;
+    case SCRIPT_TALK_CUE_STOPS_THE_MUSIC:
+        script_machine_stop_music(machine, cue->ticks);
+        break;
+    case SCRIPT_TALK_CUE_NAMES_THE_PAGE_SOUND:
+        machine->talk.page_sound = cue->value;
+        break;
+    default:
+        break;
+    }
+}
+
+//* a page the player cuts short still does what the rest of its text asks for
+static void run_the_cues_left(struct script_machine *machine, const struct script_talk_page *page)
+{
+    struct script_talk *talk;
+
+    talk = &machine->talk;
+    while (talk->cue_index < page->cue_count) {
+        run_the_cue(machine, next_cue(machine, page));
+        talk->cue_index = talk->cue_index + 1;
+    }
+    talk->cue_ticks = 0;
+}
+
 static int a_cue_holds_the_text(struct script_machine *machine, const struct script_talk_page *page)
 {
     struct script_talk *talk;
@@ -580,25 +681,9 @@ static int a_cue_holds_the_text(struct script_machine *machine, const struct scr
             talk->cue_ticks = talk->cue_ticks + 1;
             return 1;
         }
-        if (cue->effect == SCRIPT_TALK_CUE_FLASHES) {
-            flash_white(machine);
-        } else if (cue->effect == SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY) {
-            talk->text_is_gone = 1;
-        }
+        run_the_cue(machine, cue);
         talk->cue_index = talk->cue_index + 1;
         talk->cue_ticks = 0;
-    }
-    return 0;
-}
-
-static int a_cue_fades_the_text_away(const struct script_machine *machine, const struct script_talk_page *page)
-{
-    int index;
-
-    for (index = machine->talk.cue_index; index < page->cue_count; index++) {
-        if (machine->talk_book->cues[page->first_cue + index].effect == SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY) {
-            return 1;
-        }
     }
     return 0;
 }
@@ -609,8 +694,7 @@ static void show_the_whole_page(struct script_machine *machine, const struct scr
 
     talk = &machine->talk;
     if (talk->glyphs_shown >= page->glyph_count && (!page->reveal_is_fade || talk->fade_ticks >= FADE_IN_TICKS)) {
-        talk->text_is_gone = talk->text_is_gone || a_cue_fades_the_text_away(machine, page);
-        talk->cue_index = page->cue_count;
+        run_the_cues_left(machine, page);
         return;
     }
     talk->glyphs_shown = page->glyph_count;
@@ -675,7 +759,7 @@ static void step_waiting(struct script_machine *machine)
     if (page == NULL || a_press_turns_the_page(talk, page)) {
         if (talk->press_is_pending) {
             talk->press_is_pending = 0;
-            play_sound(machine, SOUND_KIND_PAGE_PRESS);
+            play_the_page_sound(machine);
             go_to_next_page_or_close(machine);
         }
         return;
@@ -683,7 +767,7 @@ static void step_waiting(struct script_machine *machine)
     if (page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD) {
         if (talk->press_is_pending) {
             talk->press_is_pending = 0;
-            play_sound(machine, SOUND_KIND_PAGE_PRESS);
+            play_the_page_sound(machine);
             schedule_close(machine);
         } else if (talk->timer >= SYSTEM_LINE_HOLD_TICKS) {
             schedule_close(machine);
@@ -813,4 +897,29 @@ int script_talk_holds_the_script(const struct script_machine *machine)
 void script_talk_close_now(struct script_machine *machine)
 {
     machine->talk_close_at = (long long)machine->tick + 1;
+}
+
+int script_talk_book_balloon_sound(const struct script_talk_book *book, const char *script, const char *label)
+{
+    char own_label[ASSET_NAME_MAX];
+    int index;
+    int kind;
+
+    if (book == NULL || label == NULL) {
+        return 0;
+    }
+    own_label[0] = '\0';
+    if (script != NULL) {
+        text_own_label(script, label, own_label, sizeof(own_label));
+    }
+    kind = 0;
+    for (index = 0; index < book->balloon_sound_count; index++) {
+        if (strcmp(book->balloon_sounds[index].label, own_label) == 0) {
+            return book->balloon_sounds[index].kind;
+        }
+        if (strcmp(book->balloon_sounds[index].label, label) == 0) {
+            kind = book->balloon_sounds[index].kind;
+        }
+    }
+    return kind;
 }

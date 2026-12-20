@@ -268,6 +268,8 @@ struct script_balloon {
     int reach_px;
     int tap_keeps_the_camera;
     int tap_waits_for_the_pan;
+    int sound;
+    int sound_in_ticks;
 };
 
 struct script_ending_picture {
@@ -684,6 +686,7 @@ struct script_machine {
     int shake_offset_x;
     int shake_offset_y;
     int shake_moves_the_window;
+    int text_is_fast_forwarded;
     int talk_plate_is_up;
     int talk_plate_ticks_left;
     int talk_plate_frames;
@@ -793,6 +796,7 @@ struct script_actor *script_machine_current_actor(struct script_machine *machine
 void script_machine_send(struct script_machine *machine, const char *target, const char *verb, const char *arg);
 int script_machine_handles(const struct script_machine *machine, const char *verb, const char *arg);
 void script_machine_start_music(struct script_machine *machine, int id);
+void script_machine_fade_in_music(struct script_machine *machine, int id, int fade_in_ticks);
 void script_machine_stop_music(struct script_machine *machine, int fade_ticks);
 unsigned int script_machine_u32(const unsigned int *words, int first);
 

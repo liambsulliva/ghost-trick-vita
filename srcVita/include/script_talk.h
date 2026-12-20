@@ -9,7 +9,8 @@
 #define SCRIPT_TALK_LINE_MAX 32768
 #define SCRIPT_TALK_TEXT_MAX 2000000
 #define SCRIPT_TALK_GLYPH_MAX 4096
-#define SCRIPT_TALK_CUE_MAX 4096
+#define SCRIPT_TALK_CUE_MAX 8192
+#define SCRIPT_TALK_BALLOON_SOUND_MAX 512
 #define SCRIPT_TALK_COLOR_COUNT 8
 #define SCRIPT_TALK_COLOR_SHIFT 13
 #define SCRIPT_TALK_GLYPH_ID_MASK 0x1fffu
@@ -53,13 +54,27 @@ struct script_talk_line {
 enum script_talk_cue_effect {
     SCRIPT_TALK_CUE_ONLY_WAITS,
     SCRIPT_TALK_CUE_FLASHES,
-    SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY
+    SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY,
+    SCRIPT_TALK_CUE_PLAYS_A_SOUND,
+    SCRIPT_TALK_CUE_STOPS_A_SOUND,
+    SCRIPT_TALK_CUE_STARTS_MUSIC,
+    SCRIPT_TALK_CUE_CHANGES_THE_MUSIC_VOLUME,
+    SCRIPT_TALK_CUE_STOPS_THE_MUSIC,
+    SCRIPT_TALK_CUE_NAMES_THE_PAGE_SOUND
 };
 
 struct script_talk_cue {
     int glyph;
     int wait_ticks;
     int effect;
+    int value;
+    int volume;
+    int ticks;
+};
+
+struct script_talk_balloon_sound {
+    char label[SCRIPT_CUE_LABEL_MAX];
+    int kind;
 };
 
 struct script_talk_page {
@@ -98,6 +113,8 @@ struct script_talk_book {
     struct script_talk_page pages[SCRIPT_TALK_PAGE_MAX];
     struct script_talk_line lines[SCRIPT_TALK_LINE_MAX];
     struct script_talk_cue cues[SCRIPT_TALK_CUE_MAX];
+    struct script_talk_balloon_sound balloon_sounds[SCRIPT_TALK_BALLOON_SOUND_MAX];
+    int balloon_sound_count;
     unsigned short text[SCRIPT_TALK_TEXT_MAX];
     int glyph_count;
     int message_count;
@@ -131,6 +148,7 @@ struct script_talk {
     int cue_index;
     int cue_ticks;
     int text_is_gone;
+    int page_sound;
 };
 
 struct script_talk_view {
@@ -145,6 +163,7 @@ struct script_talk_view {
 
 int script_talk_book_parse(const char *text, unsigned int text_size, struct script_talk_book *book);
 const struct script_talk_message *script_talk_book_find(const struct script_talk_book *book, const char *label);
+int script_talk_book_balloon_sound(const struct script_talk_book *book, const char *script, const char *label);
 const struct script_talk_message *script_talk_book_find_for(const struct script_talk_book *book, const char *script, const char *label);
 
 #endif

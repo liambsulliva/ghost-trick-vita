@@ -3011,11 +3011,21 @@ Guard: the converter gives these pages ending 5, and `script_talk.c` shows the a
 
 On PC the "*bang!*" page flashes the picture white, fades it to black, shakes the box and then fades the word away before the box closes. The port kept the red vortex and a still box (4:53:11).
 
-The converter skipped three message codes. `mes_nakata_fade` (code 0x2c, `func_020185a0`) puts up a black plate at once and a white one over it that fades out over its frames. `mes_white_out` (code 0x25, `func_020182e4`) fades the text away over 30 frames. `mesquake_win` (code 0x27, `func_0201851c`) is a quake that also sets the byte at +0xd92, and `func_02054a6c` adds the camera's shake to the three parts of the message window while that byte is set.
+The converter skipped three message codes. `mes_nakata_fade` (code 0x2c, `func_020185a0`) puts up a black plate at once and a white one over it that fades out over its frames. `mes_white_out` (code 0x25, `func_02018580`) fades the text away over 30 frames. `mesquake_win` (code 0x27, `func_0201851c`) is a quake that also sets the byte at +0xd92, and `func_02054a6c` adds the camera's shake to the three parts of the message window while that byte is set.
 
 The class: nine pages shake the box, in `m03_8160`, `m03_8161`, `m03_6300` and `m09_2205`. On the first eight the port dropped the picture's shake too. The plate and the text fade are only on `m09_2205`.
 
-Guard: both converters carry the three codes, and a message tag the tool doesn't know now stops the bake. The plate stays until the script's own fade reaches black or the scene changes. `tests/unit/test_talk_page_effects.c`, `tests/tools/test_talk_page_effects.py` and `tests/tools/test_ds_set_text.py` cover it.
+Guard: both converters carry the three codes, and a message tag the tool doesn't know stops the bake with `UnreadTagError`. The plate stays until the script's own fade reaches black or the scene changes. `tests/unit/test_talk_page_effects.c`, `tests/tools/test_talk_page_effects.py` and `tests/tools/test_ds_set_text.py` cover it.
+
+### 372. Sounds and music inside messages never played
+
+Every page with a chime, a gasp or a scream in its text was silent. In the recording `m13_1991` and `m13_2760` played sys_005 for the page turn and left out sys_023, and the songs a script had taken to zero stayed there (5:40:40.8 and 8:03:44.0).
+
+Both converters skipped the codes that ask for them. The text window (vtable 0x020a428c) handles 0x0d a sound (`func_0201824c`), 0x0e a sound stop (`func_02018288`), 0x1c and 0x1d a music start (`func_020182bc`, `func_020182e4`), 0x1e a music stop (`func_0201831c`), 0x28 a volume change (`func_0201833c`) and 0x26 the sound of the next page turn (`func_02018188`). A music start goes through `func_020120b0`, so it does nothing when that track already plays. A shout balloon keeps the last sound its text names (`func_0201a1f4`) and plays it from its own place once it has grown past half its size (`func_02044800`). Narration ignores all of these codes.
+
+The class: 3,250 tags in the messages, 43 of them in the middle of a page. Each one is now a cue at its glyph. A page the player cuts short still runs the cues left in it. While the text is fast-forwarded the sounds are left out and the music orders are kept, as in `func_0201824c`.
+
+Guard: `tests/tools/test_message_sounds.py` has every tag and every code and fails when a converter drops one. A tag the tool can't read stops the bake, and so does a sound or a track with no row in the set. `tests/unit/test_message_sounds.c` plays each cue.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

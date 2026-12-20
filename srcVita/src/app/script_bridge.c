@@ -193,6 +193,16 @@ static void on_named_sounds_stopped(const char *tag, int fade_ticks)
     sound_request_stop_loop(tag, fade_ticks);
 }
 
+static void on_sound_kind_stopped(int kind)
+{
+    const char *name;
+
+    name = script_tables_sound_name(tables, kind);
+    if (name != NULL) {
+        sound_request_stop_clip(name);
+    }
+}
+
 static void on_music_volume_changed(int volume, int ticks)
 {
     music_request_volume(volume, ticks);
@@ -1158,6 +1168,7 @@ static const struct script_outputs bridge_outputs = {
     .music_started = on_music_started,
     .music_faded_in = on_music_faded_in,
     .music_stopped = on_music_stopped,
+    .sound_kind_stopped = on_sound_kind_stopped,
     .music_volume_changed = on_music_volume_changed,
     .sound_started = on_sound_started,
     .sound_placed = sound_request_place,
