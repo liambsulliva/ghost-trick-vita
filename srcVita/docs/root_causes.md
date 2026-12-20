@@ -2622,7 +2622,7 @@ Guard: `src/app/script_sounds.c` tracks live script sounds, applies `func_0202b0
 
 ### 330. Stopping every sound closed the port and swallowed a sound started on the same tick
 
-In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern also dropped `gim_049` at tick 368077 and closed the port 25 times in the run.
+In `remastered-1` at video 8:42:06.2 (tick 1815636, `st15_demo080_Expand`), the script runs `op_10e 0 "*"` at `0x164` and `op_10b 378 "*"` (`gim_343`) at `0x16a` on the same tick. The port had wired `op_10e` with `*` (and movie skips in `script_bridge.c`) to `sound_request_stop`, which closed the sound port (`sound stopped reason=stop` 38 ms later). `take_requests` drained both `stop_was_asked` and the queued start in the same step, and `sound_engine_step` branched to `close_port_cleanly`, dropping `gim_343` without logging a start or a drop. The same pattern closed the port 25 times in the run. At tick 368077 it only delayed a sound: `gim_049` started 26 ms after its cue, on the reopened port.
 
 Native: `func_02023fdc` case `0x10e` calls `func_0202a16c`, which stops or fades active sound slots without closing the audio hardware, so a sound started right after plays normally.
 
