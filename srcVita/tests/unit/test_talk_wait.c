@@ -7,15 +7,16 @@
 #include "script_talk.h"
 #include "test_support.h"
 
-#define WORD_MAX 32
+#define WORD_MAX 40
 #define SHOWN_FLAG 7
 #define TICKS_TO_REVEAL 120
 
 static struct script_machine machine;
 static struct script_talk_book book;
+static int early_closes;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
-static const char strings[] = "\0\0talk_paused_end\0talk_press_end\0talk_long\0talk_held_end\0*\0";
+static const char strings[] = "\0\0talk_paused_end\0talk_press_end\0talk_long\0talk_held_end\0talk_two_pages\0GameApp\0Message\0Forward\0*\0";
 
 static const struct script_outputs outputs = { 0 };
 
@@ -69,6 +70,11 @@ static void start_talks_then_set_a_flag(const char *label, const char *label_on_
         "line 0 0 24 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n"
         "talk talk_held_end\n"
         "page - 0 0 0 3 1 0\n"
+        "line 0 0 3 0 0 0\n"
+        "talk talk_two_pages\n"
+        "page - 0 0 0 0 1 0\n"
+        "line 0 0 3 0 0 0\n"
+        "page - 0 0 0 0 1 0\n"
         "line 0 0 3 0 0 0\n";
     unsigned int words[WORD_MAX];
     unsigned int count;
@@ -117,15 +123,93 @@ static int flag_is_set(unsigned int flag)
     return script_flags_read_known(&machine.flags, flag, &value) && value;
 }
 
-static void test_a_shown_page_that_ends_the_message_lets_the_script_and_world_go_on(void)
+static void test_a_message_paused_on_its_last_page_holds_the_script_until_it_closes(void)
 {
     start_talk_then_set_a_flag("talk_paused_end");
     run_ticks(TICKS_TO_REVEAL);
     CHECK_INT(machine.talk.phase, SCRIPT_TALK_WAITING);
-    CHECK_INT(machine.talk_is_open, 1);
     CHECK_INT(machine.pause_bit, 0);
-    CHECK(!script_talk_holds_the_script(&machine));
+    CHECK(!flag_is_set(SHOWN_FLAG));
+    script_talk_note_forward(&machine);
+    run_ticks(5);
+    CHECK_INT(machine.talk_is_open, 1);
+    CHECK(!flag_is_set(SHOWN_FLAG));
+    run_ticks(20);
+    CHECK_INT(machine.talk_is_open, 0);
     CHECK(flag_is_set(SHOWN_FLAG));
+}
+
+static void on_mark(const char *what, const char *name)
+{
+    (void)name;
+    early_closes = early_closes + (strcmp(what, "talk_closed_early") == 0);
+}
+
+static const struct script_outputs marking_outputs = { .marked = on_mark };
+
+//* the last page of a tutorial talk, a Forward, then the next lesson, as st01_game000 does after the crossing gate
+static void run_two_talks(int waits_for_the_first, unsigned int ticks_between)
+{
+    unsigned int words[WORD_MAX];
+    unsigned int count;
+
+    count = 0;
+    words[count++] = 0x37;
+    words[count++] = offset_of("talk_paused_end");
+    words[count++] = 0;
+    words[count++] = 0x2f;
+    words[count++] = TICKS_TO_REVEAL;
+    words[count++] = 0x1d;
+    words[count++] = offset_of("GameApp");
+    words[count++] = offset_of("Message");
+    words[count++] = offset_of("Forward");
+    if (waits_for_the_first) {
+        words[count++] = 0x39;
+    }
+    words[count++] = 0x2f;
+    words[count++] = ticks_between;
+    words[count++] = 0x37;
+    words[count++] = offset_of("talk_two_pages");
+    words[count++] = 0;
+    words[count++] = 0x2f;
+    words[count++] = 6000;
+    words[count++] = 0x0;
+    early_closes = 0;
+    script_machine_init(&machine, &marking_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.talk_book = &book;
+    CHECK(script_machine_add_source(&machine, "a", scene, make_script(words, count), NULL));
+    CHECK(script_machine_start(&machine, "a"));
+    run_ticks(2 * TICKS_TO_REVEAL + 40);
+}
+
+static void check_the_second_talk_is_up(void)
+{
+    CHECK_INT(machine.talk_is_open, 1);
+    CHECK(machine.talk.message != NULL && strcmp(machine.talk.message->label, "talk_two_pages") == 0);
+    CHECK_INT(machine.talk.page_index, 0);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_WAITING);
+    CHECK_INT(early_closes, 0);
+}
+
+static void test_the_close_of_one_talk_leaves_the_next_one_open(void)
+{
+    run_two_talks(1, 10);
+    check_the_second_talk_is_up();
+    run_two_talks(0, 10);
+    check_the_second_talk_is_up();
+}
+
+static void test_a_talk_that_closes_before_its_last_page_is_marked(void)
+{
+    run_two_talks(1, 10);
+    machine.talk_close_at = machine.tick + 1;
+    run_ticks(3);
+    CHECK_INT(early_closes, 1);
+    run_two_talks(1, 10);
+    script_talk_close_now(&machine);
+    run_ticks(3);
+    CHECK_INT(machine.talk_is_open, 0);
+    CHECK_INT(early_closes, 0);
 }
 
 static void test_a_page_that_ends_on_a_press_holds_the_script(void)
@@ -226,8 +310,10 @@ static void test_a_message_the_set_lacks_never_holds_the_script(void)
 
 int main(void)
 {
+    test_a_message_paused_on_its_last_page_holds_the_script_until_it_closes();
+    test_the_close_of_one_talk_leaves_the_next_one_open();
+    test_a_talk_that_closes_before_its_last_page_is_marked();
     test_a_message_the_set_lacks_never_holds_the_script();
-    test_a_shown_page_that_ends_the_message_lets_the_script_and_world_go_on();
     test_a_page_that_ends_on_a_press_holds_the_script();
     test_text_speed_halves_or_doubles_the_glyphs_shown_each_tick();
     test_holding_circle_finishes_and_closes_talk_as_fast_as_it_can();

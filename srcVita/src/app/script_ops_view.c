@@ -43,6 +43,8 @@ static const signed char shake_directions[SHAKE_DIRECTION_COUNT][2] = {
     { 1, 0 }, { 0, 1 }, { 1, 1 }, { -1, 0 }, { 0, -1 }, { -1, -1 }, { -1, 1 }, { 1, -1 }
 };
 #define RADIANS_TO_DEGREES 57.29578f
+#define DEGREES_PER_TURN 360.0f
+#define ANGLE_UNITS_PER_TURN 65536.0f
 #define CAMERA_BAND_UNUSED 0xffff
 #define CAMERA_BAND_SNAP_MARGIN 16
 #define CAMERA_BAND_SNAP_MOST 4
@@ -91,7 +93,35 @@ void script_machine_node_position(const struct script_object *object, int node, 
     *y = (float)object->actor.y + node_y;
 }
 
-static void anchor_effect(struct script_machine *machine, const struct script_object *object, const char *name, int node, int aim_node, float offset_x, float offset_y)
+static void forget_the_anchor_of(struct script_machine *machine, const char *name)
+{
+    int index;
+
+    for (index = 0; index < SCRIPT_ANCHORED_EFFECT_MAX; index++) {
+        if (machine->anchored_effects[index].name != NULL && (strcmp(name, "*") == 0 || strcmp(machine->anchored_effects[index].name, name) == 0)) {
+            machine->anchored_effects[index].name = NULL;
+        }
+    }
+}
+
+float script_machine_turn_degrees(unsigned int word)
+{
+    return (float)(word & 0xffffu) * DEGREES_PER_TURN / ANGLE_UNITS_PER_TURN;
+}
+
+static void turn_effect(struct script_machine *machine, const char *name, float own_degrees, float aim_degrees, int is_mirrored)
+{
+    float degrees;
+
+    if (machine->outputs->effect_turned == NULL) {
+        return;
+    }
+    //* native func_02066574 turns against the clock by the effect's own angle, and a mirrored effect the other way round
+    degrees = aim_degrees - own_degrees;
+    machine->outputs->effect_turned(name, is_mirrored ? -degrees : degrees, is_mirrored);
+}
+
+static void anchor_effect(struct script_machine *machine, const struct script_object *object, const char *name, const struct script_effect_hold *hold, float offset_x, float offset_y)
 {
     int index;
 
@@ -102,57 +132,72 @@ static void anchor_effect(struct script_machine *machine, const struct script_ob
         if (anchored->name == NULL) {
             anchored->name = name;
             anchored->object_index = (int)(object - machine->objects);
-            anchored->node = node;
-            anchored->aim_node = aim_node;
+            anchored->node = hold->node;
+            anchored->aim_node = hold->aim_node;
             anchored->offset_x = offset_x;
             anchored->offset_y = offset_y;
+            anchored->own_degrees = hold->own_degrees;
+            anchored->is_mirrored = hold->is_mirrored;
             return;
         }
     }
+}
+
+static void move_an_anchored_effect(struct script_machine *machine, const struct script_anchored_effect *anchored)
+{
+    const struct script_object *object;
+    float x;
+    float y;
+    float aim_degrees;
+
+    object = &machine->objects[anchored->object_index];
+    script_machine_node_position(object, anchored->node, &x, &y);
+    x = x + anchored->offset_x;
+    y = y + anchored->offset_y;
+    aim_degrees = 0.0f;
+    if (anchored->aim_node >= 0) {
+        float aim_x;
+        float aim_y;
+
+        script_machine_node_position(object, anchored->aim_node, &aim_x, &aim_y);
+        aim_degrees = atan2f(aim_y - y, aim_x - x) * RADIANS_TO_DEGREES;
+    }
+    if (machine->outputs->effect_moved != NULL) {
+        machine->outputs->effect_moved(anchored->name, x, y, aim_degrees);
+    }
+    turn_effect(machine, anchored->name, anchored->own_degrees, aim_degrees, anchored->is_mirrored != object->actor.is_flipped);
 }
 
 void script_machine_move_anchored_effects(struct script_machine *machine)
 {
     int index;
 
-    if (machine->outputs->effect_moved == NULL) {
-        return;
-    }
     for (index = 0; index < SCRIPT_ANCHORED_EFFECT_MAX; index++) {
-        const struct script_anchored_effect *anchored;
-        const struct script_object *object;
-        float x;
-        float y;
-        float aim_degrees;
-
-        anchored = &machine->anchored_effects[index];
-        if (anchored->name == NULL) {
-            continue;
+        if (machine->anchored_effects[index].name != NULL) {
+            move_an_anchored_effect(machine, &machine->anchored_effects[index]);
         }
-        object = &machine->objects[anchored->object_index];
-        script_machine_node_position(object, anchored->node, &x, &y);
-        aim_degrees = 0.0f;
-        if (anchored->aim_node >= 0) {
-            float aim_x;
-            float aim_y;
-
-            script_machine_node_position(object, anchored->aim_node, &aim_x, &aim_y);
-            aim_degrees = atan2f(aim_y - y, aim_x - x) * RADIANS_TO_DEGREES;
-        }
-        machine->outputs->effect_moved(anchored->name, x + anchored->offset_x, y + anchored->offset_y, aim_degrees);
     }
 }
 
-void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name)
+//* native func_02007cd4 places the effects of a motion table, and turns over only the ones that let go of their actor
+void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name, const struct script_effect_hold *hold)
 {
+    int is_flipped;
     float x;
     float y;
 
     if (machine->outputs->effect_spawned == NULL || name == NULL) {
         return;
     }
-    script_machine_node_position(object, 0, &x, &y);
-    machine->outputs->effect_spawned(effect_id, name, x + offset_x, y + offset_y);
+    is_flipped = object->actor.is_flipped != 0;
+    script_machine_node_position(object, hold->node >= 0 ? hold->node : 0, &x, &y);
+    x = x + (is_flipped && hold->node < 0 ? -offset_x : offset_x);
+    forget_the_anchor_of(machine, name);
+    machine->outputs->effect_spawned(effect_id, name, x, y + offset_y);
+    turn_effect(machine, name, hold->own_degrees, 0.0f, hold->is_mirrored != is_flipped);
+    if (hold->node >= 0) {
+        anchor_effect(machine, object, name, hold, offset_x, offset_y);
+    }
 }
 
 //* only uTelephoneChangeEffect reads these two words as the side it opens from and how it places the old room
@@ -174,11 +219,14 @@ static void spawn_phone_split(struct script_machine *machine, const unsigned int
 static void spawn_effect(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     const struct script_object *object;
+    struct script_effect_hold hold;
     const char *name;
     float x;
     float y;
     float offset_x;
     float offset_y;
+    int has_actor;
+    int holds_on;
 
     name = script_machine_string(machine, vm, words[9]);
     if (name == NULL) {
@@ -189,27 +237,35 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
     x = offset_x;
     y = offset_y;
     object = script_machine_current_object(machine, vm);
-    if (object != NULL && object->actor.exists && signed_word(words[10]) >= 0) {
-        script_machine_node_position(object, signed_word(words[10]), &x, &y);
-        x = x + offset_x;
+    has_actor = object != NULL && object->actor.exists;
+    hold.node = has_actor ? signed_word(words[10]) : -1;
+    hold.aim_node = signed_word(words[11]);
+    hold.own_degrees = script_machine_turn_degrees(words[12]);
+    hold.is_mirrored = words[13] != 0;
+    holds_on = hold.node >= 0 && words[15] == 0;
+    if (hold.node >= 0) {
+        script_machine_node_position(object, hold.node, &x, &y);
+        x = x + (object->actor.is_flipped && !holds_on ? -offset_x : offset_x);
         y = y + offset_y;
     }
     script_soul_effect_spawned(machine, (int)words[0], name, x, y, signed_word(words[12]));
     if (machine->outputs->effect_spawned == NULL) {
         return;
     }
+    forget_the_anchor_of(machine, name);
     machine->outputs->effect_spawned((int)words[0], name, x, y);
+    turn_effect(machine, name, hold.own_degrees, 0.0f, holds_on ? hold.is_mirrored != object->actor.is_flipped : hold.is_mirrored);
     if (words[0] == PHONE_SPLIT_THAT_KEEPS_THE_OLD_ROOM || words[0] == PHONE_SPLIT_THAT_DROPS_THE_OLD_ROOM) {
         spawn_phone_split(machine, words, name, x, y);
     }
     if (machine->outputs->effect_level_set != NULL) {
-        machine->outputs->effect_level_set(name, signed_word(words[14]), object != NULL && object->actor.exists ? object->actor.is_flipped : 0);
+        machine->outputs->effect_level_set(name, signed_word(words[14]), has_actor ? object->actor.is_flipped : 0);
     }
     if (machine->outputs->effect_scaled != NULL && (script_machine_u32(words, 5) != NATIVE_FIXED_ONE || script_machine_u32(words, 7) != NATIVE_FIXED_ONE)) {
         machine->outputs->effect_scaled(name, fixed_to_float(script_machine_u32(words, 5)), fixed_to_float(script_machine_u32(words, 7)));
     }
-    if (object != NULL && object->actor.exists && signed_word(words[10]) >= 0 && words[15] == 0) {
-        anchor_effect(machine, object, name, signed_word(words[10]), signed_word(words[11]), offset_x, offset_y);
+    if (holds_on) {
+        anchor_effect(machine, object, name, &hold, offset_x, offset_y);
     }
 }
 
@@ -219,15 +275,9 @@ static void delete_effect(struct script_machine *machine, struct script_vm *vm, 
 
     name = script_machine_string(machine, vm, words[0]);
     if (name != NULL) {
-        int index;
-
         script_pills_effect_deleted(machine, name);
         script_soul_effect_deleted(machine, name);
-        for (index = 0; index < SCRIPT_ANCHORED_EFFECT_MAX; index++) {
-            if (machine->anchored_effects[index].name != NULL && (strcmp(name, "*") == 0 || strcmp(machine->anchored_effects[index].name, name) == 0)) {
-                machine->anchored_effects[index].name = NULL;
-            }
-        }
+        forget_the_anchor_of(machine, name);
     }
     if (name != NULL && machine->outputs->effect_deleted != NULL) {
         machine->outputs->effect_deleted(name);
@@ -954,6 +1004,9 @@ void script_machine_update_camera(struct script_machine *machine)
 
     step_the_ending_picture(machine);
     shake_moved = step_shake(machine);
+    if (shake_moved && machine->outputs->talk_window_shaken != NULL) {
+        machine->outputs->talk_window_shaken(machine->shake_moves_the_window ? machine->shake_offset_x : 0, machine->shake_moves_the_window ? machine->shake_offset_y : 0);
+    }
     if (!machine->pan_is_active || (machine->pause_bit && !machine->soul.is_on)) {
         if (shake_moved) {
             show_camera(machine);
@@ -1032,17 +1085,6 @@ static void set_color_filter(struct script_machine *machine, struct script_vm *v
     for (index = 0; index < machine->object_count; index++) {
         if (script_machine_name_matches_target(machine->objects[index].name, name)) {
             machine->objects[index].actor.color_filter = filter;
-        }
-    }
-}
-
-static void forget_the_anchor_of(struct script_machine *machine, const char *name)
-{
-    int index;
-
-    for (index = 0; index < SCRIPT_ANCHORED_EFFECT_MAX; index++) {
-        if (machine->anchored_effects[index].name != NULL && (strcmp(name, "*") == 0 || strcmp(machine->anchored_effects[index].name, name) == 0)) {
-            machine->anchored_effects[index].name = NULL;
         }
     }
 }

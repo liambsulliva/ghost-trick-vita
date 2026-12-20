@@ -232,8 +232,8 @@ def sound_rows(sdat_bytes, kinds, arm9):
     return list(sounds.values()), sound_kinds
 
 
-def sound_rows_of_scripts(sdat_bytes, scripts, arm9):
-    return sound_rows(sdat_bytes, chapter_assets.sound_kinds_used(scripts), arm9)
+def sound_rows_of_scripts(sdat_bytes, scripts, arm9, message_kinds=()):
+    return sound_rows(sdat_bytes, sorted(set(chapter_assets.sound_kinds_used(scripts)) | set(message_kinds)), arm9)
 
 
 def bytes_a_sound_reads(archive, entry):

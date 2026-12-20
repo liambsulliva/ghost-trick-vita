@@ -196,6 +196,8 @@ class LineTests(unittest.TestCase):
     def test_double_width_counts_twice_in_the_measure(self):
         font = make_font({}, {1: (1, 2)})
         self.assertEqual(ds_text.measured_width(font, [("control", 0x17, ()), ("char", 1)]), 4)
+        with self.assertRaises(ds_text.DsTextError):
+            ds_text.draw_items(font, [("control", 0x17, ()), ("char", 1)], 3)
 
     def test_palette_gives_rgba(self):
         font = make_font({1: BAR}, {1: (1, 2)})

@@ -141,6 +141,8 @@ struct script_sound_start {
     int fade_in_ticks;
 };
 
+#define SCRIPT_MUSIC_VOLUME_FULL 256
+
 struct script_outputs {
     void (*fetched)(const struct script_fetch *fetch);
     void (*stage_cleared)(void);
@@ -183,7 +185,7 @@ struct script_outputs {
     void (*balloon_shaken)(int slot, int strength, int ticks);
     void (*music_prepared)(int id);
     void (*music_started)(int id);
-    void (*music_faded_in)(int id, int fade_in_ticks);
+    void (*music_started_at)(int id, int volume, int fade_in_ticks);
     void (*music_stopped)(int fade_ticks);
     void (*sound_played)(int kind);
     unsigned int (*sound_started)(const struct script_sound_start *start);
@@ -192,12 +194,14 @@ struct script_outputs {
     int (*sound_is_live)(unsigned int id);
     void (*sounds_stopped)(int fade_ticks);
     void (*named_sounds_stopped)(const char *tag, int fade_ticks);
+    void (*sound_kind_stopped)(int kind);
     void (*music_volume_changed)(int volume, int ticks);
     void (*soul_vision_changed)(int is_on, int with_effect);
     void (*phone_view_ended)(void);
     void (*soul_chain_moved)(const float *x, const float *y, int is_out);
     void (*soul_cursor_moved)(int is_shown, float x, float y, float from_x, float from_y, int motion);
     void (*soul_core_marked)(int object_index, int slot, float x, float y, int is_dead, float opacity);
+    void (*soul_start_pulsed)(float x, float y, float opacity);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);
     void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view);
     void (*soul_flash_changed)(float alpha);
@@ -214,10 +218,13 @@ struct script_outputs {
     void (*soul_sparks_changed)(int elapsed_ticks, float x, float y);
     void (*marked)(const char *what, const char *name);
     void (*talk_changed)(const struct script_talk_view *view);
+    void (*talk_window_shaken)(int x, int y);
+    void (*talk_plate_changed)(int is_up, float white);
     void (*phone_split_spawned)(int id, const char *name, const struct phone_split_request *request);
     void (*effect_deleted)(const char *name);
     void (*effect_signalled)(const char *name);
     void (*effect_moved)(const char *name, float x, float y, float aim_degrees);
+    void (*effect_turned)(const char *name, float degrees, int is_mirrored);
     void (*effect_placed)(const char *name, float x, float y);
     void (*effect_seeked)(const char *name, int ticks);
     void (*effect_scaled)(const char *name, float scale_x, float scale_y);

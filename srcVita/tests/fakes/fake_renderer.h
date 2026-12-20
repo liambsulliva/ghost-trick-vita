@@ -14,6 +14,7 @@ struct fake_draw {
     int first_batched_rect;
     struct renderer_rect screen_area;
     struct renderer_rect texture_area;
+    struct renderer_rect first_piece;
     struct renderer_color color;
     int is_snapshot;
     int is_contrast;

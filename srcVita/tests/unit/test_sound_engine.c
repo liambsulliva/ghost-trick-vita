@@ -311,6 +311,21 @@ static void test_a_tagged_sound_can_be_cut_short_by_its_tag_before_it_ends(void)
     finish();
 }
 
+static void test_a_sound_stopped_by_its_clip_ends_and_leaves_the_others(void)
+{
+    set_up();
+    add_loop_points("ping", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    start_tagged("ping", "se_rain");
+    sound_request_stop_clip("other");
+    pump(2);
+    CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
+    sound_request_stop_clip("ping");
+    pump(WINDOW_GRAINS);
+    CHECK(grain_is_silent(played_grain(grains_played() - 1)));
+    finish();
+}
+
 static void test_a_loop_started_and_stopped_between_two_grains_does_not_play_on(void)
 {
     set_up();
@@ -1303,6 +1318,7 @@ int main(void)
     test_a_loop_keeps_playing_until_it_is_stopped_by_its_tag();
     test_a_tagged_sound_whose_clip_has_no_loop_points_plays_once();
     test_a_tagged_sound_can_be_cut_short_by_its_tag_before_it_ends();
+    test_a_sound_stopped_by_its_clip_ends_and_leaves_the_others();
     test_a_loop_started_and_stopped_between_two_grains_does_not_play_on();
     test_a_loop_stopped_and_started_again_between_two_grains_plays_on();
     test_a_loop_file_that_points_past_the_clip_is_logged_and_the_sound_plays_once();

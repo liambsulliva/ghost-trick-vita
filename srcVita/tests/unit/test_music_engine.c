@@ -1176,6 +1176,20 @@ static void test_a_new_track_is_not_muted_by_a_volume_order_from_before_it(void)
     finish();
 }
 
+static void test_a_track_asked_for_at_half_volume_never_ramps_past_it(void)
+{
+    char wanted[64];
+
+    set_up();
+    add_track("song");
+    music_request_play_at("song", 1, MUSIC_VOLUME_FULL / 2, 1);
+    pump(6);
+    snprintf(wanted, sizeof(wanted), "from=0 to=%d", PCM_RAMP_FULL_GAIN / 2);
+    CHECK_HAS_TEXT(log_text(), wanted);
+    CHECK_INT(count_in_log("music ramp "), 1);
+    finish();
+}
+
 static void test_a_volume_order_given_while_the_track_loads_still_counts(void)
 {
     set_up();
@@ -1197,6 +1211,7 @@ int main(void)
     test_music_turned_down_to_nothing_plays_on_and_comes_back();
     test_silent_music_still_stops_when_asked();
     test_a_new_track_is_not_muted_by_a_volume_order_from_before_it();
+    test_a_track_asked_for_at_half_volume_never_ramps_past_it();
     test_a_volume_order_given_while_the_track_loads_still_counts();
     test_the_playing_thread_never_loads_a_track_itself();
     test_a_newer_wish_during_a_load_wins();

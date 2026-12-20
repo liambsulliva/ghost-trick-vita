@@ -64,12 +64,22 @@ static void on_iris_alpha(const char *name, float alpha, int ticks) { CUE("iris_
 static void on_iris_radius(const char *name, float radius, int ticks) { CUE("iris_radius %s %.1f ticks=%d", name, radius, ticks); }
 static void on_iris_deleted(const char *name) { CUE("iris_delete %s", name); }
 static void on_effect(int id, const char *name, float x, float y) { CUE("effect %d %s %.1f %.1f", id, name, x, y); }
+static void on_effect_turned(const char *name, float degrees, int is_mirrored)
+{
+    if (degrees != 0.0f || is_mirrored) {
+        CUE("effect_turned %s %.1f mirrored=%d", name, degrees, is_mirrored);
+    }
+}
 static void on_narration(const char *label, enum script_narration_event event, int group) { CUE("narration %s event=%d group=%d", label, (int)event, group); }
 static void on_balloon_opened(int slot, const char *label, int kind, float x, float y) { CUE("balloon_open slot=%d label=%s kind=%d anchor %.2f %.2f", slot, label != NULL ? label : "-", kind, x, y); }
 static void on_balloon_closed(int slot) { CUE("balloon_close slot=%d", slot); }
 static void on_music_prepared(int id) { CUE("music_prepare %d", id); }
 static void on_music_started(int id) { CUE("music_start %d", id); }
+static void on_music_started_at(int id, int volume, int ticks) { CUE("music_start %d volume=%d ticks=%d", id, volume, ticks); }
 static void on_music_stopped(int fade) { CUE("music_stop %d", fade); }
+static void on_music_volume(int volume, int ticks) { CUE("music_volume %d ticks=%d", volume, ticks); }
+static void on_start_pulse(float x, float y, float opacity) { static int was_on; if (was_on != (opacity > 0.0f)) { was_on = opacity > 0.0f; CUE("start_core_glow %d %.0f %.0f", was_on, x, y); } }
+static void on_sound_kind_stopped(int kind) { CUE("sound_stop %d", kind); }
 static void on_sound(int kind) { CUE("sound %d", kind); }
 
 static unsigned int on_sound_started(const struct script_sound_start *start)
@@ -318,15 +328,20 @@ static const struct script_outputs recording_outputs = {
     .iris_alpha_ramped = on_iris_alpha,
     .iris_deleted = on_iris_deleted,
     .effect_spawned = on_effect,
+    .effect_turned = on_effect_turned,
     .effect_deleted = on_effect_deleted,
     .narration_changed = on_narration,
     .balloon_opened = on_balloon_opened,
     .balloon_closed = on_balloon_closed,
     .music_prepared = on_music_prepared,
     .music_started = on_music_started,
+    .music_started_at = on_music_started_at,
     .music_stopped = on_music_stopped,
     .sound_played = on_sound,
     .sound_started = on_sound_started,
+    .soul_start_pulsed = on_start_pulse,
+    .sound_kind_stopped = on_sound_kind_stopped,
+    .music_volume_changed = on_music_volume,
     .soul_vision_changed = on_soul_vision,
     .swirl_changed = on_swirl,
     .screen_filter_changed = on_screen_filter,

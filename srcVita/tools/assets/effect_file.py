@@ -151,8 +151,8 @@ def read_sheet(r):
     sheet["offsets"] = [r.vec4()[:2] for _ in range(offset_count)]
     sheet["frame_cells"] = r.i32_list()
     sheet["stage"] = (r.i32(), r.i32())
-    sheet["keeps_stage_scale"] = r.i32()
-    sheet["scale"] = r.f32()
+    sheet["flag"] = r.i32()
+    sheet["scale"] = r.f32() or 1.0
     sheet["shift"] = r.vec4()[:2]
     sheet["mode"] = r.ivec4()[0]
     sheet["unknown_v2"] = r.vec4()[:2]
@@ -725,13 +725,39 @@ def rect_on_placed_shapes(timeline, main, cell_size):
     return float(center[0] - width / 2.0 - STAGE_ORIGIN[0]), float(center[1] - height / 2.0 - STAGE_ORIGIN[1]), width, height
 
 
-def texels_and_middle(sheet):
-    """Art drawn at twice the usual size says so with a scale of a half, or by not keeping the stage's scale."""
-    if sheet["scale"]:
-        texels = BAKED_TEXELS_PER_DS_PIXEL / sheet["scale"]
-        return texels, (STAGE_ORIGIN[0] * texels, STAGE_ORIGIN[1] * texels)
-    middle = (STAGE_ORIGIN[0] * BAKED_TEXELS_PER_DS_PIXEL, STAGE_ORIGIN[1] * BAKED_TEXELS_PER_DS_PIXEL)
-    return BAKED_TEXELS_PER_DS_PIXEL if sheet["keeps_stage_scale"] else 2 * BAKED_TEXELS_PER_DS_PIXEL, middle
+def placed_rects(sheet, sheet_frames, baked_frames):
+    shift_x, shift_y = sheet["shift"]
+    texels = BAKED_TEXELS_PER_DS_PIXEL / sheet["scale"]
+    rects = []
+    for index in range(baked_frames):
+        cell = sheet["frame_cells"][min(index, sheet_frames - 1)]
+        offset_x, offset_y = sheet["offsets"][cell]
+        _, source = source_of_cell(sheet, cell)
+        is_blank = offset_x == 0.0 and offset_y == 0.0
+        rects.append(None if is_blank else ((offset_x + shift_x) / texels - STAGE_ORIGIN[0], (offset_y + shift_y) / texels - STAGE_ORIGIN[1], source[2] / texels, source[3] / texels))
+    return rects
+
+
+def shape_boxes(timeline, main, baked_frames, baked_per_movie_frame):
+    boxes = []
+    for frame in main["frames"]:
+        points = np.array(placed_shape_points(timeline, {"frames": [frame]}, np.eye(3)))
+        boxes.append(None if len(points) == 0 else (points.min(axis=0) - STAGE_ORIGIN, points.max(axis=0) - STAGE_ORIGIN))
+    return [boxes[min(int(index / baked_per_movie_frame), len(boxes) - 1)] for index in range(baked_frames)]
+
+
+def rects_on_their_shapes(sheet, rects, boxes):
+    """Two sheets hold twice the size without saying so, and three lie wholly outside the shapes their timeline places."""
+    pairs = [(rect, box) for rect, box in zip(rects, boxes) if rect is not None and box is not None]
+    if not pairs:
+        return rects
+    if sheet["flag"] == 0 and sheet["scale"] == 1.0 and any(side > room + SHAPE_BOX_SLACK for rect, (low, high) in pairs for side, room in zip(rect[2:], high - low)):
+        return [None if rect is None else tuple(value / 2.0 for value in rect) for rect in rects]
+    outside = [(low[0] - x, low[1] - y) for (x, y, width, height), (low, high) in pairs if x >= high[0] or y >= high[1] or x + width <= low[0] or y + height <= low[1]]
+    if 2 * len(outside) <= len(pairs):
+        return rects
+    move_x, move_y = np.median(np.array(outside), axis=0)
+    return [None if rect is None else (float(rect[0] + move_x), float(rect[1] + move_y), rect[2], rect[3]) for rect in rects]
 
 
 def read_effect(user_bytes):
@@ -754,25 +780,19 @@ def read_effect(user_bytes):
     pivot_points = last_shape_points(timeline, main, pivot) if pivot else None
     pivot_start = next((p for p in pivot_points if p is not None), None) if pivot else None
 
-    shift_x, shift_y = sheet["shift"]
-    texels, (middle_x, middle_y) = texels_and_middle(sheet)
+    if has_offsets:
+        rects = rects_on_their_shapes(sheet, placed_rects(sheet, sheet_frames, baked_frames), shape_boxes(timeline, main, baked_frames, baked_per_movie_frame))
     frames = []
     for index in range(baked_frames):
         cell = sheet["frame_cells"][min(index, sheet_frames - 1)]
         alpha = 1.0
         if index >= sheet_frames:
             alpha = alpha_of_movie_frame(main, index) / (alpha_of_movie_frame(main, sheet_frames - 1) or 1.0)
-        offset_x, offset_y = sheet["offsets"][cell]
         page, source = source_of_cell(sheet, cell)
-        blank = has_offsets and offset_x == 0.0 and offset_y == 0.0
+        rect = rects[index] if has_offsets else rect_on_placed_shapes(timeline, main, source[2:])
         quads = []
-        if not blank:
-            width = source[2] / texels
-            height = source[3] / texels
-            left = (offset_x + shift_x - middle_x) / texels
-            top = (offset_y + shift_y - middle_y) / texels
-            if not has_offsets:
-                left, top, width, height = rect_on_placed_shapes(timeline, main, source[2:])
+        if rect is not None:
+            left, top, width, height = rect
             if pivot_points is not None:
                 movie_index = min(int(index / baked_per_movie_frame), movie_frames - 1)
                 point = pivot_points[movie_index]

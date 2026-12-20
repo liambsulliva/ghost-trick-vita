@@ -370,6 +370,25 @@ static int another_picture_hides_the_mark(const struct script_machine *machine)
     return machine->swirl_is_on || machine->soul.dead_talk_is_on || machine->film_frame_is_on || machine->soul.phone_split_name[0] != '\0';
 }
 
+static void report_the_start_core(struct script_machine *machine)
+{
+    float x;
+    float y;
+    int index;
+
+    if (machine->outputs->soul_start_pulsed == NULL) {
+        return;
+    }
+    for (index = 0; index < machine->object_count && !another_picture_hides_the_mark(machine); index++) {
+        if (script_ghost_start_core_glows(&machine->objects[index].actor)) {
+            core_position(machine, index, 0, &x, &y);
+            machine->outputs->soul_start_pulsed(x, y, core_mark_opacity(&machine->objects[index].actor));
+            return;
+        }
+    }
+    machine->outputs->soul_start_pulsed(0.0f, 0.0f, 0.0f);
+}
+
 static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -378,6 +397,7 @@ static void report_soul_view(struct script_machine *machine)
     int slot;
 
     soul = &machine->soul;
+    report_the_start_core(machine);
     if (machine->outputs->soul_cursor_moved != NULL) {
         if (soul->is_on && soul->drag_ticks_left > 0) {
             float target_x;
@@ -1261,6 +1281,7 @@ int script_soul_step_eyecatch(struct script_machine *machine)
     }
     if (machine->eyecatch_ticks_left == 0 && machine->eyecatch_marks_the_core) {
         machine->eyecatch_marks_the_core = 0;
+        script_ghost_copies_show_for_a_moment(machine);
         script_soul_start_player_mark(machine);
     }
     report_hud(machine);
@@ -1573,6 +1594,7 @@ static void finish_leaving_view_when_due(struct script_machine *machine)
     soul->view_change_ticks_left = soul->view_change_ticks_left - 1;
     if (soul->is_leaving_view && soul->view_change_ticks_left == SOUL_VIEW_LEAVE_TICKS - MARK_AFTER_LEAVING_TICKS && (machine->mode_byte == SCRIPT_MODE_NORMAL || soul->leaving_shows_the_mark)) {
         soul->leaving_shows_the_mark = 0;
+        script_ghost_copies_show_for_a_moment(machine);
         script_soul_start_player_mark(machine);
     }
     if (soul->is_on && soul->view_change_ticks_left == 0 && soul->player_opened_soul_view) {

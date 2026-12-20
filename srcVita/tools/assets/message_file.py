@@ -52,6 +52,10 @@ def slot_of(key):
     return getattr(key, "slot", ENGLISH_SLOT)
 
 
+class UnreadTagError(ValueError):
+    pass
+
+
 class MissingEntryError(MessageFileError):
     pass
 

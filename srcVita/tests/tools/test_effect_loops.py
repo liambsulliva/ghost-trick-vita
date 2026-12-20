@@ -78,20 +78,5 @@ class SheetWithoutOffsetsTest(unittest.TestCase):
         self.assertEqual(self.rect_of((0, 128, 0, 192), [item(2)], (512, 384)), (-128.0, -96.0, 256.0, 192.0))
 
 
-def sheet(keeps_stage_scale, scale):
-    return {"keeps_stage_scale": keeps_stage_scale, "scale": scale}
-
-
-class SheetScaleTest(unittest.TestCase):
-    def test_a_sheet_that_keeps_the_stage_scale_draws_two_texels_a_pixel_about_the_stage_middle(self):
-        self.assertEqual(effect_file.texels_and_middle(sheet(1, 0.0)), (2.0, (256.0, 192.0)))
-
-    def test_a_scale_of_a_half_draws_four_texels_a_pixel_about_the_middle_of_a_larger_canvas(self):
-        self.assertEqual(effect_file.texels_and_middle(sheet(1, 0.5)), (4.0, (512.0, 384.0)))
-
-    def test_a_sheet_that_drops_the_stage_scale_draws_four_texels_a_pixel_about_the_same_middle(self):
-        self.assertEqual(effect_file.texels_and_middle(sheet(0, 0.0)), (4.0, (256.0, 192.0)))
-
-
 if __name__ == "__main__":
     unittest.main()

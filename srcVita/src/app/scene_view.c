@@ -13,6 +13,8 @@
 #include "texture_cache.h"
 
 #define ALARM_FILTER_GREEN_AND_BLUE 0.6f
+#define CAMERA_TONE_RED 0.56f
+#define CAMERA_TONE_GREEN 0.92f
 #define COPIES_TO_THE_LEFT 2
 #define OFF_SCREEN_MARGIN_DS_PIXELS 120.0f
 #define READ_AHEAD_TICKS 120u
@@ -293,7 +295,7 @@ static void draw_texture_or_placeholder(const char *texture_name, struct rendere
         return;
     }
     if (texture->state == CACHED_TEXTURE_READY) {
-        draw_page_area(texture_name, texture, screen_area, texture_area, white, 0);
+        draw_page_area(texture_name, texture, screen_area, texture_area, scene_view_color_of_art(texture_name, white), 0);
     }
 }
 
@@ -311,6 +313,16 @@ struct held_pose {
     int frames_waiting;
     int frames_absent;
 };
+
+//* the slopes of native func_0200d3a0 with its small offsets averaged in, for a security camera's picture
+struct renderer_color scene_view_color_of_art(const char *texture_name, struct renderer_color color)
+{
+    if (scene_stage_view()->camera_tone_is_on && texture_cache_name_asks_for_grayscale(texture_name)) {
+        color.red = color.red * CAMERA_TONE_RED;
+        color.green = color.green * CAMERA_TONE_GREEN;
+    }
+    return color;
+}
 
 static struct renderer_color color_at_level(int level)
 {
@@ -340,7 +352,7 @@ static int draw_when_ready(const char *texture_name, struct renderer_rect screen
     if (texture->state != CACHED_TEXTURE_READY) {
         return 0;
     }
-    draw_page_area(texture_name, texture, screen_area, texture_area, color, is_flat);
+    draw_page_area(texture_name, texture, screen_area, texture_area, is_flat ? color : scene_view_color_of_art(texture_name, color), is_flat);
     return 1;
 }
 
@@ -1146,6 +1158,7 @@ void scene_view_stop(void)
 static void draw_overlays(const struct scene_stage *stage, const struct screen_view *view)
 {
     const struct scene_overlay *overlay;
+    char grayscale_name[ASSET_NAME_MAX];
     float width;
     float height;
     int index;
@@ -1157,7 +1170,7 @@ static void draw_overlays(const struct scene_stage *stage, const struct screen_v
         }
         width = overlay->width * overlay->size_fraction;
         height = overlay->height * overlay->size_fraction;
-        draw_texture_or_placeholder(overlay->texture_name, world_area_to_screen(view, overlay->shake_x + overlay->x + (overlay->width - width) / 2.0f, overlay->shake_y + overlay->y + (overlay->height - height) / 2.0f, width, height), whole_texture_area());
+        draw_texture_or_placeholder(art_under_the_screen_filter(stage, overlay->texture_name, grayscale_name), world_area_to_screen(view, overlay->shake_x + overlay->x + (overlay->width - width) / 2.0f, overlay->shake_y + overlay->y + (overlay->height - height) / 2.0f, width, height), whole_texture_area());
     }
 }
 

@@ -266,12 +266,20 @@ void scene_stage_set_soul_mode(int is_on)
 void scene_stage_set_mono_mode(int is_on)
 {
     stage.mono_mode_is_on = is_on;
+    stage.camera_tone_is_on = 0;
     scene_effects_set_grey(&stage.effects, is_on ? 1.0f : 0.0f);
+}
+
+void scene_stage_set_camera_tone(void)
+{
+    scene_stage_set_mono_mode(1);
+    stage.camera_tone_is_on = 1;
 }
 
 void scene_stage_fade_to_mono(int ticks)
 {
     stage.mono_mode_is_on = 1;
+    stage.camera_tone_is_on = 0;
     scene_effects_fade_to_grey(&stage.effects, ticks);
 }
 

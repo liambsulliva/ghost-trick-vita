@@ -14,12 +14,17 @@
 #define PAGE_FIELDS_WITH_PAUSES 11
 #define PAGE_FIELDS_WITH_MORE_PAUSES 12
 #define PAGE_FIELDS_WITH_HIDDEN_CUES 13
+#define PAGE_FIELDS_WITH_WINDOW_EFFECTS 15
+#define PAGE_FIELDS_WITH_PACE 16
+#define CUE_FIELDS 3
+#define CUE_FIELDS_WITH_SOUND 6
 #define HIDDEN_THROUGHOUT (-1)
 #define WHITE_IN_FADE_KIND 2
 #define FLASH_FRAMES 4
 #define LAST_PRESS_RELEASES_AFTER_TICKS 13
+#define NO_CLOSE_IS_DUE (-1)
 #define SOUND_KIND_PAGE_PRESS 5
-#define SOUND_KIND_FACE_SLIDE 6
+#define SOUND_KIND_FACE 6
 #define FACE_SOUND_AFTER_TICKS 12
 #define NO_FACE "-"
 #define SLOW_HALVES_PER_TICK 1
@@ -57,11 +62,14 @@ static int read_page_row(const char *line, struct script_talk_book *book)
     page->flashes = 0;
     page->quake_level = 0;
     page->quake_frames = 0;
-    page->pauses_before = 0;
+    page->quake_moves_the_window = 0;
+    page->white_to_black_frames = 0;
+    page->pace = SCRIPT_TALK_TYPES;
+    page->face_sound = SOUND_KIND_FACE;
     page->more_pauses_after = 0;
     page->hidden_cues = 0;
-    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->changes_face_instantly, &page->flashes, &page->quake_level, &page->quake_frames, &page->pauses_before, &page->more_pauses_after, &page->hidden_cues);
-    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES && fields != PAGE_FIELDS_WITH_HIDDEN_CUES) {
+    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->face_fade_ticks, &page->flashes, &page->quake_level, &page->quake_frames, &page->face_sound, &page->more_pauses_after, &page->hidden_cues, &page->quake_moves_the_window, &page->white_to_black_frames, &page->pace);
+    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES && fields != PAGE_FIELDS_WITH_HIDDEN_CUES && fields != PAGE_FIELDS_WITH_WINDOW_EFFECTS && fields != PAGE_FIELDS_WITH_PACE) {
         return 0;
     }
     page->has_face = strcmp(page->face_texture, NO_FACE) != 0;
@@ -80,17 +88,37 @@ static int read_cue_row(const char *line, struct script_talk_book *book)
 {
     struct script_talk_cue *cue;
     struct script_talk_page *page;
+    int fields;
 
     if (book->page_count == 0 || book->cue_count >= SCRIPT_TALK_CUE_MAX) {
         return 0;
     }
     cue = &book->cues[book->cue_count];
-    if (sscanf(line, "cue %d %d %d", &cue->glyph, &cue->wait_ticks, &cue->flashes) != 3) {
+    cue->value = 0;
+    cue->volume = 0;
+    cue->ticks = 0;
+    fields = sscanf(line, "cue %d %d %d %d %d %d", &cue->glyph, &cue->wait_ticks, &cue->effect, &cue->value, &cue->volume, &cue->ticks);
+    if (fields != (cue->effect >= SCRIPT_TALK_CUE_PLAYS_A_SOUND ? CUE_FIELDS_WITH_SOUND : CUE_FIELDS)) {
         return 0;
     }
     page = &book->pages[book->page_count - 1];
     page->cue_count = page->cue_count + 1;
     book->cue_count = book->cue_count + 1;
+    return 1;
+}
+
+static int read_balloon_sound_row(const char *line, struct script_talk_book *book)
+{
+    struct script_talk_balloon_sound *sound;
+
+    if (book->balloon_sound_count >= SCRIPT_TALK_BALLOON_SOUND_MAX) {
+        return 0;
+    }
+    sound = &book->balloon_sounds[book->balloon_sound_count];
+    if (sscanf(line, "balloon_sound %31s %d", sound->label, &sound->kind) != 2) {
+        return 0;
+    }
+    book->balloon_sound_count = book->balloon_sound_count + 1;
     return 1;
 }
 
@@ -222,6 +250,10 @@ int script_talk_book_parse(const char *text, unsigned int text_size, struct scri
             if (!read_glyph_row(line, book)) {
                 return 0;
             }
+        } else if (text_line_starts_with(line, "balloon_sound ")) {
+            if (!read_balloon_sound_row(line, book)) {
+                return 0;
+            }
         } else if (text_line_starts_with(line, "font ")) {
             if (!read_font_row(line, book)) {
                 return 0;
@@ -314,6 +346,57 @@ static float slide_of(const struct script_talk *talk)
     }
 }
 
+//* func_020542c0 state 4 raises the face's alpha by the same step each tick
+static float face_alpha_of(const struct script_talk *talk, const struct script_talk_page *page)
+{
+    int ticks;
+
+    if (page == NULL || page->face_fade_ticks <= 0 || (talk->phase != SCRIPT_TALK_OPENING && talk->phase != SCRIPT_TALK_FADING_THE_FACE)) {
+        return 1.0f;
+    }
+    ticks = talk->phase == SCRIPT_TALK_OPENING ? talk->timer - OPEN_DELAY_TICKS : talk->timer;
+    if (ticks <= 0) {
+        return 0.0f;
+    }
+    return ticks < page->face_fade_ticks ? (float)ticks / (float)page->face_fade_ticks : 1.0f;
+}
+
+static int a_press_turns_the_page(const struct script_talk *talk, const struct script_talk_page *page)
+{
+    return page->ending == SCRIPT_TALK_ENDS_ON_PRESS || (page->ending == SCRIPT_TALK_ENDS_ON_FORWARD_THEN_PRESS && talk->forward_came);
+}
+
+static const struct script_talk_cue *next_cue(const struct script_machine *machine, const struct script_talk_page *page)
+{
+    if (machine->talk.cue_index >= page->cue_count) {
+        return NULL;
+    }
+    return &machine->talk_book->cues[page->first_cue + machine->talk.cue_index];
+}
+
+static float text_left_by_the_cues(const struct script_machine *machine, const struct script_talk_page *page)
+{
+    const struct script_talk_cue *cue;
+
+    if (machine->talk.text_is_gone) {
+        return 0.0f;
+    }
+    cue = page != NULL && machine->talk.phase == SCRIPT_TALK_REVEALING ? next_cue(machine, page) : NULL;
+    if (cue == NULL || cue->effect != SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY || cue->wait_ticks <= 0) {
+        return 1.0f;
+    }
+    return 1.0f - (float)machine->talk.cue_ticks / (float)cue->wait_ticks;
+}
+
+//* func_02018684 shows a shout as one picture while its hidden letters still take their time
+static int glyphs_on_screen(const struct script_talk *talk, const struct script_talk_page *page)
+{
+    if (page != NULL && page->pace == SCRIPT_TALK_IS_A_PICTURE && talk->glyphs_shown > 0) {
+        return page->glyph_count;
+    }
+    return talk->glyphs_shown;
+}
+
 static void report(struct script_machine *machine)
 {
     const struct script_talk *talk;
@@ -327,15 +410,17 @@ static void report(struct script_machine *machine)
     page = current_page(machine);
     memset(&view, 0, sizeof(view));
     view.book = machine->talk_book;
-    view.page = talk->phase == SCRIPT_TALK_CLOSED || talk->phase == SCRIPT_TALK_PAUSED_BEFORE_TEXT ? NULL : page;
+    view.page = talk->phase == SCRIPT_TALK_CLOSED ? NULL : page;
     view.slide = slide_of(talk);
-    view.glyphs_shown = talk->glyphs_shown;
-    view.cursor_is_on = talk->phase == SCRIPT_TALK_WAITING && page != NULL && page->ending == SCRIPT_TALK_ENDS_ON_PRESS;
+    view.face_alpha = face_alpha_of(talk, page);
+    view.glyphs_shown = glyphs_on_screen(talk, page);
+    view.cursor_is_on = talk->phase == SCRIPT_TALK_WAITING && page != NULL && a_press_turns_the_page(talk, page);
     view.box_is_hidden = page != NULL && (page->hidden_cues == HIDDEN_THROUGHOUT || talk->cue_index < page->hidden_cues);
     view.text_alpha = 1.0f;
     if (page != NULL && page->reveal_is_fade) {
         view.text_alpha = (float)talk->fade_ticks / (float)FADE_IN_TICKS;
     }
+    view.text_alpha = view.text_alpha * text_left_by_the_cues(machine, page);
     if (talk->phase == SCRIPT_TALK_OPENING || talk->phase == SCRIPT_TALK_CLOSING || talk->phase == SCRIPT_TALK_SWITCHING_OUT) {
         view.glyphs_shown = talk->phase == SCRIPT_TALK_OPENING ? 0 : (page != NULL ? page->glyph_count : 0);
         if (talk->phase == SCRIPT_TALK_OPENING) {
@@ -363,6 +448,7 @@ static void begin_reveal(struct script_machine *machine)
     talk->fade_ticks = 0;
     talk->cue_index = 0;
     talk->cue_ticks = 0;
+    talk->text_is_gone = 0;
     page = current_page(machine);
     if (page != NULL && page->flashes) {
         flash_white(machine);
@@ -370,47 +456,11 @@ static void begin_reveal(struct script_machine *machine)
     if (page != NULL && page->quake_frames > 0) {
         machine->shake_level = page->quake_level;
         machine->shake_ticks_left = page->quake_frames;
+        machine->shake_moves_the_window = page->quake_moves_the_window;
     }
-}
-
-static int a_pause_comes_before_the_text(const struct script_machine *machine)
-{
-    const struct script_talk_page *page;
-
-    page = current_page(machine);
-    return page != NULL && machine->talk.pauses_before_done < page->pauses_before;
-}
-
-static void pause_before_the_text(struct script_machine *machine)
-{
-    struct script_talk *talk;
-
-    talk = &machine->talk;
-    talk->phase = SCRIPT_TALK_PAUSED_BEFORE_TEXT;
-    talk->timer = 0;
-    talk->glyphs_shown = 0;
-    talk->fade_ticks = 0;
-    talk->forward_is_pending = 0;
-    script_machine_send(machine, "*", "message", "pause in");
-}
-
-static void step_paused_before_the_text(struct script_machine *machine)
-{
-    struct script_talk *talk;
-
-    talk = &machine->talk;
-    talk->press_is_pending = 0;
-    if (!talk->forward_is_pending) {
-        return;
+    if (page != NULL && page->white_to_black_frames > 0) {
+        script_fades_raise_the_talk_plate(machine, page->white_to_black_frames);
     }
-    talk->forward_is_pending = 0;
-    talk->pauses_before_done = talk->pauses_before_done + 1;
-    if (a_pause_comes_before_the_text(machine)) {
-        pause_before_the_text(machine);
-        return;
-    }
-    talk->phase = SCRIPT_TALK_OPENING;
-    talk->timer = 0;
 }
 
 void script_talk_open(struct script_machine *machine, const char *label)
@@ -432,6 +482,8 @@ void script_talk_open(struct script_machine *machine, const char *label)
     machine->soul.a_trick_is_playing_out = 0;
     machine->pause_bit = 1;
     machine->talk_is_open = 1;
+    //* native func_02014a8c puts the new message in the old one's place, so the old one's close goes with it
+    machine->talk_close_at = NO_CLOSE_IS_DUE;
     talk->phase = SCRIPT_TALK_OPENING;
 }
 
@@ -446,6 +498,17 @@ static void schedule_close(struct script_machine *machine)
     machine->talk_close_at = (long long)machine->tick + LAST_PRESS_RELEASES_AFTER_TICKS;
 }
 
+static void turn_to_the_next_page(struct script_talk *talk)
+{
+    talk->page_index = talk->page_index + 1;
+    talk->more_pauses_after_done = 0;
+    talk->forward_came = 0;
+    talk->glyphs_shown = 0;
+    talk->fade_ticks = 0;
+    talk->cue_index = 0;
+    talk->text_is_gone = 0;
+}
+
 static int next_page_needs_a_slide(const struct script_machine *machine)
 {
     const struct script_talk_page *page;
@@ -453,7 +516,7 @@ static int next_page_needs_a_slide(const struct script_machine *machine)
 
     page = current_page(machine);
     next = page + 1;
-    if (next->changes_face_instantly) {
+    if (next->face_fade_ticks > 0) {
         return 0;
     }
     return page->is_top_box != next->is_top_box || page->has_face != next->has_face || (page->has_face && strcmp(page->face_texture, next->face_texture) != 0);
@@ -473,11 +536,10 @@ static void go_to_next_page_or_close(struct script_machine *machine)
         talk->timer = 0;
         return;
     }
-    talk->page_index = talk->page_index + 1;
-    talk->pauses_before_done = 0;
-    talk->more_pauses_after_done = 0;
-    if (a_pause_comes_before_the_text(machine)) {
-        pause_before_the_text(machine);
+    turn_to_the_next_page(talk);
+    if (current_page(machine)->face_fade_ticks > 0) {
+        talk->phase = SCRIPT_TALK_FADING_THE_FACE;
+        talk->timer = 0;
         return;
     }
     begin_reveal(machine);
@@ -512,6 +574,32 @@ static void play_sound(struct script_machine *machine, int kind)
     }
 }
 
+static void play_the_face_sound(struct script_machine *machine, const struct script_talk_page *page)
+{
+    if (page->has_face && page->face_sound != 0) {
+        play_sound(machine, page->face_sound);
+    }
+}
+
+static void show_the_text_of_the_face(struct script_machine *machine, const struct script_talk_page *page)
+{
+    if (page != NULL && page->face_fade_ticks > 0) {
+        play_the_face_sound(machine, page);
+    }
+    begin_reveal(machine);
+}
+
+//* a radio talk names its own page sound, and it lasts for one page turn, func_020187bc
+static void play_the_page_sound(struct script_machine *machine)
+{
+    if (machine->talk.page_sound != 0) {
+        script_sounds_play(machine, machine->talk.page_sound, NULL, SCRIPT_SOUND_VOLUME_FULL, 0);
+        machine->talk.page_sound = 0;
+        return;
+    }
+    play_sound(machine, SOUND_KIND_PAGE_PRESS);
+}
+
 static int halves_per_tick(enum script_text_speed speed)
 {
     if (speed == SCRIPT_TEXT_SLOW) {
@@ -523,14 +611,6 @@ static int halves_per_tick(enum script_text_speed speed)
     return NORMAL_HALVES_PER_TICK;
 }
 
-static const struct script_talk_cue *next_cue(const struct script_machine *machine, const struct script_talk_page *page)
-{
-    if (machine->talk.cue_index >= page->cue_count) {
-        return NULL;
-    }
-    return &machine->talk_book->cues[page->first_cue + machine->talk.cue_index];
-}
-
 static int a_cue_is_due(const struct script_machine *machine, const struct script_talk_page *page)
 {
     const struct script_talk_cue *cue;
@@ -540,6 +620,58 @@ static int a_cue_is_due(const struct script_machine *machine, const struct scrip
         return 0;
     }
     return !page->reveal_is_fade || cue->glyph == 0 || machine->talk.fade_ticks >= FADE_IN_TICKS;
+}
+
+static void run_the_cue(struct script_machine *machine, const struct script_talk_cue *cue)
+{
+    switch (cue->effect) {
+    case SCRIPT_TALK_CUE_FLASHES:
+        flash_white(machine);
+        break;
+    case SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY:
+        machine->talk.text_is_gone = 1;
+        break;
+    case SCRIPT_TALK_CUE_PLAYS_A_SOUND:
+        //* func_0201824c leaves the sound out while the player holds the text's fast forward
+        if (!machine->text_is_fast_forwarded) {
+            script_sounds_play(machine, cue->value, NULL, SCRIPT_SOUND_VOLUME_FULL, 0);
+        }
+        break;
+    case SCRIPT_TALK_CUE_STOPS_A_SOUND:
+        if (machine->outputs->sound_kind_stopped != NULL) {
+            machine->outputs->sound_kind_stopped(cue->value);
+        }
+        break;
+    case SCRIPT_TALK_CUE_STARTS_MUSIC:
+        script_machine_start_music_at(machine, cue->value, cue->volume, cue->ticks);
+        break;
+    case SCRIPT_TALK_CUE_CHANGES_THE_MUSIC_VOLUME:
+        if (machine->outputs->music_volume_changed != NULL) {
+            machine->outputs->music_volume_changed(cue->volume, cue->ticks);
+        }
+        break;
+    case SCRIPT_TALK_CUE_STOPS_THE_MUSIC:
+        script_machine_stop_music(machine, cue->ticks);
+        break;
+    case SCRIPT_TALK_CUE_NAMES_THE_PAGE_SOUND:
+        machine->talk.page_sound = cue->value;
+        break;
+    default:
+        break;
+    }
+}
+
+//* a page the player cuts short still does what the rest of its text asks for
+static void run_the_cues_left(struct script_machine *machine, const struct script_talk_page *page)
+{
+    struct script_talk *talk;
+
+    talk = &machine->talk;
+    while (talk->cue_index < page->cue_count) {
+        run_the_cue(machine, next_cue(machine, page));
+        talk->cue_index = talk->cue_index + 1;
+    }
+    talk->cue_ticks = 0;
 }
 
 static int a_cue_holds_the_text(struct script_machine *machine, const struct script_talk_page *page)
@@ -555,19 +687,20 @@ static int a_cue_holds_the_text(struct script_machine *machine, const struct scr
             talk->cue_ticks = talk->cue_ticks + 1;
             return 1;
         }
-        if (cue->flashes) {
-            flash_white(machine);
-        }
+        run_the_cue(machine, cue);
         talk->cue_index = talk->cue_index + 1;
         talk->cue_ticks = 0;
     }
     return 0;
 }
 
-static void show_the_whole_page(struct script_talk *talk, const struct script_talk_page *page)
+static void show_the_whole_page(struct script_machine *machine, const struct script_talk_page *page)
 {
+    struct script_talk *talk;
+
+    talk = &machine->talk;
     if (talk->glyphs_shown >= page->glyph_count && (!page->reveal_is_fade || talk->fade_ticks >= FADE_IN_TICKS)) {
-        talk->cue_index = page->cue_count;
+        run_the_cues_left(machine, page);
         return;
     }
     talk->glyphs_shown = page->glyph_count;
@@ -598,7 +731,7 @@ static void step_revealing(struct script_machine *machine)
     }
     if (talk->press_is_pending) {
         talk->press_is_pending = 0;
-        show_the_whole_page(talk, page);
+        show_the_whole_page(machine, page);
     }
     if (a_cue_holds_the_text(machine, page)) {
         return;
@@ -612,7 +745,7 @@ static void step_revealing(struct script_machine *machine)
         return;
     }
     talk->reveal_halves = talk->reveal_halves + halves_per_tick(machine->text_speed);
-    talk->glyphs_shown = talk->glyphs_shown + talk->reveal_halves / 2;
+    talk->glyphs_shown = page->pace == SCRIPT_TALK_HAS_NO_DELAY ? page->glyph_count : talk->glyphs_shown + talk->reveal_halves / 2;
     talk->reveal_halves = talk->reveal_halves % 2;
     if (talk->glyphs_shown > glyphs_up_to_the_next_cue(machine, page)) {
         talk->glyphs_shown = glyphs_up_to_the_next_cue(machine, page);
@@ -629,10 +762,10 @@ static void step_waiting(struct script_machine *machine)
 
     talk = &machine->talk;
     page = current_page(machine);
-    if (page == NULL || page->ending == SCRIPT_TALK_ENDS_ON_PRESS) {
+    if (page == NULL || a_press_turns_the_page(talk, page)) {
         if (talk->press_is_pending) {
             talk->press_is_pending = 0;
-            play_sound(machine, SOUND_KIND_PAGE_PRESS);
+            play_the_page_sound(machine);
             go_to_next_page_or_close(machine);
         }
         return;
@@ -640,7 +773,7 @@ static void step_waiting(struct script_machine *machine)
     if (page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD) {
         if (talk->press_is_pending) {
             talk->press_is_pending = 0;
-            play_sound(machine, SOUND_KIND_PAGE_PRESS);
+            play_the_page_sound(machine);
             schedule_close(machine);
         } else if (talk->timer >= SYSTEM_LINE_HOLD_TICKS) {
             schedule_close(machine);
@@ -652,6 +785,11 @@ static void step_waiting(struct script_machine *machine)
         if (talk->more_pauses_after_done < page->more_pauses_after) {
             talk->more_pauses_after_done = talk->more_pauses_after_done + 1;
             script_machine_send(machine, "*", "message", "pause in");
+            return;
+        }
+        if (page->ending == SCRIPT_TALK_ENDS_ON_FORWARD_THEN_PRESS) {
+            talk->forward_came = 1;
+            talk->press_is_pending = 0;
             return;
         }
         go_to_next_page_or_close(machine);
@@ -670,16 +808,19 @@ void script_talk_step(struct script_machine *machine)
     talk->timer = talk->timer + 1;
     switch (talk->phase) {
     case SCRIPT_TALK_OPENING:
-        if (a_pause_comes_before_the_text(machine)) {
-            pause_before_the_text(machine);
-            break;
-        }
         page = current_page(machine);
-        if (page != NULL && page->has_face && talk->timer == FACE_SOUND_AFTER_TICKS) {
-            play_sound(machine, SOUND_KIND_FACE_SLIDE);
+        if (page != NULL && page->face_fade_ticks == 0 && talk->timer == FACE_SOUND_AFTER_TICKS) {
+            play_the_face_sound(machine, page);
         }
-        if (talk->timer >= OPEN_DELAY_TICKS + SLIDE_TICKS) {
-            begin_reveal(machine);
+        if (talk->timer >= OPEN_DELAY_TICKS + SLIDE_TICKS && (page == NULL || talk->timer >= OPEN_DELAY_TICKS + page->face_fade_ticks)) {
+            show_the_text_of_the_face(machine, page);
+        }
+        talk->press_is_pending = 0;
+        break;
+    case SCRIPT_TALK_FADING_THE_FACE:
+        page = current_page(machine);
+        if (talk->timer > page->face_fade_ticks) {
+            show_the_text_of_the_face(machine, page);
         }
         talk->press_is_pending = 0;
         break;
@@ -689,20 +830,12 @@ void script_talk_step(struct script_machine *machine)
     case SCRIPT_TALK_WAITING:
         step_waiting(machine);
         break;
-    case SCRIPT_TALK_PAUSED_BEFORE_TEXT:
-        step_paused_before_the_text(machine);
-        break;
     case SCRIPT_TALK_SWITCHING_OUT:
         talk->press_is_pending = 0;
         if (talk->timer >= SLIDE_TICKS) {
-            talk->page_index = talk->page_index + 1;
-            talk->pauses_before_done = 0;
-            talk->more_pauses_after_done = 0;
+            turn_to_the_next_page(talk);
             talk->phase = SCRIPT_TALK_OPENING;
             talk->timer = OPEN_DELAY_TICKS;
-            talk->glyphs_shown = 0;
-            talk->fade_ticks = 0;
-            talk->cue_index = 0;
         }
         break;
     default:
@@ -732,7 +865,10 @@ void script_talk_close_when_due(struct script_machine *machine)
     if (machine->talk_close_at != (long long)machine->tick) {
         return;
     }
-    machine->talk_close_at = -1;
+    if (talk->message != NULL && !talk->close_was_asked_for && talk->page_index + 1 < talk->message->page_count && machine->outputs->marked != NULL) {
+        machine->outputs->marked("talk_closed_early", talk->message->label);
+    }
+    machine->talk_close_at = NO_CLOSE_IS_DUE;
     talk->phase = SCRIPT_TALK_CLOSED;
     talk->message = NULL;
     machine->talk_is_open = 0;
@@ -747,21 +883,42 @@ int script_talk_wants_a_press(const struct script_machine *machine)
     const struct script_talk_page *page;
 
     page = current_page(machine);
-    return page == NULL || page->ending == SCRIPT_TALK_ENDS_ON_PRESS || page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD || machine->talk.phase != SCRIPT_TALK_WAITING;
+    return page == NULL || a_press_turns_the_page(&machine->talk, page) || page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD || machine->talk.phase != SCRIPT_TALK_WAITING;
 }
 
+//* native op 0x39 waits for as long as the message object exists, func_02011254
 int script_talk_holds_the_script(const struct script_machine *machine)
 {
-    const struct script_talk_page *page;
-
-    if (!machine->talk_is_open) {
-        return 0;
-    }
-    page = current_page(machine);
-    return machine->talk.phase != SCRIPT_TALK_WAITING || page == NULL || page->ending != SCRIPT_TALK_ENDS_ON_FORWARD_THEN_CLOSE;
+    return machine->talk_is_open;
 }
 
 void script_talk_close_now(struct script_machine *machine)
 {
+    machine->talk.close_was_asked_for = 1;
     machine->talk_close_at = (long long)machine->tick + 1;
+}
+
+int script_talk_book_balloon_sound(const struct script_talk_book *book, const char *script, const char *label)
+{
+    char own_label[ASSET_NAME_MAX];
+    int index;
+    int kind;
+
+    if (book == NULL || label == NULL) {
+        return 0;
+    }
+    own_label[0] = '\0';
+    if (script != NULL) {
+        text_own_label(script, label, own_label, sizeof(own_label));
+    }
+    kind = 0;
+    for (index = 0; index < book->balloon_sound_count; index++) {
+        if (strcmp(book->balloon_sounds[index].label, own_label) == 0) {
+            return book->balloon_sounds[index].kind;
+        }
+        if (strcmp(book->balloon_sounds[index].label, label) == 0) {
+            kind = book->balloon_sounds[index].kind;
+        }
+    }
+    return kind;
 }
