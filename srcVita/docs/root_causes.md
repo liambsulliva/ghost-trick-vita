@@ -2730,6 +2730,18 @@ Guard: both ops report the place and time, and a clip copies them when it starts
 
 Native has no case for a time of 2400 or later, so "2425" reads as 12:25 PM, and the port does the same.
 
+### 361. Memories inside a talk kept the ghost view's colours
+
+Lynne's junkyard memories in Chapter 7 played in the ghost view's red, where PC shows black and white film (2:49:55, 2:50:55 and 2:52:09). The "!" burst over Lynne and the rain were missing from the second one (2:50:57). The ghost view hides balloons, rain and world effects, and it overrides op 0x13's film colour, so one leftover state caused all of it.
+
+A time leap's opening turns the ghost colours on (`func_0205e10c` calls `func_0200ef08`). Native turns them off again when that effect ends (`func_0205e1e4` calls `func_0200ef60`). The port did so only if the player was still in the ghost view. Here the player had left the view 40 ticks before the leap began, so the colours stayed on for the whole conversation.
+
+A talk with the dead had the same fault by another path. Native leaves `pGameMainSV` when the talk starts, which ends its colours, and `func_0203baac` puts them back when the talk finishes. The port kept them on under the swirl, so a memory that lowers the swirl with op 0xdf showed them.
+
+The class: every time leap that starts outside the ghost view, and every talk that lowers the swirl (`st02_game035`, `st03_game012`, `st09_game010`, `st14_game030` and `st14_game060`).
+
+Guard: the leap reports the colours off when its swirl goes up, and a talk reports them off when it starts and on when it finishes. `tests/unit/test_dead_core_holds_the_tip.c` closes the view before a leap, and `tests/unit/test_dead_talk.c` follows a talk through Finish and Abort.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

@@ -16,7 +16,15 @@
 #define TICKS_TO_REACH_THE_LAMP 120
 
 static struct script_machine machine;
-static const struct script_outputs no_outputs;
+static int ghost_colors_are_on;
+
+static void soul_vision_changed(int is_on, int with_effect)
+{
+    (void)with_effect;
+    ghost_colors_are_on = is_on;
+}
+
+static const struct script_outputs view_outputs = { .soul_vision_changed = soul_vision_changed };
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 16];
 
 static void put_u16(unsigned char *at, unsigned int value)
@@ -46,7 +54,7 @@ static void start_in_the_ghost_view_beside_a_corpse(void)
     for (index = 0; index < sizeof(words) / sizeof(words[0]); index++) {
         put_u16(&scene[SCRIPT_FILE_HEADER_SIZE + 2 * index], words[index]);
     }
-    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_machine_init(&machine, &view_outputs, SCRIPT_TIMING_REMASTER, NULL);
     CHECK(script_machine_add_source(&machine, "a", scene, SCRIPT_FILE_HEADER_SIZE + sizeof(words) / sizeof(words[0]) * 2, NULL));
     CHECK(script_machine_start(&machine, "a"));
     machine.object_count = 3;
@@ -111,8 +119,23 @@ static void test_the_stick_moves_the_soul_again_once_the_view_reopens(void)
     CHECK_INT(machine.soul.active_object, LAMP);
 }
 
+static void test_the_leap_takes_its_ghost_colors_off_even_when_the_view_closed_first(void)
+{
+    start_in_the_ghost_view_beside_a_corpse();
+    connect_to_the_corpse();
+    script_soul_run_command(&machine, "CustomSoulVision", "ReturnGame");
+    CHECK(!machine.soul.is_on);
+    CHECK_INT(ghost_colors_are_on, 0);
+    hold(0.0f, TICKS_BEFORE_THE_LEAP_SWIRL - 10);
+    CHECK_INT(ghost_colors_are_on, 1);
+    hold(0.0f, 20);
+    CHECK(machine.swirl_is_on);
+    CHECK_INT(ghost_colors_are_on, 0);
+}
+
 int main(void)
 {
+    test_the_leap_takes_its_ghost_colors_off_even_when_the_view_closed_first();
     test_the_stick_cannot_pull_the_chain_out_while_the_corpse_holds_it();
     test_the_stick_moves_the_soul_again_once_the_view_reopens();
     return test_finish("unit/dead_core_holds_the_tip");

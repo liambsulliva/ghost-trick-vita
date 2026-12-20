@@ -110,8 +110,45 @@ static void test_a_script_swirl_inside_the_talk_is_not_reported_twice(void)
     CHECK_INT(swirl_reports, 2);
 }
 
+static int ghost_colors_are_on;
+
+static void soul_vision_changed(int is_on, int with_effect)
+{
+    (void)with_effect;
+    ghost_colors_are_on = is_on;
+}
+
+static const struct script_outputs view_outputs = { .soul_vision_changed = soul_vision_changed };
+
+static void test_a_talk_takes_the_ghost_colors_off_until_it_finishes(void)
+{
+    script_machine_init(&machine, &view_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_soul_run_command(&machine, "CustomSoulVision", "NoEffectStart");
+    CHECK_INT(ghost_colors_are_on, 1);
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    CHECK_INT(machine.soul.is_on, 1);
+    CHECK_INT(ghost_colors_are_on, 0);
+    script_soul_run_command(&machine, "DeadTalk", "Finish");
+    CHECK_INT(machine.soul.is_on, 1);
+    CHECK_INT(ghost_colors_are_on, 1);
+}
+
+static void test_a_talk_that_aborts_leaves_the_ghost_colors_off(void)
+{
+    script_machine_init(&machine, &view_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_soul_run_command(&machine, "CustomSoulVision", "NoEffectStart");
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    script_soul_run_command(&machine, "DeadTalk", "Abort");
+    CHECK_INT(machine.soul.is_on, 0);
+    CHECK_INT(ghost_colors_are_on, 0);
+    script_soul_run_command(&machine, "DeadTalk", "Finish");
+    CHECK_INT(ghost_colors_are_on, 0);
+}
+
 int main(void)
 {
+    test_a_talk_takes_the_ghost_colors_off_until_it_finishes();
+    test_a_talk_that_aborts_leaves_the_ghost_colors_off();
     test_every_dead_talk_puts_up_the_swirl_and_finish_takes_it_down();
     test_an_aborted_dead_talk_takes_the_swirl_down_and_a_restart_puts_it_back();
     test_a_script_swirl_inside_the_talk_is_not_reported_twice();
