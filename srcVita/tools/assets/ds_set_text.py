@@ -56,6 +56,8 @@ RIGHT_CODE = 0x2f
 WINDOW_ON_CODE = 0x06
 WINDOW_OFF_CODE = 0x07
 WAIT_CODE = 0x0c
+SOUND_CODE = 0x0d
+LAYOUT_CODES = (talk_assets.FACE_CODE, talk_assets.POSE_CODE, talk_assets.HEAD_CODE)
 ALIGNMENT_OF_CODE = {CENTER_CODE: talk_assets.ALIGNED_CENTER, RIGHT_CODE: talk_assets.ALIGNED_RIGHT}
 WHITE_IN_CODE = 0x24
 TINT_OF_DS_COLOR = {15: 0, 6: 1, 9: 2, 12: 3, 3: 0}
@@ -67,6 +69,7 @@ GLYPH_LIMIT = 512
 HEAD_TABLE_ADDRESS = 0x02099cb0
 HEAD_ROW_SIZE = 6
 HEAD_ICON_OFFSET = 2
+HEAD_SOUND_OFFSET = 4
 HEAD_ROW_COUNT = 14
 NO_HEAD_TEXTURE = 0xffff
 FACE_NAME = "ds_face_%d"
@@ -363,17 +366,45 @@ def page_line_count(items):
     return 1 + sum(1 for item in items if item[0] == "control" and item[1] == ds_text.NEW_LINE)
 
 
+def is_control(item, *codes):
+    return item[0] == "control" and item[1] in codes
+
+
 def talk_layout(items):
     entry = None
-    for item in items:
-        if item[0] == "control" and item[1] in (talk_assets.FACE_CODE, talk_assets.POSE_CODE, talk_assets.HEAD_CODE):
-            entry = (item[1], item[2][0] if item[2] else 0)
+    for position, item in enumerate(items):
+        if is_control(item, *LAYOUT_CODES):
+            entry = {"code": item[1], "value": item[2][0] if item[2] else 0, "frames": item[2][1] if item[1] == talk_assets.POSE_CODE else 0, "sound_follows": any(is_control(following, SOUND_CODE) for following in items[position + 1:position + 2])}
     return entry
 
 
+#* a page holds what stands before a pause on screen until the script forwards it, func_020181c8
+def steps_of_page(items):
+    steps = [{"items": [], "ending": None}]
+    paused = False
+    has_face = False
+    has_text = False
+    for item in items:
+        ending = None
+        if not has_text and paused and (is_visible_char(item) or item[0] == "control" and item[1] not in (AUTO_END_CODE, ds_text.AUTO_PAGE)):
+            ending = talk_assets.ENDING_PAUSE_THEN_NEXT
+        elif not has_text and has_face and is_control(item, *LAYOUT_CODES):
+            ending = talk_assets.ENDING_BY_ITSELF
+        if ending is not None:
+            steps[-1]["ending"] = ending
+            steps.append({"items": [], "ending": None})
+            has_face = False
+        paused = is_control(item, PAUSE_CODE) or paused and ending is None
+        has_face = has_face or is_control(item, *LAYOUT_CODES)
+        has_text = has_text or is_visible_char(item)
+        steps[-1]["items"].append(item)
+    return steps
+
+
 class Faces:
-    def __init__(self, face_rows=None, head_textures=None):
+    def __init__(self, face_rows=None, head_textures=None, head_sounds=None):
         self.face_rows = face_rows or {}
+        self.head_sounds = head_sounds or {}
         self.head_textures = {int(value): texture for value, texture in (head_textures or {}).items()}
         self.used = []
 
@@ -385,23 +416,32 @@ class Faces:
     def of_layout(self, layout):
         if layout is None:
             return talk_assets.NO_FACE, 0, talk_assets.BOX_BOTTOM
-        code, value = layout
+        code, value = layout["code"], layout["value"]
         if code == talk_assets.HEAD_CODE:
             if value in self.head_textures:
                 return self.name_of(self.head_textures[value]), 0, talk_assets.BOX_TOP_WITH_HEAD
             return talk_assets.NO_FACE, 0, talk_assets.BOX_TOP_WITH_HEAD if not self.head_textures else talk_assets.BOX_TOP_ALONE
         if value not in self.face_rows:
             return talk_assets.NO_FACE, 0, talk_assets.BOX_BOTTOM
-        texture, flip = self.face_rows[value]
+        texture, flip, _ = self.face_rows[value]
         return self.name_of(texture), flip, talk_assets.BOX_BOTTOM
+
+    def fade_and_sound(self, layout):
+        if layout is None:
+            return 0, talk_assets.NO_SOUND
+        if layout["code"] == talk_assets.HEAD_CODE:
+            sound = self.head_sounds.get(layout["value"], talk_assets.NO_SOUND)
+        else:
+            sound = self.face_rows.get(layout["value"], (None, 0, talk_assets.NO_SOUND))[2]
+        return talk_assets.fade_and_sound(layout["code"], layout["frames"], sound, layout["sound_follows"])
 
 
 def read_face_rows(arm9):
     rows = {}
     for face_id in range(1, chapter_assets.FACE_ROW_COUNT):
-        texture, _, flip, _, _, _, _ = struct.unpack_from("<7H", arm9, chapter_assets.FACE_TABLE_ADDRESS - chapter_assets.ARM9_LOAD_ADDRESS + chapter_assets.FACE_ROW_SIZE * face_id)
+        texture, sound, flip, _, _, _, _ = struct.unpack_from("<7H", arm9, chapter_assets.FACE_TABLE_ADDRESS - chapter_assets.ARM9_LOAD_ADDRESS + chapter_assets.FACE_ROW_SIZE * face_id)
         if texture != chapter_assets.NO_FACE_RESOURCE and texture >= chapter_assets.FIRST_FACE_RESOURCE:
-            rows[face_id] = (texture, flip)
+            rows[face_id] = (texture, flip, sound)
     return rows
 
 
@@ -412,6 +452,11 @@ def read_head_textures(arm9):
         if texture != NO_HEAD_TEXTURE:
             textures[value] = texture
     return textures
+
+
+def read_head_sounds(arm9):
+    base = HEAD_TABLE_ADDRESS - ds_text.ARM9_LOAD_ADDRESS + HEAD_SOUND_OFFSET
+    return {value: struct.unpack_from("<H", arm9, base + HEAD_ROW_SIZE * (value - 1))[0] for value in range(1, HEAD_ROW_COUNT + 1)}
 
 
 def bake_face_textures(record, textures, faces):
@@ -458,16 +503,12 @@ def is_visible_char(item):
 
 
 def talk_page_fields(page, window_is_off=False):
-    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pauses_before": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
-    pauses = 0
+    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
     glyph_count = 0
     has_text = False
     for item in page:
         if item[0] == "char":
             if is_visible_char(item):
-                if not has_text and pauses > 0:
-                    fields["pauses_before"] = pauses
-                    fields["ending"] = talk_assets.ENDING_PRESS
                 has_text = True
             glyph_count = glyph_count + 1
             continue
@@ -477,7 +518,6 @@ def talk_page_fields(page, window_is_off=False):
             fields["reveal_is_fade"] = 1
         elif item[1] == PAUSE_CODE:
             talk_assets.pause_for_the_script(fields)
-            pauses = pauses + 1
         elif item[1] == WAIT_CODE:
             talk_assets.add_wait(fields, glyph_count, item[2][0])
         elif item[1] in (WINDOW_ON_CODE, WINDOW_OFF_CODE) and not has_text:
@@ -500,12 +540,20 @@ def talk_page_fields(page, window_is_off=False):
     return fields
 
 
-def talk_page_rows(page, layout, line_count, faces, changes_instantly, window_is_off):
+def fields_of_step(step, window_is_off=False):
+    fields = talk_page_fields(step["items"], window_is_off)
+    if step["ending"] is not None:
+        fields["ending"] = step["ending"]
+    return fields
+
+
+def talk_page_rows(step, layout, line_count, faces, window_is_off):
     face, flip, box_kind = faces.of_layout(layout)
-    fields = talk_page_fields(page, window_is_off)
+    fade_ticks, sound = faces.fade_and_sound(layout)
+    fields = fields_of_step(step, window_is_off)
     still_off = fields["window_is_off"]
     talk_assets.finish_window(fields)
-    row = "page %s %d %d %d %d %d %d %d %d %d %d 0 %d" % (face, flip, box_kind, fields["reveal_is_fade"], fields["ending"], line_count, changes_instantly, fields["flashes"], fields["quake_level"], fields["quake_frames"], fields["pauses_before"], fields["hidden_cues"]) + talk_assets.window_effect_fields(fields)
+    row = "page %s %d %d %d %d %d %d %d %d %d %d 0 %d" % (face, flip, box_kind, fields["reveal_is_fade"], fields["ending"], line_count, fade_ticks, fields["flashes"], fields["quake_level"], fields["quake_frames"], sound, fields["hidden_cues"]) + talk_assets.window_effect_fields(fields)
     return [row] + talk_assets.cue_rows(fields), still_off
 
 
@@ -534,6 +582,13 @@ def talk_line_rows(font, glyphs, lines, window, kind, color, center_x=None, tint
     return rows, color
 
 
+def layout_after(layout, items):
+    own_layout = talk_layout(items)
+    if own_layout is not None or layout is None:
+        return own_layout
+    return dict(layout, code=talk_assets.FACE_CODE if layout["code"] == talk_assets.POSE_CODE else layout["code"])
+
+
 def talk_message_rows(font, glyphs, windows, label, message, faces=None):
     faces = faces or Faces()
     rows = ["talk " + label]
@@ -543,12 +598,16 @@ def talk_message_rows(font, glyphs, windows, label, message, faces=None):
     raw_pages = page_items(message["items"])
     for page_index, page in enumerate(message["pages"]):
         raw = raw_pages[page_index] if page_index < len(raw_pages) else []
-        own_layout = talk_layout(raw)
-        layout = own_layout or layout
-        window = windows[TOP_ROW if layout is not None and layout[0] == talk_assets.HEAD_CODE else BOTTOM_ROW]
+        steps = steps_of_page(raw)
+        for step in steps[:-1]:
+            layout = layout_after(layout, step["items"])
+            page_rows, window_is_off = talk_page_rows(step, layout, 0, faces, window_is_off)
+            rows.extend(page_rows)
+        layout = layout_after(layout, steps[-1]["items"])
+        window = windows[TOP_ROW if layout is not None and layout["code"] == talk_assets.HEAD_CODE else BOTTOM_ROW]
         lines = [line for paragraph in page for line in paragraph]
         line_rows, color = talk_line_rows(font, glyphs, lines, window, page_line_count(raw), color)
-        page_rows, window_is_off = talk_page_rows(raw, layout, len(line_rows), faces, 1 if own_layout is not None and own_layout[0] == talk_assets.POSE_CODE else 0, window_is_off)
+        page_rows, window_is_off = talk_page_rows(steps[-1], layout, len(line_rows), faces, window_is_off)
         rows.extend(page_rows)
         rows.extend(line_rows)
     return rows
@@ -671,7 +730,7 @@ def bake_text(set_description, scripts, rom_path, record, work_folder):
         book = MessageBook(rom, scripts, language)
         system_messages = read_system_messages(rom, system_lines, language)
         textures = ds_textures.TexturePack(rom.read_file(ds_textures.PACK_PATH))
-    faces = Faces(read_face_rows(arm9), read_head_textures(arm9))
+    faces = Faces(read_face_rows(arm9), read_head_textures(arm9), read_head_sounds(arm9))
     icons = ds_talk_icons.read_icon_art(textures, ds_talk_icons.read_icon_rows(arm9), ds_textures.LANGUAGE_NUMBERS.get(language, 1))
     return bake_from_messages(record, font, palette, read_window_rows(arm9), book, scripts, system_lines, system_messages, faces, textures, icons, set_description.get("talk", {}).get("ds_box_corner", 0))
 

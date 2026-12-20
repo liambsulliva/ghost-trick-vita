@@ -806,9 +806,9 @@ Guard: the Chapter 7 route steps carry these waits, and the whole-game replay fa
 
 ### 119. A message pause before a page's text was dropped, so the handler it signals never ran
 
-A talk page can hold `<TRCK mes_pause />` before its first character. Jowd's dead talk (`m03_5630` page 16) has two: the first sends `message` `pause in` to `jodo_act00`, which fades the screen white and forwards; the second reaches `jodo_act01`, which forwards and arms the rewind with `GameApp` `Timeleap` `SELECT`. The baker kept only a pause at the end of a section, so the second `pause in` was never sent and the rewind button never came. Four pages in the game set have a pause before their text (`m02_3180`, `m03_5630`, `m13_2220`, `m13_3270`). The native message tag reader has not been found in `src/` yet; the behaviour here comes from those scripts' `pause in` handlers.
+A talk page can hold `<TRCK mes_pause />` before its first character. Jowd's dead talk (`m03_5630` page 16) has two: the first sends `message` `pause in` to `jodo_act00`, which fades the screen white and forwards; the second reaches `jodo_act01`, which forwards and arms the rewind with `GameApp` `Timeleap` `SELECT`. The baker kept only a pause at the end of a section, so the second `pause in` was never sent and the rewind button never came. Four pages in the game set have a pause before their text (`m02_3180`, `m03_5630`, `m13_2220`, `m13_3270`). Native reads the pause in `func_020181c8`, and what stands before it stays on screen until the Forward (root cause 378).
 
-Guard: `talk_assets.py` counts the pauses before a section's text into an eleventh `page` field, and `script_talk.c` holds the page in `SCRIPT_TALK_PAUSED_BEFORE_TEXT`, sending `pause in` and waiting for a forward once per pause, before the box opens and the page's flash or quake runs. `tests/tools/test_talk_page_pauses.py` covers the baker and `tests/unit/test_talk_page_pauses.c` the engine. Open: the box is hidden during these pauses, which matches the `meswin disp="off"` around them on all four pages but is not read from native code.
+Guard: `begin_again_after_a_pause` in `talk_assets.py` and `steps_of_page` in `ds_set_text.py` bake a page row for each pause before the text. Each one sends `pause in` and waits for its own Forward. `tests/tools/test_talk_page_pauses.py` covers the baker and `tests/unit/test_talk_page_pauses.c` the engine.
 
 ### 120. Sissel's own balloon (ops 0x4c and 0x4e) needed an actor and was baked as a speech bubble
 
@@ -3122,6 +3122,22 @@ At the reveal in the lab, "I see..." covered the gunman's face (6:01:52.1), whil
 The class: the first page of `m02_3015`, the last of `m14_7180`, `m03_5001` and `m09_3400c`, and the messages that end with an empty paragraph.
 
 Guard: `clip_sized_ink_tops` gives an empty paragraph no height, and `ink_tops_by_paragraph` centres on lines with text. `tests/tools/test_narration.py` checks an empty paragraph at both ends and the PC position.
+
+### 378. Portraits never stood alone or faded in
+
+At the reveal after "...old friend?" the screen cleared to black and the cat came in with the box for "I think..." (8:13:53.6). PC shows the cat alone for nearly three seconds (8:44:36.9). Ray's lamp and old Missile also came late, and Sissel stayed over the white flash (7:25:03.0).
+
+Native message code 0x19 (`cutin_fadein` in the remaster) carries a portrait and a frame count. `func_02018078` passes them on through `func_020180d8`. `func_020542c0` then cuts the old portrait, puts the new one in place and raises its alpha by the same step each tick, and the text waits for it. A count of 0xffff means 15 ticks. PC does the same from "It's simple." to the next page (8:51:03): the old portrait is cut on one frame and the new one takes 15 frames to fade in. Code 0x08 (`cutin`) slides. The converter dropped both tags, kept only the portrait a whole page is listed with, and swapped the 0xffff ones at once. It also showed nothing while a page waited for the script before its text.
+
+The class: 20 pages with a portrait tag, four pages with a pause before the text, and 622 pages whose portrait changes in place.
+
+Guard: `layouts_of_sections` gives each step of a page its own portrait, and the `page` row carries the fade in ticks. `tests/tools/test_talk_portraits.py` checks both sets, and a portrait the tables don't name stops the bake. `tests/unit/test_talk_portraits.c` checks the alpha on every tick, the portrait alone before a Forward, and the text after the fade.
+
+### 379. Every portrait arrived with the same sound
+
+The portrait table (`data_02085724`) names a sound for each portrait, and the head table (`data_02099cac`) one for each head. Sissel's own portraits and head have sound 7 and the others 6. The port played 6 for all of them. Native also leaves the portrait's sound out when the message names a sound right after it (`func_02018078` and `func_02015e78` test for code 0x0d), so the port played two sounds on about 1,800 pages. A fade with a count of its own has no portrait sound.
+
+Guard: the `page` row carries the portrait's sound, or 0. `test_a_sound_named_next_takes_the_portrait_sound_s_place` checks both sets, `tests/tools/test_head_faces.py` the heads and `tests/unit/test_talk_portraits.c` the engine. PC's recording has no audio, so this comes from native code alone.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

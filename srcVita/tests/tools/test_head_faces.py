@@ -30,11 +30,16 @@ class HeadFaceTests(unittest.TestCase):
         self.assertEqual(pictured & plain, set())
         self.assertEqual(pictured | plain, {0} | set(NATIVE_HEADS))
 
+    def test_every_head_that_shows_has_a_sound(self):
+        section = talk_section()
+        self.assertEqual(set(section["head_sounds"]), set(section["head_faces"]) | {"14"})
+        self.assertEqual({value for value, sound in section["head_sounds"].items() if sound == 7}, {"3", "14"})
+
     def test_an_unknown_head_stops_the_bake(self):
         section = {"head_faces": {"1": "a.user"}, "heads_without_a_picture": [5]}
         layouts = {"m": [{"code": talk_assets.HEAD_CODE, "value": value} for value in (1, 5, 99)]}
-        self.assertEqual(talk_assets.layout_of_page(section, layouts, "m", 0)[0], "a.user")
-        self.assertEqual(talk_assets.layout_of_page(section, layouts, "m", 1)[2], talk_assets.BOX_TOP_ALONE)
+        self.assertEqual(talk_assets.layout_of_page(section, layouts, "m", 0)["face"], "a.user")
+        self.assertEqual(talk_assets.layout_of_page(section, layouts, "m", 1)["box"], talk_assets.BOX_TOP_ALONE)
         with self.assertRaises(talk_assets.UnknownHeadError):
             talk_assets.layout_of_page(section, layouts, "m", 2)
 

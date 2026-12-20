@@ -31,7 +31,7 @@ enum script_talk_phase {
     SCRIPT_TALK_WAITING,
     SCRIPT_TALK_SWITCHING_OUT,
     SCRIPT_TALK_CLOSING,
-    SCRIPT_TALK_PAUSED_BEFORE_TEXT
+    SCRIPT_TALK_FADING_THE_FACE
 };
 
 struct script_talk_glyph {
@@ -82,14 +82,14 @@ struct script_talk_page {
     int has_face;
     int face_is_flipped;
     int is_top_box;
-    int changes_face_instantly;
+    int face_fade_ticks;
+    int face_sound;
     int reveal_is_fade;
     int flashes;
     int quake_level;
     int quake_frames;
     int quake_moves_the_window;
     int white_to_black_frames;
-    int pauses_before;
     int more_pauses_after;
     int hidden_cues;
     int first_cue;
@@ -142,7 +142,6 @@ struct script_talk {
     int press_is_pending;
     int forward_is_pending;
     int close_is_scheduled;
-    int pauses_before_done;
     int more_pauses_after_done;
     int forward_came;
     int cue_index;
@@ -155,6 +154,7 @@ struct script_talk_view {
     const struct script_talk_book *book;
     const struct script_talk_page *page;
     float slide;
+    float face_alpha;
     float text_alpha;
     int glyphs_shown;
     int cursor_is_on;

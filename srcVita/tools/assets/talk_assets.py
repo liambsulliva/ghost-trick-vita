@@ -34,10 +34,13 @@ COLOR_SYSTEM_GREEN = 3
 COLOR_OF_TAG = {"c1": 1, "c2": 2, "c3": COLOR_SYSTEM_GREEN}
 COLOR_SHIFT = 13
 COLOR_AS_IS = 4
-FACE_VERBS = ("cutin", "cutin_fadein", "double_panel")
+SLIDING_FACE_VERB = "cutin"
+FADING_FACE_VERB = "cutin_fadein"
+FACE_VERBS = (SLIDING_FACE_VERB, FADING_FACE_VERB)
+PAUSE_ENDING_VERBS = ("auto_end", "auto_pf")
 MESSAGE_VERBS = ("TRCK", "TRCKEND")
 NARRATION_VERBS = ("mono_pos_set", "mono_type_set", "paragraph_end")
-OTHER_VERBS = ("s0", "double", "double_end") + FACE_VERBS + NARRATION_VERBS
+OTHER_VERBS = ("s0", "double", "double_end", "double_panel") + NARRATION_VERBS
 QUAKE_LEVEL_OF_TYPE = {"iQuake::LEVEL_M": 1, "iQuake::LEVEL_L": 2}
 QUAKE_LEVEL_UNLESS_NAMED = 1
 QUAKE_FRAMES_UNLESS_NAMED = 40
@@ -58,6 +61,10 @@ POSE_CODE = 0x19
 HEAD_CODE = 0x1b
 FACE_ATTRIBUTE = "CutInOrFace"
 FADE_ATTRIBUTE = "CutInFade"
+FADE_WITH_A_SOUND = 0xffff
+FADE_WITH_A_SOUND_TICKS = 15
+NO_SOUND = 0
+NAMED_SOUND_PATTERN = re.compile(r"\s*<TRCK\s+mes_se_play\b")
 CUTIN_SYMBOL_PREFIX = "iCutin::"
 HEAD_SYMBOL_PREFIX = "iFacePanel::"
 BOX_BOTTOM = 0
@@ -100,17 +107,26 @@ SUPERSAMPLE = line_renderer.SUPERSAMPLE
 
 
 def new_section(window_is_off=False):
-    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
+    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "more_pauses_after": 0, "pauses_so_far": 0, "face": None, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
 
 
 def has_text(section):
     return any(not character.isspace() for character, _ in section["characters"])
 
 
-def note_text_after_pauses(section):
-    if not has_text(section) and section["pauses_so_far"] > 0:
-        section["pauses_before"] = section["pauses_so_far"]
-        section["ending"] = ENDING_PRESS
+#* a page holds what stands before a pause on screen until the script forwards it, func_020181c8
+def begin_again_after_a_pause(sections):
+    if not has_text(sections[-1]) and sections[-1]["pauses_so_far"] > 0:
+        sections[-1]["ending"] = ENDING_PAUSE_THEN_NEXT
+        sections.append(new_section(sections[-1]["window_is_off"]))
+
+
+def show_face(sections, verb, attribute_text):
+    if sections[-1]["face"] is not None:
+        turn_page_by_itself(sections[-1], len(sections[-1]["characters"]), 0)
+        sections.append(new_section(sections[-1]["window_is_off"]))
+    attributes = dict(ATTRIBUTE_PATTERN.findall(attribute_text))
+    sections[-1]["face"] = {"symbol": attributes["id"], "code": POSE_CODE if verb == FADING_FACE_VERB else FACE_CODE, "frames": int(attributes.get("frame", 0)), "sound_follows": False}
 
 
 def add_wait(section, position, ticks):
@@ -170,8 +186,6 @@ def cue_rows(section, numbers=None):
 
 
 def add_plain_text(section, text, color, alignment=ALIGNED_LEFT):
-    if text.strip():
-        note_text_after_pauses(section)
     for character in text.replace("\r", ""):
         if character != "\n" and not character.isspace():
             section["alignments"].setdefault(sum(1 for other, _ in section["characters"] if other == "\n"), alignment)
@@ -197,6 +211,8 @@ def set_quake(section, attribute_text):
 
 
 def apply_verb(sections, verb, color, attribute_text=""):
+    if verb not in PAUSE_ENDING_VERBS:
+        begin_again_after_a_pause(sections)
     section = sections[-1]
     position = len(section["characters"])
     if verb in COLOR_OF_TAG:
@@ -228,11 +244,17 @@ def apply_verb(sections, verb, color, attribute_text=""):
         section["white_to_black_frames"] = int(dict(ATTRIBUTE_PATTERN.findall(attribute_text))["frame"])
     elif verb == "mes_white_out":
         fade_the_text_away(section, position, ticks_of_tag(verb, attribute_text, FADE_TICKS_OF_NAME))
+    elif verb in FACE_VERBS:
+        show_face(sections, verb, attribute_text)
     elif verb in message_sounds.CUE_OF_TAG:
         add_sound(section, position, message_sounds.cue_of_tag(verb, attribute_text))
     elif verb not in OTHER_VERBS:
         raise message_file.UnreadTagError("a talk page has a tag this tool does not know: " + verb)
     return color
+
+
+def names_a_sound(raw_text, position=0):
+    return NAMED_SOUND_PATTERN.match(raw_text, position) is not None
 
 
 def parse_page(raw_text):
@@ -241,13 +263,15 @@ def parse_page(raw_text):
     alignment = ALIGNED_LEFT
     position = 0
     for match in ANY_TAG_PATTERN.finditer(raw_text):
+        if raw_text[position:match.start()].strip():
+            begin_again_after_a_pause(sections)
         add_plain_text(sections[-1], raw_text[position:match.start()], color, alignment)
         position = match.end()
         icon = ICON_TAG_PATTERN.fullmatch(match.group(0))
         if icon is not None:
             if icon.group(1) not in CHARACTER_OF_ICON:
                 raise line_renderer.LineRenderError("a talk shows an icon with no button: " + icon.group(1))
-            note_text_after_pauses(sections[-1])
+            begin_again_after_a_pause(sections)
             sections[-1]["characters"].append((CHARACTER_OF_ICON[icon.group(1)], color))
             continue
         parts = TAG_PATTERN.fullmatch(match.group(0))
@@ -262,8 +286,12 @@ def parse_page(raw_text):
             alignment = ALIGNMENT_OF_TAG[verb] if parts.group(1) != "TRCKEND" else ALIGNED_LEFT
         elif parts.group(1) != "TRCKEND":
             color = apply_verb(sections, verb, color, parts.group(3))
+            if verb in FACE_VERBS:
+                sections[-1]["face"]["sound_follows"] = names_a_sound(raw_text, position)
         elif verb in COLOR_OF_TAG:
             color = COLOR_BLACK
+    if raw_text[position:].strip():
+        begin_again_after_a_pause(sections)
     add_plain_text(sections[-1], raw_text[position:], color, alignment)
     return [section_lines(section) for section in sections]
 
@@ -480,7 +508,7 @@ def layouts_by_ds_page(language_plain, offset):
     layouts = [None]
     for code, parameters in message_cues.control_codes(language_plain, offset):
         if code == FACE_CODE or code == POSE_CODE:
-            layouts[-1] = {"code": code, "value": parameters[0]}
+            layouts[-1] = {"code": code, "value": parameters[0], "frames": parameters[1] if code == POSE_CODE else 0}
         elif code == HEAD_CODE:
             layouts[-1] = {"code": code, "value": parameters[0]}
         elif code == NEW_PAGE_CODE:
@@ -492,12 +520,12 @@ def pauses_of_ds_message(language_plain, offset):
     import ds_set_text
     import ds_text
 
-    fields = [ds_set_text.talk_page_fields(page) for page in ds_set_text.page_items(ds_text.message_items(language_plain, offset))]
+    fields = [ds_set_text.fields_of_step(step) for page in ds_set_text.page_items(ds_text.message_items(language_plain, offset)) for step in ds_set_text.steps_of_page(page)]
     return sum(pauses_of_page(one_page) for one_page in fields)
 
 
 def pauses_of_page(page):
-    return page["pauses_before"] + (1 if page["ending"] in ENDINGS_WITH_A_PAUSE else 0)
+    return 1 if page["ending"] in ENDINGS_WITH_A_PAUSE else 0
 
 
 def add_the_pauses_the_script_waits_for(label, sections, ds_pauses):
@@ -537,7 +565,7 @@ def read_ds_faces(section):
 def layout_of_attributes(attributes, symbols):
     value = attributes.get(FACE_ATTRIBUTE, "")
     if value.startswith(CUTIN_SYMBOL_PREFIX) and value in symbols:
-        return {"code": POSE_CODE if attributes.get(FADE_ATTRIBUTE) else FACE_CODE, "value": symbols[value]}
+        return {"code": POSE_CODE if attributes.get(FADE_ATTRIBUTE) else FACE_CODE, "value": symbols[value], "frames": FADE_WITH_A_SOUND}
     if value.startswith(HEAD_SYMBOL_PREFIX) and value in symbols:
         return {"code": HEAD_CODE, "value": symbols[value]}
     return None
@@ -580,21 +608,61 @@ def head_of(section, value, label):
     return head
 
 
-def layout_of_page(section, layouts, label, page_index):
+#* func_020542c0 swaps a face in place and fades it in, or slides it, and func_02018078 leaves its sound out when the message names one next
+def fade_and_sound(code, frames, sound, sound_follows):
+    named = NO_SOUND if sound_follows else sound
+    if code != POSE_CODE:
+        return 0, named
+    if frames == FADE_WITH_A_SOUND:
+        return FADE_WITH_A_SOUND_TICKS, named
+    return max(frames, 1), NO_SOUND
+
+
+def layout_of_page(section, layouts, label, page_index, sound_follows=False):
     entries = layouts.get(label, [])
     entry = entries[page_index] if page_index < len(entries) else None
-    changes_instantly = entry is not None and entry["code"] == POSE_CODE
-    if entry is None and page_index > 0 and entries:
+    is_inherited = entry is None
+    if is_inherited and page_index > 0:
         entry = next((value for value in reversed(entries[:page_index]) if value is not None), None)
+    return layout_of_entry(section, entry, label, is_inherited, sound_follows)
+
+
+def layout_of_entry(section, entry, label, is_inherited=False, sound_follows=False):
+    layout = {"face": None, "flip": 0, "box": BOX_BOTTOM, "fade_ticks": 0, "sound": NO_SOUND}
     if entry is None:
-        return None, 0, BOX_BOTTOM, 0
+        return layout
     if entry["code"] == HEAD_CODE:
         head = head_of(section, entry["value"], label)
-        return head, 0, BOX_TOP_WITH_HEAD if head is not None else BOX_TOP_ALONE, 0
+        sound = section.get("head_sounds", {}).get(str(entry["value"]), NO_SOUND)
+        return dict(layout, face=head, box=BOX_TOP_WITH_HEAD if head is not None else BOX_TOP_ALONE, sound=NO_SOUND if sound_follows else sound)
     if entry["value"] not in section["face_rows"]:
-        return None, 0, BOX_BOTTOM, 0
-    path, flip = section["face_rows"][entry["value"]]
-    return path, flip, BOX_BOTTOM, 1 if changes_instantly else 0
+        return layout
+    path, flip, sound = section["face_rows"][entry["value"]]
+    fade_ticks, sound = fade_and_sound(FACE_CODE if is_inherited else entry["code"], entry.get("frames", 0), sound, sound_follows)
+    return dict(layout, face=path, flip=flip, fade_ticks=fade_ticks, sound=sound)
+
+
+#* a page whose text places its portraits starts with the portrait already on screen
+def forget_the_page_layout(layouts, label, page_index):
+    entries = layouts.setdefault(label, [])
+    entries.extend([None] * (page_index + 1 - len(entries)))
+    entries[page_index] = None
+
+
+def layouts_of_sections(section, sections, page_layout, label):
+    layouts = []
+    layout = page_layout
+    last_entry = None
+    for one_section in sections:
+        face = one_section.pop("face")
+        if face is not None:
+            if face["symbol"] not in section["portrait_symbols"]:
+                raise message_file.UnreadTagError("%s shows a portrait this tool does not know: %s" % (label, face["symbol"]))
+            last_entry = {"code": face["code"], "value": section["portrait_symbols"][face["symbol"]], "frames": face["frames"]}
+            layout = layout_of_entry(section, last_entry, label, sound_follows=face["sound_follows"])
+        layouts.append(layout)
+        layout = dict(layout, fade_ticks=0)
+    return layouts, last_entry
 
 
 def glyph_shapes_of_rows(rows):
@@ -762,11 +830,16 @@ def parse_all_pages(packs, section, text_key):
             except message_file.MessageFileError:
                 skipped = skipped + 1
                 continue
-            face, flip, box_kind, changes_instantly = layout_of_page(section, faces, label, page_index)
-            if face is not None and face not in used_faces:
-                used_faces.append(face)
-            parsed[label].append((sections, face, flip, box_kind, changes_instantly))
-            for one_section in sections:
+            if any(one_section["face"] is not None for one_section in sections):
+                forget_the_page_layout(faces, label, page_index)
+            page_layout = layout_of_page(section, faces, label, page_index, names_a_sound(raw_text))
+            layouts, tagged_entry = layouts_of_sections(section, sections, page_layout, label)
+            if tagged_entry is not None:
+                faces[label][page_index] = tagged_entry
+            parsed[label].append((sections, layouts))
+            for one_section, layout in zip(sections, layouts):
+                if layout["face"] is not None and layout["face"] not in used_faces:
+                    used_faces.append(layout["face"])
                 for line in one_section["lines"]:
                     characters.update(character for character, _ in line)
     for label, ds_pauses in read_from_ds_messages(section, pauses_of_ds_message).items():
@@ -775,7 +848,7 @@ def parse_all_pages(packs, section, text_key):
         print("talk pages skipped: %d" % skipped)
     for label, line in section.get("system_lines", {}).items():
         one_section = system_line_section(section["system_line_texts"][label], line)
-        parsed[label] = [([one_section], None, 0, BOX_BOTTOM, 0)]
+        parsed[label] = [([one_section], [layout_of_entry(section, None, label)])]
         for one_line in one_section["lines"]:
             characters.update(character for character, _ in one_line)
     return parsed, characters, used_faces
@@ -799,14 +872,15 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
     rows.extend(message_sounds.balloon_sound_rows(section.get("balloon_sounds", {})))
     for label, pages in parsed.items():
         rows.append("talk " + label)
-        for sections, face, flip, box_kind, changes_instantly in pages:
-            face_name = chapter_assets.face_texture_name(face) if face is not None else NO_FACE
-            for one_section in sections:
+        for sections, layouts in pages:
+            for one_section, layout in zip(sections, layouts):
+                box_kind = layout["box"]
+                face_name = chapter_assets.face_texture_name(layout["face"]) if layout["face"] is not None else NO_FACE
                 box_top = TOP_BOX_TOP if box_kind != BOX_BOTTOM else BOTTOM_BOX_TOP
                 box_height = TOP_BOX_HEIGHT if box_kind != BOX_BOTTOM else BOTTOM_BOX_HEIGHT
                 text_left = {BOX_BOTTOM: BOTTOM_TEXT_LEFT, BOX_TOP_ALONE: TOP_TEXT_LEFT, BOX_TOP_WITH_HEAD: TOP_WITH_HEAD_TEXT_LEFT}[box_kind]
                 wrap_to_box(one_section, BOX_WIDTH_OF[box_kind] - LEAST_LEFT_MARGIN - LEAST_RIGHT_MARGIN, width_of)
-                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"], one_section["hidden_cues"]) + window_effect_fields(one_section))
+                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, layout["flip"], box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), layout["fade_ticks"], one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], layout["sound"], one_section["more_pauses_after"], one_section["hidden_cues"]) + window_effect_fields(one_section))
                 rows.extend(cue_rows(one_section, section.get("sound_numbers")))
                 tops = line_tops(len(one_section["lines"]), box_top, box_height)
                 for line, alignment, top in zip(one_section["lines"], one_section["alignments"], tops):

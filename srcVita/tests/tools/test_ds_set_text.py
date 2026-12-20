@@ -182,8 +182,8 @@ class TalkTests(unittest.TestCase):
         textures = ds_set_text.read_head_textures(arm9)
         self.assertEqual(textures, {4: 314})
         faces = ds_set_text.Faces({}, textures)
-        self.assertEqual(faces.of_layout((talk_assets.HEAD_CODE, 4)), ("ds_face_314", 0, talk_assets.BOX_TOP_WITH_HEAD))
-        self.assertEqual(faces.of_layout((talk_assets.HEAD_CODE, 6))[2], talk_assets.BOX_TOP_ALONE)
+        self.assertEqual(faces.of_layout({"code": talk_assets.HEAD_CODE, "value": 4}), ("ds_face_314", 0, talk_assets.BOX_TOP_WITH_HEAD))
+        self.assertEqual(faces.of_layout({"code": talk_assets.HEAD_CODE, "value": 6})[2], talk_assets.BOX_TOP_ALONE)
 
 
 class FakeTextures:
@@ -203,7 +203,7 @@ def face_fields(items, faces):
 
 class FaceTests(unittest.TestCase):
     def faces(self):
-        return ds_set_text.Faces({7: (220, 0), 8: (220, 1)}, {"1": 310})
+        return ds_set_text.Faces({7: (220, 0, 6), 8: (220, 1, 7)}, {"1": 310}, {1: 6})
 
     def test_a_face_code_names_the_cartridge_texture_of_its_table_row_and_its_flip(self):
         faces = self.faces()
@@ -211,9 +211,9 @@ class FaceTests(unittest.TestCase):
         self.assertEqual(face_fields(items, faces), [("ds_face_220", "1", str(talk_assets.BOX_BOTTOM), "0")])
         self.assertEqual(faces.used, [220])
 
-    def test_a_face_stays_for_later_pages_and_only_a_pose_change_is_instant(self):
-        items = [control(talk_assets.FACE_CODE, 7)] + chars(1) + [control(ds_text.NEW_PAGE)] + chars(2) + [control(ds_text.NEW_PAGE), control(talk_assets.POSE_CODE, 8)] + chars(1) + [control(ds_text.NEW_PAGE)] + chars(2)
-        self.assertEqual(face_fields(items, self.faces()), [("ds_face_220", "0", "0", "0"), ("ds_face_220", "0", "0", "0"), ("ds_face_220", "1", "0", "1"), ("ds_face_220", "1", "0", "0")])
+    def test_a_face_stays_for_later_pages_and_only_a_pose_change_fades(self):
+        items = [control(talk_assets.FACE_CODE, 7)] + chars(1) + [control(ds_text.NEW_PAGE)] + chars(2) + [control(ds_text.NEW_PAGE), control(talk_assets.POSE_CODE, 8, 0xffff)] + chars(1) + [control(ds_text.NEW_PAGE)] + chars(2)
+        self.assertEqual(face_fields(items, self.faces()), [("ds_face_220", "0", "0", "0"), ("ds_face_220", "0", "0", "0"), ("ds_face_220", "1", "0", "15"), ("ds_face_220", "1", "0", "0")])
 
     def test_a_head_code_names_its_head_texture_and_one_with_no_head_keeps_the_top_box_alone(self):
         faces = self.faces()
@@ -228,7 +228,7 @@ class FaceTests(unittest.TestCase):
         start = ds_set_text.chapter_assets.FACE_TABLE_ADDRESS - ds_set_text.chapter_assets.ARM9_LOAD_ADDRESS
         struct.pack_into("<7H", arm9, start + 14 * 3, 216, 7, 1, 0, 0, 0, 1)
         struct.pack_into("<7H", arm9, start + 14 * 4, 0x8000, 0, 0, 0, 0, 0, 0)
-        self.assertEqual(ds_set_text.read_face_rows(bytes(arm9)), {3: (216, 1)})
+        self.assertEqual(ds_set_text.read_face_rows(bytes(arm9)), {3: (216, 1, 7)})
 
     def test_used_faces_bake_once_and_a_missing_texture_is_left_out(self):
         import test_ds_textures
@@ -255,7 +255,7 @@ def page_fields(items):
     for row in rows:
         parts = row.split()
         if parts[0] == "page":
-            fields.append({"reveal_is_fade": int(parts[4]), "ending": int(parts[5]), "flashes": int(parts[8]), "quake_level": int(parts[9]), "quake_frames": int(parts[10]), "pauses_before": int(parts[11])})
+            fields.append({"reveal_is_fade": int(parts[4]), "ending": int(parts[5]), "flashes": int(parts[8]), "quake_level": int(parts[9]), "quake_frames": int(parts[10])})
     return fields
 
 
@@ -272,17 +272,14 @@ class PageControlTests(unittest.TestCase):
         items = chars(1) + [control(ds_text.AUTO_PAGE, 30)] + chars(2)
         self.assertEqual([page["ending"] for page in page_fields(items)], [talk_assets.ENDING_BY_ITSELF, talk_assets.ENDING_PRESS])
 
-    def test_pauses_before_the_text_are_counted_and_the_page_ends_on_a_press(self):
+    def test_each_pause_before_the_text_is_a_step_of_its_own(self):
         items = chars(1) + [control(ds_text.NEW_PAGE), control(ds_set_text.PAUSE_CODE), control(ds_set_text.PAUSE_CODE)] + chars(ds_text.SPACE_CODE, 2)
-        fields = page_fields(items)
-        self.assertEqual([page["pauses_before"] for page in fields], [0, 2])
-        self.assertEqual(fields[1]["ending"], talk_assets.ENDING_PRESS)
+        self.assertEqual([page["ending"] for page in page_fields(items)], [talk_assets.ENDING_PRESS, talk_assets.ENDING_PAUSE_THEN_NEXT, talk_assets.ENDING_PAUSE_THEN_NEXT, talk_assets.ENDING_PRESS])
 
     def test_a_page_still_wants_a_press_after_its_pause(self):
         items = chars(1) + [control(ds_set_text.PAUSE_CODE)] + chars(2) + [control(ds_text.NEW_PAGE)] + chars(1)
         fields = page_fields(items)
         self.assertEqual(fields[0]["ending"], talk_assets.ENDING_PAUSE_THEN_PRESS)
-        self.assertEqual(fields[0]["pauses_before"], 0)
 
     def test_flash_and_shake_carry_their_parameters(self):
         fields = page_fields([control(ds_set_text.FLASH_CODE), control(ds_set_text.SHAKE_CODE, 1, 40)] + chars(1))
@@ -310,9 +307,9 @@ class PageControlTests(unittest.TestCase):
                     items.extend(chars(2))
                     page = page_fields(items)[0]
                     if ds_set_text.PAUSE_CODE in (first, second, third):
-                        self.assertTrue(page["ending"] in (talk_assets.ENDING_PAUSE_THEN_NEXT, talk_assets.ENDING_PAUSE_THEN_CLOSE) or page["pauses_before"] > 0, (first, second, third))
+                        self.assertTrue(page["ending"] in (talk_assets.ENDING_PAUSE_THEN_NEXT, talk_assets.ENDING_PAUSE_THEN_CLOSE), (first, second, third))
                     else:
-                        self.assertEqual((page["ending"], page["pauses_before"]), (talk_assets.ENDING_BY_ITSELF, 0), (first, second, third))
+                        self.assertEqual(page["ending"], talk_assets.ENDING_BY_ITSELF, (first, second, third))
 
 
 class GlyphLimitTests(unittest.TestCase):

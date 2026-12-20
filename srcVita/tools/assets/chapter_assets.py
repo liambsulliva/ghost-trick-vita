@@ -48,7 +48,7 @@ SOUND_GROUP_NAMES = {0: "sys", 1: "gim"}
 SOUND_SOURCE = "natives/android/streaming/sound/se_resource/%s/%s.asrc.31"
 MUSIC_SOURCE = "natives/android/streaming/sound/bgm_new/bgm%02d_new.asrc.31"
 MUSIC_NAME = "bgm%02d_new"
-NATIVE_SOUND_KINDS = (1, 4, 5, 6, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
+NATIVE_SOUND_KINDS = (1, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
 NATIVE_MUSIC_IDS = (9,)
 FACE_TABLE_ADDRESS = 0x02085724
 CORE_INFO_TABLE_ADDRESS = 0x0209c448
@@ -114,7 +114,8 @@ TAG_EFFECT = -8
 TAG_CORE_VALUE = -10
 CORE_VALUE_INFO_MASK = 0xfff
 PRELOADED_TABLES_PER_SCRIPT = 32
-FACE_SYMBOL_PREFIXES = ("iCutin::", "iFacePanel::")
+PORTRAIT_SYMBOL_PREFIX = "iCutin::"
+FACE_SYMBOL_PREFIXES = (PORTRAIT_SYMBOL_PREFIX, "iFacePanel::")
 
 
 class ChapterBakeError(ValueError):
@@ -156,8 +157,8 @@ class Arm9Tables:
         paths = face_paths(packs)
         rows = {}
         for face_id in range(1, FACE_ROW_COUNT):
-            resource, _, flip, _, _, _, _ = struct.unpack_from("<7H", self.arm9, FACE_TABLE_ADDRESS - ARM9_LOAD_ADDRESS + FACE_ROW_SIZE * face_id)
-            rows[face_id] = (face_texture_of(paths, resource), flip)
+            resource, sound, flip, _, _, _, _ = struct.unpack_from("<7H", self.arm9, FACE_TABLE_ADDRESS - ARM9_LOAD_ADDRESS + FACE_ROW_SIZE * face_id)
+            rows[face_id] = (face_texture_of(paths, resource), flip, sound)
         return rows
 
 
@@ -191,7 +192,7 @@ class RemasterTables:
 
     def face_rows(self, packs):
         listed = dict(resource_list.read_list(packs, "texture", FACE_LIST_NAME))
-        return {face_id: (listed.get(row[0]), row[2]) for face_id, row in enumerate(self.tables["face_rows"]) if face_id}
+        return {face_id: (listed.get(row[0]), row[2], row[1]) for face_id, row in enumerate(self.tables["face_rows"]) if face_id}
 
 
 class RemasterEffectRows:
@@ -1132,7 +1133,8 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     expanded["narration"] = narration_rows
     expanded["bubble_text"] = bubble_rows
     expanded["script_balloons"] = balloon_rows
-    numbers = message_sounds.numbers_of_symbols((remaster["tables"] if remaster is not None else effect_rows.every_table()).tables["symbols"])
+    symbols = (remaster["tables"] if remaster is not None else effect_rows.every_table()).tables["symbols"]
+    numbers = message_sounds.numbers_of_symbols(symbols)
     balloon_pages = {name: pages for kind, rows in rows_by_kind.items() if str(kind).startswith("balloon") for name, pages in rows.items()}
     talk_pages = {page for name, path in talk_labels.items() for page in entries_for(path)[own_labels.label_of(name)]}
     cues_of_page = message_cues_of_pages(packs, text_key, sorted(talk_pages | {page for pages in balloon_pages.values() for page in pages}), numbers)
@@ -1148,9 +1150,10 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     talk["system_line_texts"] = system_line_texts
     talk["face_rows"] = face_rows
     talk["sound_numbers"] = numbers
+    talk["portrait_symbols"] = {name: value for name, value in symbols.items() if name.startswith(PORTRAIT_SYMBOL_PREFIX)}
     talk["balloon_sounds"] = balloon_sounds
     if remaster is not None:
-        talk["face_symbols"] = {name: value for name, value in remaster["tables"].tables["symbols"].items() if name.startswith(FACE_SYMBOL_PREFIXES)}
+        talk["face_symbols"] = {name: value for name, value in symbols.items() if name.startswith(FACE_SYMBOL_PREFIXES)}
     expanded["talk"] = talk
     if remaster is not None:
         expanded["remaster_scripts"] = {"plains": {path: script.plain for path, script in scripts.items()}, "cue_pages": remaster_cue_pages(scripts, entries_for)}

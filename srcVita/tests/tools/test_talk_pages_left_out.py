@@ -21,7 +21,7 @@ def section_leaving_out(names):
 
 
 def page_texts(parsed):
-    return ["".join(character for line in sections[0]["lines"] for character, _ in line) for sections, _, _, _, _ in parsed["m01_0460"]]
+    return ["".join(character for line in sections[0]["lines"] for character, _ in line) for sections, _ in parsed["m01_0460"]]
 
 
 class TalkPagesLeftOutTests(unittest.TestCase):
@@ -35,9 +35,9 @@ class TalkPagesLeftOutTests(unittest.TestCase):
     def test_the_pages_after_one_left_out_keep_their_own_ds_layout(self):
         seen = []
 
-        def layout(section, layouts, label, page_index):
+        def layout(section, layouts, label, page_index, sound_follows):
             seen.append(page_index)
-            return None, 0, talk_assets.BOX_BOTTOM, 0
+            return talk_assets.layout_of_entry(section, None, label)
 
         with mock.patch.object(talk_assets, "layout_of_page", side_effect=layout):
             self.parse(section_leaving_out(["st01_0000_m01_0460_01"]))

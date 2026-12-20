@@ -59,12 +59,15 @@ static void white_out_then_talk(const char *label)
     static const char book_text[] =
         "glyph 0 0 8 8 0 0 8\n"
         "talk talk_two_pauses\n"
-        "page - 0 0 0 0 1 0 1 0 0 2\n"
+        "page - 0 0 0 1 0 0 0 0 0 0 0 -1\n"
+        "page - 0 0 0 1 0 0 0 0 0 0 0 -1\n"
+        "page - 0 0 0 0 1 0 1 0 0 0\n"
         "line 0 0 3 0 0 0\n"
         "talk talk_later_page\n"
         "page - 0 0 0 0 1 0 0 0 0 0\n"
         "line 0 0 3 0 0 0\n"
-        "page - 0 0 0 0 1 0 1 0 0 1\n"
+        "page - 0 0 0 1 0 0 0 0 0 0 0 -1\n"
+        "page - 0 0 0 0 1 0 1 0 0 0\n"
         "line 0 0 3 0 0 0\n"
         "talk talk_merged_page\n"
         "page - 0 0 0 1 1 0 0 0 0 0 1\n"
@@ -111,19 +114,18 @@ static void test_a_page_waits_once_for_each_pause_before_its_text(void)
 {
     white_out_then_talk("talk_two_pauses");
     run_ticks(10 + TICKS_TO_OPEN);
-    CHECK_INT(machine.talk.phase, SCRIPT_TALK_PAUSED_BEFORE_TEXT);
+    CHECK_INT(machine.talk.page_index, 0);
     CHECK_INT(machine.brightness, NATIVE_WHITE);
     script_talk_note_press(&machine);
     run_ticks(TICKS_TO_OPEN);
-    CHECK_INT(machine.talk.phase, SCRIPT_TALK_PAUSED_BEFORE_TEXT);
-    CHECK_INT(machine.talk.pauses_before_done, 0);
+    CHECK_INT(machine.talk.page_index, 0);
     script_talk_note_forward(&machine);
     run_ticks(TICKS_TO_OPEN);
-    CHECK_INT(machine.talk.phase, SCRIPT_TALK_PAUSED_BEFORE_TEXT);
-    CHECK_INT(machine.talk.pauses_before_done, 1);
+    CHECK_INT(machine.talk.page_index, 1);
     CHECK_INT(machine.brightness, NATIVE_WHITE);
     script_talk_note_forward(&machine);
     run_ticks(TICKS_TO_OPEN);
+    CHECK_INT(machine.talk.page_index, 2);
     CHECK_INT(machine.talk.phase, SCRIPT_TALK_WAITING);
     CHECK_INT(machine.brightness, 0);
 }
@@ -179,7 +181,6 @@ static void test_a_later_page_waits_for_its_own_pause(void)
     script_talk_note_press(&machine);
     run_ticks(TICKS_TO_OPEN);
     CHECK_INT(machine.talk.page_index, 1);
-    CHECK_INT(machine.talk.phase, SCRIPT_TALK_PAUSED_BEFORE_TEXT);
     CHECK_INT(machine.brightness, NATIVE_WHITE);
     script_talk_note_forward(&machine);
     run_ticks(TICKS_TO_OPEN);

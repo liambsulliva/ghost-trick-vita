@@ -1644,6 +1644,7 @@ static void draw_face(const struct script_talk_page *page)
     const struct cached_texture *texture;
     struct renderer_rect area;
     struct renderer_rect uv;
+    struct renderer_color tint;
     char name[ASSET_NAME_MAX];
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
@@ -1661,7 +1662,9 @@ static void draw_face(const struct script_talk_page *page)
         uv.x = 1.0f;
         uv.width = -1.0f;
     }
-    renderer_draw_sprite(texture->texture, area, uv, white);
+    tint = white;
+    tint.alpha = talk.face_alpha;
+    renderer_draw_sprite(texture->texture, area, uv, tint);
 }
 
 static void draw_head(const struct script_talk_page *page, float slide_y)

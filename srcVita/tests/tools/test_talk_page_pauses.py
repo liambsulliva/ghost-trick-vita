@@ -9,35 +9,43 @@ import message_file
 import talk_assets
 
 
-def pauses_and_ending(raw_text):
-    return [(section["pauses_before"], section["ending"]) for section in talk_assets.parse_page(raw_text)]
+PRESS = talk_assets.ENDING_PRESS
+NEXT = talk_assets.ENDING_PAUSE_THEN_NEXT
+
+
+def steps(raw_text):
+    return [("".join(character for line in section["lines"] for character, _ in line), section["hidden_cues"], section["ending"]) for section in talk_assets.parse_page(raw_text)]
+
+
+def endings(raw_text):
+    return [section["ending"] for section in talk_assets.parse_page(raw_text)]
 
 
 class TalkPagePauseTests(unittest.TestCase):
     def test_a_page_still_wants_a_press_after_its_pause(self):
-        self.assertEqual(pauses_and_ending("word<TRCK mes_pause />"), [(0, talk_assets.ENDING_PAUSE_THEN_PRESS)])
+        self.assertEqual(endings("word<TRCK mes_pause />"), [talk_assets.ENDING_PAUSE_THEN_PRESS])
 
     def test_a_page_that_ends_by_itself_wants_no_press_after_its_pause(self):
-        self.assertEqual(pauses_and_ending("word<TRCK mes_pause /><TRCK auto_end/>"), [(0, talk_assets.ENDING_PAUSE_THEN_CLOSE)])
-        self.assertEqual(pauses_and_ending("<TRCK auto_end />word<TRCK mes_pause />"), [(0, talk_assets.ENDING_PAUSE_THEN_NEXT)])
+        self.assertEqual(endings("word<TRCK mes_pause /><TRCK auto_end/>"), [talk_assets.ENDING_PAUSE_THEN_CLOSE])
+        self.assertEqual(endings("<TRCK auto_end />word<TRCK mes_pause />"), [NEXT])
 
-    def test_a_pause_before_the_text_waits_before_it_and_the_page_ends_on_a_press(self):
-        self.assertEqual(pauses_and_ending('<TRCK meswin disp="off" /><TRCK mes_pause /><TRCK meswin disp="on" />word'), [(1, talk_assets.ENDING_PRESS)])
+    def test_a_pause_before_the_text_is_a_step_with_the_box_still_hidden(self):
+        self.assertEqual(steps('<TRCK meswin disp="off" /><TRCK mes_pause /><TRCK meswin disp="on" />word'), [("", talk_assets.BOX_IS_HIDDEN_THROUGHOUT, NEXT), ("word", 0, PRESS)])
 
     def test_two_pauses_before_the_text_are_both_kept(self):
-        self.assertEqual(pauses_and_ending('<TRCK mes_pause /><TRCK cutin_fadein id="x" frame="1" /><TRCK mes_pause /><TRCK mesflash />word'), [(2, talk_assets.ENDING_PRESS)])
+        self.assertEqual(endings('<TRCK mes_pause /><TRCK cutin_fadein id="x" frame="1" /><TRCK mes_pause /><TRCK mesflash />word'), [NEXT, NEXT, PRESS])
 
     def test_a_pause_on_each_side_of_the_text_keeps_both(self):
-        self.assertEqual(pauses_and_ending("<TRCK mes_pause />word<TRCK mes_pause />"), [(1, talk_assets.ENDING_PAUSE_THEN_PRESS)])
+        self.assertEqual(endings("<TRCK mes_pause />word<TRCK mes_pause />"), [NEXT, talk_assets.ENDING_PAUSE_THEN_PRESS])
 
     def test_a_page_with_a_pause_and_no_text_ends_on_it(self):
-        self.assertEqual(pauses_and_ending('<TRCK meswin disp="off" /><TRCK mes_pause /><TRCK auto_end/>'), [(0, talk_assets.ENDING_PAUSE_THEN_CLOSE)])
+        self.assertEqual(endings('<TRCK meswin disp="off" /><TRCK mes_pause /><TRCK auto_end/>'), [talk_assets.ENDING_PAUSE_THEN_CLOSE])
 
     def test_a_pause_before_an_icon_counts_as_before_the_text(self):
-        self.assertEqual(pauses_and_ending("<TRCK mes_pause /><ICON GHOST>"), [(1, talk_assets.ENDING_PRESS)])
+        self.assertEqual(endings("<TRCK mes_pause /><ICON GHOST>"), [NEXT, PRESS])
 
     def test_each_section_of_an_automatic_page_break_counts_its_own_pauses(self):
-        self.assertEqual(pauses_and_ending('one<TRCK mes_pause /><TRCK auto_pf time="0"/><TRCK mes_pause />two'), [(0, talk_assets.ENDING_PAUSE_THEN_NEXT), (1, talk_assets.ENDING_PRESS)])
+        self.assertEqual(endings('one<TRCK mes_pause /><TRCK auto_pf time="0"/><TRCK mes_pause />two'), [NEXT, NEXT, PRESS])
 
     def test_a_merged_page_gets_the_pauses_the_ds_script_waits_for(self):
         sections = talk_assets.parse_page("tap<TRCK mes_pause />") + talk_assets.parse_page("next")

@@ -26,7 +26,7 @@ TABLES = {
     "sound_rows": [[4, 1], None],
     "effect_kinds": [12, chapter_assets.FIRST_CLASS_EFFECT_KIND + 1],
     "class_factories": [100, 200],
-    "face_rows": [[0, 0, 0], [7, 0, 1], [9, 0, 0]],
+    "face_rows": [[0, 0, 0], [7, 6, 1], [9, 7, 0]],
     "symbols": {"iCutin::LYNNE": 40, "iFacePanel::SISSEL": 3, "iEffect::LAMP": 7},
 }
 
@@ -129,9 +129,9 @@ class RemasterTablesTests(unittest.TestCase):
         self.assertEqual((self.tables.effect_list_row(0), self.tables.effect_list_row(1)), (12, None))
         self.assertEqual(self.tables.effect_factory(chapter_assets.FIRST_CLASS_EFFECT_KIND + 1), 200)
 
-    def test_face_rows_name_the_texture_list_path_and_keep_the_flip(self):
+    def test_face_rows_name_the_texture_list_path_and_keep_the_flip_and_the_sound(self):
         with mock.patch.object(chapter_assets.resource_list, "read_list", return_value=[(7, "faces/lynne"), (9, "faces/sissel")]):
-            self.assertEqual(self.tables.face_rows(None), {1: ("faces/lynne", 1), 2: ("faces/sissel", 0)})
+            self.assertEqual(self.tables.face_rows(None), {1: ("faces/lynne", 1, 6), 2: ("faces/sissel", 0, 7)})
 
     def test_cartridge_bytes_still_go_through_the_arm9_reader(self):
         self.assertIsInstance(chapter_assets.tables_of(b"\0" * 8), chapter_assets.Arm9Tables)
@@ -141,8 +141,8 @@ class RemasterTablesTests(unittest.TestCase):
 class RemasterTextTests(unittest.TestCase):
     def test_a_cut_in_with_a_fade_is_the_pose_code_and_a_face_panel_is_the_head_code(self):
         symbols = TABLES["symbols"]
-        self.assertEqual(talk_assets.layout_of_attributes({"CutInOrFace": "iCutin::LYNNE", "CutInFade": 0}, symbols), {"code": talk_assets.FACE_CODE, "value": 40})
-        self.assertEqual(talk_assets.layout_of_attributes({"CutInOrFace": "iCutin::LYNNE", "CutInFade": 1}, symbols), {"code": talk_assets.POSE_CODE, "value": 40})
+        self.assertEqual(talk_assets.layout_of_attributes({"CutInOrFace": "iCutin::LYNNE", "CutInFade": 0}, symbols), {"code": talk_assets.FACE_CODE, "value": 40, "frames": talk_assets.FADE_WITH_A_SOUND})
+        self.assertEqual(talk_assets.layout_of_attributes({"CutInOrFace": "iCutin::LYNNE", "CutInFade": 1}, symbols), {"code": talk_assets.POSE_CODE, "value": 40, "frames": talk_assets.FADE_WITH_A_SOUND})
         self.assertEqual(talk_assets.layout_of_attributes({"CutInOrFace": "iFacePanel::SISSEL"}, symbols), {"code": talk_assets.HEAD_CODE, "value": 3})
         self.assertIsNone(talk_assets.layout_of_attributes({"CutInOrFace": ""}, symbols))
 
