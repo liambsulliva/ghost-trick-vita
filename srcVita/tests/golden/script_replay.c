@@ -72,6 +72,7 @@ static void on_music_started(int id) { CUE("music_start %d", id); }
 static void on_music_started_at(int id, int volume, int ticks) { CUE("music_start %d volume=%d ticks=%d", id, volume, ticks); }
 static void on_music_stopped(int fade) { CUE("music_stop %d", fade); }
 static void on_music_volume(int volume, int ticks) { CUE("music_volume %d ticks=%d", volume, ticks); }
+static void on_start_pulse(float x, float y, float opacity) { static int was_on; if (was_on != (opacity > 0.0f)) { was_on = opacity > 0.0f; CUE("start_core_glow %d %.0f %.0f", was_on, x, y); } }
 static void on_sound_kind_stopped(int kind) { CUE("sound_stop %d", kind); }
 static void on_sound(int kind) { CUE("sound %d", kind); }
 
@@ -327,10 +328,11 @@ static const struct script_outputs recording_outputs = {
     .balloon_closed = on_balloon_closed,
     .music_prepared = on_music_prepared,
     .music_started = on_music_started,
-    .music_stopped = on_music_stopped,
     .music_started_at = on_music_started_at,
+    .music_stopped = on_music_stopped,
     .sound_played = on_sound,
     .sound_started = on_sound_started,
+    .soul_start_pulsed = on_start_pulse,
     .sound_kind_stopped = on_sound_kind_stopped,
     .music_volume_changed = on_music_volume,
     .soul_vision_changed = on_soul_vision,

@@ -3037,6 +3037,18 @@ The class: art drawn over the room that isn't text. That is the portrait at the 
 
 Guard: the three draws ask for the grey copy under the same test as the effect pages, so a talk in the ghost view keeps its colours. `tests/unit/test_portraits_and_marks_turn_grey.c` checks each one with the filter off, on and off again.
 
+### 374. The start of a rescue had no pulsing core
+
+PC shows a blue core that swells and sends out a ring on the body where each rescue starts. It is there as soon as the room appears, through the conversation and Trick Time, and in the ghost view (PC 0:17:41.0 to 0:18:04.0). The port showed only the lavender body (0:14:54.0 to 0:15:16.0).
+
+The port drew the player's mark there, the white ring with the "Soul" label. That mark ends when a talk opens, so nothing was left. The pulse belongs to the start core and doesn't depend on the mark. Root cause 86 had listed it as not drawn.
+
+The class: every rescue, 14 in the recording, through the two start core classes, `uGmkSoulDead` and `uGmkSoulDeadMissile`. `souldead` has no motion row because it is only a core, and it needs none.
+
+The size, colour and timing are measured from the PC version, because the native draw of these classes is not traced. Root cause 86 named `func_020478b0` for it, but `func_0204776c` beside it sets the two hands of a clock. The pulse repeats every 75 ticks: the disc grows from 25 to 33.5 pixels in 36 ticks and shrinks back, and a ring runs from 56 to 87 pixels from tick 21 for 45 ticks.
+
+Guard: the start core glows while the soul is on it and fades with the body after the soul leaves. It waits under the vortex, a talk with the dead, a film and a split-screen call, like the mark. `tests/unit/test_start_core_pulse.c` holds a talk open over it for three cycles, checks both worlds and both classes, and measures the swell and the ring.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

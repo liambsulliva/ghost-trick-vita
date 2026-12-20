@@ -1182,6 +1182,7 @@ static const struct script_outputs bridge_outputs = {
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,
     .soul_core_marked = timed_soul_core_marked,
+    .soul_start_pulsed = script_view_soul_start_pulsed,
     .soul_mark_changed = timed_soul_mark_changed,
     .soul_flash_changed = script_view_soul_flash_changed,
     .film_frame_changed = script_view_film_frame_changed,

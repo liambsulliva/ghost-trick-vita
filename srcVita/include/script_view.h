@@ -13,6 +13,7 @@ void script_view_talk_window_shaken(int x, int y);
 void script_view_talk_plate_changed(int is_up, float white);
 void script_view_soul_changed(int is_on, int with_effect);
 void script_view_cursor_moved(int is_shown, float x, float y, float from_x, float from_y, int motion);
+void script_view_soul_start_pulsed(float x, float y, float opacity);
 void script_view_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity);
 void script_view_hint_changed(const struct script_hint_view *view);
 void script_view_soul_flash_changed(float alpha);

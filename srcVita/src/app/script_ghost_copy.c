@@ -23,6 +23,11 @@ int script_ghost_copy_shown_level(const struct script_ghost_copy *copy)
     return copy->is_gone ? 0 : copy->level;
 }
 
+int script_ghost_start_core_glows(const struct script_actor *actor)
+{
+    return actor->exists && script_class_is_soul_start(actor->class_id) && script_ghost_copy_shown_level(&actor->ghost_copy) > 0 && (actor->ghost_copy.held_the_soul || actor->ghost_copy.vanishes);
+}
+
 static void make_the_copy(struct script_ghost_copy *copy)
 {
     copy->exists = 1;

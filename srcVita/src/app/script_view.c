@@ -68,6 +68,21 @@
 #define SOUL_GLOW_TEXTURE "soul_glow"
 #define SOUL_ORB_TEXTURE "soul_orb"
 #define SOUL_BLOB_DISC_FRACTION 0.59f
+#define START_RING_TEXTURE "core_ring"
+#define START_PULSE_TICKS 75
+#define START_PULSE_RISE_TICKS 36
+#define START_DISC_SMALLEST 25.0f
+#define START_DISC_LARGEST 33.5f
+#define START_HALO_SMALLEST 41.0f
+#define START_HALO_LARGEST 56.0f
+#define START_HALO_ALPHA 0.68f
+#define START_RING_FROM_TICK 21
+#define START_RING_TICKS 45
+#define START_RING_SMALLEST 56.0f
+#define START_RING_LARGEST 87.0f
+#define START_RING_STRONGEST 0.54f
+#define START_RING_FAINTEST 0.27f
+#define START_RING_LINE_FRACTION 0.94f
 #define SOUL_ORB_SIZE 56.0f
 #define SOUL_TWO_PI 6.2831853f
 #define CORE_GLOW_SIZE 84.0f
@@ -281,7 +296,12 @@ static float cursor_y;
 static float cursor_from_x;
 static float cursor_from_y;
 static struct view_core_mark core_marks[VIEW_CORE_MARK_MAX];
+static const struct renderer_color start_pulse_blue = { 0.0f, 0.57f, 0.84f, 1.0f };
 static int hint_pulse_is_on;
+static float start_pulse_x;
+static float start_pulse_y;
+static float start_pulse_opacity;
+static int start_pulse_ticks;
 static float hint_pulse_x;
 static float hint_pulse_y;
 static float hint_pulse_level;
@@ -334,6 +354,8 @@ void script_view_start(const struct script_tables *new_tables)
     soul_cloud_reset(&ds_soul_cloud);
     cursor_is_shown = 0;
     hint_pulse_is_on = 0;
+    start_pulse_opacity = 0.0f;
+    start_pulse_ticks = 0;
     age_ticks = 0;
     memset(effects, 0, sizeof(effects));
     memset(class_effects, 0, sizeof(class_effects));
@@ -502,6 +524,14 @@ void script_view_hint_changed(const struct script_hint_view *view)
     hint_pulse_x = view->pulse_x;
     hint_pulse_y = view->pulse_y;
     hint_pulse_level = view->pulse_level;
+}
+
+void script_view_soul_start_pulsed(float x, float y, float opacity)
+{
+    start_pulse_x = x;
+    start_pulse_y = y;
+    start_pulse_ticks = opacity > 0.0f && start_pulse_opacity > 0.0f ? (start_pulse_ticks + 1) % START_PULSE_TICKS : 0;
+    start_pulse_opacity = opacity;
 }
 
 void script_view_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)
@@ -1040,6 +1070,13 @@ static void fx_point_at(const float *screen_corners, float s, float t, struct re
     vertex->y = top_y + (bottom_y - top_y) * t;
 }
 
+static void turn_grey_with_the_room(char *name)
+{
+    if (scene_stage_is_all_grey() && !soul_is_on) {
+        strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
+    }
+}
+
 static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page)
 {
     char name[ASSET_NAME_MAX];
@@ -1068,13 +1105,6 @@ static void add_fx_piece(const struct script_fx_piece *piece, const float *scree
     corners[2].v = piece->v1;
     corners[5].u = piece->u0;
     corners[5].v = piece->v1;
-static void turn_grey_with_the_room(char *name)
-{
-    if (scene_stage_is_all_grey() && !soul_is_on) {
-        strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
-    }
-}
-
     corners[3] = corners[2];
     corners[4] = corners[0];
 }
@@ -1576,6 +1606,7 @@ static void draw_face(const struct script_talk_page *page)
     const struct cached_texture *texture;
     struct renderer_rect area;
     struct renderer_rect uv;
+    char name[ASSET_NAME_MAX];
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
     turn_grey_with_the_room(name);
@@ -1612,7 +1643,6 @@ static float cursor_sway(void)
     if (phase > CURSOR_SWAY_TICKS / 2u) {
         phase = CURSOR_SWAY_TICKS - phase;
     }
-    char name[ASSET_NAME_MAX];
     return (float)phase / (float)(CURSOR_SWAY_TICKS / 2u) * CURSOR_SWAY_PIXELS;
 }
 
@@ -2441,6 +2471,38 @@ static void draw_phone_split_over_the_film(const struct phone_split_layout *spli
     renderer_draw_filled_rect(area, column_black);
 }
 
+static float between(float from, float to, float along)
+{
+    return from + (to - from) * along;
+}
+
+static void draw_the_start_core(void)
+{
+    struct renderer_color color;
+    float screen_x;
+    float screen_y;
+    float swell;
+    float along;
+    int ring_ticks;
+
+    if (start_pulse_opacity <= 0.0f || swirl_is_on) {
+        return;
+    }
+    scene_view_world_to_screen(scene_stage_view(), start_pulse_x, start_pulse_y, &screen_x, &screen_y);
+    swell = start_pulse_ticks < START_PULSE_RISE_TICKS ? (float)start_pulse_ticks / (float)START_PULSE_RISE_TICKS : (float)(START_PULSE_TICKS - start_pulse_ticks) / (float)(START_PULSE_TICKS - START_PULSE_RISE_TICKS);
+    color = start_pulse_blue;
+    color.alpha = START_HALO_ALPHA * start_pulse_opacity;
+    draw_flat_dot(screen_x, screen_y, between(START_HALO_SMALLEST, START_HALO_LARGEST, swell), color);
+    color.alpha = start_pulse_opacity;
+    draw_flat_dot(screen_x, screen_y, between(START_DISC_SMALLEST, START_DISC_LARGEST, swell), color);
+    ring_ticks = start_pulse_ticks - START_RING_FROM_TICK;
+    if (ring_ticks >= 0 && ring_ticks < START_RING_TICKS) {
+        along = (float)ring_ticks / (float)START_RING_TICKS;
+        color.alpha = between(START_RING_STRONGEST, START_RING_FAINTEST, along) * start_pulse_opacity;
+        draw_centered(START_RING_TEXTURE, screen_x, screen_y, 2.0f * between(START_RING_SMALLEST, START_RING_LARGEST, along) / START_RING_LINE_FRACTION, color);
+    }
+}
+
 void script_view_draw_on_world(void)
 {
     struct phone_split_layout split;
@@ -2451,6 +2513,7 @@ void script_view_draw_on_world(void)
     draw_swirl();
     draw_film_frame();
     draw_phone_split_over_the_film(&split);
+    draw_the_start_core();
     draw_soul();
     draw_mark();
 }
