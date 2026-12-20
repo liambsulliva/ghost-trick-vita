@@ -2656,7 +2656,7 @@ Not done: the neon, the telephone lines, the smoke, the water, the goggles and t
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
-In Chapter 4 (`st02_game000`, video 1:19:25.0) and five other scenes (`st01_game001`, `st04_game000`, `st14_game030`, `st14_game060`, `st14_game061`), the script sends `GameApp | Timeleap | BREAK` before opening a topic choice menu or clearing the vortex itself with op 0xdf. `run_timeleap_command` in `script_soul.c` turned `swirl_is_on` off on `BREAK`, exposing the office behind "About me" and "Lynne's death". Native `cGameAppCmdTimeleap` (`func_0203e538`) calls `func_0203e508` -> `func_020110ec`, which only resets the state byte at `game+0xe58` to 2 and leaves the vortex active until op 0xdf or `DeadTalk | Finish`.
+In Chapter 4 (`st02_game000`, video 1:19:25.0) and five other scenes (`st01_game001`, `st04_game000`, `st14_game030`, `st14_game060`, `st14_game061`), the script sends `GameApp | Timeleap | BREAK` before opening a topic choice menu or clearing the vortex itself with op 0xdf. `run_timeleap_command` in `script_soul.c` turned `swirl_is_on` off on `BREAK`, exposing the office behind "About me" and "Lynne's death". Native `cGameAppCmdTimeleap` (`func_0203e538`) calls `func_0203e508` -> `func_020110ec`, which sets the mode byte at `game+0xe58` to 2 and leaves the vortex active until op 0xdf or `DeadTalk | Finish`. Root cause 351 covers the mode.
 
 Guard: `run_timeleap_command` leaves `swirl_is_on` unchanged on `BREAK`. `tests/unit/test_class_effects.c` checks that `Timeleap | BREAK` keeps `swirl_is_on` set.
 
@@ -2719,6 +2719,36 @@ In Chapter 14's park, the burst over Lynne stayed empty where PC shows a red "!"
 The class: every balloon that opens while an older one closes.
 
 Guard: `scene_layers.c` keeps the overlay slots sorted by id, and a balloon's ids follow its parts. `tests/unit/test_scene_layers.c` opens a mark into a freed slot and checks the order.
+
+### 350. A deleted object stayed in the picture
+
+In Chapter 17 (`st14_game033`, video 7:22:43.0 to 7:22:57.5, after route step 1650) a second Lynne stays on the ladder while Lynne rides in the clamp. She is `prio`, a separate object that shows Lynne on the ladder. The script deletes it with op 0x17 when the clamp takes her. In native, op 0x17 (`func_02023fdc`) queues the delete command `func_02026968`, which removes the object and its picture. The port's `delete_object` ended the actor without telling the scene view, so the last picture stayed until the next room.
+
+The class: every object a script deletes while it is on screen. Scripts with a hide before the delete looked right by luck.
+
+Guard: `delete_object` calls `script_motion_report_gone`, which sends the view one last report with the actor hidden. `tests/unit/test_object_delete.c` checks that each shown object reports once and that an object already hidden reports nothing.
+
+### 351. Timeleap BREAK left the game in its old mode
+
+The other half of root cause 334. `func_0203e508` calls `func_020110ec`, the function op 0x68 uses to ask for demo mode, and that sets mode 2 unless the mode is 0x19. The port only kept the vortex up, so the talk after a `BREAK` still ran in the mode before it, with balloons live. It shows at 1:19:25 (`st02_game000`, route step 279) and 2:48:50.0 (`st04_game000`), and the four other scenes in root cause 334 send the same command.
+
+Guard: `BREAK` and op 0x68 both call `script_machine_ask_for_demo_mode`. `tests/unit/test_class_effects.c` checks the mode and the balloons after a `BREAK` from normal play.
+
+### 352. A dead talk that restarted sent its opening message again
+
+In Chapter 15 (`st02_game036`, video 6:37:19.5, route steps 1445 to 1448) the vortex disappears behind the topic menu 9 to 30 ticks after a topic's flashback ends. The script ends each flashback with `GameApp | DeadTalk | Restart`, and the port sent `SYSTEM | CORETALK` again. That ran `sys_coretalk` unseen behind the menu, and its `DeadTalk | Finish` took the vortex down. In native, `Restart` (`func_0203c03c`) enters the talk's state machine `func_0203bd84` at state 3. The message goes out in state 0 (`func_0203bfc8`), so a restart sends nothing.
+
+The class: every `DeadTalk | Restart`, in 12 scripts. In the full replay, `st02_game036` is the only scene where the extra message reached a handler. The route finishes 3,152 ticks sooner without it, and the only script lines that stop running are the nine in that handler.
+
+Guard: `put_up_the_dead_talk` opens the talk, and only `start_dead_talk` sends the message. `tests/unit/test_route_pad.c` checks that a restart sends neither `CORETALK` nor `DEADTALK` and keeps the vortex.
+
+### 353. A room's light circle darkened the vortex
+
+In the prison (`st03_game012`, video 3:51:18.0, route step 879) the talk with the dead opens over black instead of the vortex. The room has a script light circle, which darkens everything outside it, and the port drew that darkness over the ghost view and the talk. Native's light circle (`uScriptPointLight`, draw `func_02062510`) returns at once while `func_0202c394` reports the ghost view's backdrop, which `func_0200ef08` puts up and `func_0200ef60` takes down. A light with its keep byte (`+0x9a`) set would still draw, but the constructors `func_020620b8` and `func_020621a0` clear it and op 0xbe never sets it.
+
+The class: every ghost view and every talk with the dead in a room with a light circle.
+
+Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
 
 ## Still open
 

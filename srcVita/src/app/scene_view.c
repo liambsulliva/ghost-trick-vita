@@ -701,7 +701,9 @@ static void draw_iris(const struct scene_effects *effects, const struct screen_v
 static void draw_mask_or_iris(const struct scene_effects *effects, const struct screen_view *view)
 {
     if (effects->iris_is_on) {
-        draw_iris(effects, view);
+        if (!effects->iris_waits_for_the_living_view) {
+            draw_iris(effects, view);
+        }
     } else if (effects->mask_is_on) {
         draw_mask(effects, view);
     }

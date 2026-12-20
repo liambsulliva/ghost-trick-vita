@@ -12,7 +12,17 @@ static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 128];
 
 static const char strings[] = "\0\0@demo_\0memo1\0";
 
-static const struct script_outputs outputs = { 0 };
+static char names_gone[64];
+
+static void actor_changed(const struct script_actor_view *actor)
+{
+    if (!actor->is_visible) {
+        strncat(names_gone, actor->name, sizeof(names_gone) - strlen(names_gone) - 1);
+        strncat(names_gone, " ", sizeof(names_gone) - strlen(names_gone) - 1);
+    }
+}
+
+static const struct script_outputs outputs = { .actor_changed = actor_changed };
 
 static unsigned int offset_of(const char *text)
 {
@@ -59,6 +69,9 @@ static void add_object(const char *name)
     object->idle_handler = SCRIPT_NO_SELECTION;
     object->main_vm.has_ended = 1;
     object->actor.exists = 1;
+    object->actor.has_last_view = 1;
+    object->actor.last_view.name = name;
+    object->actor.last_view.is_visible = strcmp(name, "st13_demo_gim2") != 0;
     machine.object_count = machine.object_count + 1;
 }
 
@@ -69,6 +82,7 @@ static void run_a_script_that_deletes_objects(void)
     int tick;
 
     count = 0;
+    names_gone[0] = '\0';
     words[count++] = 0x17;
     words[count++] = offset_of("@demo_");
     words[count++] = 0x17;
@@ -113,8 +127,15 @@ static void test_a_deleted_object_is_no_longer_found_by_name(void)
     CHECK_INT(script_machine_index_of_object(&machine, "memo2"), 3);
 }
 
+static void test_the_view_hears_once_of_every_shown_object_that_is_deleted(void)
+{
+    run_a_script_that_deletes_objects();
+    CHECK_TEXT(names_gone, "demo_hum1 memo1 ");
+}
+
 int main(void)
 {
+    test_the_view_hears_once_of_every_shown_object_that_is_deleted();
     test_a_partial_name_deletes_every_object_whose_name_holds_it();
     test_a_full_name_deletes_only_that_object();
     test_a_deleted_object_is_no_longer_found_by_name();

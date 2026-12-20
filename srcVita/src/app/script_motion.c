@@ -560,6 +560,16 @@ static void report_actor_if_changed(struct script_machine *machine, const struct
     machine->outputs->actor_changed(&view);
 }
 
+//* a deleted actor gets no more updates, so its picture stays up unless the view hears of it here
+void script_motion_report_gone(struct script_machine *machine, struct script_actor *actor)
+{
+    if (!actor->exists || !actor->has_last_view || !actor->last_view.is_visible || machine->outputs->actor_changed == NULL) {
+        return;
+    }
+    actor->last_view.is_visible = 0;
+    machine->outputs->actor_changed(&actor->last_view);
+}
+
 void script_motion_update_all(struct script_machine *machine)
 {
     int index;

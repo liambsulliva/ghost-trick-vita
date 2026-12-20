@@ -221,6 +221,20 @@ static void test_a_dead_talk_from_a_dead_core_talks_to_the_dead(void)
     CHECK(!gate_got("SYSTEM", "CORETALK"));
 }
 
+static void test_a_dead_talk_that_restarts_sends_nothing_again(void)
+{
+    start_with_one_step(SCRIPT_ROUTE_WAIT, "-", "ticks:1");
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    CHECK_INT(machine.soul.dead_talk_is_on, 1);
+    CHECK_INT(machine.swirl_is_on, 1);
+    CHECK(!body_got("SYSTEM", "CORETALK"));
+    CHECK(!body_got("SYSTEM", "DEADTALK"));
+    machine.objects[1].is_dead = 1;
+    script_soul_set_first_core(&machine, 1, 0);
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    CHECK(!gate_got("SYSTEM", "DEADTALK"));
+}
+
 static int swirl_effects_played;
 static int swirl_effect_was_on;
 
@@ -754,6 +768,7 @@ int main(void)
     test_the_pad_presses_the_rewind_button_once_it_is_up();
     test_a_dead_talk_from_a_living_core_is_a_core_talk();
     test_a_dead_talk_from_a_dead_core_talks_to_the_dead();
+    test_a_dead_talk_that_restarts_sends_nothing_again();
     test_reaching_a_dead_talk_core_starts_its_talk_after_the_lightning_and_the_soul_stays();
     test_reaching_the_other_ghosts_core_starts_a_core_talk_and_the_soul_stays();
     test_reaching_the_other_ghosts_core_again_after_its_talk_moves_the_soul_onto_it();
