@@ -222,7 +222,7 @@ static void on_room_loaded(int room, int camera_x, int camera_y)
             found = 1;
         }
     }
-    if (!found) {
+    if (!found && (room < 0 || room >= SCRIPT_ROOM_ID_MAX || tables->room_bounds[room].width <= 0)) {
         log_once("no_room_row", name);
     }
     scene_stage_set_camera((float)camera_x, (float)camera_y);

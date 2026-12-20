@@ -15,6 +15,7 @@ sys.path.append(os.path.join(os.path.dirname(SRC_VITA_FOLDER), "tools"))
 import lmg_decode
 import lz
 import message_cues
+import one_screen_scripts
 import own_labels
 
 SCRIPTS_FOLDER = "scripts"
@@ -26,7 +27,7 @@ ACT_OP = 0x19
 ACT_END_LOW_OPERAND = 1
 ACT_END_HIGH_OPERAND = 2
 ACT_NAME_OPERAND = 3
-SCRIPT_CODE_FILES = ["ds_rom.py", "message_cues.py", "script_assets.py", "ui_clips.py", "../../../tools/lz.py"]
+SCRIPT_CODE_FILES = ["ds_rom.py", "message_cues.py", "one_screen_scripts.json", "one_screen_scripts.py", "script_assets.py", "ui_clips.py", "../../../tools/lz.py"]
 CUES_EXTENSION = ".cues"
 REMASTER_SOURCE = "remaster"
 MOTIONS_EXTENSION = ".motions"
@@ -90,7 +91,14 @@ def read_one_script(rom, record, code, path):
     plain = lz.try_decompress(packed)
     if plain is None:
         raise ScriptBakeError(path + " in the DS ROM could not be decompressed")
-    return plain, key
+    return on_one_screen(path, plain), key
+
+
+def on_one_screen(path, plain):
+    try:
+        return one_screen_scripts.one_screen_script(path, plain)
+    except one_screen_scripts.OneScreenScriptError as error:
+        raise ScriptBakeError(str(error)) from None
 
 
 def store_new_scripts(record, scripts):
@@ -375,13 +383,21 @@ def ghost_plate_names(set_description):
     return {plate["name"]: plate.get("ghost_plates", {}) for plate in set_description.get("plates", [])}
 
 
+def size_in_its_room(plate, plates, plate_size, room_size):
+    width, height = plate_size
+    fills_the_room = len(plates) == 1 and plate[1] == 0 and plate[2] == 0 and room_size is not None
+    if fills_the_room and width > room_size[0] and height > room_size[1] and width * room_size[1] == height * room_size[0]:
+        return room_size
+    return plate_size
+
+
 def rooms_text(section, plate_sizes, soul_plates, ghost_plates=None):
     lines = ["room %s %d %d" % (room, size[0], size[1]) for room, size in section.get("room_sizes", {}).items()]
     for room, bands in section.get("room_bands", {}).items():
         lines.extend("band %s %d %d" % (room, key, value) for key, value in bands)
     for room, plates in section.get("room_plates", {}).items():
         for name, x, y in plates:
-            width, height = plate_sizes[name]
+            width, height = size_in_its_room((name, x, y), plates, plate_sizes[name], section.get("room_sizes", {}).get(room))
             ghosts = (ghost_plates or {}).get(name, {})
             lines.append("plate %s %s %s %s %s %s %s %s %s" % (room, name, asset_writers.format_number(x), asset_writers.format_number(y), asset_writers.format_number(width), asset_writers.format_number(height), soul_plates.get(name, NO_LABEL), ghosts.get("missile", NO_LABEL), ghosts.get("boss", NO_LABEL)))
     return "\n".join(lines) + "\n"

@@ -2346,7 +2346,7 @@ The whole-game run on the Vita logged `op_not_ported` for 20 ops. Each had a len
 - **0xd1, 0xd2** save and restore the camera. Native writes the camera (`func_0200f178`, `func_0200f190`) into the scene object's `mBgPosX` and `mBgPosY` properties, and 0xd2 reads them back, adds the world origin (`func_0201230c`) and cuts there (`func_02026784`, `func_0200f918`). The port keeps the pair on the machine, clears it when a script begins and cuts back as op 0xc8 does. Used around the car movie and the recollection of st04_game001 and in st11.
 - **0xd3** sets a camera home (`func_0200fa64`: a point at `game+0xdac` and bit 26 of `game+0x10`; 0xffff in either word clears it). `func_0200f9e8` reads it: when the ghost view closes (`func_02033140`) the camera pans to the home at 0x10000 and sends `* camera custom cancel`, instead of going back to where it was. The port does that in `set_soul_view_with_effect`. 52 sites, in the prison, st09 and st13. Native also uses the home on the character switch and in `func_02035078`; those are not ported.
 - **0xc2, 0xc3** wait for the room picture and load the rest of it now (`func_0200eec4`, `func_0200eee0` on the tile loader at `game+0xee0`). The port has the whole room as soon as op 0xc1 returns, so both pass, as op 0xc4 already did.
-- **0x08, 0x09** swap which DS screen shows the main picture (`func_02026534`, `func_02026544`, read by `func_0203164c`, which writes POWCNT1 bit 15). **0xc5, 0xc6, 0xd4** show, place and slide the ending's picture on the other screen (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`, stepped by `func_0203f024`). The port keeps all of it as state (`main_picture_is_on_the_top_screen`, `ending_picture`), steps the slide, and yields after 0xc5 as native does. Nothing is drawn: the port has one screen, and how st15_demo110's two-screen pan should look on it is undecided.
+- **0x08, 0x09** swap which DS screen shows the main picture (`func_02026534`, `func_02026544`, read by `func_0203164c`, which writes POWCNT1 bit 15). **0xc5, 0xc6, 0xd4** show, place and slide the ending's picture on the other screen (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`, stepped by `func_0203f024`). The port keeps all of it as state (`main_picture_is_on_the_top_screen`, `ending_picture`), steps the slide, and yields after 0xc5 as native does. Nothing is drawn, because the port has one screen. The bake rewrites the one script that needs these ops (root cause 392).
 - **0x48** sets how near the soul's core must be to a tap balloon (`func_020106ec`, balloon `+0x124`, read by `func_020451ec`: a far balloon is dimmed and its tap sends `* talk out of range`). The port keeps `reach_px` and does not enforce it. Measured from the balloon's anchor, the technician's balloon in st01_game020 is 161 pixels from the umbrella's core against a reach of 144, yet the footage route taps it from there and the scene goes on, so the port's point is not native's. Enforcing it stopped the route at step 251.
 - **0x49** keeps the camera where it is on a tap (`func_0201070c`, balloon `+0x11c`). Without it native's tap (`func_020453fc`) pans to the balloon's owner (`func_0200f718`, 0x10000) and delivers when the pan ends (`func_020450ec`). The port delivered at once and never panned, as if every balloon had 0x49. `script_balloons_tap` now pans first for a left-group balloon with an owner, and `script_balloons_count_down` delivers when the pan is over.
 - **0x14** sets an actor colour filter (`func_0205953c`, actor `+0xc3`): mode 9 is the red alarm filter `data_020cf828` (`func_0200d2c8`: saturation times 3/4, red times 5/4, green and blue times 3/4), any other mode none. The port keeps `color_filter` on the actor and multiplies green and blue by 0.6 outside the ghost view, which is close and not exact. st14, beside the `red_efec` effect.
@@ -2360,7 +2360,7 @@ The class: an op in the length table with no family logs once and is skipped, an
 
 Guard: `tests/smoke/log_kinds.txt` now fails a run on `op_not_ported` and keeps the other three kinds as known by name. `tests/unit/test_ops_ported_for_the_beta.c` runs each of the 20 ops in a scene and checks none logs it, and checks the camera save, the home pan and its message, the ending picture's slide, the effect ops' values, the alarm filter, the trick release, the balloon pan and the checkpoint's keeping and dropping.
 
-Still open: the ending's second picture, the palette override's art, the balloon reach, a resume from the checkpoint mid-scene with the rollback menu, and the camera home on the character switch.
+Still open: the palette override's art, the balloon reach, a resume from the checkpoint mid-scene with the rollback menu, and the camera home on the character switch.
 
 ### 303. Four pieces of DS art the DS set left empty
 
@@ -2944,6 +2944,26 @@ Native: op 0xbb passes its 16th operand to the beam as its place (`func_020277d8
 The class: a placement word in a create op that the port steps over. A sweep of every baked script finds 79 beams, and this is the only one on the screen. The light circles read theirs already.
 
 Guard: `tests/unit/test_light_ops.c` makes a beam with each place. `tests/unit/test_pinned_light_draw.c` draws this beam under the lab's camera. `tests/tools/check_script_modes.py` scans the baked scripts and names any beam place the port has no case for.
+
+### 392. The ending drew its second screen's picture on the only screen
+
+After the credits the screen stayed black for 12 seconds, the family picture came first, and the cat left the painting after it (video 8:42:48.6 to 8:43:09.0). The PC version shows the painting, then opens an iris on the family picture once (9:16:47.0 to 9:17:19.0).
+
+Native: st15_demo110 draws on both DS screens. Ops 0x08 and 0x09 swap them (`func_02026534`, `func_02026544`), and ops 0xc5, 0xc6 and 0xd4 show, place and slide the picture on the other one (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`). The port kept all five as state and drew none of them, so it showed only one half of each shot. The remaster rewrote this script for one screen: it fades in on the painting in room 191, fades out, and opens `point` on the family in room 192.
+
+The class: a script that needs the second screen. `one_screen_scripts.py` writes the remaster's order over the cartridge's script when the set is baked, from the spans in `one_screen_scripts.json`. The spans hold for one version of the script, so it checks the script's checksum first. It refuses any script that still uses one of the five ops, so a later chapter that needs the same work stops the bake. No other script in the game uses them.
+
+Guard: `tests/tools/test_one_screen_scripts.py` rewrites a small script, refuses one that still uses the second screen, and checks the ending's room order. `room_rows` stops the bake when a room's art is missing, and the smoke test fails on `no_room_row`.
+
+### 393. A still picture larger than its room was cropped
+
+The ending's family picture lost the bottom of its frame and the cat fell past the group (8:43:01.0 to 8:43:26.8). Both still shots of the submarine lost the hull (6:49:11.5 and 6:58:59.5).
+
+Native: a room's plate is drawn at the room's own size, 256 by 192 for rooms 192 and 218 (`func_0200eec4`, the tile loader). The remaster's art for these two is 320 by 240 and 360 by 270, and the PC version fits each to the room. The port drew the art at its own size from the top left corner.
+
+The class: a room with one plate at its corner, which has the room's shape and is larger than the room. `size_in_its_room` gives it the room's size when the room table is written. A sweep of both sets finds those two rooms and no others. Wider plates, such as the 16:9 rooms, have another shape and keep their size.
+
+Guard: `tests/tools/test_one_screen_scripts.py` checks the size of such a plate, of a plate with another shape, of one away from the corner and of one that shares its room.
 
 ## Still open
 

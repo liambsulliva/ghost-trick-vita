@@ -23,6 +23,7 @@ import lz
 import message_cues
 import message_file
 import nds_unpack
+import one_screen_scripts
 import own_labels
 
 ROM_SUFFIX = ".lz"
@@ -292,7 +293,10 @@ def read_script(rom, path):
     plain = lz.try_decompress(rom.read_file(path + ROM_SUFFIX))
     if plain is None:
         raise ChapterBakeError(path + " could not be decompressed")
-    return Script(path, plain)
+    try:
+        return Script(path, one_screen_scripts.one_screen_script(path, plain))
+    except one_screen_scripts.OneScreenScriptError as error:
+        raise ChapterBakeError(str(error)) from None
 
 
 def discover_chain(source, entry, stages, follow=(), stop_before=()):
@@ -961,6 +965,7 @@ def room_rows(scripts, tables, soul_ramp, ghost_ramps, name_of_plate):
     plates = collections.OrderedDict()
     room_plates = {}
     room_sizes = {}
+    missing = []
     for room in rooms_used(scripts):
         width, height, rows = read_room(tables, room)
         room_sizes[str(room)] = [width, height]
@@ -968,6 +973,7 @@ def room_rows(scripts, tables, soul_ramp, ghost_ramps, name_of_plate):
         for plate_id, x, y in rows:
             plate = name_of_plate(plate_id)
             if plate is None:
+                missing.append("room %d plate %d" % (room, plate_id))
                 continue
             name = plate["name"]
             if name not in plates:
@@ -980,6 +986,8 @@ def room_rows(scripts, tables, soul_ramp, ghost_ramps, name_of_plate):
             placed.append([name, x, y])
         if placed:
             room_plates[str(room)] = placed
+    if missing:
+        raise ChapterBakeError("the set has no art for " + ", ".join(missing))
     return list(plates.values()), room_plates, room_sizes
 
 
