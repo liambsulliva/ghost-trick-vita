@@ -9,6 +9,18 @@ static struct script_outputs outputs;
 static struct script_vm vm;
 static int closed[SCRIPT_BALLOON_MAX];
 
+static float opened_x;
+static float opened_y;
+
+static void on_balloon_opened(int slot, const char *label, int kind, float x, float y)
+{
+    (void)slot;
+    (void)label;
+    (void)kind;
+    opened_x = x;
+    opened_y = y;
+}
+
 static void on_balloon_closed(int slot)
 {
     closed[slot] = closed[slot] + 1;
@@ -21,6 +33,7 @@ static void set_up(void)
     memset(&vm, 0, sizeof(vm));
     memset(closed, 0, sizeof(closed));
     outputs.balloon_closed = on_balloon_closed;
+    outputs.balloon_opened = on_balloon_opened;
     machine.outputs = &outputs;
     machine.object_count = 1;
     machine.objects[0].name = "speaker";
@@ -89,8 +102,46 @@ static void test_a_balloon_with_no_words_leaves_when_its_movie_ends(void)
     }
 }
 
+static void test_a_balloon_at_a_screen_point_stays_there_in_a_room_with_its_own_origin(void)
+{
+    static const unsigned int place_at_200_90[] = { 0x8000, 0xc, 0xa000, 0x5 };
+
+    set_up();
+    machine.world_origin_x = 100;
+    machine.world_origin_y = 40;
+    machine.camera_x = 340;
+    machine.camera_y = 64;
+    open_timed_balloon(60);
+    (void)script_ops_media_run(&machine, &vm, 0x55, place_at_200_90);
+    script_balloons_report_changes(&machine);
+    CHECK_INT((int)opened_x - (machine.camera_x - machine.world_origin_x), 200);
+    CHECK_INT((int)opened_y - (machine.camera_y - machine.world_origin_y), 90);
+}
+
+static void test_the_prompts_hide_behind_a_talk_and_come_back(void)
+{
+    set_up();
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    CHECK(script_balloons_are_live(&machine));
+    machine.talk_is_open = 1;
+    CHECK(!script_balloons_are_live(&machine));
+    machine.talk_is_open = 0;
+    machine.soul.dead_talk_is_on = 1;
+    CHECK(!script_balloons_are_live(&machine));
+    machine.soul.dead_talk_is_on = 0;
+    machine.phone_book_is_open = 1;
+    CHECK(!script_balloons_are_live(&machine));
+    machine.phone_book_is_open = 0;
+    machine.choice.is_open = 1;
+    CHECK(!script_balloons_are_live(&machine));
+    machine.choice.is_open = 0;
+    CHECK(script_balloons_are_live(&machine));
+}
+
 int main(void)
 {
+    test_the_prompts_hide_behind_a_talk_and_come_back();
+    test_a_balloon_at_a_screen_point_stays_there_in_a_room_with_its_own_origin();
     test_a_balloon_with_no_words_leaves_when_its_movie_ends();
     test_timed_balloons_use_slots_two_to_seven();
     test_a_full_pool_replaces_the_balloon_with_least_time_left();

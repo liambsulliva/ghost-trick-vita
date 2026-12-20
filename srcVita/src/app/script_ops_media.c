@@ -267,8 +267,8 @@ static void balloon_anchor(const struct script_machine *machine, const struct sc
         *x = balloon->offset_x;
         *y = balloon->offset_y;
     } else if (balloon->placement == SCRIPT_BALLOON_AT_SCREEN_POINT) {
-        *x = (float)machine->camera_x + balloon->offset_x;
-        *y = (float)machine->camera_y + balloon->offset_y;
+        *x = (float)(machine->camera_x - machine->world_origin_x) + balloon->offset_x;
+        *y = (float)(machine->camera_y - machine->world_origin_y) + balloon->offset_y;
     } else {
         *x = (float)(actor->x + actor->points[0][0]) + balloon->offset_x;
         *y = (float)(actor->y + actor->points[0][1]) + balloon->offset_y;
@@ -277,6 +277,9 @@ static void balloon_anchor(const struct script_machine *machine, const struct sc
 
 int script_balloons_are_live(const struct script_machine *machine)
 {
+    if (machine->talk_is_open || machine->soul.dead_talk_is_on || machine->phone_book_is_open || machine->choice.is_open) {
+        return 0;
+    }
     return machine->mode_byte == SCRIPT_MODE_NORMAL && !script_machine_picture_is_hidden(machine);
 }
 

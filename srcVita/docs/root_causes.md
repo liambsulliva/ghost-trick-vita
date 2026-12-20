@@ -2951,6 +2951,26 @@ The class: every icon tag in the 60 message files, 26 in all, and every effect o
 
 Guard: the converter draws a TRIANGLE for the three names and stops the bake on a name it doesn't know. `script_pills.c` keys the buttons by effect id, with 242 for Sissel and 243 for Missile, and a press on one that a tutorial shows does nothing. `tests/tools/test_talk_icon_buttons.py` ties each name to the button that `script_input.c` wires to its action, and `tests/unit/test_character_switch.c` covers the two effects.
 
+### 368. A balloon pinned to the screen landed outside it in some rooms
+
+"D99! Dinner!" was missing for the whole shout (2:34:12.4), and "Hold it!" came from the left edge of the park, printed over the side label, while the men ran in from the right (7:57:03.6). PC shows both on the right.
+
+Op 0x55 pins a balloon to a point on the screen. Native `func_02044a0c` uses that point as it stands (its `fixed` branch). The port adds it to the camera to get a place in the room, and it used the camera with the room's own origin still in it. Rooms drawn from one large picture have an origin other than zero, so there the balloon missed by that much. Every other use of the camera takes the origin off first.
+
+The class: every op 0x55, 21 of them in Chapters 1, 2, 5, 7, 12, 14, 16, 17 and 18, in any room with an origin. Op 0x54 gives a point in the room and was right.
+
+Guard: `balloon_anchor` takes the origin off. `tests/unit/test_balloon_slots.c` pins a balloon in a room with an origin and checks where it lands on the screen.
+
+### 369. The tap prompts stayed up over talks, the phone book and talks with the dead
+
+In the full recording the three crosses sat over the woman's whole speech (1:00:43), behind the phone book (5:00:13.5), over Jowd's spotlight and the underwater scene (7:44:03.5 to 7:48:07.5), and over Rewind Time in the cabin (7:54:48).
+
+Native's talk state hides both prompts when it starts (`func_0203389c` calls `func_020108ec`) and shows them when it ends (`func_0203392c` calls `func_02010930`, unless op 0x4a holds them hidden). The rollback menu does the same (`func_02034210`, `func_020368e4`), and the ghost view and the phone book hide every balloon on the way in (`func_020326a4` calls `func_02010974` with 0). The port asked only whether play was in normal mode and whether a fade covered the picture, and a talk opened in play leaves the mode alone.
+
+The class: both prompt slots, over every talk, choice, phone book and talk with the dead. "Where are we headed?" in the cabin is the same class. Op 0x45 opens it, which the recorded build drew as words and the port now draws as dots, as native does.
+
+Guard: `script_balloons_are_live` answers no while any of the four is open, and it decides both the drawing and the press. `tests/unit/test_balloon_slots.c` opens and closes each one.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
