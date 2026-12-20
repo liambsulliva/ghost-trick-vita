@@ -3,15 +3,20 @@ import os
 
 import asset_writers
 import bake_record
+import narration
 import texture_encoder
 
 RGBA_BYTES = 4
 TRANSPARENT_WHITE = bytes([255, 255, 255, 0])
 OVAL_TEMPLATE_NAME = "oval_bubble"
 OVAL_KIND_TAIL_LEFT = 0
-OVAL_MARGIN_WIDTH = 44
-OVAL_MARGIN_HEIGHT = 24
-OVAL_SIZE_STEP = 8
+OVAL_WIDTH_WITHOUT_TEXT = 92.5
+OVAL_WIDTH_PER_COLUMN = 15
+OVAL_LEAST_SIDE_MARGIN = 20
+OVAL_WIDTH_STEP = 4
+OVAL_MORE_LINES_TALLER = 36
+OVAL_MORE_LINES = (2, 3)
+OVAL_MORE_LINES_LIFT = -2.0
 OVAL_TAIL_OVERLAP = 1
 OVAL_TAIL_OFFSET_FROM_CENTER = 12
 
@@ -103,7 +108,13 @@ def oval_description(template, name, width, body_height, tail_on_left):
     return {"name": name, "source": template["source"], "width": width, "height": height, "parts": parts}
 
 
-def sized_oval_descriptions(set_description, text_sizes):
+def oval_width(lines, text_width):
+    columns = max(narration.width_in_columns(line) for line in lines)
+    wanted = max(OVAL_WIDTH_WITHOUT_TEXT + OVAL_WIDTH_PER_COLUMN * columns, text_width + 2 * OVAL_LEAST_SIDE_MARGIN)
+    return round_up(int(math.ceil(wanted)), OVAL_WIDTH_STEP)
+
+
+def sized_oval_descriptions(set_description, text_sizes, text_lines):
     template = next((entry for entry in set_description.get("composed_textures", []) if entry.get("name") == OVAL_TEMPLATE_NAME), None)
     balloons = set_description.get("script_balloons", [])
     if template is None or len(template.get("parts", [])) < 6:
@@ -111,21 +122,24 @@ def sized_oval_descriptions(set_description, text_sizes):
     corner = template["parts"][0]["width"]
     tail_width = template["parts"][5]["width"]
     tail_height = template["parts"][5]["height"]
-    least_width = 2 * corner + tail_width
+    least_width = round_up(2 * corner + tail_width, OVAL_WIDTH_STEP)
     least_body = 2 * corner
     descriptions = {}
     updated_balloons = []
     for balloon in balloons:
         updated_parts = []
+        is_tall = False
         for part in balloon.get("parts", []):
             if part.get("texture") != OVAL_TEMPLATE_NAME or "thorn_sizes" in part or part.get("fits") not in text_sizes:
                 updated_parts.append(part)
                 continue
+            lines = text_lines[part["fits"]]
             text_width, text_height = text_sizes[part["fits"]]
-            room = part.get("room_per_text", 1.0)
-            width = round_up(max(least_width, int(math.ceil(text_width * room + OVAL_MARGIN_WIDTH))), OVAL_SIZE_STEP)
-            extra_height = max(0, int(math.ceil(text_height * room + OVAL_MARGIN_HEIGHT)) - least_body)
-            body_height = least_body + round_up(extra_height, OVAL_SIZE_STEP)
+            width = max(least_width, oval_width(lines, text_width))
+            is_tall = len(lines) > 1
+            body_height = least_body + (OVAL_MORE_LINES_TALLER if is_tall else 0)
+            if len(lines) > max(OVAL_MORE_LINES):
+                body_height = max(body_height, round_up(text_height, OVAL_WIDTH_STEP))
             height = body_height + tail_height - OVAL_TAIL_OVERLAP
             tail_on_left = balloon.get("kind") == OVAL_KIND_TAIL_LEFT
             name = "%s_%s_%dx%d" % (OVAL_TEMPLATE_NAME, "l" if tail_on_left else "r", width, height)
@@ -134,6 +148,8 @@ def sized_oval_descriptions(set_description, text_sizes):
             new_part = {key: value for key, value in part.items() if key != "fits"}
             new_part["texture"] = name
             updated_parts.append(new_part)
+        if is_tall:
+            updated_parts = [dict(part, dy=part["dy"] + OVAL_MORE_LINES_LIFT) for part in updated_parts]
         updated_balloons.append(dict(balloon, parts=updated_parts))
     return list(descriptions.values()), updated_balloons
 

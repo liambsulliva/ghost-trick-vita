@@ -45,16 +45,34 @@ static struct scene_overlay *find_overlay(struct scene_layers *layers, int id)
     return NULL;
 }
 
-static struct scene_overlay *find_free_overlay(struct scene_layers *layers)
+//* overlays draw in slot order, so slots stay sorted by id and a balloon's words never land under its shape
+static struct scene_overlay *open_overlay_slot(struct scene_layers *layers, int id)
 {
     int index;
+    int kept;
+    int place;
 
+    kept = 0;
+    place = 0;
     for (index = 0; index < SCENE_OVERLAY_MAX; index++) {
         if (!layers->overlays[index].in_use) {
-            return &layers->overlays[index];
+            continue;
         }
+        if (kept != index) {
+            layers->overlays[kept] = layers->overlays[index];
+            layers->overlays[index].in_use = 0;
+        }
+        if (layers->overlays[kept].id < id) {
+            place = kept + 1;
+        }
+        kept = kept + 1;
     }
-    return NULL;
+    if (kept == SCENE_OVERLAY_MAX) {
+        return NULL;
+    }
+    memmove(&layers->overlays[place + 1], &layers->overlays[place], (size_t)(kept - place) * sizeof(layers->overlays[0]));
+    memset(&layers->overlays[place], 0, sizeof(layers->overlays[place]));
+    return &layers->overlays[place];
 }
 
 void scene_layers_clear(struct scene_layers *layers)
@@ -148,7 +166,7 @@ void scene_layers_show_overlay(struct scene_layers *layers, int id, const char *
 
     overlay = find_overlay(layers, id);
     if (overlay == NULL) {
-        overlay = find_free_overlay(layers);
+        overlay = open_overlay_slot(layers, id);
     }
     if (overlay == NULL) {
         run_log_write("scene too_many_overlays name=%s", texture_name);

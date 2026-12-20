@@ -84,12 +84,23 @@ class SoulBalloonTalkLabelsTest(unittest.TestCase):
                 {"kind": 1, "label": "b", "delay": 0, "parts": [{"texture": "oval_bubble", "fits": "bubble_b", "dx": 0, "dy": 0, "after": 0, "grow": 6}]},
             ],
         }
-        descriptions, updated = bubble_art.sized_oval_descriptions(set_desc, {"bubble_a": (120, 30), "bubble_b": (120, 30)})
+        descriptions, updated = bubble_art.sized_oval_descriptions(set_desc, {"bubble_a": (120, 40), "bubble_b": (120, 80)}, {"bubble_a": ["So long, sister."], "bubble_b": ["That's because", "I put it up."]})
         self.assertEqual(len(descriptions), 2)
+        short, _ = bubble_art.sized_oval_descriptions(set_desc, {"bubble_a": (20, 40), "bubble_b": (20, 40)}, {"bubble_a": ["!"], "bubble_b": ["..."]})
+        self.assertTrue(all(entry["width"] % 4 == 0 and entry["height"] % 4 == 0 for entry in descriptions + short))
         self.assertTrue(descriptions[0]["parts"][-1].get("flip_x"))
         self.assertFalse(descriptions[1]["parts"][-1].get("flip_x"))
+        self.assertAlmostEqual(descriptions[0]["width"], 332.5, delta=bubble_art.OVAL_WIDTH_STEP)
+        self.assertEqual([entry["height"] for entry in descriptions], [108, 144])
+        self.assertEqual([balloon["parts"][0]["dy"] for balloon in updated], [0, bubble_art.OVAL_MORE_LINES_LIFT])
+        self.assertTrue(all(part["width"] == 45 for entry in descriptions for part in entry["parts"][:4]))
         self.assertEqual(set_desc["script_balloons"][0]["parts"][0]["texture"], "oval_bubble")
         self.assertNotIn("fits", updated[0]["parts"][0])
+
+    def test_an_oval_is_as_wide_as_the_walkthrough_draws_it_and_never_narrower_than_its_text(self):
+        for words, measured in (("It's done.", 243), ("I'm on my way.", 302), ("So long, sister.", 333), ("You hear something?", 378)):
+            self.assertAlmostEqual(bubble_art.oval_width([words], 100), measured, delta=bubble_art.OVAL_WIDTH_STEP)
+        self.assertGreaterEqual(bubble_art.oval_width(["WWWWWWWW"], 400), 400 + 2 * bubble_art.OVAL_LEAST_SIDE_MARGIN)
 
     def test_split_at_automatic_pages_splits_mid_entry_auto_pf(self):
         raw = 'First.<TRCK paragraph_end />\r\n<TRCK auto_pf time="100" />\r\nSecond.<TRCK paragraph_end />'

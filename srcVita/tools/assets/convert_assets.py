@@ -318,7 +318,7 @@ def convert_language(packs, base_set, base_language, language, text_key, ds_rom_
     work_folder = tempfile.mkdtemp(prefix=WORK_FOLDER_PREFIX)
     try:
         narration_lines, text_results, failures = convert_text_textures(packs, localized, messages, work_folder, language_record)
-        all_oval_descriptions, localized_balloons = bubble_art.sized_oval_descriptions(localized, {result["name"]: (result["width"], result["height"]) for result in text_results})
+        all_oval_descriptions, localized_balloons = bubble_art.sized_oval_descriptions(localized, {result["name"]: (result["width"], result["height"]) for result in text_results}, narration.lines_of_bubbles(localized, messages))
         oval_descriptions = [entry for entry in all_oval_descriptions if entry["name"] not in base["texture_sizes"]]
         oval_results, oval_failures = convert_composed_textures(packs, oval_descriptions, work_folder, language_record)
         talk_files, talk_results, talk_failures, _ = talk_assets.bake_talk(packs, localized, key, work_folder, language_record, text_code_fingerprint(), talk_assets.FONT_TEXTURE + "_" + language["code"])
@@ -573,7 +573,7 @@ def convert_set_description(set_description, output_folder, apk_folder, text_key
             effect_results, set_description["effect_movie_text"] = effect_pieces.bake_all(packs, set_description.get("effect_movies_to_bake", []), work_folder, record, effect_code_fingerprint(), encode_effect_page)
             texture_results = texture_results + effect_results
             narration_lines, text_results, text_failures = convert_text_textures(packs, set_description, messages, work_folder, record)
-            oval_descriptions, base_balloons = bubble_art.sized_oval_descriptions(set_description, {result["name"]: (result["width"], result["height"]) for result in text_results})
+            oval_descriptions, base_balloons = bubble_art.sized_oval_descriptions(set_description, {result["name"]: (result["width"], result["height"]) for result in text_results}, narration.lines_of_bubbles(set_description, messages))
             composed_results, composed_failures = convert_composed_textures(packs, set_description.get("composed_textures", []) + oval_descriptions, work_folder, record)
             talk_files, talk_results, talk_failures, _ = talk_assets.bake_talk(packs, set_description, text_key, work_folder, record, text_code_fingerprint())
             talk_results = talk_results + convert_hud_sheet(packs, set_description, work_folder, record)

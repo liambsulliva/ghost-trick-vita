@@ -5,6 +5,7 @@
 #include "fakes/fake_texture_files.h"
 #include "texture_cache.h"
 #include "scene_stage.h"
+#include "scene_view.h"
 #include "script_ui_view.h"
 #include "run_log.h"
 #include "test_support.h"
@@ -600,6 +601,26 @@ static void test_a_sharp_set_draws_the_rewind_button_whole_with_its_words(void)
     script_ui_view_hud_changed(&view);
 }
 
+static void test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there(void)
+{
+    struct script_hud_view view;
+    float x;
+    float y;
+
+    script_ui_view_start(NULL);
+    memset(&view, 0, sizeof(view));
+    view.tap_balloons_are_live = 1;
+    script_ui_view_hud_changed(&view);
+    scene_view_world_to_screen(scene_stage_view(), 100.0f, 80.0f, &x, &y);
+    script_ui_view_tap_balloon_opened(0, SCRIPT_BALLOON_KIND_TAP_DOTS, 100.0f, 80.0f);
+    CHECK_INT(script_ui_view_tap_balloon_kind_at(x, y - 20.0f), SCRIPT_BALLOON_KIND_TAP_DOTS);
+    CHECK_INT(script_ui_view_tap_balloon_kind_at(x, y - 80.0f), 0);
+    CHECK_INT(script_ui_view_tap_balloon_kind_at(x + 65.0f, y - 20.0f), 0);
+    script_ui_view_tap_balloon_moved(0, 200.0f, 80.0f);
+    CHECK_INT(script_ui_view_tap_balloon_kind_at(x, y - 20.0f), 0);
+    script_ui_view_tap_balloon_closed(0);
+}
+
 int main(void)
 {
     test_a_shown_pill_answers_a_tap_inside_it();
@@ -617,5 +638,6 @@ int main(void)
     test_the_ds_set_never_asks_for_the_remastered_pill_art();
     test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet();
     test_a_sharp_set_draws_the_rewind_button_whole_with_its_words();
+    test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();
     return test_finish("unit/script_ui_view");
 }

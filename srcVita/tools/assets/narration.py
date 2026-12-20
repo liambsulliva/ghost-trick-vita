@@ -286,6 +286,10 @@ def read_text_messages(packs, set_description, text_key):
     }
 
 
+def lines_of_bubbles(set_description, messages):
+    return {request["name"]: message["lines"] for request, message in zip(set_description.get("bubble_text", []), messages["bubble_text"])}
+
+
 def text_texture_names(set_description, messages):
     names = [request["name"] for request in set_description.get("bubble_text", [])]
     for request, message in zip(set_description.get("narration", []), messages["narration"]):
