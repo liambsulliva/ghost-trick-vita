@@ -308,6 +308,11 @@ static void test_the_side_label_and_hourglass_draw_under_the_talk(void)
     fake_renderer_clear_draws();
     script_ui_view_draw_under_talk();
     CHECK_INT(fake_renderer_draw_count(), 0);
+    view.a_call_splits_the_screen = 1;
+    script_ui_view_hud_changed(&view);
+    script_ui_view_draw_under_talk();
+    CHECK(fake_renderer_draw_count() > 0);
+    view.a_call_splits_the_screen = 0;
     view.is_hidden_for_movie = 0;
     view.swirl_is_on = 1;
     script_ui_view_hud_changed(&view);

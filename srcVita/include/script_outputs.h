@@ -91,6 +91,7 @@ struct script_hud_view {
     int world_is_running;
     int is_hidden_for_movie;
     int movie_can_be_skipped;
+    int a_call_splits_the_screen;
     int narration_arrow_is_on;
     int soul_view_is_on;
     int picture_is_hidden;

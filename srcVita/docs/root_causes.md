@@ -2997,6 +2997,14 @@ The class: a cover laid over a still. 25 scripts run op 0x10 or 0x12 between a s
 
 Guard: `tests/unit/test_light_above_the_covers.c` lays the cover over a still, takes a still that already has it, and checks when the still counts as waiting.
 
+### 398. The side timer vanished during split-screen calls
+
+Eight calls in rescues hid the side label and its hourglass (video 1:32:57.0, 2:06:06.0, 4:15:12.0 and others). The PC version dims both and leaves them up (1:41:41.0).
+
+The port hid the whole interface while a call splits the screen. The call's own pictures leave a column free at either side, and nothing in native ties the timer to the call (`func_02049538`). `a_call_splits_the_screen` now tells the two cases apart, so a film hides the timer and a call does not.
+
+Guard: `tests/unit/test_script_ui_view.c` draws the timer under a film and during a call.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

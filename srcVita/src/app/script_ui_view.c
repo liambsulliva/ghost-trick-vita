@@ -1571,7 +1571,7 @@ void script_ui_view_draw_under_talk(void)
         return;
     }
     draw_clip_backdrops();
-    if (hud.is_hidden_for_movie) {
+    if (hud.is_hidden_for_movie && !hud.a_call_splits_the_screen) {
         return;
     }
     draw_side_hud();

@@ -1111,6 +1111,7 @@ static void report_hud(struct script_machine *machine)
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
     view.is_hidden_for_movie = machine->movie_ticks_left > 0 || machine->soul.phone_split_name[0] != '\0';
     view.movie_can_be_skipped = machine->movie_ticks_left > 0;
+    view.a_call_splits_the_screen = machine->movie_ticks_left == 0 && machine->soul.phone_split_name[0] != '\0';
     view.narration_arrow_is_on = script_narration_wants_a_press(&machine->narration);
     view.soul_view_is_on = machine->soul.is_on;
     view.picture_is_hidden = script_machine_picture_is_hidden(machine);
