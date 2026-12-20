@@ -69,6 +69,8 @@ ENDING_PAUSE_THEN_NEXT = 1
 ENDING_PAUSE_THEN_CLOSE = 2
 ENDING_HOLD_THEN_CLOSE = 3
 ENDING_BY_ITSELF = 4
+ENDING_PAUSE_THEN_PRESS = 5
+ENDINGS_WITH_A_PAUSE = (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE, ENDING_PAUSE_THEN_PRESS)
 TAG_PATTERN = re.compile(r"<\s*(\w+)\s+(\w+)((?:\s+\w+=\"[^\"]*\")*)\s*/?\s*>")
 ICON_TAG_PATTERN = re.compile(r"<ICON (\w+)>")
 ICON_CROSS = "\ue000"
@@ -121,10 +123,16 @@ def add_flash(section, position):
         cues.append([position, 0, 1])
 
 
+def pause_for_the_script(section):
+    section["ending"] = ENDING_PAUSE_THEN_NEXT if section["ending"] == ENDING_BY_ITSELF else ENDING_PAUSE_THEN_PRESS
+
+
 def turn_page_by_itself(section, position, ticks):
     if section["ending"] == ENDING_PRESS:
         add_wait(section, position, ticks)
         section["ending"] = ENDING_BY_ITSELF
+    elif section["ending"] == ENDING_PAUSE_THEN_PRESS:
+        section["ending"] = ENDING_PAUSE_THEN_NEXT
 
 
 def end_message_by_itself(section):
@@ -175,7 +183,7 @@ def apply_verb(sections, verb, color, attribute_text=""):
     if verb == "mes_white_in":
         section["reveal_is_fade"] = 1
     elif verb == "mes_pause":
-        section["ending"] = ENDING_PAUSE_THEN_NEXT
+        pause_for_the_script(section)
         section["pauses_so_far"] += 1
     elif verb == "mes_wait_set":
         add_wait(section, position, ticks_of_tag(verb, attribute_text))
@@ -452,14 +460,14 @@ def pauses_of_ds_message(language_plain, offset):
 
 
 def pauses_of_page(page):
-    return page["pauses_before"] + (1 if page["ending"] in (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE) else 0)
+    return page["pauses_before"] + (1 if page["ending"] in ENDINGS_WITH_A_PAUSE else 0)
 
 
 def add_the_pauses_the_script_waits_for(label, sections, ds_pauses):
     missing = ds_pauses - sum(pauses_of_page(section) for section in sections)
     if missing == 0:
         return
-    paused = [section for section in sections if section["ending"] in (ENDING_PAUSE_THEN_NEXT, ENDING_PAUSE_THEN_CLOSE)]
+    paused = [section for section in sections if section["ending"] in ENDINGS_WITH_A_PAUSE]
     if missing < 0 or not paused:
         raise message_file.MessageFileError("talk %s pauses %d times where the DS script waits for %d" % (label, ds_pauses - missing, ds_pauses))
     paused[-1]["more_pauses_after"] = missing

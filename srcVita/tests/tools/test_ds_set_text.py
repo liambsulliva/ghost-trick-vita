@@ -274,10 +274,10 @@ class PageControlTests(unittest.TestCase):
         self.assertEqual([page["pauses_before"] for page in fields], [0, 2])
         self.assertEqual(fields[1]["ending"], talk_assets.ENDING_PRESS)
 
-    def test_a_pause_after_text_keeps_the_ending(self):
+    def test_a_page_still_wants_a_press_after_its_pause(self):
         items = chars(1) + [control(ds_set_text.PAUSE_CODE)] + chars(2) + [control(ds_text.NEW_PAGE)] + chars(1)
         fields = page_fields(items)
-        self.assertEqual(fields[0]["ending"], talk_assets.ENDING_PAUSE_THEN_NEXT)
+        self.assertEqual(fields[0]["ending"], talk_assets.ENDING_PAUSE_THEN_PRESS)
         self.assertEqual(fields[0]["pauses_before"], 0)
 
     def test_flash_and_shake_carry_their_parameters(self):

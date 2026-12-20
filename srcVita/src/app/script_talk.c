@@ -314,6 +314,11 @@ static float slide_of(const struct script_talk *talk)
     }
 }
 
+static int a_press_turns_the_page(const struct script_talk *talk, const struct script_talk_page *page)
+{
+    return page->ending == SCRIPT_TALK_ENDS_ON_PRESS || (page->ending == SCRIPT_TALK_ENDS_ON_FORWARD_THEN_PRESS && talk->forward_came);
+}
+
 static void report(struct script_machine *machine)
 {
     const struct script_talk *talk;
@@ -330,7 +335,7 @@ static void report(struct script_machine *machine)
     view.page = talk->phase == SCRIPT_TALK_CLOSED || talk->phase == SCRIPT_TALK_PAUSED_BEFORE_TEXT ? NULL : page;
     view.slide = slide_of(talk);
     view.glyphs_shown = talk->glyphs_shown;
-    view.cursor_is_on = talk->phase == SCRIPT_TALK_WAITING && page != NULL && page->ending == SCRIPT_TALK_ENDS_ON_PRESS;
+    view.cursor_is_on = talk->phase == SCRIPT_TALK_WAITING && page != NULL && a_press_turns_the_page(talk, page);
     view.box_is_hidden = page != NULL && (page->hidden_cues == HIDDEN_THROUGHOUT || talk->cue_index < page->hidden_cues);
     view.text_alpha = 1.0f;
     if (page != NULL && page->reveal_is_fade) {
@@ -472,6 +477,7 @@ static void go_to_next_page_or_close(struct script_machine *machine)
     talk->page_index = talk->page_index + 1;
     talk->pauses_before_done = 0;
     talk->more_pauses_after_done = 0;
+    talk->forward_came = 0;
     if (a_pause_comes_before_the_text(machine)) {
         pause_before_the_text(machine);
         return;
@@ -625,7 +631,7 @@ static void step_waiting(struct script_machine *machine)
 
     talk = &machine->talk;
     page = current_page(machine);
-    if (page == NULL || page->ending == SCRIPT_TALK_ENDS_ON_PRESS) {
+    if (page == NULL || a_press_turns_the_page(talk, page)) {
         if (talk->press_is_pending) {
             talk->press_is_pending = 0;
             play_sound(machine, SOUND_KIND_PAGE_PRESS);
@@ -648,6 +654,11 @@ static void step_waiting(struct script_machine *machine)
         if (talk->more_pauses_after_done < page->more_pauses_after) {
             talk->more_pauses_after_done = talk->more_pauses_after_done + 1;
             script_machine_send(machine, "*", "message", "pause in");
+            return;
+        }
+        if (page->ending == SCRIPT_TALK_ENDS_ON_FORWARD_THEN_PRESS) {
+            talk->forward_came = 1;
+            talk->press_is_pending = 0;
             return;
         }
         go_to_next_page_or_close(machine);
@@ -694,6 +705,7 @@ void script_talk_step(struct script_machine *machine)
             talk->page_index = talk->page_index + 1;
             talk->pauses_before_done = 0;
             talk->more_pauses_after_done = 0;
+            talk->forward_came = 0;
             talk->phase = SCRIPT_TALK_OPENING;
             talk->timer = OPEN_DELAY_TICKS;
             talk->glyphs_shown = 0;
@@ -743,7 +755,7 @@ int script_talk_wants_a_press(const struct script_machine *machine)
     const struct script_talk_page *page;
 
     page = current_page(machine);
-    return page == NULL || page->ending == SCRIPT_TALK_ENDS_ON_PRESS || page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD || machine->talk.phase != SCRIPT_TALK_WAITING;
+    return page == NULL || a_press_turns_the_page(&machine->talk, page) || page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD || machine->talk.phase != SCRIPT_TALK_WAITING;
 }
 
 int script_talk_holds_the_script(const struct script_machine *machine)

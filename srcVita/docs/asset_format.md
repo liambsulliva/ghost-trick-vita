@@ -290,7 +290,7 @@ cue <glyph> <wait_ticks> <flash>
 line <x> <y> <glyph_count> <code of each glyph>
 ```
 
-`ending` is 0 for a press, 1 for a script Forward that turns the page, 2 for a Forward that closes the talk, 3 for a hold that closes it, and 4 for a page that turns or closes by itself once its cues are done. A `cue` waits, flashes or both when the text reaches that glyph. The box stays hidden until the first `hidden_cues` cues are done, or for the whole page when the number is -1.
+`ending` is 0 for a press, 1 for a script Forward that turns the page, 2 for a Forward that closes the talk, 3 for a hold that closes it, 4 for a page that turns or closes by itself once its cues are done, and 5 for a script Forward and then a press. A `cue` waits, flashes or both when the text reaches that glyph. The box stays hidden until the first `hidden_cues` cues are done, or for the whole page when the number is -1.
 
 `chain.preload` lists what a run loads before its first tick, one `animation`, `texture`, `music` or `sound` line per name.
 

@@ -19,7 +19,8 @@ enum script_talk_ending {
     SCRIPT_TALK_ENDS_ON_FORWARD_THEN_NEXT,
     SCRIPT_TALK_ENDS_ON_FORWARD_THEN_CLOSE,
     SCRIPT_TALK_ENDS_AFTER_HOLD,
-    SCRIPT_TALK_ENDS_BY_ITSELF
+    SCRIPT_TALK_ENDS_BY_ITSELF,
+    SCRIPT_TALK_ENDS_ON_FORWARD_THEN_PRESS
 };
 
 enum script_talk_phase {
@@ -118,6 +119,7 @@ struct script_talk {
     int close_is_scheduled;
     int pauses_before_done;
     int more_pauses_after_done;
+    int forward_came;
     int cue_index;
     int cue_ticks;
 };

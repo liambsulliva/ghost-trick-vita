@@ -472,7 +472,7 @@ def talk_page_fields(page, window_is_off=False):
         if item[1] == WHITE_IN_CODE:
             fields["reveal_is_fade"] = 1
         elif item[1] == PAUSE_CODE:
-            fields["ending"] = talk_assets.ENDING_PAUSE_THEN_NEXT
+            talk_assets.pause_for_the_script(fields)
             pauses = pauses + 1
         elif item[1] == WAIT_CODE:
             talk_assets.add_wait(fields, glyph_count, item[2][0])

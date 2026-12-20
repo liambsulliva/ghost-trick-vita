@@ -14,8 +14,12 @@ def pauses_and_ending(raw_text):
 
 
 class TalkPagePauseTests(unittest.TestCase):
-    def test_a_pause_after_the_text_ends_the_page(self):
-        self.assertEqual(pauses_and_ending("word<TRCK mes_pause />"), [(0, talk_assets.ENDING_PAUSE_THEN_NEXT)])
+    def test_a_page_still_wants_a_press_after_its_pause(self):
+        self.assertEqual(pauses_and_ending("word<TRCK mes_pause />"), [(0, talk_assets.ENDING_PAUSE_THEN_PRESS)])
+
+    def test_a_page_that_ends_by_itself_wants_no_press_after_its_pause(self):
+        self.assertEqual(pauses_and_ending("word<TRCK mes_pause /><TRCK auto_end/>"), [(0, talk_assets.ENDING_PAUSE_THEN_CLOSE)])
+        self.assertEqual(pauses_and_ending("<TRCK auto_end />word<TRCK mes_pause />"), [(0, talk_assets.ENDING_PAUSE_THEN_NEXT)])
 
     def test_a_pause_before_the_text_waits_before_it_and_the_page_ends_on_a_press(self):
         self.assertEqual(pauses_and_ending('<TRCK meswin disp="off" /><TRCK mes_pause /><TRCK meswin disp="on" />word'), [(1, talk_assets.ENDING_PRESS)])
@@ -24,7 +28,7 @@ class TalkPagePauseTests(unittest.TestCase):
         self.assertEqual(pauses_and_ending('<TRCK mes_pause /><TRCK cutin_fadein id="x" frame="1" /><TRCK mes_pause /><TRCK mesflash />word'), [(2, talk_assets.ENDING_PRESS)])
 
     def test_a_pause_on_each_side_of_the_text_keeps_both(self):
-        self.assertEqual(pauses_and_ending("<TRCK mes_pause />word<TRCK mes_pause />"), [(1, talk_assets.ENDING_PAUSE_THEN_NEXT)])
+        self.assertEqual(pauses_and_ending("<TRCK mes_pause />word<TRCK mes_pause />"), [(1, talk_assets.ENDING_PAUSE_THEN_PRESS)])
 
     def test_a_page_with_a_pause_and_no_text_ends_on_it(self):
         self.assertEqual(pauses_and_ending('<TRCK meswin disp="off" /><TRCK mes_pause /><TRCK auto_end/>'), [(0, talk_assets.ENDING_PAUSE_THEN_CLOSE)])

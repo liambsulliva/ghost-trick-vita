@@ -2997,6 +2997,16 @@ The class: both prompt slots, over every talk, choice, phone book and talk with 
 
 Guard: `script_balloons_are_live` answers no while any of the four is open, and it decides both the drawing and the press. `tests/unit/test_balloon_slots.c` opens and closes each one.
 
+### 370. Pages with a pause for the script closed before anyone could read them
+
+Ray's "Memories aren't always the most reliable things, after all" stood complete for three frames (0:23:58.4), and Yomiel's lines about his ten years in the dark for about 25 (8:16:47). PC shows the page arrow on each and waits.
+
+A page can hold `mes_pause` (code 0x21, `func_020181c8`), which stops the text until a script sends Forward. The port took that Forward as the end of the page. In native it only lets the text run on. A page is done when its byte +0x8f is set, and three things set it: a press (`func_02018e0c`), a timed page turn (`func_0201835c`) and an automatic end (`func_020183e4`). The messages agree. Every page meant to leave on the Forward has `auto_end` or `auto_pf` after the pause, and the others have neither.
+
+The class: 19 pages in 14 talks of the remastered set, all in `st01` and `st13` scenes, and any DS page with a pause and no automatic end.
+
+Guard: the converter gives these pages ending 5, and `script_talk.c` shows the arrow and waits for a press once the Forward comes. A press during the pause does nothing, as native ignores it. `tests/unit/test_talk_page_pauses.c`, `tests/tools/test_talk_page_pauses.py` and `tests/tools/test_ds_set_text.py` cover it, and the whole-game replay still reaches the end.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
