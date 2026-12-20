@@ -20,6 +20,7 @@
 #include "scene_player.h"
 #include "scene_stage.h"
 #include "scene_view.h"
+#include "script_file.h"
 #include "test_support.h"
 #include "texture_cache.h"
 #include "pause_menu.h"
@@ -2716,6 +2717,77 @@ static void test_the_chain_read_never_opens_a_file_the_folder_lacks(void)
     viewer_app_stop();
 }
 
+#define OP_WAIT 0x2f
+#define OP_LOAD_ROOM 0xc1
+#define TICKS_BEFORE_THE_CUT 10
+#define FRAMES_TO_REACH_THE_CUT 120
+
+static void play_up_to_a_room_change(void)
+{
+    static const unsigned short words[] = { OP_WAIT, TICKS_BEFORE_THE_CUT, OP_LOAD_ROOM, 3, 0, 0, OP_WAIT, 6000, 0 };
+    static unsigned char script[SCRIPT_FILE_HEADER_SIZE + sizeof(words) + 2];
+    unsigned int index;
+    int frame;
+
+    memset(script, 0, sizeof(script));
+    memcpy(script, "1LMG", 4);
+    script[0x08] = (unsigned char)sizeof(words);
+    script[0x0c] = 2;
+    for (index = 0; index < sizeof(words) / sizeof(words[0]); index++) {
+        script[SCRIPT_FILE_HEADER_SIZE + index * 2] = (unsigned char)(words[index] & 0xffu);
+        script[SCRIPT_FILE_HEADER_SIZE + index * 2 + 1] = (unsigned char)(words[index] >> 8);
+    }
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\n");
+    fake_files_add("assets/scripts/route.lmg", script, sizeof(script));
+    viewer_app_start("assets");
+    CHECK(viewer_app_play_script("route"));
+    for (frame = 0; frame < FRAMES_TO_REACH_THE_CUT && strstr(log_text(), "kind=room name=3") == NULL; frame++) {
+        run_frames(1);
+    }
+    CHECK_HAS_TEXT(log_text(), "kind=room name=3");
+}
+
+static void test_a_room_change_keeps_the_old_picture_until_the_script_runs_again(void)
+{
+    play_up_to_a_room_change();
+    CHECK(script_player_is_holding_for_art());
+    run_frames(1);
+    CHECK(!script_player_is_holding_for_art());
+    viewer_app_stop();
+}
+
+static void test_a_pause_on_a_held_frame_still_draws(void)
+{
+    play_up_to_a_room_change();
+    CHECK(script_player_is_holding_for_art());
+    script_player_set_paused(1);
+    run_frames(1);
+    CHECK(!script_player_is_holding_for_art());
+    viewer_app_stop();
+}
+
+static void test_a_held_picture_does_not_age_the_textures_it_shows(void)
+{
+    const struct cached_texture *backdrop;
+    unsigned int frame_before;
+
+    play_up_to_a_room_change();
+    backdrop = texture_cache_load_now("pause_backdrop");
+    CHECK(backdrop != NULL);
+    texture_cache_use_or_start_loading("pause_backdrop");
+    frame_before = backdrop != NULL ? backdrop->last_used_frame : 0;
+    CHECK(script_player_is_holding_for_art());
+    run_frames(1);
+    texture_cache_use_or_start_loading("pause_backdrop");
+    CHECK(backdrop != NULL && backdrop->last_used_frame == frame_before);
+    run_frames(1);
+    texture_cache_use_or_start_loading("pause_backdrop");
+    CHECK(backdrop != NULL && backdrop->last_used_frame == frame_before + 1);
+    viewer_app_stop();
+}
+
 static void test_without_a_folder_listing_the_chain_still_loads(void)
 {
     int misses_before;
@@ -2897,6 +2969,9 @@ int main(void)
     test_a_chosen_language_reads_its_own_talk_book_and_menus();
     test_the_chain_read_never_opens_a_file_the_folder_lacks();
     test_without_a_folder_listing_the_chain_still_loads();
+    test_a_room_change_keeps_the_old_picture_until_the_script_runs_again();
+    test_a_pause_on_a_held_frame_still_draws();
+    test_a_held_picture_does_not_age_the_textures_it_shows();
     test_stopping_while_the_chain_reads_waits_for_the_read();
     test_a_long_chain_read_leaves_the_audio_its_whole_wait();
     test_the_chain_is_read_from_its_pack_in_one_open();

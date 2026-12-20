@@ -651,6 +651,7 @@ struct script_machine {
     int world_origin_x;
     int world_origin_y;
     int room;
+    int room_was_just_loaded;
     struct script_room_bounds room_bounds[SCRIPT_ROOM_ID_MAX];
     int pan_is_active;
     int pan_ticks_left;

@@ -537,6 +537,7 @@ int script_machine_camera_band_snap(const struct script_machine *machine, int ob
 static void load_room(struct script_machine *machine, const unsigned int *words)
 {
     machine->room = (int)words[0];
+    machine->room_was_just_loaded = 1;
     machine->pan_is_active = 0;
     reset_camera_bands(machine);
     if (machine->room >= 0 && machine->room < SCRIPT_ROOM_ID_MAX) {
