@@ -70,6 +70,7 @@ struct script_pill_view {
     int is_on_screen;
     int slide_step;
     int is_pressed;
+    int is_missiles;
 };
 
 #define SCRIPT_PHONE_BOOK_MOST 24
@@ -90,8 +91,8 @@ struct script_hud_view {
     int fate_level;
     int world_is_running;
     int is_hidden_for_movie;
-    int movie_can_be_skipped;
     int a_call_splits_the_screen;
+    int movie_can_be_skipped;
     int narration_arrow_is_on;
     int soul_view_is_on;
     int picture_is_hidden;

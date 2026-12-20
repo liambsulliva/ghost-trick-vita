@@ -684,7 +684,7 @@ static int camera_top_for_the_core(const struct script_machine *machine, int cor
     return top < 0 ? 0 : top;
 }
 
-static void pan_to_the_soul_core(struct script_machine *machine, const unsigned int *words)
+void script_machine_pan_to_the_soul_core(struct script_machine *machine, int speed_fixed)
 {
     float core_x;
     float core_y;
@@ -696,7 +696,7 @@ static void pan_to_the_soul_core(struct script_machine *machine, const unsigned 
         return;
     }
     script_machine_node_position(&machine->objects[soul_object], SCRIPT_FIRST_CORE_NODE + soul_slot, &core_x, &core_y);
-    begin_pan(machine, machine->world_origin_x + (int)core_x - CORE_PAN_LEFT_OF_THE_CORE, machine->world_origin_y + camera_top_for_the_core(machine, (int)core_y), (int)script_machine_u32(words, 0), 1);
+    begin_pan(machine, machine->world_origin_x + (int)core_x - CORE_PAN_LEFT_OF_THE_CORE, machine->world_origin_y + camera_top_for_the_core(machine, (int)core_y), speed_fixed, 1);
 }
 
 static void follow_the_current_actor(struct script_machine *machine, const struct script_vm *vm)
@@ -1109,7 +1109,7 @@ enum script_step_result script_ops_view_run(struct script_machine *machine, stru
         pan_to_position(machine, words);
         break;
     case 0xcd:
-        pan_to_the_soul_core(machine, words);
+        script_machine_pan_to_the_soul_core(machine, (int)script_machine_u32(words, 0));
         break;
     case 0xce:
         pan_to_object(machine, vm, words);

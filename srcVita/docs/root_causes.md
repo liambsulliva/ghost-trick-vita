@@ -2997,6 +2997,16 @@ The class: a cover laid over a still. 25 scripts run op 0x10 or 0x12 between a s
 
 Guard: `tests/unit/test_light_above_the_covers.c` lays the cover over a still, takes a still that already has it, and checks when the still counts as waiting.
 
+### 397. Missile's controls were Sissel's
+
+With Missile active the port offered Trick in the living world and no way to switch ghosts there (video 5:38:18.5, 5:39:59.0 and the rescues in the lab, the submarine and at the fountain). Every button stayed red (5:35:40.5). The PC version offers Ghost and the switch, and every button turns green (6:02:10.0, 6:05:05.0 and 6:06:37.5).
+
+Native: `func_0204fdc4` shows a group of buttons from the table at 0x0209be60. The living world has one group for each ghost. Sissel's holds Ghost, the hourglass, the notebook, Trick, Jowd and Missile's face. Missile's holds Ghost, the hourglass, the notebook and Sissel's face. `func_0204fbfc` gives a button its green picture as it slides in (`func_0204b120`, `func_0201132c`). `func_02035078` takes the switch in the living world too, then pans to the new ghost's core (`func_0200f9e8`). The port had read the rule of the ghost view only.
+
+The class: every rescue with both ghosts. `pill_is_wanted` now follows both tables, and a button of the other ghost's colour slides out before the new one slides in. The cartridge draws its green buttons as pictures of their own, so `hud_pills` has four columns. **A DS set needs a new bake to match.**
+
+Guard: `tests/unit/test_character_buttons.c` switches in the living world and checks every button of both ghosts. `tests/unit/test_script_ui_view.c` checks the column each button is drawn from, and `tests/tools/test_ds_ui.py` checks that the sheet has all four.
+
 ### 398. The side timer vanished during split-screen calls
 
 Eight calls in rescues hid the side label and its hourglass (video 1:32:57.0, 2:06:06.0, 4:15:12.0 and others). The PC version dims both and leaves them up (1:41:41.0).

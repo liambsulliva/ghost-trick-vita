@@ -115,6 +115,7 @@ enum tutorial_mode {
 #define SOUL_VIEW_LEAVE_TICKS 13
 #define SOUL_LEAVE_SOUND_KIND 15
 #define CHARACTER_SWITCH_SOUND_KIND 31
+#define CHARACTER_SWITCH_PAN_SPEED 0x10000
 #define QUIET_LEAVING_FLAG 0x1003
 
 static const char *const core_verbs[SCRIPT_CORE_SLOT_COUNT] = { "core", "core1" };
@@ -1110,8 +1111,8 @@ static void report_hud(struct script_machine *machine)
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
     view.is_hidden_for_movie = machine->movie_ticks_left > 0 || machine->soul.phone_split_name[0] != '\0';
-    view.movie_can_be_skipped = machine->movie_ticks_left > 0;
     view.a_call_splits_the_screen = machine->movie_ticks_left == 0 && machine->soul.phone_split_name[0] != '\0';
+    view.movie_can_be_skipped = machine->movie_ticks_left > 0;
     view.narration_arrow_is_on = script_narration_wants_a_press(&machine->narration);
     view.soul_view_is_on = machine->soul.is_on;
     view.picture_is_hidden = script_machine_picture_is_hidden(machine);
@@ -2198,7 +2199,7 @@ int script_soul_ghost_view_offers_a_trick(const struct script_machine *machine)
     const struct script_soul *soul;
 
     soul = &machine->soul;
-    return soul->is_on && !soul->is_leaving_view && machine->mode_byte == SCRIPT_MODE_NORMAL && soul->tutorial_mode == TUTORIAL_NONE && !a_scripted_event_holds_the_soul(machine) && !script_exchange_is_on(machine) && soul->trick_is_on && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !soul->dead_core_holds_the_tip && soul->action_is_due_in == 0 && !soul->trick_waits_for_the_leave && !core_is_busy(machine) && !core_names_no_trick(machine);
+    return soul->is_on && !soul->is_leaving_view && machine->mode_byte == SCRIPT_MODE_NORMAL && soul->tutorial_mode == TUTORIAL_NONE && !a_scripted_event_holds_the_soul(machine) && !script_exchange_is_on(machine) && soul->trick_is_on && soul->active_ghost != SCRIPT_GHOST_MISSILE && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !soul->dead_core_holds_the_tip && soul->action_is_due_in == 0 && !soul->trick_waits_for_the_leave && !core_is_busy(machine) && !core_names_no_trick(machine);
 }
 
 static void take_trick_in_the_ghost_view(struct script_machine *machine)
@@ -2276,7 +2277,7 @@ static void take_press(struct script_machine *machine)
         take_trick_in_the_ghost_view(machine);
         return;
     }
-    if (script_soul_world_is_playable(machine) && soul->trick_is_on && !core_is_busy(machine) && pill_answers_a_press(machine, SCRIPT_PILL_TRICK)) {
+    if (script_soul_world_is_playable(machine) && soul->trick_is_on && soul->active_ghost != SCRIPT_GHOST_MISSILE && !core_is_busy(machine) && pill_answers_a_press(machine, SCRIPT_PILL_TRICK)) {
         script_pills_press(machine, SCRIPT_PILL_TRICK, PILL_HOLD_AFTER_TRICK);
         if (core_names_no_trick(machine)) {
             soul->tricks_refused = soul->tricks_refused + 1;
@@ -3730,6 +3731,9 @@ static void switch_character(struct script_machine *machine, int ghost)
     }
     if (machine->soul.is_on) {
         restart_the_view_at_the_new_core(machine);
+    } else {
+        machine->soul.free_camera_holds = 0;
+        script_machine_pan_to_the_soul_core(machine, CHARACTER_SWITCH_PAN_SPEED);
     }
 }
 

@@ -133,17 +133,21 @@ class DescriptionTests(unittest.TestCase):
 
 
 class PillSheetTests(unittest.TestCase):
-    def test_the_pill_sheet_has_a_resting_and_a_pressed_cell_for_every_pill_the_app_draws(self):
+    def test_the_pill_sheet_has_a_resting_and_a_pressed_cell_for_every_pill_of_each_ghost(self):
         with open(GAME_DESCRIPTION, encoding="utf-8") as source:
             sheet = [description for description in json.load(source)["ds_textures"] if description["name"] == "hud_pills"][0]
         with open(os.path.join(os.path.dirname(GAME_DESCRIPTION), "..", "..", "include", "script_outputs.h"), encoding="utf-8") as header:
             text = header.read()
         pills = text[text.index("enum script_pill_id {"):text.index("SCRIPT_PILL_COUNT")].count("SCRIPT_PILL_")
         cells = sorted(tuple(part["cell"]) for part in sheet["parts"])
-        self.assertEqual(len(cells), pills * 2)
-        cell_width = sheet["width"] // 2
+        self.assertEqual(len(cells), pills * 4)
+        cell_width = sheet["width"] // 4
         cell_height = sheet["height"] // pills
-        self.assertEqual(cells, sorted((column * cell_width, row * cell_height, cell_width, cell_height) for row in range(pills) for column in range(2)))
+        self.assertEqual(cells, sorted((column * cell_width, row * cell_height, cell_width, cell_height) for row in range(pills) for column in range(4)))
+        for pill in ("GHOST", "BACK", "NOTEBOOK", "HOURGLASS"):
+            row = re.findall(r"SCRIPT_PILL_(\w+)", text[text.index("enum script_pill_id {"):]).index(pill)
+            art = [part["texture"] for column in range(4) for part in sheet["parts"] if part["cell"][:2] == [column * cell_width, row * cell_height]]
+            self.assertEqual(len(set(art)), 4, pill)
 
     def test_a_part_can_take_the_main_colour_of_another_texture(self):
         pack = FakePack({1: image(2, 1, [RED, CLEAR]), 2: image(3, 1, [BLUE, BLUE, RED])})
