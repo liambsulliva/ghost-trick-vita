@@ -173,6 +173,27 @@ static void wait_for_the_book(void)
         press_on_the_pad(0u);
     }
     CHECK(machine.phone_book_is_open);
+    for (tick = 0; tick < SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS; tick++) {
+        press_on_the_pad(0u);
+    }
+}
+
+static void test_the_book_stays_shut_until_the_flash_has_its_picture(void)
+{
+    int tick;
+
+    start_a_scene_the_player_plays(4);
+    for (tick = 0; tick < TICKS_AFTER_THE_BOOK_OPENS && !machine.phone_book_is_open; tick++) {
+        press_on_the_pad(0u);
+    }
+    CHECK(machine.phone_book_is_open);
+    for (tick = 1; tick < SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS; tick++) {
+        CHECK(!script_phone_book_takes_input(&machine));
+        press_on_the_pad(INPUT_CROSS);
+        CHECK(machine.phone_book_is_open);
+    }
+    press_on_the_pad(0u);
+    CHECK(script_phone_book_takes_input(&machine));
 }
 
 static void test_the_player_picks_any_place_the_book_offers(void)
@@ -471,6 +492,7 @@ static void test_a_route_place_in_a_listed_call_is_not_marked(void)
 
 int main(void)
 {
+    test_the_book_stays_shut_until_the_flash_has_its_picture();
     test_go_there_waits_for_the_phone_book_to_open();
     test_stay_here_answers_the_phone_book_without_picking_a_place();
     test_a_book_opened_long_after_the_step_is_still_answered();

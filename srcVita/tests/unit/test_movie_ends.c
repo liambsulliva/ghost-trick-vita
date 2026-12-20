@@ -294,6 +294,46 @@ static void test_the_rewind_the_player_picks_ends_white(void)
     check_the_end_is_held(&rewind);
 }
 
+static int draws_besides_black(void)
+{
+    int count;
+    int index;
+
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        count = count + !fake_renderer_draw(index)->is_filled_rect;
+    }
+    return count;
+}
+
+static void test_the_rewind_fades_out_over_black(void)
+{
+    static const unsigned int script[] = { OP_WAIT, A_LONG_WAIT, 0 };
+
+    start_a_scene(script, sizeof(script) / sizeof(script[0]), 0);
+    fake_files_add_rgba_texture("tex/swirl_back.gtex", 2, 2);
+    script_machine_set_swirl(&machine, 1);
+    run_a_tick();
+    draws_besides_black();
+    load_every_frame();
+    CHECK(draws_besides_black() > 0);
+    machine.time_jump_movie_ticks = MOVIE_TICKS;
+    machine.soul.rewind_select_ticks = 1;
+    machine.soul.rewind_press_ticks = LAST_REWIND_PRESS_TICK;
+    CHECK(run_until_the_movie_plays());
+    while (script_view_movie_covers_the_screen()) {
+        run_a_tick();
+    }
+    CHECK_INT(draws_besides_black(), 0);
+    CHECK(scene_stage_view()->world_is_covered);
+    CHECK(script_machine_picture_is_hidden(&machine));
+    script_machine_set_swirl(&machine, 0);
+    script_machine_set_swirl(&machine, 1);
+    CHECK(draws_besides_black() > 0);
+}
+
 static void test_the_pills_stay_hidden_while_the_screen_is_white(void)
 {
     start_a_movie_of(TIME_JUMP_CLASS);
@@ -312,6 +352,7 @@ int main(void)
     test_a_fast_run_leaves_the_same_color_without_the_movie();
     test_either_fade_in_starts_from_white();
     test_the_rewind_the_player_picks_ends_white();
+    test_the_rewind_fades_out_over_black();
     test_the_pills_stay_hidden_while_the_screen_is_white();
     fake_files_reset();
     return test_finish("unit/movie_ends");

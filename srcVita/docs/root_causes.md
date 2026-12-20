@@ -2346,7 +2346,7 @@ The whole-game run on the Vita logged `op_not_ported` for 20 ops. Each had a len
 - **0xd1, 0xd2** save and restore the camera. Native writes the camera (`func_0200f178`, `func_0200f190`) into the scene object's `mBgPosX` and `mBgPosY` properties, and 0xd2 reads them back, adds the world origin (`func_0201230c`) and cuts there (`func_02026784`, `func_0200f918`). The port keeps the pair on the machine, clears it when a script begins and cuts back as op 0xc8 does. Used around the car movie and the recollection of st04_game001 and in st11.
 - **0xd3** sets a camera home (`func_0200fa64`: a point at `game+0xdac` and bit 26 of `game+0x10`; 0xffff in either word clears it). `func_0200f9e8` reads it: when the ghost view closes (`func_02033140`) the camera pans to the home at 0x10000 and sends `* camera custom cancel`, instead of going back to where it was. The port does that in `set_soul_view_with_effect`. 52 sites, in the prison, st09 and st13. Native also uses the home on the character switch and in `func_02035078`; those are not ported.
 - **0xc2, 0xc3** wait for the room picture and load the rest of it now (`func_0200eec4`, `func_0200eee0` on the tile loader at `game+0xee0`). The port has the whole room as soon as op 0xc1 returns, so both pass, as op 0xc4 already did.
-- **0x08, 0x09** swap which DS screen shows the main picture (`func_02026534`, `func_02026544`, read by `func_0203164c`, which writes POWCNT1 bit 15). **0xc5, 0xc6, 0xd4** show, place and slide the ending's picture on the other screen (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`, stepped by `func_0203f024`). The port keeps all of it as state (`main_picture_is_on_the_top_screen`, `ending_picture`), steps the slide, and yields after 0xc5 as native does. Nothing is drawn: the port has one screen, and how st15_demo110's two-screen pan should look on it is undecided.
+- **0x08, 0x09** swap which DS screen shows the main picture (`func_02026534`, `func_02026544`, read by `func_0203164c`, which writes POWCNT1 bit 15). **0xc5, 0xc6, 0xd4** show, place and slide the ending's picture on the other screen (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`, stepped by `func_0203f024`). The port keeps all of it as state (`main_picture_is_on_the_top_screen`, `ending_picture`), steps the slide, and yields after 0xc5 as native does. Nothing is drawn, because the port has one screen. The bake rewrites the one script that needs these ops (root cause 392).
 - **0x48** sets how near the soul's core must be to a tap balloon (`func_020106ec`, balloon `+0x124`, read by `func_020451ec`: a far balloon is dimmed and its tap sends `* talk out of range`). The port keeps `reach_px` and does not enforce it. Measured from the balloon's anchor, the technician's balloon in st01_game020 is 161 pixels from the umbrella's core against a reach of 144, yet the footage route taps it from there and the scene goes on, so the port's point is not native's. Enforcing it stopped the route at step 251.
 - **0x49** keeps the camera where it is on a tap (`func_0201070c`, balloon `+0x11c`). Without it native's tap (`func_020453fc`) pans to the balloon's owner (`func_0200f718`, 0x10000) and delivers when the pan ends (`func_020450ec`). The port delivered at once and never panned, as if every balloon had 0x49. `script_balloons_tap` now pans first for a left-group balloon with an owner, and `script_balloons_count_down` delivers when the pan is over.
 - **0x14** sets an actor colour filter (`func_0205953c`, actor `+0xc3`): mode 9 is the red alarm filter `data_020cf828` (`func_0200d2c8`: saturation times 3/4, red times 5/4, green and blue times 3/4), any other mode none. The port keeps `color_filter` on the actor and multiplies green and blue by 0.6 outside the ghost view, which is close and not exact. st14, beside the `red_efec` effect.
@@ -2360,7 +2360,7 @@ The class: an op in the length table with no family logs once and is skipped, an
 
 Guard: `tests/smoke/log_kinds.txt` now fails a run on `op_not_ported` and keeps the other three kinds as known by name. `tests/unit/test_ops_ported_for_the_beta.c` runs each of the 20 ops in a scene and checks none logs it, and checks the camera save, the home pan and its message, the ending picture's slide, the effect ops' values, the alarm filter, the trick release, the balloon pan and the checkpoint's keeping and dropping.
 
-Still open: the ending's second picture, the palette override's art, the balloon reach, a resume from the checkpoint mid-scene with the rollback menu, and the camera home on the character switch.
+Still open: the palette override's art, the balloon reach, a resume from the checkpoint mid-scene with the rollback menu, and the camera home on the character switch.
 
 ### 303. Four pieces of DS art the DS set left empty
 
@@ -3010,6 +3010,96 @@ The class: every picture that replaces the room the soul is in, which is the vor
 The replay's route does not bring the marker up in the recorded call, because the route changed with root cause 343. The unit test covers that case.
 
 Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a running marker, in the living world and in the ghost view. It checks that nothing shows for three cycles and that the marker returns on the next tick.
+
+### 391. A spotlight placed on the screen was drawn in the world
+
+The pigeon man's lab and the park stayed black for the whole surveillance scene (video 7:50:04.9 to 7:50:44.9, `st14_game060` act `kaba_00`). The PC version shows a spotlight over each room (8:22:23.0 to 8:23:04.0).
+
+Native: op 0xbb passes its 16th operand to the beam as its place (`func_020277d8`, `func_0205a438`, beam `+0x93`). The draw (`func_02063010`) takes the camera off the beam's two ends when the place is 0, and leaves the camera out when it is set. The port read every beam as a place in the room. This beam stands at x 127 on the screen while the lab's camera is at 268 and the park's at 145, so it lit a part of the room the screen did not show.
+
+The class: a placement word in a create op that the port steps over. A sweep of every baked script finds 79 beams, and this is the only one on the screen. The light circles read theirs already.
+
+Guard: `tests/unit/test_light_ops.c` makes a beam with each place. `tests/unit/test_pinned_light_draw.c` draws this beam under the lab's camera. `tests/tools/check_script_modes.py` scans the baked scripts and names any beam place the port has no case for.
+
+### 392. The ending drew its second screen's picture on the only screen
+
+After the credits the screen stayed black for 12 seconds, the family picture came first, and the cat left the painting after it (video 8:42:48.6 to 8:43:09.0). The PC version shows the painting, then opens an iris on the family picture once (9:16:47.0 to 9:17:19.0).
+
+Native: st15_demo110 draws on both DS screens. Ops 0x08 and 0x09 swap them (`func_02026534`, `func_02026544`), and ops 0xc5, 0xc6 and 0xd4 show, place and slide the picture on the other one (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`). The port kept all five as state and drew none of them, so it showed only one half of each shot. The remaster rewrote this script for one screen: it fades in on the painting in room 191, fades out, and opens `point` on the family in room 192.
+
+The class: a script that needs the second screen. `one_screen_scripts.py` writes the remaster's order over the cartridge's script when the set is baked, from the spans in `one_screen_scripts.json`. The spans hold for one version of the script, so it checks the script's checksum first. It refuses any script that still uses one of the five ops, so a later chapter that needs the same work stops the bake. No other script in the game uses them.
+
+Guard: `tests/tools/test_one_screen_scripts.py` rewrites a small script, refuses one that still uses the second screen, and checks the ending's room order. `room_rows` stops the bake when a room's art is missing, and the smoke test fails on `no_room_row`.
+
+### 393. A still picture larger than its room was cropped
+
+The ending's family picture lost the bottom of its frame and the cat fell past the group (8:43:01.0 to 8:43:26.8). Both still shots of the submarine lost the hull (6:49:11.5 and 6:58:59.5).
+
+Native: a room's plate is drawn at the room's own size, 256 by 192 for rooms 192 and 218 (`func_0200eec4`, the tile loader). The remaster's art for these two is 320 by 240 and 360 by 270, and the PC version fits each to the room. The port drew the art at its own size from the top left corner.
+
+The class: a room with one plate at its corner, which has the room's shape and is larger than the room. `size_in_its_room` gives it the room's size when the room table is written. A sweep of both sets finds those two rooms and no others. Wider plates, such as the 16:9 rooms, have another shape and keep their size.
+
+Guard: `tests/tools/test_one_screen_scripts.py` checks the size of such a plate, of a plate with another shape, of one away from the corner and of one that shares its room.
+
+### 394. The vortex stayed up behind the rewind
+
+After a failed rescue the black and red vortex showed again while the rewind faded out (video 1:24:13.8, 2:54:30 and 7:55:37). The PC version fades over plain black (1:36:23 and 8:28:00).
+
+Native: `func_0203e318` turns the vortex off in state 7 (`func_0200f084`), in the same step that starts the rewind film (`func_0203e45c`). Restart, Select, the last restart and the timed rewind all reach it (`func_0203e538`, `func_0203e4a4`). The port left the vortex on until the script turned it off, so it was still there when the film ended.
+
+The class: every rewind, in the 14 scenes with a `timeleap` `jump` handler. `script_machine_black_out_the_swirl` runs where the film starts, so they all pass through it. The screen then stays black until the next room loads or the script changes the vortex.
+
+Guard: `tests/unit/test_movie_ends.c` runs the rewind and checks that black is all that remains under the fade.
+
+### 395. A picture half as wide as the screen sat across the middle of a call
+
+The call to the lab showed the room across the divider instead of inside its own half (video 6:48:12.6 to 6:48:26.0, room 152). The PC version keeps the desk and phone in the right half (7:18:31.0 to 7:18:43.5).
+
+Native: the call effect covers one half of the screen (`func_02049538`, `func_02049754`). Room 152 has one plate, 128 wide at x 128, so it fills the half the effect leaves. The port centres a room narrower than the view, and it measured the room by its art, so it moved this plate to the middle.
+
+The class: a room whose art is narrower than the DS screen. `widen_to_the_ds_screen` measures such a room as one DS screen, so its art keeps its place there. A sweep of the room table finds room 152 only.
+
+Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a half room and a full one and checks where each lands.
+
+### 396. A still picture came back behind two pages spoken over black
+
+The minister's argument with his wife stayed on the screen behind both pages of his confession (video 5:21:45.5 to 5:21:54.5). The PC version stays black there (5:47:52.2 to 5:48:03.5).
+
+Native: op 0x10 makes a black cover of its own (`func_02056d68`) and op 0xf3 keeps a still of the screen (`func_02063cac`). `st09_game020` fades both the screen and the cover to black, then brings the screen back, so the cover alone keeps the picture dark. The port drew the cover with the world, and the still above both. The film strips stay above the cover, as they do on the PC.
+
+Native also holds the game from op 0xf3 until the still has its picture (`func_0202682c`, `func_020322b4`). The port ran on, and this script turns the grey off on the next tick, so two ticks in one drawn frame could take the still in colour.
+
+The class: a cover laid over a still. 25 scripts run op 0x10 or 0x12 between a still and the word that drops it. `script_view_draw_on_covers` now draws the cover above the still, unless the still was taken with the cover already in it. `run_ticks` waits for a draw while a still has no picture.
+
+Guard: `tests/unit/test_light_above_the_covers.c` lays the cover over a still, takes a still that already has it, and checks when the still counts as waiting.
+
+### 397. Missile's controls were Sissel's
+
+With Missile active the port offered Trick in the living world and no way to switch ghosts there (video 5:38:18.5, 5:39:59.0 and the rescues in the lab, the submarine and at the fountain). Every button stayed red (5:35:40.5). The PC version offers Ghost and the switch, and every button turns green (6:02:10.0, 6:05:05.0 and 6:06:37.5).
+
+Native: `func_0204fdc4` shows a group of buttons from the table at 0x0209be60. The living world has one group for each ghost. Sissel's holds Ghost, the hourglass, the notebook, Trick, Jowd and Missile's face. Missile's holds Ghost, the hourglass, the notebook and Sissel's face. `func_0204fbfc` gives a button its green picture as it slides in (`func_0204b120`, `func_0201132c`). `func_02035078` takes the switch in the living world too, then pans to the new ghost's core (`func_0200f9e8`). The port had read the rule of the ghost view only.
+
+The class: every rescue with both ghosts. `pill_is_wanted` now follows both tables, and a button of the other ghost's colour slides out before the new one slides in. The cartridge draws its green buttons as pictures of their own, so `hud_pills` has four columns. **A DS set needs a new bake to match.**
+
+Guard: `tests/unit/test_character_buttons.c` switches in the living world and checks every button of both ghosts. `tests/unit/test_script_ui_view.c` checks the column each button is drawn from, and `tests/tools/test_ds_ui.py` checks that the sheet has all four.
+
+### 398. The side timer vanished during split-screen calls
+
+Eight calls in rescues hid the side label and its hourglass (video 1:32:57.0, 2:06:06.0, 4:15:12.0 and others). The PC version dims both and leaves them up (1:41:41.0).
+
+The port hid the whole interface while a call splits the screen. The call's own pictures leave a column free at either side, and nothing in native ties the timer to the call (`func_02049538`). `a_call_splits_the_screen` now tells the two cases apart, so a film hides the timer and a call does not.
+
+Guard: `tests/unit/test_script_ui_view.c` draws the timer under a film and during a call.
+
+### 399. The phone menu was drawn twice as it opened
+
+The menu opened inside the red flash, and a second copy of it tilted and spun behind the first (8 of 9 traces and 13 of 14 lists, video 1:33:06.2 and 0:36:51.8). In the PC version it slides in once the flash is over (1:41:52.9).
+
+Op 0x77 opens the menu and the ghost view in the same step. The flash takes its picture of the screen on tick 11 and spins that picture. The menu was on the screen by then, so the picture held a copy of it.
+
+The class: every phone menu, because op 0x77 opens them all. `script_phone_book_takes_input` waits 15 ticks, which is when the PC menu comes in, and the menu is drawn only once it takes input.
+
+Guard: `tests/unit/test_phone_book.c` presses a button on every tick of the flash and checks that the menu stays shut.
 
 ### 500. Every full-screen movie played the rewind sound
 

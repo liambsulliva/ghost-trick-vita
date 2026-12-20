@@ -226,7 +226,7 @@ static void on_room_loaded(int room, int camera_x, int camera_y)
             found = 1;
         }
     }
-    if (!found) {
+    if (!found && (room < 0 || room >= SCRIPT_ROOM_ID_MAX || tables->room_bounds[room].width <= 0)) {
         log_once("no_room_row", name);
     }
     scene_stage_set_camera((float)camera_x, (float)camera_y);
@@ -333,6 +333,11 @@ static void on_beam_created(const char *name, float apex_x, float apex_y, float 
     write_cue("beam", name);
     scene_effects_create_beam(scene_stage_effects(), name, apex_x, apex_y, base_x, base_y, half_width);
     scene_effects_ramp_beam_cover(scene_stage_effects(), name, cover_alpha, 0);
+}
+
+static void on_beam_pinned(const char *name, int is_on_the_screen)
+{
+    scene_effects_pin_beam(scene_stage_effects(), name, is_on_the_screen);
 }
 
 static void on_beam_cover_ramped(const char *name, float cover_alpha, int ticks)
@@ -1117,6 +1122,7 @@ static const struct script_outputs bridge_outputs = {
     .background_color_level_changed = on_background_color_level_changed,
     .mask_fade_changed = on_mask_fade_changed,
     .beam_created = on_beam_created,
+    .beam_pinned = on_beam_pinned,
     .beam_cover_ramped = on_beam_cover_ramped,
     .beam_width_ramped = on_beam_width_ramped,
     .beam_base_ramped = on_beam_base_ramped,
@@ -1170,6 +1176,7 @@ static const struct script_outputs bridge_outputs = {
     .film_frame_changed = script_view_film_frame_changed,
     .swirl_changed = on_swirl_changed,
     .swirl_effect_played = script_view_swirl_effect_played,
+    .swirl_blacked_out = script_view_swirl_blacked_out,
     .film_scroll_paused = script_view_film_scroll_paused,
     .screen_still_changed = script_view_screen_still_changed,
     .screen_still_faded = script_view_screen_still_faded,

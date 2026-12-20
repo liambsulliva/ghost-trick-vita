@@ -159,6 +159,12 @@ static int both_ghosts_can_switch(const struct script_soul *soul)
     return (soul->pills_registered & BIT(SCRIPT_PILL_MISSILE)) != 0 && (soul->pills_registered & BIT(SCRIPT_PILL_CICEL)) != 0;
 }
 
+//* the button groups of func_0204fdc4 keep the other ghost's face in both worlds
+static int the_switch_is_offered(const struct script_soul *soul, enum pill_group group)
+{
+    return both_ghosts_can_switch(soul) && (group == GROUP_NORMAL || (group == GROUP_GHOST && !soul->view_demo_is_on));
+}
+
 static int pill_is_wanted(const struct script_machine *machine, enum script_pill_id id, enum pill_group group)
 {
     const struct script_soul *soul;
@@ -179,7 +185,7 @@ static int pill_is_wanted(const struct script_machine *machine, enum script_pill
         if (group == GROUP_GHOST) {
             return is_registered && !soul->trick_pill_is_held_out && script_soul_ghost_view_offers_a_trick(machine);
         }
-        return is_registered && group == GROUP_NORMAL && !soul->trick_pill_is_held_out && !current_core_is_busy(machine);
+        return is_registered && group == GROUP_NORMAL && soul->active_ghost != SCRIPT_GHOST_MISSILE && !soul->trick_pill_is_held_out && !current_core_is_busy(machine);
     case SCRIPT_PILL_NOTEBOOK:
         return is_registered && group == GROUP_NORMAL;
     case SCRIPT_PILL_BACK:
@@ -189,9 +195,9 @@ static int pill_is_wanted(const struct script_machine *machine, enum script_pill
     case SCRIPT_PILL_JOWD:
         return is_registered && group == GROUP_NORMAL;
     case SCRIPT_PILL_MISSILE:
-        return both_ghosts_can_switch(soul) && group == GROUP_GHOST && !soul->view_demo_is_on && soul->active_ghost != SCRIPT_GHOST_MISSILE;
+        return the_switch_is_offered(soul, group) && soul->active_ghost != SCRIPT_GHOST_MISSILE;
     case SCRIPT_PILL_CICEL:
-        return both_ghosts_can_switch(soul) && group == GROUP_GHOST && !soul->view_demo_is_on && soul->active_ghost == SCRIPT_GHOST_MISSILE;
+        return the_switch_is_offered(soul, group) && soul->active_ghost == SCRIPT_GHOST_MISSILE;
     default:
         return 0;
     }
@@ -263,6 +269,7 @@ void script_pills_step(struct script_machine *machine)
     int index;
     int some_slid_in;
     int view_press_holds_the_others;
+    int is_missiles;
 
     soul = &machine->soul;
     if (machine->mode_byte == SCRIPT_MODE_DEMO) {
@@ -280,14 +287,18 @@ void script_pills_step(struct script_machine *machine)
         soul->pill_slide_in_wait = soul->pill_slide_in_wait - 1;
     }
     some_slid_in = 0;
+    is_missiles = soul->active_ghost == SCRIPT_GHOST_MISSILE;
     for (index = 0; index < SCRIPT_PILL_COUNT; index++) {
         struct script_pill *pill;
         int was_hidden;
+        int is_wanted;
 
         pill = &soul->pills[index];
         was_hidden = pill->state == PILL_HIDDEN;
-        step_pill(pill, pill_is_wanted(machine, (enum script_pill_id)index, group) || (view_press_holds_the_others && pill->state == PILL_SHOWN), !is_leaving && soul->pill_slide_in_wait == 0);
+        is_wanted = pill_is_wanted(machine, (enum script_pill_id)index, group) && (was_hidden || pill->is_missiles == is_missiles);
+        step_pill(pill, is_wanted || (view_press_holds_the_others && pill->state == PILL_SHOWN), !is_leaving && soul->pill_slide_in_wait == 0);
         if (was_hidden && pill->state == PILL_SLIDING_IN) {
+            pill->is_missiles = is_missiles;
             some_slid_in = 1;
         }
     }
@@ -345,6 +356,7 @@ void script_pills_fill_view(const struct script_machine *machine, struct script_
         pill = &machine->soul.pills[index];
         view->pills[index].is_on_screen = pill->state != PILL_HIDDEN;
         view->pills[index].is_pressed = pill->state == PILL_PRESSED;
+        view->pills[index].is_missiles = pill->is_missiles;
         view->pills[index].slide_step = pill->state == PILL_SHOWN || pill->state == PILL_PRESSED ? SCRIPT_PILL_SLIDE_STEPS : pill->step;
     }
 }

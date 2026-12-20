@@ -111,7 +111,18 @@ void scene_effects_create_beam(struct scene_effects *effects, const char *name, 
     ramp_set(&beam->base_y, base_y);
     ramp_set(&beam->cover_alpha, 1.0f);
     ramp_set(&beam->half_width, half_width);
+    beam->is_on_the_screen = 0;
     beam->in_use = 1;
+}
+
+void scene_effects_pin_beam(struct scene_effects *effects, const char *name, int is_on_the_screen)
+{
+    struct scene_beam *beam;
+
+    beam = find_beam(effects, name);
+    if (beam != NULL) {
+        beam->is_on_the_screen = is_on_the_screen;
+    }
 }
 
 void scene_effects_animate_beam(struct scene_effects *effects, const char *name, float base_x, float base_y, float half_width, int ticks)

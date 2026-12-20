@@ -344,6 +344,7 @@ struct script_pill {
     int step;
     int press_ticks;
     int hold_ticks;
+    int is_missiles;
 };
 
 enum script_exchange_phase {
@@ -601,6 +602,7 @@ struct script_machine {
     int mode_byte;
     int film_frame_is_on;
     int swirl_is_on;
+    int swirl_is_black;
     int new_art_keeps_its_colors;
     int talk_is_open;
     struct script_choice choice;
@@ -753,6 +755,7 @@ void script_machine_start_from_black(struct script_machine *machine);
 void script_machine_tick(struct script_machine *machine);
 void script_machine_set_swirl(struct script_machine *machine, int is_on);
 void script_machine_ask_for_demo_mode(struct script_machine *machine);
+void script_machine_black_out_the_swirl(struct script_machine *machine);
 void script_machine_set_swirl_with_effect(struct script_machine *machine, int is_on, int with_effect);
 int script_machine_picture_is_hidden(const struct script_machine *machine);
 
@@ -818,6 +821,7 @@ void script_machine_note_press(struct script_machine *machine);
 int script_machine_text_takes_a_skip(const struct script_machine *machine);
 void script_machine_reload_scene(struct script_machine *machine);
 void script_machine_scroll_camera(struct script_machine *machine, int delta_x, int delta_y);
+void script_machine_pan_to_the_soul_core(struct script_machine *machine, int speed_fixed);
 int script_machine_camera_can_scroll(const struct script_machine *machine, int delta_x, int delta_y);
 void script_machine_set_world_origin(struct script_machine *machine, int x, int y);
 void script_soul_run_command(struct script_machine *machine, const char *verb, const char *arg);

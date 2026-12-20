@@ -1108,6 +1108,9 @@ static void run_ticks_as_fast_as_the_frame_allows(unsigned long long frame_us)
             stop_at_the_run_until_point();
             break;
         }
+        if (script_view_screen_still_is_waiting()) {
+            break;
+        }
         if (clock_now_us() - started_us > fast_forward_budget_us) {
             break;
         }
@@ -1130,6 +1133,10 @@ static void run_ticks(unsigned long long elapsed_us)
     while (time_owed_us >= MICROSECONDS_PER_VM_TICK) {
         time_owed_us = time_owed_us - MICROSECONDS_PER_VM_TICK;
         if (!run_one_tick()) {
+            return;
+        }
+        //* func_0202682c holds the game until the still has its picture
+        if (script_view_screen_still_is_waiting()) {
             return;
         }
     }
