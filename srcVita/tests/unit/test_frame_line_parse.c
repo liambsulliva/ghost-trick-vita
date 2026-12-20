@@ -86,6 +86,7 @@ static void test_the_quick_reader_matches_sscanf_on_every_baked_frame(void)
         while (file != NULL && fgets(line, sizeof(line), file) != NULL) {
             struct animation quick;
             struct animation_frame scanned;
+            char scanned_name[ASSET_NAME_MAX];
             char text[600];
             double started;
 
@@ -101,9 +102,9 @@ static void test_the_quick_reader_matches_sscanf_on_every_baked_frame(void)
             }
             quick_seconds = quick_seconds + seconds_now() - started;
             started = seconds_now();
-            sscanf(line, "frame %95s %u %f %f %f %f %f %f %f %f", scanned.texture_name, &scanned.ticks, &scanned.x, &scanned.y, &scanned.width, &scanned.height, &scanned.u, &scanned.v, &scanned.u_size, &scanned.v_size);
+            sscanf(line, "frame %95s %u %f %f %f %f %f %f %f %f", scanned_name, &scanned.ticks, &scanned.x, &scanned.y, &scanned.width, &scanned.height, &scanned.u, &scanned.v, &scanned.u_size, &scanned.v_size);
             scan_seconds = scan_seconds + seconds_now() - started;
-            if (strcmp(quick.frames[0].texture_name, scanned.texture_name) != 0 || quick.frames[0].ticks != scanned.ticks || quick.frames[0].x != scanned.x || quick.frames[0].y != scanned.y || quick.frames[0].width != scanned.width || quick.frames[0].height != scanned.height || quick.frames[0].u != scanned.u || quick.frames[0].v != scanned.v || quick.frames[0].u_size != scanned.u_size || quick.frames[0].v_size != scanned.v_size) {
+            if (strcmp(quick.frames[0].texture_name, scanned_name) != 0 || quick.frames[0].ticks != scanned.ticks || quick.frames[0].x != scanned.x || quick.frames[0].y != scanned.y || quick.frames[0].width != scanned.width || quick.frames[0].height != scanned.height || quick.frames[0].u != scanned.u || quick.frames[0].v != scanned.v || quick.frames[0].u_size != scanned.u_size || quick.frames[0].v_size != scanned.v_size) {
                 if (mismatches < 5) {
                     printf("mismatch: %s\n", line);
                 }

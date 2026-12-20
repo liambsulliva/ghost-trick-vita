@@ -7,8 +7,8 @@
 #include "clock.h"
 #include "file.h"
 #include "file_path.h"
+#include "held_memory.h"
 #include "loop_file.h"
-#include "memory.h"
 #include "pcm_mix.h"
 #include "pcm_ramp.h"
 #include "playback_speed.h"
@@ -33,7 +33,7 @@
 #define LOG_FOR_TOOLS_SOUND_WINDOW "sound window index=%u at=%llu grains=%u wall_us=%llu late=%u voices_max=%d started=%u dropped=%u mix_us_max=%llu block_us_max=%llu gap_us_max=%llu period_us_max=%llu"
 #define LOG_FOR_TOOLS_SOUND_STOPPED "sound stopped reason=%s submitted=%llu grains=%u late=%u"
 
-#define SOUND_PCM_BUDGET_BYTES (32ull * 1024ull * 1024ull)
+#define SOUND_PCM_BUDGET_BYTES ((unsigned long long)HELD_CLIPS_BYTES)
 
 struct sound_start {
     char name[ASSET_NAME_MAX];
@@ -295,7 +295,7 @@ static int read_clip_file(const char *name, unsigned char **data, unsigned int *
         run_log_write("sound path_too_long name=%s", name);
         return 0;
     }
-    result = file_read_whole(path, data, size);
+    result = held_memory_read_file(HELD_SOUND_FILE, path, data, size);
     if (result == FILE_ERR_MEMORY) {
         run_log_write("sound out_of_memory name=%s", name);
     } else if (result != FILE_OK) {
@@ -361,7 +361,7 @@ static int evict_least_recent_clip(void)
         return 0;
     }
     clip_bytes_total = clip_bytes_total - (unsigned long long)oldest->frame_count * BYTES_PER_FRAME;
-    mem_free(oldest->frames);
+    held_memory_give_back_clip(oldest->frames);
     oldest->frames = NULL;
     oldest->frame_count = 0;
     oldest->name[0] = '\0';
@@ -409,7 +409,10 @@ static void decode_clip(const char *name, unsigned int size, unsigned long long 
         run_log_write("sound over_budget name=%s", name);
         return;
     }
-    clip->frames = mem_alloc(stream.frame_count * BYTES_PER_FRAME);
+    clip->frames = held_memory_take_clip(stream.frame_count * BYTES_PER_FRAME);
+    while (clip->frames == NULL && evict_least_recent_clip()) {
+        clip->frames = held_memory_take_clip(stream.frame_count * BYTES_PER_FRAME);
+    }
     if (clip->frames == NULL) {
         run_log_write("sound out_of_memory name=%s", name);
         return;
@@ -417,7 +420,8 @@ static void decode_clip(const char *name, unsigned int size, unsigned long long 
     clip->frame_count = decode_stream_into(clip->frames, stream.frame_count);
     if (clip->frame_count == 0) {
         run_log_write(LOG_NO_FRAMES, name);
-        mem_free(clip->frames);
+        held_memory_give_back_clip(clip->frames);
+        clip->frames = NULL;
         return;
     }
     snprintf(clip->name, sizeof(clip->name), "%s", name);
@@ -450,7 +454,7 @@ static void load_clip(const char *name)
         decode_clip(name, size, read_us);
         vorbis_stream_close(&stream);
     }
-    mem_free(data);
+    held_memory_give_back(data);
 }
 
 static struct sound_clip *find_clip(const char *name)
@@ -741,7 +745,7 @@ static void free_clips(void)
 
     for (index = 0; index < clip_count; index++) {
         if (clips[index].frames != NULL) {
-            mem_free(clips[index].frames);
+            held_memory_give_back_clip(clips[index].frames);
         }
     }
     clip_count = 0;

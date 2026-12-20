@@ -10,6 +10,7 @@
 #include "clock.h"
 #include "file.h"
 #include "file_path.h"
+#include "held_memory.h"
 #include "memory.h"
 #include "music_engine.h"
 #include "run_log.h"
@@ -47,6 +48,7 @@
 #define LONGEST_AUDIO_PRELOAD_US 10000000ULL
 #define PRELOAD_PASS_MAX (TEXTURE_CACHE_ENTRY_MAX / BACKGROUND_READER_QUEUE_MAX)
 #define CHAIN_FILE_NAME "chain"
+#define ANIMATION_BUNDLE_EXTENSION ".anims"
 #define FIXED_TABLE_COUNT 8
 #define FILES_PER_SCRIPT 3
 #define LISTED_NAME_MAX 4096
@@ -150,6 +152,11 @@ static void note_failure(const char *reason, const char *name)
     run_log_write("script problem reason=%s name=%s", reason, name);
 }
 
+static unsigned char *take_room_to_unpack(const char *extension, unsigned int size)
+{
+    return strcmp(extension, ANIMATION_BUNDLE_EXTENSION) == 0 ? held_memory_take(HELD_SCRIPT_FILE, size) : mem_alloc(size);
+}
+
 static int unpack_if_packed(const char *name, const char *extension, unsigned char **bytes, unsigned int *size)
 {
     unsigned char *unpacked;
@@ -161,14 +168,15 @@ static int unpack_if_packed(const char *name, const char *extension, unsigned ch
     }
     started_us = clock_now_us();
     unpacked_size = packed_file_unpacked_size(*bytes);
-    unpacked = mem_alloc(unpacked_size + 1u);
+    unpacked = take_room_to_unpack(extension, unpacked_size + 1u);
     if (unpacked == NULL) {
+        run_log_write("script problem reason=unpack_out_of_memory name=%s%s bytes=%u", name, extension, unpacked_size + 1u);
         mem_free(*bytes);
         return FILE_ERR_MEMORY;
     }
     if (!packed_file_unpack(*bytes, *size, unpacked, unpacked_size)) {
         run_log_write("script problem reason=unpack_failed name=%s%s", name, extension);
-        mem_free(unpacked);
+        held_memory_give_back(unpacked);
         mem_free(*bytes);
         return FILE_ERR_READ;
     }
@@ -459,11 +467,11 @@ static void prepare_the_next_bundle(void *argument)
 
     (void)argument;
     prepared_is_whole = 0;
-    if (read_named_file(prepared_name, ".anims", &bytes, &size) != FILE_OK) {
+    if (read_named_file(prepared_name, ANIMATION_BUNDLE_EXTENSION, &bytes, &size) != FILE_OK) {
         return;
     }
     prepared_is_whole = animation_bundle_prepare(&prepared_bundle, (const char *)bytes, size);
-    mem_free(bytes);
+    held_memory_give_back(bytes);
 }
 
 static void settle_the_prepared_bundle(void)
@@ -541,11 +549,12 @@ static void load_script_animations(const char *name)
     }
     if (!add_the_prepared_bundle(name)) {
         started_us = clock_now_us();
-        if (read_named_file(name, ".anims", &bytes, &size) != FILE_OK) {
+        if (read_named_file(name, ANIMATION_BUNDLE_EXTENSION, &bytes, &size) != FILE_OK) {
+            note_failure("animations_missing", name);
             return;
         }
         run_log_write("script animations name=%s added=%d us=%llu", name, animation_library_add_bundle((const char *)bytes, size), clock_now_us() - started_us);
-        mem_free(bytes);
+        held_memory_give_back(bytes);
         remember_loaded_bundle(name);
     }
     start_preparing(read_ahead_next_script());

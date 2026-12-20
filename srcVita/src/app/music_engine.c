@@ -8,8 +8,8 @@
 #include "crc32.h"
 #include "file.h"
 #include "file_path.h"
+#include "held_memory.h"
 #include "loop_file.h"
-#include "memory.h"
 #include "music_engine.h"
 #include "playback_speed.h"
 #include "music_source.h"
@@ -259,7 +259,7 @@ static void release_track(void)
     if (track_is_loaded) {
         music_source_close(&source);
     }
-    mem_free(track_data);
+    held_memory_give_back(track_data);
     track_data = NULL;
     track_is_loaded = 0;
     loaded_name[0] = '\0';
@@ -298,7 +298,7 @@ static int read_track_file(const char *name, unsigned int *size)
         run_log_write("music path_too_long name=%s", name);
         return 0;
     }
-    result = file_read_whole(path, &track_data, size);
+    result = held_memory_read_file(HELD_TRACK, path, &track_data, size);
     if (result == FILE_ERR_MEMORY) {
         run_log_write("music out_of_memory name=%s", name);
     } else if (result != FILE_OK) {
