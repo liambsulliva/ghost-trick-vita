@@ -492,6 +492,8 @@ MUTATIONS = [
     ("src/app/sound_engine.c", "    log_window_if_any();\n    audio_port_drain(AUDIO_PORT_SOUND);", "    audio_port_drain(AUDIO_PORT_SOUND);"),
     ("src/app/sound_engine.c", "window.grains == WINDOW_GRAINS", "0"),
     ("src/app/sound_engine.c", "if (voice < 0) {", "if (0) {"),
+    ("src/app/sound_engine.c", "is_looping = is_whole && voice->clip->has_loop_points;", "is_looping = is_whole && voice->loop_tag[0] != '\\0' && voice->clip->has_loop_points;"),
+    ("src/app/sound_engine.c", "return voice->clip->has_loop_points || (voice->loop_tag", "return (voice->loop_tag"),
     ("src/app/sound_engine.c", "voice->clip = NULL;", ""),
     ("src/app/sound_engine.c", "pcm_mix_add(into, from, frames * SAMPLES_PER_FRAME);", ""),
     ("src/app/sound_engine.c", "pcm_ramp_apply(&fade, grain, SOUND_GRAIN_FRAMES);", ""),

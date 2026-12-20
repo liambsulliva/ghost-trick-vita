@@ -3209,6 +3209,18 @@ The class: every talk code or tag that changes how the words are drawn, in both 
 
 Guard: `talk_assets.py` gives a shout's letters a flag and bakes them as their own glyphs at 49 px, centred. It stops on a page that mixes the two sizes. `ds_shouts.py` finds each picture as native does and cuts it at empty columns into pieces, one glyph each. It pads them to the number of hidden letters, and `ds_set_text.py` sets them at native's place. The DS atlas is now DXT5: with the pictures, it would be 8 to 16 MB as RGBA. Page rows end in a pace field: 1 draws all the words once the first letter is due, and 2 shows them up to the next wait in one step (`script_talk.c`). The whole-game bakes give every language 61 picture pages and 2 at once pages, with no line out of its box. Tests: `tests/tools/test_ds_shouts.py`, `tests/tools/test_talk_page_effects.py`, `tests/tools/test_ds_set_text.py`, `tests/tools/test_message_sounds.py` and `tests/unit/test_talk_page_effects.c`, with 7 mutations.
 
+### 460. A looping sound started by a motion played once
+
+In the junkyard (`st03_game031`) the ball's belt sound, gim_231, stopped after one pass while the belt kept moving, and both effect channels were silent from 3:32:35.5 to 3:32:37.0 (PC 3:51:15.0). The motion `st03_02ball_000_000` starts it with the sound word `sound9 266 0`.
+
+Native: `func_02007cd4` case 0xfff7 calls `func_0202a114`, which starts the sound through `func_0202a890` with no name and ties it to the actor (`func_02061c10`). A sound loops because its own data loops, whatever it is called. Op 0x10e with `*` calls `func_0202a16c`, which fades out the whole effects player and clears all eight handles.
+
+The port looped a voice only when it had a tag. A motion's sound word has none, so its clip played once. The scene change's stop for every loop also skipped untagged voices. Op 0x10e `*` already faded every voice, so the stop at 0x1412 did reach it.
+
+The class: every sound that starts without a tag and whose clip has loop points. Of the 42 looping kinds, only kind 266 starts that way, from six motion words. No talk cue, balloon, script op or fixed system kind starts one.
+
+Guard: `sound_engine.c` loops any voice whose clip has loop points, and a `*` stop covers every looping voice. `test_a_loop_with_no_tag_keeps_playing_until_a_scene_change_stops_it` in `tests/unit/test_sound_engine.c` covers both, and two mutations put the tag back into each test.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

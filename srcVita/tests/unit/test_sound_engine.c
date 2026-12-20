@@ -496,6 +496,27 @@ static void test_a_loop_every_stop_reaches_loops_and_a_scene_change_ends_only_th
     finish();
 }
 
+static void test_a_loop_with_no_tag_keeps_playing_until_a_scene_change_stops_it(void)
+{
+    unsigned int loop;
+    unsigned int plain;
+
+    set_up();
+    add_clip("plain");
+    add_loop_points("ping", "0 11024\n");
+    prepare_one_clip_and_open_the_port("ping");
+    loop = start_tagged("ping", "");
+    plain = start_tagged("plain", "");
+    pump(WINDOW_GRAINS * 4);
+    CHECK(sound_is_live(loop));
+    CHECK(!grain_is_silent(played_grain(grains_played() - 1)));
+    sound_request_stop_loop("*", 0);
+    pump(2);
+    CHECK(!sound_is_live(loop));
+    CHECK_INT(sound_is_live(plain), 0);
+    finish();
+}
+
 static void test_a_stop_with_a_fade_plays_on_until_the_fade_ends(void)
 {
     unsigned int id;
@@ -1307,6 +1328,7 @@ int main(void)
     test_a_sound_moved_while_it_plays_glides_there_over_one_grain();
     test_a_fade_in_starts_silent_and_ends_at_full_volume();
     test_a_loop_every_stop_reaches_loops_and_a_scene_change_ends_only_the_loop();
+    test_a_loop_with_no_tag_keeps_playing_until_a_scene_change_stops_it();
     test_a_stop_with_a_fade_plays_on_until_the_fade_ends();
     test_a_stop_for_every_sound_fades_untagged_ones_and_keeps_the_port();
     test_a_sound_started_right_after_stopping_every_sound_still_plays();
