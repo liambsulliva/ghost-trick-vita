@@ -236,6 +236,8 @@ struct script_object {
 
 struct script_free_unit {
     int in_use;
+    int is_hidden;
+    int scroll;
     struct script_actor actor;
 };
 
@@ -652,6 +654,8 @@ struct script_machine {
     int fade_count;
     int brightness;
     int background_color_level;
+    int background_loops;
+    int background_loop_position;
     int reported_brightness;
     int mask_fade_is_alive;
     int mask_fade_alpha;
@@ -704,6 +708,7 @@ struct script_machine {
     int chapter_mark;
     unsigned char note_levels[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
     int note_was_added;
+    unsigned int new_places;
     int time_jump_movie_ticks;
     int movie_ticks_left;
     unsigned int movie_class_id;
@@ -730,6 +735,8 @@ struct script_machine {
     int auto_press;
     int route_is_driving;
     int fate_level;
+    int fate_level_the_banner_knows;
+    int normal_play_was_left;
     int fate_previous_level;
     int death_card_place;
     int death_card_clock;
@@ -792,6 +799,7 @@ void script_machine_pan_camera_to_balloon_owner(struct script_machine *machine, 
 #define PAUSE_CLASS_FREE 3
 
 void script_machine_node_position(const struct script_object *object, int node, float *x, float *y);
+int script_machine_world_is_halted(const struct script_machine *machine);
 int script_machine_vm_is_paused(const struct script_machine *machine, const struct script_vm *vm);
 void script_machine_move_anchored_effects(struct script_machine *machine);
 void script_machine_move_lights(struct script_machine *machine);

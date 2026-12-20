@@ -26,6 +26,7 @@ struct game_save {
     int chapter_mark;
     int phone_book_place;
     int fate_level;
+    unsigned int new_places;
     unsigned int pills_registered;
     int trick_is_on;
     int rollback_is_on;

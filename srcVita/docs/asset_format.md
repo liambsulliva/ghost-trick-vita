@@ -248,6 +248,7 @@ A set lists its scripts in a `scripts` section. A set with no such section needs
 | `files` | The scripts to bake |
 | `language` | The language of the message data |
 | `stop_at_act` | The act that ends a run |
+| `stop_before` | Scripts a whole-game set leaves out, with whatever only they lead to |
 | `never_taken` | Script changes the opening's scripts hold but never make |
 | `timing` | The timing profile: `ds` or `remaster`. The device runs what this says |
 | `card_texture` | The texture effect 66 shows |

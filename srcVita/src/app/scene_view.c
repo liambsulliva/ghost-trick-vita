@@ -15,6 +15,7 @@
 #define ALARM_FILTER_GREEN_AND_BLUE 0.6f
 #define CAMERA_TONE_RED 0.56f
 #define CAMERA_TONE_GREEN 0.92f
+#define COPIES_TO_THE_LEFT 2
 #define OFF_SCREEN_MARGIN_DS_PIXELS 120.0f
 #define READ_AHEAD_TICKS 120u
 #define LOWER_THAN_ANY_LAYER INT_MIN
@@ -38,6 +39,8 @@ struct world_rect {
 struct screen_view {
     float left;
     float top;
+    float moved_x;
+    float moved_y;
     struct world_rect art;
 };
 
@@ -197,15 +200,32 @@ static int only_beams_can_be_seen(const struct scene_effects *effects)
 static struct screen_view view_of_stage(const struct scene_stage *stage)
 {
     struct screen_view view;
+    float centred_left;
+    float centred_top;
+    float lowest_row;
 
     view.art = art_around_camera(stage);
+    centred_left = view_start_centred_on_camera(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS);
+    centred_top = view_start_centred_on_camera(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS);
+    //* a script may place the camera below the art, like room 223, and the rows there stay black
+    lowest_row = stage->camera_y + SCENE_VIEW_DS_SCREEN_HEIGHT > view.art.bottom ? centred_top + SCENE_VIEW_HEIGHT_IN_DS_PIXELS : view.art.bottom;
     if (only_beams_can_be_seen(&stage->effects)) {
-        view.left = view_start_centred_on_camera(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS);
-        view.top = view_start_centred_on_camera(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS);
+        view.left = centred_left;
+        view.top = centred_top;
     } else {
         view.left = view_start_along_axis(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS, view.art.left, view.art.right);
-        view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, view.art.bottom);
+        view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, lowest_row);
     }
+    if (stage->background_loops) {
+        view.left = centred_left;
+        view.art.left = view.left;
+        view.art.right = view.left + SCENE_VIEW_WIDTH_IN_DS_PIXELS;
+    }
+    view.moved_x = centred_left - view.left;
+    view.moved_y = centred_top - view.top;
+    //* native func_0200f384 shakes the camera after its limits, so the picture may pass the edge of the art
+    view.left = view.left + stage->shake_x;
+    view.top = view.top + stage->shake_y;
     return view;
 }
 
@@ -461,6 +481,34 @@ static void draw_plates(const struct scene_stage *stage, const struct screen_vie
     }
 }
 
+static float width_of_the_room(const struct scene_stage *stage)
+{
+    struct world_rect room;
+    int index;
+
+    room = rect_of_plate(&stage->plates[0]);
+    for (index = 1; index < stage->plate_count; index++) {
+        grow_rect_to_include_plate(&room, &stage->plates[index]);
+    }
+    return room.right - room.left;
+}
+
+static void draw_background(const struct scene_stage *stage, const struct screen_view *view)
+{
+    struct screen_view moved;
+    int copy;
+
+    if (!stage->background_loops || stage->plate_count == 0) {
+        draw_plates(stage, view);
+        return;
+    }
+    moved = *view;
+    for (copy = -1; copy <= 1; copy++) {
+        moved.left = view->left + stage->background_loop_position - (float)copy * width_of_the_room(stage);
+        draw_plates(stage, &moved);
+    }
+}
+
 static struct held_pose held_poses[SCENE_OBJECT_MAX];
 
 static void read_art_ahead(const struct scene_stage *stage, const struct scene_object *object)
@@ -492,7 +540,7 @@ static void read_art_ahead(const struct scene_stage *stage, const struct scene_o
     }
 }
 
-static void draw_object(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
+static void draw_object_once(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
 {
     const struct animation_frame *frame;
     struct held_pose *held;
@@ -564,6 +612,22 @@ static void draw_object(const struct scene_stage *stage, const struct screen_vie
         return;
     }
     held->frames_absent = held->frames_absent + 1;
+}
+
+static void draw_object(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
+{
+    struct screen_view moved;
+    int copy;
+
+    if (object->repeat_width <= 0.0f) {
+        draw_object_once(stage, view, object);
+        return;
+    }
+    moved = *view;
+    for (copy = -COPIES_TO_THE_LEFT; copy <= 1; copy++) {
+        moved.left = view->left - (float)copy * object->repeat_width;
+        draw_object_once(stage, &moved, object);
+    }
 }
 
 static int find_lowest_layer_above(const struct scene_stage *stage, int layer, int *found_layer)
@@ -652,24 +716,25 @@ static float world_y_to_screen(const struct screen_view *view, float y)
     return (y - view->top) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
-static float ds_x_to_screen(float x)
+//* a light pinned to the screen moves with the art when the wide view can't centre the camera
+static float ds_x_to_screen(const struct screen_view *view, float x)
 {
-    return (float)RENDERER_WIDTH / 2.0f + (x - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+    return (float)RENDERER_WIDTH / 2.0f + (x + view->moved_x - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
-static float ds_y_to_screen(float y)
+static float ds_y_to_screen(const struct screen_view *view, float y)
 {
-    return (float)RENDERER_HEIGHT / 2.0f + (y - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+    return (float)RENDERER_HEIGHT / 2.0f + (y + view->moved_y - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
 static float beam_x_to_screen(const struct scene_beam *beam, const struct screen_view *view, float x)
 {
-    return beam->is_on_the_screen ? ds_x_to_screen(x) : world_x_to_screen(view, x);
+    return beam->is_on_the_screen ? ds_x_to_screen(view, x) : world_x_to_screen(view, x);
 }
 
 static float beam_y_to_screen(const struct scene_beam *beam, const struct screen_view *view, float y)
 {
-    return beam->is_on_the_screen ? ds_y_to_screen(y) : world_y_to_screen(view, y);
+    return beam->is_on_the_screen ? ds_y_to_screen(view, y) : world_y_to_screen(view, y);
 }
 
 static int find_beam_triangles_on_screen(const struct scene_effects *effects, const struct screen_view *view, struct spotlight_triangle *triangles)
@@ -785,8 +850,8 @@ static int irises_on_screen(const struct scene_effects *effects, const struct sc
         }
         circle = &circles[count];
         if (iris->is_on_the_screen) {
-            circle->center_x = ds_x_to_screen(iris->x.value);
-            circle->center_y = ds_y_to_screen(iris->y.value);
+            circle->center_x = ds_x_to_screen(view, iris->x.value);
+            circle->center_y = ds_y_to_screen(view, iris->y.value);
         } else {
             circle->center_x = world_x_to_screen(view, iris->x.value);
             circle->center_y = world_y_to_screen(view, iris->y.value);
@@ -1159,7 +1224,7 @@ static void draw_world_layers(const struct scene_stage *stage)
     }
     view = view_of_stage(stage);
     objects_view = view_for_objects(stage, &view);
-    draw_plates(stage, &view);
+    draw_background(stage, &view);
     draw_objects_in_layer_order(stage, &objects_view);
     draw_black_around_art(&view);
 }
@@ -1317,6 +1382,11 @@ void scene_view_draw_brightness(const struct scene_stage *stage)
 {
     draw_flash(&stage->effects);
     draw_black_fade(stage->fade_amount);
+}
+
+int scene_view_light_reaches_the_film(const struct scene_effects *effects)
+{
+    return scene_effects_any_iris(effects) || effects->mask_is_on || effects->flash_level.value > 0.0f || effects->white_wipe_alpha > 0.0f;
 }
 
 void scene_view_draw_covers(const struct scene_stage *stage)

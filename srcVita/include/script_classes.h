@@ -12,6 +12,8 @@
 #define SCRIPT_CLASS_HUM_PAST_DEAD_MISSILE 0x6dafaf53u
 #define SCRIPT_CLASS_GMK_SOUL_DEAD 0x239ff6e5u
 #define SCRIPT_CLASS_GMK_SOUL_DEAD_MISSILE 0x1d2e0ed8u
+#define SCRIPT_CLASS_EFFECT_NEON_A 0x18a69a8cu
+#define SCRIPT_CLASS_EFFECT_NEON_B 0x64b0a457u
 
 int script_class_is_human(unsigned int class_id);
 int script_class_is_gimmick(unsigned int class_id);
@@ -21,5 +23,8 @@ unsigned int script_class_of_soul_style(unsigned int class_id);
 int script_class_draws_in_living_view(unsigned int class_id);
 int script_class_draws_in_soul_view(unsigned int class_id);
 int script_class_default_level(unsigned int class_id);
+int script_class_light_pixels_per_tick(unsigned int class_id);
+const char *script_class_light_animation(unsigned int class_id);
+int script_class_layer(unsigned int class_id, int level, int creation_index);
 
 #endif

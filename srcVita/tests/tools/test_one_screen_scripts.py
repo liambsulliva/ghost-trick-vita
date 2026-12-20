@@ -3,9 +3,11 @@ import struct
 import sys
 import unittest
 import zlib
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets"))
 import chapter_assets
+import convert_assets
 import one_screen_scripts
 import script_assets
 
@@ -59,6 +61,61 @@ class OneScreenScriptsTest(unittest.TestCase):
         spans = one_screen_scripts.load_table()["st15/st15_demo110_Expand.xml"]["spans"]
         rooms = [op[1] for span in spans for op in span["ops"] if isinstance(op, list) and op[0] == "0xc1"]
         self.assertEqual(rooms, [191, 192])
+
+
+class EveryScriptPathTest(unittest.TestCase):
+    def package_scripts(self):
+        source = chapter_assets.RemasterScripts(mock.Mock(), {}, {}, {}, None)
+        source.has = lambda path: path == "a.xml"
+        return source
+
+    def chain_of(self, plain, table):
+        with mock.patch.object(chapter_assets.remaster_scripts, "compile_script", return_value=plain), \
+                mock.patch.object(chapter_assets.remaster_scripts, "table_names", return_value={}), \
+                mock.patch.object(chapter_assets.remaster_scripts, "script_pack_path", return_value="a"), \
+                mock.patch.object(one_screen_scripts, "load_table", return_value=table):
+            return chapter_assets.discover_chain(self.package_scripts(), "a.xml", ())
+
+    def test_a_package_script_takes_the_rewrite(self):
+        table = row_for(TWO_SCREENS, [["0x83", "neko"]])
+        script = self.chain_of(TWO_SCREENS, table)["a.xml"]
+        self.assertFalse(one_screen_scripts.uses_the_second_screen(script.plain))
+        self.assertEqual([operands for _, _, op, operands in script.operations if op == 0x83], [[2]])
+
+    def test_a_package_script_still_on_two_screens_stops_the_bake(self):
+        with self.assertRaisesRegex(chapter_assets.ChapterBakeError, "second screen"):
+            self.chain_of(TWO_SCREENS, {})
+
+    def test_a_package_script_already_on_one_screen_keeps_its_own_words(self):
+        one_screen = script_of([0x83, 2, 0x113, 0], ["*", "neko"])
+        table = row_for(TWO_SCREENS, [["0x0a"]])
+        self.assertEqual(self.chain_of(one_screen, table)["a.xml"].plain, one_screen)
+
+    def test_no_source_of_scripts_can_skip_the_check(self):
+        class Source:
+            def has(self, path):
+                return True
+
+            def script(self, path):
+                return chapter_assets.Script(path, TWO_SCREENS)
+
+        with self.assertRaisesRegex(chapter_assets.ChapterBakeError, "one-screen version"):
+            chapter_assets.discover_chain(Source(), "a.xml", ())
+
+    def test_the_trade_show_demo_only_the_package_has_stays_out_of_the_set(self):
+        section = convert_assets.load_set_description("game")["scripts"]
+
+        class Source:
+            def has(self, path):
+                return True
+
+            def script(self, path):
+                names = ["*", "st01/tgs_root.xml", "st01/st01_root.xml"] if path == section["entry"] else ["*"]
+                words = [chapter_assets.SCRIPT_CHANGE_OP, 2, chapter_assets.SCRIPT_CHANGE_OP, 20, 0] if path == section["entry"] else [0x113, 0]
+                return chapter_assets.Script(path, script_of(words, names))
+
+        found = chapter_assets.discover_chain(Source(), section["entry"], ("st01",), section["follow"], section["stop_before"])
+        self.assertEqual(list(found), [section["entry"], "st01/st01_root.xml"])
 
 
 class RoomArtTest(unittest.TestCase):

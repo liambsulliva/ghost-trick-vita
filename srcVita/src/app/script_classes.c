@@ -1,8 +1,13 @@
+#include <stddef.h>
 #include "script_classes.h"
 
 #define DEFAULT_LEVEL_FOR_HUMAN 6
 #define DEFAULT_LEVEL_FOR_DEAD_GIMMICK 4
 #define DEFAULT_LEVEL_FOR_GIMMICK 9
+#define LAYER_PER_LEVEL 256
+#define HIGHEST_LEVEL 15
+#define LEVEL_OVER_EVERY_OBJECT (-1)
+#define CREATION_INDEX_TOP 255
 
 int script_class_is_human(unsigned int class_id)
 {
@@ -52,10 +57,63 @@ int script_class_draws_in_soul_view(unsigned int class_id)
     return class_id != SCRIPT_CLASS_SCR_OBJ && class_id != SCRIPT_CLASS_GMK_STEALTH && !script_class_is_past_dead(class_id);
 }
 
+struct passing_light {
+    unsigned int class_id;
+    const char *animation_name;
+    int level;
+    int pixels_per_tick;
+};
+
+//* native func_020559a8 and func_020559f8 set the level and the speed of each
+static const struct passing_light passing_lights[] = {
+    { SCRIPT_CLASS_EFFECT_NEON_A, "neon_a", 11, 7 },
+    { SCRIPT_CLASS_EFFECT_NEON_B, "neon_b", 10, 9 },
+};
+
+static const struct passing_light *find_passing_light(unsigned int class_id)
+{
+    unsigned int index;
+
+    for (index = 0; index < sizeof(passing_lights) / sizeof(passing_lights[0]); index++) {
+        if (passing_lights[index].class_id == class_id) {
+            return &passing_lights[index];
+        }
+    }
+    return NULL;
+}
+
+int script_class_light_pixels_per_tick(unsigned int class_id)
+{
+    const struct passing_light *light;
+
+    light = find_passing_light(class_id);
+    return light == NULL ? 0 : light->pixels_per_tick;
+}
+
+const char *script_class_light_animation(unsigned int class_id)
+{
+    const struct passing_light *light;
+
+    light = find_passing_light(class_id);
+    return light == NULL ? NULL : light->animation_name;
+}
+
 int script_class_default_level(unsigned int class_id)
 {
+    if (find_passing_light(class_id) != NULL) {
+        return find_passing_light(class_id)->level;
+    }
     if (script_class_is_human(class_id)) {
         return DEFAULT_LEVEL_FOR_HUMAN;
     }
     return class_id == SCRIPT_CLASS_GMK_COMMON_DEAD ? DEFAULT_LEVEL_FOR_DEAD_GIMMICK : DEFAULT_LEVEL_FOR_GIMMICK;
+}
+
+//* native's uPastDeadSprite (func_0202966c) draws on the 3D layer with the soul, over every object whatever level its script gives it
+int script_class_layer(unsigned int class_id, int level, int creation_index)
+{
+    if (script_class_is_past_dead(class_id)) {
+        level = LEVEL_OVER_EVERY_OBJECT;
+    }
+    return (HIGHEST_LEVEL - level) * LAYER_PER_LEVEL + (CREATION_INDEX_TOP - creation_index);
 }

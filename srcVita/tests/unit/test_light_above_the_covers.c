@@ -107,9 +107,61 @@ static void test_scripted_black_covers_a_still(void)
     scene_effects_set_cover_mask(scene_stage_effects(), 0, 0, 0.0f, 0);
 }
 
+static int film_draws_above_the_covers(float *light)
+{
+    int count;
+    int index;
+
+    count = 0;
+    draws_above_the_covers();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (!fake_renderer_draw(index)->is_filled_rect && !fake_renderer_draw(index)->is_snapshot) {
+            *light = fake_renderer_draw(index)->color.red;
+            count = count + 1;
+        }
+    }
+    return count;
+}
+
+static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)
+{
+    struct scene_effects *effects;
+    float light;
+
+    start();
+    effects = scene_stage_effects();
+    fake_files_add_rgba_texture("tex/film_strip.gtex", 4, 4);
+    texture_cache_use_or_start_loading("film_strip");
+    fake_reader_release_reads(64);
+    texture_cache_upload_finished_reads(64);
+    texture_cache_begin_frame();
+    script_view_film_frame_changed(1, 0);
+    script_view_advance();
+    CHECK_INT(film_draws_above_the_covers(&light), 0);
+    scene_effects_set_flash(effects, 1.0f);
+    CHECK(film_draws_above_the_covers(&light) > 0);
+    CHECK(light == 1.0f);
+    scene_stage_set_fade(0.25f);
+    CHECK(film_draws_above_the_covers(&light) > 0);
+    CHECK(light == 0.75f);
+    scene_stage_set_fade(0.0f);
+    scene_effects_set_flash(effects, 0.0f);
+    effects->irises[0].in_use = 1;
+    CHECK(film_draws_above_the_covers(&light) > 0);
+    effects->irises[0].in_use = 0;
+    effects->mask_is_on = 1;
+    CHECK(film_draws_above_the_covers(&light) > 0);
+    effects->mask_is_on = 0;
+    script_view_film_frame_cleared();
+    scene_effects_set_flash(effects, 1.0f);
+    CHECK_INT(film_draws_above_the_covers(&light), 0);
+    scene_effects_set_flash(effects, 0.0f);
+}
+
 int main(void)
 {
     test_scripted_black_covers_a_still();
+    test_the_film_strips_stay_above_white_and_a_circle_of_light();
     test_the_ghost_view_opens_unseen_behind_black_and_a_title();
     test_a_still_goes_white_and_black_with_the_screen();
     test_a_still_that_holds_a_fade_is_not_faded_twice();

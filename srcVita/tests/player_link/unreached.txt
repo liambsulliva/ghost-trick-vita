@@ -57,7 +57,6 @@ script_soul_route_searches
 script_soul_route_wait_holds
 script_soul_tip_tests
 script_soul_waits_on_the_player
-script_talk_close_now
 script_view_soul_screen_position
 stick_aim_from_raw
 texture_cache_load_now

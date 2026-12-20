@@ -3,6 +3,7 @@
 
 #include "script_outputs.h"
 
+#define SCRIPT_PHONE_BOOK_PLACE_LIST 0
 #define SCRIPT_PHONE_TRACE_GO_THERE 0
 #define SCRIPT_PHONE_TRACE_STAY_HERE 1
 #define SCRIPT_PHONE_TRACE_CHOICES 2
@@ -22,6 +23,8 @@ struct script_phone_book {
 struct script_machine;
 
 void script_phone_book_open(struct script_machine *machine, unsigned int mode, unsigned int place);
+//* returns 1 when a new number waits for its Trace Complete banner
+int script_phone_book_takes_the_trace(struct script_machine *machine);
 int script_phone_book_takes_input(const struct script_machine *machine);
 int script_phone_book_index_of(const struct script_machine *machine, int place);
 void script_phone_book_move_cursor(struct script_machine *machine, int steps);

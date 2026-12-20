@@ -59,7 +59,7 @@ static void check_the_area(float x, float y, float width, float height)
 {
     const struct renderer_rect *area;
 
-    area = &fake_renderer_draw(place_of_the_page())->screen_area;
+    area = &fake_renderer_draw(place_of_the_page())->first_piece;
     CHECK_INT((int)(area->x * 10.0f), (int)(x * 10.0f));
     CHECK_INT((int)(area->y * 10.0f), (int)(y * 10.0f));
     CHECK_INT((int)(area->width * 10.0f), (int)(width * 10.0f));
@@ -69,11 +69,11 @@ static void check_the_area(float x, float y, float width, float height)
 static void test_static_fills_the_screen_wherever_the_camera_is(void)
 {
     spawn(STATIC_OVER_THE_SCREEN, "-128 -96 128 -96 128 96 -128 96", 0.0f, 0.0f);
-    check_the_area(0.0f, 0.0f, 960.0f, 544.0f);
+    check_the_area(0.0f, -88.0f, 960.0f, 720.0f);
     scene_stage_set_camera(0.0f, 0.0f);
-    check_the_area(0.0f, 0.0f, 960.0f, 544.0f);
+    check_the_area(0.0f, -88.0f, 960.0f, 720.0f);
     spawn(STATIC_OVER_THE_SCREEN, "-128 -96 128 -96 128 96 -128 96", -128.0f, 0.0f);
-    check_the_area(-480.0f, 0.0f, 960.0f, 544.0f);
+    check_the_area(-360.0f, -88.0f, 960.0f, 720.0f);
 }
 
 static void test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle(void)
@@ -88,13 +88,13 @@ static void test_an_effect_turns_over_and_round(void)
     float left;
 
     spawn(IN_THE_WORLD, "0 0 8 0 8 4 0 4", 120.0f, 112.0f);
-    area = &fake_renderer_draw(place_of_the_page())->screen_area;
+    area = &fake_renderer_draw(place_of_the_page())->first_piece;
     left = area->x;
     CHECK_INT((int)(area->width * 10.0f), 225);
     script_view_effect_turned("light", 0.0f, 1);
     check_the_area(left, area->y, -8.0f * PIXELS_PER_DS_PIXEL, 4.0f * PIXELS_PER_DS_PIXEL);
     script_view_effect_turned("light", 90.0f, 0);
-    area = &fake_renderer_draw(place_of_the_page())->screen_area;
+    area = &fake_renderer_draw(place_of_the_page())->first_piece;
     CHECK_INT((int)(area->width * 10.0f - 0.5f), -113);
     CHECK_INT((int)(area->height * 10.0f + 0.5f), 225);
 }
@@ -103,7 +103,7 @@ static void test_the_notes_that_pick_their_own_side_stay_unmirrored(void)
 {
     spawn(0x7b, "0 0 8 0 8 4 0 4", 120.0f, 112.0f);
     script_view_effect_turned("light", 0.0f, 1);
-    CHECK(fake_renderer_draw(place_of_the_page())->screen_area.width > 0.0f);
+    CHECK(fake_renderer_draw(place_of_the_page())->first_piece.width > 0.0f);
 }
 
 static void test_static_covers_the_old_room_of_a_call(void)

@@ -5,7 +5,6 @@
 #include "script_narration.h"
 #include "script_phone_book.h"
 
-#define PLACE_LIST 0
 #define LEVEL_LIST 2
 #define FIRST_PLACE 1
 #define BOOK_IS_HELD_FLAG 0x1022u
@@ -15,15 +14,29 @@ static void note_place(struct script_machine *machine, unsigned int place)
     if (place == 0 || place >= SCRIPT_PHONE_BOOK_MOST) {
         return;
     }
-    if (machine->note_levels[PLACE_LIST][place] == 0) {
-        machine->note_levels[PLACE_LIST][place] = 1;
+    if (machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] == 0) {
+        machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] = 1;
+        machine->new_places = machine->new_places | (1u << place);
     }
+}
+
+int script_phone_book_takes_the_trace(struct script_machine *machine)
+{
+    if (machine->new_places == 0) {
+        return 0;
+    }
+    //* native func_02031924 shows the new places after the banner, a held book keeps them for its own opening
+    if (!script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG)) {
+        machine->new_places = 0;
+    }
+    return 1;
 }
 
 void script_phone_book_open(struct script_machine *machine, unsigned int mode, unsigned int place)
 {
     struct script_phone_book *book;
     char detail[64];
+    int shows_the_new_places;
     int id;
 
     book = &machine->phone_book;
@@ -35,8 +48,12 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
         snprintf(detail, sizeof(detail), "mode=%u place=%u trace=%d", mode, place, book->is_traced);
         machine->outputs->marked("phone_book_opened", detail);
     }
+    shows_the_new_places = book->stay_is_refused && !book->is_traced && machine->new_places != 0;
     note_place(machine, FIRST_PLACE);
     note_place(machine, place);
+    if (shows_the_new_places) {
+        machine->new_places = 0;
+    }
     book->count = 0;
     book->cursor = 0;
     if (book->is_traced) {
@@ -46,7 +63,7 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
         return;
     }
     for (id = 1; id < SCRIPT_PHONE_BOOK_MOST; id++) {
-        if (machine->note_levels[PLACE_LIST][id] == 0) {
+        if (machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][id] == 0) {
             continue;
         }
         if (id == (int)place) {

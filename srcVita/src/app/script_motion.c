@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "script_machine.h"
+#include "script_background_loop.h"
 #include "script_classes.h"
 #include "ds_units.h"
 
@@ -395,6 +396,9 @@ static void find_the_start_frame(struct script_machine *machine, struct script_o
             if ((int)(word & ((1u << FRAME_NUMBER_BITS) - 1u)) == actor->start_frame) {
                 break;
             }
+            if ((word >> FRAME_NUMBER_BITS) != 0) {
+                actor->frame_word_index = actor->frame_word_index + 1;
+            }
             actor->table_word = actor->table_word + 1;
             actor->resume_word = actor->table_word;
             continue;
@@ -666,8 +670,8 @@ static int is_drawn_free_unit_class(unsigned int class_id)
     case 0x30176a2bu:
     case 0x03a43754u:
     case 0x39fde920u:
-    case 0x18a69a8cu:
-    case 0x64b0a457u:
+    case SCRIPT_CLASS_EFFECT_NEON_A:
+    case SCRIPT_CLASS_EFFECT_NEON_B:
         return 1;
     default:
         return 0;
@@ -685,6 +689,10 @@ static void notify_free_unit(struct script_machine *machine, int unit)
         return;
     }
     slot = &machine->free_units[unit];
+    if (script_class_light_pixels_per_tick(slot->actor.class_id) > 0) {
+        script_background_loop_report_light(machine, unit);
+        return;
+    }
     machine->outputs->free_unit_changed(unit, slot->in_use, slot->actor.class_id, (float)slot->actor.x, (float)slot->actor.y);
 }
 
@@ -899,6 +907,7 @@ void script_motion_hard_hide(struct script_actor *actor)
 }
 
 #define NAME_OF_THE_SCRIPTS_OWN_ACTOR '?'
+#define NAME_OF_EVERY_OBJECT '*'
 
 static void change_hold_on_targets(struct script_machine *machine, struct script_vm *vm, unsigned int name_word, enum hold_change change)
 {
@@ -917,6 +926,9 @@ static void change_hold_on_targets(struct script_machine *machine, struct script
             change_hold(&own->actor, change);
         }
         return;
+    }
+    if (target[0] == NAME_OF_EVERY_OBJECT) {
+        script_background_loop_hide_lights(machine, change == HOLD_FREEZE || change == HOLD_HARD_HIDE);
     }
     for (index = 0; index < machine->object_count; index++) {
         struct script_actor *actor;

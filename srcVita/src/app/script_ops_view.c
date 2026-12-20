@@ -724,18 +724,21 @@ static void pan_to_object(struct script_machine *machine, struct script_vm *vm, 
     int target_y;
     int soul_object;
     int soul_slot;
+    int takes_the_soul_core;
 
     name = script_machine_string(machine, vm, words[0]);
     if (name == NULL) {
         return;
     }
-    object = script_machine_find_object(machine, name);
-    if (object == NULL || !object->actor.exists) {
+    //* native func_02028170 reads ? as the script's own object, and func_0200faa4 takes the soul's core for node -1
+    object = name[0] == SELF_TARGET_MARK ? script_machine_current_object(machine, vm) : script_machine_find_object(machine, name);
+    soul_object = script_soul_core_the_scripts_see(machine, &soul_slot);
+    takes_the_soul_core = object != NULL && signed_word(words[1]) < 0 && soul_object >= 0;
+    if (object == NULL || (!object->actor.exists && !takes_the_soul_core)) {
         script_machine_send(machine, "*", "SYSTEM", "hosei end");
         return;
     }
-    soul_object = script_soul_core_the_scripts_see(machine, &soul_slot);
-    if (signed_word(words[1]) < 0 && soul_object >= 0) {
+    if (takes_the_soul_core) {
         script_machine_node_position(&machine->objects[soul_object], SCRIPT_FIRST_CORE_NODE + soul_slot, &node_x, &node_y);
     } else {
         script_machine_node_position(object, signed_word(words[1]), &node_x, &node_y);
@@ -923,7 +926,10 @@ static int step_shake(struct script_machine *machine)
 static void show_camera(struct script_machine *machine)
 {
     if (machine->outputs->camera_moved != NULL) {
-        machine->outputs->camera_moved(machine->camera_x + machine->shake_offset_x, machine->camera_y + machine->shake_offset_y);
+        machine->outputs->camera_moved(machine->camera_x, machine->camera_y);
+    }
+    if (machine->outputs->camera_shaken != NULL) {
+        machine->outputs->camera_shaken(machine->shake_offset_x, machine->shake_offset_y);
     }
 }
 

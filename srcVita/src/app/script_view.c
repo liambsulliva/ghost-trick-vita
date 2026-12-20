@@ -24,14 +24,16 @@
 #define VIEW_EFFECT_MAX 16
 #define VIEW_CLASS_EFFECT_MAX 24
 #define VIEW_FREE_UNIT_MAX 16
+#define COVER_PIXELS_PER_SCREEN_PIXEL ((float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH)
 #define FREE_UNIT_TELEPHONE_CORE 0x74c365b4u
 #define FREE_UNIT_TELEPHONE_LINE 0x19062b66u
 #define FREE_UNIT_TELEPHONE_LINE_LEFT 0x30176a2bu
 #define FREE_UNIT_TELEPHONE_LINE_VERT 0x03a43754u
 #define FREE_UNIT_TELEPHONE_LINE_VERT_LEFT 0x39fde920u
-#define FREE_UNIT_NEON_A 0x18a69a8cu
-#define FREE_UNIT_NEON_B 0x64b0a457u
+#define CLOCK_EFFECT 0x2b
 #define FX_PIECES_PER_DRAW 64
+#define DS_HALF_WIDTH (DS_VIEW_WIDTH * 0.5f)
+#define DS_HALF_HEIGHT (DS_VIEW_HEIGHT * 0.5f)
 #define VIEW_EFFECT_NAME_MAX 32
 #define BOX_BOTTOM_TEXTURE "talk_box_bottom"
 #define BOX_TOP_TEXTURE "talk_box_top"
@@ -216,7 +218,6 @@ struct view_free_unit {
     float x;
     float y;
     int age_ticks;
-    float scroll_x;
 };
 
 struct view_core_mark {
@@ -1001,11 +1002,6 @@ void script_view_advance(void)
     for (index = 0; index < VIEW_FREE_UNIT_MAX; index++) {
         if (free_units[index].in_use) {
             free_units[index].age_ticks = free_units[index].age_ticks + 1;
-            if (free_units[index].class_id == FREE_UNIT_NEON_A) {
-                free_units[index].scroll_x = fmodf(free_units[index].scroll_x + 7.0f, 256.0f);
-            } else if (free_units[index].class_id == FREE_UNIT_NEON_B) {
-                free_units[index].scroll_x = fmodf(free_units[index].scroll_x + 9.0f, 256.0f);
-            }
         }
     }
     let_the_phone_split_open_the_belts();
@@ -1112,6 +1108,25 @@ static const struct cached_texture *fx_page_texture(const struct script_fx_movie
     return texture;
 }
 
+static void effect_place_on_screen(const struct view_effect *effect, float *screen_x, float *screen_y)
+{
+    if (script_effect_is_on_the_screen(effect->row->id)) {
+        *screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * VITA_PIXELS_PER_DS_PIXEL;
+        *screen_y = (float)RENDERER_HEIGHT * 0.5f - effect->y * VITA_PIXELS_PER_DS_PIXEL;
+        return;
+    }
+    scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, screen_x, screen_y);
+}
+
+//* a movie that fills the DS screen has to fill the wider view too
+static float fx_frame_growth(const struct script_fx_frame *frame, const struct view_effect *effect)
+{
+    if (script_effect_is_on_the_screen(effect->row->id) && frame->corners[0] <= -DS_HALF_WIDTH && frame->corners[1] <= -DS_HALF_HEIGHT && frame->corners[4] >= DS_HALF_WIDTH && frame->corners[5] >= DS_HALF_HEIGHT) {
+        return (float)RENDERER_WIDTH / ((float)DS_VIEW_WIDTH * VITA_PIXELS_PER_DS_PIXEL);
+    }
+    return 1.0f;
+}
+
 static void add_fx_piece(const struct script_fx_piece *piece, const float *screen_corners, struct renderer_vertex *corners)
 {
     fx_point_at(screen_corners, piece->s0, piece->t0, &corners[0]);
@@ -1130,21 +1145,6 @@ static void add_fx_piece(const struct script_fx_piece *piece, const float *scree
     corners[4] = corners[0];
 }
 
-static int frame_covers_the_ds_screen(const struct script_fx_frame *frame)
-{
-    float top;
-    float bottom;
-    int index;
-
-    top = frame->corners[1];
-    bottom = frame->corners[1];
-    for (index = 1; index < 4; index++) {
-        top = frame->corners[index * 2 + 1] < top ? frame->corners[index * 2 + 1] : top;
-        bottom = frame->corners[index * 2 + 1] > bottom ? frame->corners[index * 2 + 1] : bottom;
-    }
-    return bottom - top >= SCENE_VIEW_DS_SCREEN_HEIGHT;
-}
-
 static void draw_fx_frame(const struct script_fx_movie *movie, const struct script_fx_frame *frame, const struct view_effect *effect)
 {
     struct renderer_vertex corners[FX_PIECES_PER_DRAW * 6];
@@ -1154,35 +1154,24 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
     float screen_corners[8];
     float screen_x;
     float screen_y;
-    float pixels_x;
-    float pixels_y;
     float sine;
     float cosine;
+    float pixels;
     int batched;
     int index;
 
-    pixels_x = VITA_PIXELS_PER_DS_PIXEL;
-    pixels_y = VITA_PIXELS_PER_DS_PIXEL;
-    if (script_effect_is_placed_on_the_screen(effect->row->id)) {
-        if (frame_covers_the_ds_screen(frame)) {
-            pixels_x = (float)RENDERER_WIDTH / SCENE_VIEW_DS_SCREEN_WIDTH;
-            pixels_y = (float)RENDERER_HEIGHT / SCENE_VIEW_DS_SCREEN_HEIGHT;
-        }
-        screen_x = (float)RENDERER_WIDTH / 2.0f + effect->x * pixels_x;
-        screen_y = (float)RENDERER_HEIGHT / 2.0f - effect->y * pixels_y;
-    } else {
-        scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
-    }
+    effect_place_on_screen(effect, &screen_x, &screen_y);
     sine = sinf(effect->degrees * FX_DEGREES_TO_RADIANS);
     cosine = cosf(effect->degrees * FX_DEGREES_TO_RADIANS);
+    pixels = VITA_PIXELS_PER_DS_PIXEL * fx_frame_growth(frame, effect);
     for (index = 0; index < 4; index++) {
         float x;
         float y;
 
         x = frame->corners[index * 2] * (effect->is_mirrored ? -effect->scale_x : effect->scale_x);
         y = frame->corners[index * 2 + 1] * effect->scale_y;
-        screen_corners[index * 2] = screen_x + (x * cosine - y * sine) * pixels_x;
-        screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * pixels_y;
+        screen_corners[index * 2] = screen_x + (x * cosine - y * sine) * pixels;
+        screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * pixels;
     }
     tint = white;
     tint.alpha = frame->alpha;
@@ -1235,7 +1224,7 @@ static void draw_effect(const struct view_effect *effect)
     float pulse;
     float size;
 
-    scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
+    effect_place_on_screen(effect, &screen_x, &screen_y);
     book = script_tables_find_flipbook(tables, effect->row->texture_name);
     if (book != NULL) {
         draw_flipbook(book, (unsigned int)effect->age_ticks, screen_x, screen_y, effect->row->width * effect->scale_x, effect->row->height * effect->scale_y, white);
@@ -1318,11 +1307,12 @@ static void draw_dark_cover_effects(void)
         return;
     }
     stage = scene_stage_view();
-    view.center_x = (float)DARK_COVER_WIDTH * 0.5f;
-    view.center_y = (float)DARK_COVER_HEIGHT * 0.5f;
-    view.camera_x = stage->camera_x - stage->object_origin_x;
-    view.camera_y = stage->camera_y - stage->object_origin_y;
-    view.pixels_per_unit = (float)DARK_COVER_HEIGHT / (float)DS_VIEW_HEIGHT;
+    scene_view_world_to_screen(stage, 0.0f, 0.0f, &view.center_x, &view.center_y);
+    view.center_x = view.center_x * COVER_PIXELS_PER_SCREEN_PIXEL;
+    view.center_y = view.center_y * COVER_PIXELS_PER_SCREEN_PIXEL;
+    view.camera_x = 0.0f;
+    view.camera_y = 0.0f;
+    view.pixels_per_unit = VITA_PIXELS_PER_DS_PIXEL * COVER_PIXELS_PER_SCREEN_PIXEL;
     class_effects_darken(&dark_cover_state, active, count, &view);
     light_the_circles(&dark_cover_state, stage);
     if (dark_cover_finish(&dark_cover_state) || dark_cover_texture == RENDERER_NO_TEXTURE) {
@@ -1575,19 +1565,6 @@ static void draw_free_units(void)
             if (area.width > 0.0f) {
                 renderer_draw_filled_rect(area, color);
             }
-        } else if (unit->class_id == FREE_UNIT_NEON_A || unit->class_id == FREE_UNIT_NEON_B) {
-            if (soul_is_on) {
-                continue;
-            }
-            color.red = unit->class_id == FREE_UNIT_NEON_A ? 1.0f : 0.35f;
-            color.green = unit->class_id == FREE_UNIT_NEON_A ? 0.4f : 0.85f;
-            color.blue = 1.0f;
-            color.alpha = 0.35f;
-            area.x = unit->scroll_x * ((float)RENDERER_WIDTH / 256.0f);
-            area.y = 0.0f;
-            area.width = 48.0f;
-            area.height = (float)RENDERER_HEIGHT;
-            renderer_draw_filled_rect(area, color);
         }
     }
 }
@@ -1611,7 +1588,7 @@ static void draw_script_effects(int are_on_the_screen)
     int index;
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_placed_on_the_screen(effects[index].row->id) != are_on_the_screen) {
+        if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_on_the_screen(effects[index].row->id) != are_on_the_screen) {
             continue;
         }
         if (effects[index].row->kind == SCRIPT_EFFECT_MOVIE) {
@@ -2343,7 +2320,7 @@ static void draw_swirl(void)
     }
 }
 
-static void draw_film_corner(float x, float offset, int is_at_left, int is_at_bottom)
+static void draw_film_corner(float x, float offset, int is_at_left, int is_at_bottom, struct renderer_color tint)
 {
     const struct cached_texture *texture;
     struct renderer_rect area;
@@ -2361,39 +2338,44 @@ static void draw_film_corner(float x, float offset, int is_at_left, int is_at_bo
     part.width = is_at_left ? -1.0f : 1.0f;
     part.y = is_at_bottom ? 1.0f : FILM_CORNER_FIRST_V;
     part.height = is_at_bottom ? FILM_CORNER_FIRST_V - 1.0f : 1.0f - FILM_CORNER_FIRST_V;
-    renderer_draw_sprite(texture->texture, area, part, white);
+    renderer_draw_sprite(texture->texture, area, part, tint);
 }
 
-static void draw_film_belts(void);
+static void draw_film_belts(float light);
 
 static void draw_film_frame(void)
 {
     if (!film_belts_are_drawn(&film_belts) || still_is_wanted) {
         return;
     }
-    draw_film_belts();
+    draw_film_belts(1.0f);
 }
 
-static void draw_film_belts(void)
+static void draw_film_belts(float light)
 {
+    struct renderer_color tint;
     struct phone_split_layout split;
     float belt_offset;
     float left_corner_x;
     float right_corner_x;
     float tile_x;
 
+    tint = white;
+    tint.red = light;
+    tint.green = light;
+    tint.blue = light;
     phone_split_layout(&split);
     belt_offset = film_belts_offset_px(&film_belts);
     for (tile_x = FILM_FIRST_TILE_X - film_scroll; tile_x < (float)RENDERER_WIDTH; tile_x += FILM_TILE_SIZE) {
-        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, -FILM_TILE_ABOVE_SCREEN - belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
-        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, (float)RENDERER_HEIGHT - FILM_TILE_SIZE + FILM_TILE_ABOVE_SCREEN + belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
+        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, -FILM_TILE_ABOVE_SCREEN - belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, tint);
+        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, (float)RENDERER_HEIGHT - FILM_TILE_SIZE + FILM_TILE_ABOVE_SCREEN + belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, tint);
     }
     left_corner_x = -FILM_CORNER_BEYOND_SCREEN + split.side_column_width;
     right_corner_x = (float)RENDERER_WIDTH + FILM_CORNER_BEYOND_SCREEN - FILM_CORNER_WIDTH - split.side_column_width;
-    draw_film_corner(left_corner_x, belt_offset, 1, 0);
-    draw_film_corner(right_corner_x, belt_offset, 0, 0);
-    draw_film_corner(left_corner_x, belt_offset, 1, 1);
-    draw_film_corner(right_corner_x, belt_offset, 0, 1);
+    draw_film_corner(left_corner_x, belt_offset, 1, 0, tint);
+    draw_film_corner(right_corner_x, belt_offset, 0, 0, tint);
+    draw_film_corner(left_corner_x, belt_offset, 1, 1, tint);
+    draw_film_corner(right_corner_x, belt_offset, 0, 1, tint);
 }
 
 static int movie_frame_is_ready(int frame, const struct cached_texture **texture)
@@ -2635,6 +2617,23 @@ void script_view_draw_on_world(void)
     draw_mark();
 }
 
+//* native gives the clock a key above the side label's
+float script_view_clock_cover_amount(void)
+{
+    const struct view_effect *effect;
+    float amount;
+    int index;
+
+    amount = 0.0f;
+    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        effect = &effects[index];
+        if (effect->in_use && effect->row->id == CLOCK_EFFECT && effect->fx_movie != NULL && effect->fx_movie->frame_count > 0) {
+            amount = effect->fade_ticks > 0 ? (float)effect->fade_ticks_left / (float)effect->fade_ticks : 1.0f;
+        }
+    }
+    return amount;
+}
+
 int script_view_movie_covers_the_screen(void)
 {
     return movie_has_frames_left();
@@ -2810,18 +2809,35 @@ static void draw_staff_roll(void)
     }
 }
 
+//* the PC version keeps the strips and their white holes above every light and flash, and black dims them
+static void draw_film_belts_over_the_light(void)
+{
+    const struct scene_stage *stage;
+    struct phone_split_layout split;
+    float light;
+
+    stage = scene_stage_view();
+    phone_split_layout(&split);
+    if (!film_belts_are_drawn(&film_belts) || split.side_column_width > 0.0f || script_view_screen_still_is_waiting() || !(still_is_ready || scene_view_light_reaches_the_film(&stage->effects))) {
+        return;
+    }
+    light = still_is_ready && still_holds_a_fade ? 1.0f : 1.0f - stage->fade_amount;
+    if (!still_is_ready) {
+        light = light * stage->effects.brightness.value;
+    }
+    draw_film_belts(light);
+}
+
 void script_view_draw_on_covers(void)
 {
     draw_screen_still();
     if (still_is_ready && !still_holds_a_cover) {
         scene_view_draw_scripted_cover(&scene_stage_view()->effects);
     }
-    if (film_belts_are_drawn(&film_belts) && still_is_ready) {
-        draw_film_belts();
-    }
     if (still_is_ready && !still_holds_a_fade) {
         scene_view_draw_brightness(scene_stage_view());
     }
+    draw_film_belts_over_the_light();
     soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     script_ui_view_draw_under_talk();
     draw_talk_plate();

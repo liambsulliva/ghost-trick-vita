@@ -38,6 +38,7 @@ void game_save_capture(struct game_save *save, const struct script_machine *mach
     save->chapter_mark = machine->chapter_mark;
     save->phone_book_place = machine->phone_book_place;
     save->fate_level = machine->fate_level;
+    save->new_places = machine->new_places;
     save->pills_registered = machine->soul.pills_registered;
     save->trick_is_on = machine->soul.trick_is_on;
     save->rollback_is_on = machine->soul.rollback_is_on;
@@ -95,6 +96,7 @@ unsigned int game_save_write_text(const struct game_save *save, char *text, unsi
     used = add_text(text, text_size, used, "chapter_mark %d\n", save->chapter_mark);
     used = add_text(text, text_size, used, "phone_book_place %d\n", save->phone_book_place);
     used = add_text(text, text_size, used, "fate_level %d\n", save->fate_level);
+    used = add_text(text, text_size, used, "new_places %d\n", (int)save->new_places);
     if (save->game_cleared) {
         used = add_text(text, text_size, used, "game_cleared %d\n", 1);
     }
@@ -163,6 +165,8 @@ int game_save_read_text(struct game_save *save, const char *text, unsigned int t
             save->trick_is_on = atoi(value);
         } else if (strcmp(line, "rollback_is_on") == 0) {
             save->rollback_is_on = atoi(value);
+        } else if (strcmp(line, "new_places") == 0) {
+            save->new_places = (unsigned int)strtoul(value, NULL, 10);
         } else if (strcmp(line, "game_flags") == 0) {
             is_whole = is_whole && read_bytes(value, save->game_flags, sizeof(save->game_flags));
             has_flags = 1;
@@ -182,6 +186,7 @@ void game_save_apply_before_start(const struct game_save *save, struct script_ma
     machine->chapter_mark = save->chapter_mark;
     machine->phone_book_place = save->phone_book_place;
     script_soul_set_fate_level(machine, save->fate_level);
+    machine->new_places = save->new_places;
     memcpy(machine->flags.game, save->game_flags, sizeof(save->game_flags));
     memcpy(machine->flags.chapter, save->chapter_flags, sizeof(save->chapter_flags));
     memcpy(machine->flags.game_bank_saved, save->game_bank_saved, sizeof(save->game_bank_saved));

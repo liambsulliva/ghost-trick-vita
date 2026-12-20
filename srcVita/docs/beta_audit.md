@@ -69,13 +69,12 @@ Update, 2026-11-23 (root cause 302): the 20 ops the whole-game Vita run logged (
 
 ### 6. Arguments inside ported GameApp verbs and ops fall through silently — visible, some change flow (both)
 
-All 13 native GameApp verbs have a port verb, all five eyecatch kinds (modes 9 to 0xd) are ported, and so is every motion-table word native has (0xfff0, 0xfff3 to 0xffff). The gaps are the arguments inside known verbs: about 45 native verb|arg pairs reach no port case and write no note, and `tests/tools/check_script_modes.py` scans verbs, eyecatch kinds and motion words but not the argument inside a known verb, so none of them shows in a scan or a `_not_ported` line. The ARM9 string data is not in this checkout, so several arguments below are named by their data address; the use counts need the bake.
+All 13 native GameApp verbs have a port verb, all five eyecatch kinds (modes 9 to 0xd) are ported, and so is every motion-table word native has (0xfff0, 0xfff3 to 0xffff). The gaps are the arguments inside known verbs: about 44 native verb|arg pairs reach no port case and write no note, and `tests/tools/check_script_modes.py` scans verbs, eyecatch kinds and motion words but not the argument inside a known verb, so none of them shows in a scan or a `_not_ported` line. The ARM9 string data is not in this checkout, so several arguments below are named by their data address; the use counts need the bake.
 
 Flow or state first:
 
 - **`Exception`**: `script_soul.c:1342` matches 19 arguments; native `func_02013b18` compares 52. The 33 missing include two that queue a demo request (`func_020110ec`, as op 0x68; `data_02084310` also deletes the `cf93c` object, `data_0208437c` adds a 15-frame white fade), the game-over talk toggle (`data_020843f8`/`data_02084410` → `func_02015758`), 14 on/off pairs for `game+0x10` bits 16, 20, 21, 23, 24, 25 and 27 (`func_020142c0` to `func_02014338`), closing balloon slots 2 to 7 (`func_02010858`), deleting objects by class or name, and a sub-state push with a white fade (`data_02084684`). Native `data_02084328` also sets mode 3 where the port only clears the pause bit. M-L.
 - **`SVTUTO`**: two of native's seven arguments are missing (`func_0203e098` driving `func_0203de90`; port `script_soul.c:1231`). State 10 (`data_0209ac88`) shows Back, waits for a 0xa000 press, pushes `ac10` and sets mode 3; if a script sends it, the port's tutorial view never closes. State 2 sends `onTouch` every held tick. S.
-- **`EyeCatch NumberGet`**: native mode 0xc in `func_02032488` first searches the phone book (`func_0201260c`, `func_02037194`); with no match it shows no banner, restores the mode, clears the pause bit and sends `02099e60|02099e6c`. The port (`script_soul.c:961`) always plays BANGO, as for `NumberGetForce`. S.
 - **Op 0x5c's word 2** (`script_ops_media.c:486`, run as 0x37): native `func_02011958` → `func_02014a8c` takes param 1 when word 2 is 0xffff, which skips the talk main state (`data_02084770`) and the pill hide; 0x5c never sets `game+8` bit 2, and a null label falls back to `func_02015a34`'s fixed label. S-M.
 - **`FreeCamera TutorialStart`** is only a flag (`script_soul.c:1540`). Native `func_020357dc` also makes the `cd9f4` object, sets mode 3 (`func_02011080`), switches the main state to `cd9d8` and holds `game+0x1a` for 0x1e; `TutorialEnd` deletes it and switches to `cd7b4`. S.
 - **Op 0xdb's third word (Direct)** is ignored (`script_ops_media.c:488`); native `func_020267d8` → `func_02014b80` uses `uKaiwaGameOverDirect` and sets the pause bit. M.
@@ -144,7 +143,7 @@ Small, low risk, fixed in the shared op table or the VM rather than per asset, a
 7. **`title needs_art` → `fail`** now that both sets bake title art, and fix the `log_kinds.txt` reasons that cite README sections that do not exist.
 8. **Stale docs**: drop 0x9f, 0xf6, effect 50 and `CORETALK` from Still open (item 12) and move the README's misplaced paragraphs.
 9. **Scan arguments inside known verbs**: teach `check_script_modes.py` the per-verb argument lists in `script_soul.c`, so the item 6 pairs the scripts actually send are listed and a new one fails. This also gives the use counts item 6 lacks.
-10. **`SVTUTO` state 10, `EyeCatch NumberGet`'s phone book check and `FreeCamera TutorialStart`'s mode and state** (item 6): each is a few lines in `script_soul.c`, following `func_0203de90`, `func_02032488` mode 0xc and `func_020357dc`. Do these after quick win 9 shows the scripts send them.
+10. **`SVTUTO` state 10 and `FreeCamera TutorialStart`'s mode and state** (item 6): each is a few lines in `script_soul.c`, following `func_0203de90` and `func_020357dc`. Do these after quick win 9 shows the scripts send them.
 
 ## Next steps once the Mac is back
 

@@ -210,11 +210,24 @@ static void test_a_paused_world_keeps_the_body_shown(void)
     CHECK_INT(shown(BODY), 0);
 }
 
+static void test_a_body_lies_over_every_object_at_any_level(void)
+{
+    int level;
+
+    for (level = 0; level <= 15; level++) {
+        CHECK(script_class_layer(SCRIPT_CLASS_HUM_PAST_DEAD, 10, 200) > script_class_layer(SCRIPT_CLASS_GMK_COMMON_DEAD, level, 0));
+        CHECK(script_class_layer(SCRIPT_CLASS_HUM_PAST_DEAD_MISSILE, level, 200) > script_class_layer(SCRIPT_CLASS_HUMAN, 0, 0));
+    }
+    CHECK(script_class_layer(SCRIPT_CLASS_HUMAN, 5, 9) > script_class_layer(SCRIPT_CLASS_HUMAN, 6, 0));
+    CHECK(script_class_layer(SCRIPT_CLASS_HUMAN, 5, 8) > script_class_layer(SCRIPT_CLASS_HUMAN, 5, 9));
+}
+
 int main(void)
 {
     test_the_trick_time_banner_starts_the_moment_and_a_plain_mark_does_not();
     test_the_body_and_the_core_show_for_a_moment_and_return_with_the_next();
     test_a_paused_world_keeps_the_body_shown();
+    test_a_body_lies_over_every_object_at_any_level();
     test_a_past_dead_body_shows_a_full_copy_and_never_draws_itself();
     test_a_body_shown_again_fades_its_copy_back_in();
     test_leaving_the_start_core_holds_then_fades_the_body_and_the_core();

@@ -105,6 +105,12 @@ COMMON_EFFECT_LIST = "cmn"
 EFFECT_MOVIE_FOLDER_PATTERN = re.compile(r"05_effect/([^/]+)/23_[^/]+\.user$")
 ROOM_OP = 0xc1
 MOTION_OP = 0x117
+FREE_UNIT_OP = 0x82
+# class id: animation name, DS sprite resource and remaster folder, from func_020559a8 and func_020559f8
+PASSING_LIGHTS = {
+    0x18a69a8c: ("neon_a", 7006, "st13_objeffect_neona_000"),
+    0x64b0a457: ("neon_b", 7007, "st13_objeffect_neonb_000"),
+}
 SCRIPT_CHANGE_OP = 0x24
 SOUND_OPS = (0x10b, 0x10c, 0x10d)
 MUSIC_OPS = (0x106, 0x107, 0x10a)
@@ -243,7 +249,7 @@ class RemasterScripts:
     def script(self, path):
         data = self.packs.read(remaster_scripts.script_pack_path(path))
         plain = remaster_scripts.compile_script(path, data, self.classes, self.by_type, self.symbols, self.messages, remaster_scripts.table_names(self.packs, path, self.shared_tables), self.log)
-        return Script(path, plain)
+        return script_on_one_screen(path, plain)
 
 
 class Script:
@@ -299,10 +305,19 @@ def read_script(rom, path):
     plain = lz.try_decompress(rom.read_file(path + ROM_SUFFIX))
     if plain is None:
         raise ChapterBakeError(path + " could not be decompressed")
+    return script_on_one_screen(path, plain)
+
+
+def script_on_one_screen(path, plain):
     try:
         return Script(path, one_screen_scripts.one_screen_script(path, plain))
     except one_screen_scripts.OneScreenScriptError as error:
         raise ChapterBakeError(str(error)) from None
+
+
+def refuse_the_second_screen(script):
+    if any(op in one_screen_scripts.SECOND_SCREEN_OPS for _, _, op, _ in script.operations):
+        raise ChapterBakeError(script.path + " reached the set without its one-screen version")
 
 
 def discover_chain(source, entry, stages, follow=(), stop_before=()):
@@ -315,6 +330,7 @@ def discover_chain(source, entry, stages, follow=(), stop_before=()):
         if path in scripts or path in stop_before or not source.has(path):
             continue
         scripts[path] = source.script(path)
+        refuse_the_second_screen(scripts[path])
         for target in scripts[path].strings_of_ops((SCRIPT_CHANGE_OP,)):
             if target.startswith(prefixes) or target in follow:
                 waiting.append(target)
@@ -524,6 +540,25 @@ def resolve_tables(packs, scripts):
             continue
         animations.append({"name": folder, "timeline": resource_list.pack_path_of(path), "ds_frames": frame_layout.WholeFrames(sorted(frames_by_folder[folder])), "table_only": True})
     return animations, motion_tables, sorted(set(unresolved))
+
+
+def passing_lights_used(script):
+    classes = set(operands[0] | operands[1] << 16 for _, _, op, operands in script.operations if op == FREE_UNIT_OP)
+    return [PASSING_LIGHTS[class_id] for class_id in sorted(classes) if class_id in PASSING_LIGHTS]
+
+
+def passing_light_rows(packs, scripts):
+    rows = {}
+    for script in scripts.values():
+        lights = passing_lights_used(script)
+        if not lights:
+            continue
+        folders = {os.path.basename(path)[:-len(".user")].lower(): path for _, path in read_list_or_nothing(packs, "chara", script.list_name())}
+        for name, _, folder in lights:
+            if folder not in folders:
+                raise ChapterBakeError("the set has no art for %s" % folder)
+            rows[name] = {"name": name, "timeline": resource_list.pack_path_of(folders[folder])}
+    return [rows[name] for name in sorted(rows)]
 
 
 def sound_kinds_used(scripts):
@@ -752,6 +787,11 @@ def spawned_effect_movies(packs, scripts, tables, ids_with_rows):
     if differing:
         print("effect ids whose art differs by stage, first kept: %s" % ", ".join(str(effect_id) for effect_id in sorted(differing)))
     return [{"id": effect_id, "effect": name, "found_in_scripts": True} for effect_id, name in movies.items()]
+
+
+def effects_with_no_remaster_row(scripts, tables, ids_with_rows):
+    spawned = set(effect_id for script in scripts.values() for effect_id in spawned_effect_ids(script))
+    return [effect_id for effect_id in sorted(spawned - set(ids_with_rows) - {0}) if tables_of(tables).effect_list_row(effect_id) is not None]
 
 
 def numbered_message_files(packs, pattern):
@@ -1062,7 +1102,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     if "soul_view" in set_description:
         expanded["soul_view"] = dict(set_description["soul_view"], trickless_core_infos=trickless_core_infos(arm9, scripts))
     animations, motion_tables, unresolved = resolve_tables(packs, scripts)
-    expanded["animations"] = animations
+    expanded["animations"] = animations + passing_light_rows(packs, scripts)
     section["motion_tables"] = motion_tables
     if unresolved:
         print("tables with no art: %d (%s)" % (len(unresolved), ", ".join(unresolved[:12])))
@@ -1073,6 +1113,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     staff_textures, expanded["staff_roll_text"] = staff_roll_rows(packs, scripts)
     expanded["screen_textures"] = list(expanded.get("screen_textures", [])) + staff_textures
     expanded["effect_movies"] = list(set_description.get("effect_movies", [])) + spawned_effect_movies(packs, scripts, remaster["tables"] if remaster is not None else effect_rows, effect_ids_with_rows(expanded))
+    expanded["cartridge_effect_ids"] = effects_with_no_remaster_row(scripts, remaster["tables"] if remaster is not None else effect_rows, effect_ids_with_rows(expanded))
     file_cache = {}
     files_cache = {}
     entries_cache = {}

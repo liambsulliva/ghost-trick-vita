@@ -731,16 +731,16 @@ int script_effect_shows_in(int effect_id, int soul_is_on)
     }
 }
 
-//* native func_02066b80 marks these effects, and func_02066574 measures their place from the middle of the DS screen with y pointing up
-int script_effect_is_placed_on_the_screen(int effect_id)
+//* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the DS screen with y pointing up and leaves the camera out
+int script_effect_is_on_the_screen(int effect_id)
 {
     switch (effect_id) {
-    case 0x05:
-    case 0x0a:
-    case 0x0b:
-    case 0x0c:
-    case 0x0d:
-    case 0x0e:
+    case 0x5:
+    case 0xa:
+    case 0xb:
+    case 0xc:
+    case 0xd:
+    case 0xe:
     case 0x2a:
     case 0x2b:
     case 0x3c:

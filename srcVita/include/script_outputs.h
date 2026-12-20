@@ -150,6 +150,7 @@ struct script_outputs {
     void (*room_loaded)(int room, int camera_x, int camera_y);
     void (*camera_cut)(int x, int y);
     void (*camera_moved)(int x, int y);
+    void (*camera_shaken)(int x, int y);
     void (*world_origin_changed)(int x, int y);
     void (*ui_clip_started)(const char *name, int level_from, int level_to);
     void (*death_card_line_changed)(int place, int clock);
@@ -160,6 +161,7 @@ struct script_outputs {
     void (*brightness_changed)(int signed_level);
     void (*white_wipe_changed)(float size, float alpha);
     void (*background_color_level_changed)(int level);
+    void (*background_loop_moved)(int position);
     void (*mask_fade_changed)(int is_alive, int alpha);
     void (*beam_created)(const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width, float cover_alpha);
     void (*beam_pinned)(const char *name, int is_on_the_screen);

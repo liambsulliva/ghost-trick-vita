@@ -72,11 +72,13 @@ static void test_a_start_frame_skips_the_frames_before_it_and_keeps_their_points
     script_ops_actor_run(&machine, &vm, 0x118, start_at);
     script_motion_update_all(&machine);
     CHECK_INT(machine.objects[0].actor.frame_number, START_FRAME);
+    CHECK_INT(machine.objects[0].actor.frame_word_index, START_FRAME - FIRST_FRAME);
     CHECK_INT(machine.objects[0].actor.points[1][0], POINT_ONE_X);
     CHECK_INT(machine.objects[0].actor.points[1][1], POINT_ONE_Y);
     CHECK_INT(machine.objects[0].actor.starts_at_frame, 0);
     script_motion_update_all(&machine);
     CHECK_INT(machine.objects[0].actor.frame_number, START_FRAME + 1);
+    CHECK_INT(machine.objects[0].actor.frame_word_index, START_FRAME + 1 - FIRST_FRAME);
 }
 
 int main(void)

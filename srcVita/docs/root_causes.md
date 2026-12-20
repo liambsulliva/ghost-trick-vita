@@ -2656,7 +2656,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the neon, the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. The neon is known to be wrong. `func_020559a8` and `func_020559f8` load cell resources 7006 and 7007, whose remaster art is `st13_objeffect_neona_000` and `st13_objeffect_neonb_000`, and the walkthrough shows soft ellipses passing behind the van at 3:23:40. The walkthrough also shows a 4:3 clock loop behind the talk at 8:59:20, which is probably `timeloop_1440x1080` and the art for ids 42 and 43.
+Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -2908,7 +2908,7 @@ In the first morgue scene (`st02_game036`, video 6:37:49.0) the slab is empty be
 There were three faults.
 
 - A sheet lists an offset for each cell, and the converter reads a (0, 0) offset as a blank cell. Five sheets have (0, 0) for every cell, because they carry no offsets at all, so every frame was dropped. They are `st02_shitai_00`, `cmn_ef_noise` (the static on calls and tapes), `cmn_ef_noise_wide`, `st03_alert_00` (the prison's red alert) and `st14_haikei_00`.
-- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
+- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. A second delete sets the bit again and starts the finish over, and the port does the same. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
 - A movie that reached its end gave its slot back only when it was drawn. During a fast forward the 16 slots filled up, and later effects never appeared.
 
 The class: every sheet without offsets, every effect a script deletes that has a `finish`, and every effect that ends off screen.
@@ -3165,7 +3165,7 @@ The static of a bad line and the marks of a security camera moved with the room'
 
 Native: `func_02066b80` marks effects 5, 0x0a to 0x0e, 0x2a, 0x2b, 0x3c, 0x3f, 0x55, 0x7f and 0xf0. `func_02066574` places those from the middle of the DS screen with y pointing up, and leaves out the camera.
 
-The class: every effect with that mark, held in `script_effect_is_placed_on_the_screen`. A movie as tall as the DS screen now fills the Vita's. Both kinds go over the panels of a call. A ring with that mark shows the DS player where to tap, and the PC version draws none, so the port draws none.
+The class: every effect with that mark, held in `script_effect_is_on_the_screen`, which root cause 388 added for the same mark. Its y now points up, as in `func_02066574`, and both kinds go over the panels of a call. A ring with that mark shows the DS player where to tap, and the PC version draws none, so the port draws none.
 
 Guard: `tests/unit/test_effects_placed_on_the_screen.c`.
 
@@ -3242,6 +3242,12 @@ Native: st15_demo110 draws on both DS screens. Ops 0x08 and 0x09 swap them (`fun
 The class: a script that needs the second screen. `one_screen_scripts.py` writes the remaster's order over the cartridge's script when the set is baked, from the spans in `one_screen_scripts.json`. The spans hold for one version of the script, so it checks the script's checksum first. It refuses any script that still uses one of the five ops, so a later chapter that needs the same work stops the bake. No other script in the game uses them.
 
 Guard: `tests/tools/test_one_screen_scripts.py` rewrites a small script, refuses one that still uses the second screen, and checks the ending's room order. `room_rows` stops the bake when a room's art is missing, and the smoke test fails on `no_room_row`.
+
+Follow-up: a remastered bake with no cartridge stopped with "the set has no art for room 4 plate 190, room 5 plate 191". The package has six scripts the cartridge lacks, a trade show demo that starts at `st01/tgs_root.xml`. Its last pages are rooms 4 and 5, and the package has no art for them. `route.xml` goes there only while flag 0x101e is set, and no script sets it, so the demo can never play. `stop_before` in `game.json` now keeps it out of the set. The older bakes carried it and left the two rooms empty.
+
+The package's own st15_demo110 already plays on one screen, so it needs no rewrite. But nothing checked that, because the rewrite ran on the two cartridge paths and not on the package's. `discover_chain` finds the scripts for every path, so it now refuses a second-screen op from any of them, and the package's scripts go through the same rewrite. No other rewrite or check skips the package: `check_script_changes` runs only for a set that lists its scripts by hand, and the package builds none of those.
+
+Guard: `EveryScriptPathTest` in the same file takes a compiled package script through `discover_chain`, with a rewrite, without one, and already on one screen.
 
 ### 393. A still picture larger than its room was cropped
 
@@ -3345,6 +3351,70 @@ In the video the cuts into the rewind are edits, because the film starts at a di
 
 Guard: `tests/unit/test_scene_retry.c` checks the film's class, the held world, the flags, the countdown, the fade, a skipped film and a set without the film.
 
+### 383. A motion started partway showed its first frame
+
+Lynne stood by the pinboard (video 3:08:33.5) when she should crawl. Op 0x118 starts a motion at a later frame. The port moved its clock there, but the view picks a drawing by counting frame words, and the skipped words were not counted. The view then drew frame 0 and stayed behind for the rest of the motion.
+
+Native: `func_02007cd4` walks the same table word by word until it finds the start frame, so every skipped frame is passed.
+
+The class: all 33 uses of op 0x118 in the scripts. `find_the_start_frame` counts each frame word it skips.
+
+Guard: `tests/unit/test_motion_start_frame.c` checks the drawing as well as the frame number.
+
+### 384. The purple body lay behind the furniture
+
+In the minister's office (video 4:14:26.2) the purple body was hidden by the desk. The port sorted it by the level its script gives.
+
+Native: `uHumPastDead` draws through `uPastDeadSprite` (`func_0202966c`), which puts it on the 3D layer with the soul at priority 0x5f0. Every object is a 2D sprite under that layer, so the level never matters.
+
+The class: every body of `uHumPastDead` and its Missile form. `script_class_layer` in `script_classes.c` puts them over level 0.
+
+Guard: `tests/unit/test_ghost_copy.c` checks the body against objects at every level.
+
+### 385. The city stood still behind the van, under two coloured bars
+
+On the van drive (video 3:07:40, again at 3:15:20 and in st13_game001) the port drew two tall pink and blue bars over the van. They stayed on screen in the restaurant that follows. The city behind the van did not move at all.
+
+- **City.** `GameApp|Exception|BgLoopOn` sets bit 10 of `game+0xc` (`func_0201420c`). While it is set, `func_0200f1e0` moves the picture 5 pixels a tick and starts over after 256. It stops in the ghost view and while the world is halted (`func_0200f330`). The port ignored the command.
+- **Lights.** `uObjEffectNeonA` and `uObjEffectNeonB` (`func_020559a8`, `func_020559f8`) are sprites 7006 and 7007 at levels 11 and 10, behind the van. `func_02055948` moves them 7 and 9 pixels a tick under the same conditions. The PC video matches those speeds and a starting point at the left edge.
+- **Restaurant.** Ops 0x96 to 0x99 with `*` reach every object. What is not a scripted object gets the base hide and show (`func_0200840c`, `func_0200ac28`), so the lights go before the crash. The port applied these ops to scripted objects only.
+
+The DS shows 256 pixels and the port shows 341. A looping picture has no edge, so the port centres its view on the DS screen instead of stopping at the left edge of the art. Things the DS parks just off screen, like the driver's headset in finding V68, stay out of sight.
+
+The class: every room whose script turns the loop on, and every light a script makes with op 0x82. The converter bakes a light's art from the script that makes it, for both sets, so the fix needs a rebake. Until then the lights are missing and the city still moves.
+
+Guard: `tests/unit/test_background_loop.c` checks the speeds, the pauses, the hiding ops and that both pictures cover the screen at every position. `tests/tools/test_passing_lights.py` checks that both sets bake the art under the names the game asks for.
+
+### 386. The lights in dark rooms stood half a screen away from their owners
+
+When Alma opens the door to the dark flat (video 4:41:11.5), the light through the door was missing. The port took the stage camera for the middle of the screen when it placed lights on the dark cover. The camera is the top left corner of the DS screen, so every light sat 128 pixels too far right and 96 too far down. The door's light also opened to the wrong side and was 8 pixels short.
+
+`func_0204ddac` draws the door's light as a triangle that opens to the left, or to the right when the script flips it. Its top is 104 pixels above the floor. The cover now takes its position and scale from `scene_view_world_to_screen`, as everything else on the stage does, so it also follows the view where that stops at the edge of a room.
+
+The class: every lantern, torch, helmet light, door light and dark box (effects 56, 64, 65, 118, 119, 146 to 150 and 228), in chapters 2, 3, 7 and 14.
+
+Guard: `tests/unit/test_circles_open_the_darkness.c` checks that a light opens the darkness where it stands at two camera positions, and that a door's light falls to its left.
+
+### 387. Nine effects had no art in the remaster's lists
+
+The "?" above Jowd (video 5:17:02), the "!" above a startled person, the ripple, the dog's bark, the emphasis mark, the two effects that tie a soul to a core and the clock behind Ray's last talk (video 8:24:06.6) were a plain glow, or nothing. No effect list in the Android package has a row for ids 5, 6, 8, 9, 42, 43, 61, 62 and 207, so the bake skipped them and `class_effects.c` drew a burst.
+
+The package does hold the pictures. They are in `ig_010207_00` and `ig_010208`, and the clock is the video `timeloop_1440x1080`. The cartridge holds the movement. `cartridge_effects.py` finds every spawned id with no row, plays the cartridge's movie for it and puts the package's sharper picture where the cartridge's picture has ink. `game.json` names the pictures. An id with no picture there still gets the cartridge's own art.
+
+A set made without a cartridge dump keeps the burst, and the bake prints the ids. The clock needs no cartridge.
+
+The class: every spawned effect with no row in a remaster list. It needs a bake of the remastered set.
+
+Guard: `tests/tools/test_cartridge_effects.py` checks the picture swap, the places, the timing and the clock's frames. `check_undrawn_effects.py` fails when only some of the nine have rows.
+
+### 388. Effects that belong to the screen moved with the camera
+
+The clock played around the top left corner of the room, and the static over a phone call moved with the camera. `func_02066b80` marks 13 effect ids (5, 10 to 14, 42, 43, 60, 63, 85, 127 and 240). For those, `func_02066574` measures from the middle of the screen and leaves the camera out. The port placed every effect in the room.
+
+`script_effect_is_on_the_screen` now holds that list. A movie as large as the whole DS screen, such as the clock or the red alert (127), also grows to fill the Vita's wider view. Without that the room shows on both sides of it. The clock's key is above the side label's, so the side label and the hourglass stay hidden until the clock fades.
+
+Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks the 13 ids and ten others at two camera positions, the size on the wide view, and the side label under the clock and during its fade.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
@@ -3354,6 +3424,78 @@ Native op 0xec (`func_02023fdc`) only starts the movie's class. The class plays 
 The class: every movie a script starts with op 0xec.
 
 Guard: op 0xec asks for no sound, so the movie table is the only source. `tests/unit/test_ops_ported_for_the_beta.c` checks the op, and `tests/unit/test_movie_sound_guard.c` checks a silent movie and the final one. `tests/tools/test_native_sound_kinds.py` pins which movies have a sound and that the bake includes it. Both sets need a rebake for the final movie's sound.
+
+### 400. Two pictures with odd sizes stopped every remastered bake
+
+On `7912318e` a remastered bake stopped on `question_cloud` and `question_mark`, with the cartridge and without it. The set asked for 68 by 78 and 28 by 49 pixels. The Vita's compressed textures come in blocks of 4 by 4, and `expected_pixel_data_size` refuses any other size. `make test` doesn't bake, so nothing failed before a full bake ran. They are now 68 by 76 and 28 by 48.
+
+The class: any picture whose size is written in `game.json`.
+
+Guard: `tests/tools/test_set_texture_sizes.py` checks every size in the set without game data.
+
+### 401. The number banner played for a place the player already knew
+
+Jowd's banner for a new phone number played a second time in the guard room (video 2:46:15.8).
+
+Native mode 12 in `func_02032488` looks for a place with the new bit (`func_0201260c`, `func_02037194`). `func_0201f974` sets the bit when it creates an entry, and `func_02038578` clears it once the phone book has shown the place. With no new place, native plays no banner and sends `number_get` `cancel`, so the scene goes on. The port played the banner each time a script asked.
+
+The class: every `EyeCatch NumberGet`. `NumberGetForce` still plays each time, as in native. The save keeps the new places.
+
+Guard: `tests/unit/test_banners_wait_for_play.c` asks for the banner twice, and `tests/unit/test_game_save.c` saves and loads the new places.
+
+### 402. The fate level banner played over scenes and dialogue
+
+The Time Till Death banner played the moment a script lowered the level, over 12 scenes in the full recording.
+
+Native `func_02032488` keeps its own copy of the level and compares it only in normal play that isn't paused. Native `pGameMainNormal` holds both normal play and a scripted demo as its children, so it stays in place while a demo runs. A level that drops in a demo shows its banner when control returns. The ghost view, a talk, a movie, the phone book, a monologue, a dead talk and an exchange each replace `pGameMainNormal`. When one of them ends, `func_02032328` copies the current level, so a drop before or during it shows no banner. The port compared the levels inside the op that sets them.
+
+The class: every change of the fate level. `announce_the_fate_level` now runs once a tick and follows the same rules. `another_screen_replaces_normal_play` lists the screens that replace normal play.
+
+The banners were compared with the PC version over the whole game. For example, the PC version plays the banner when the driver leaves the van (3:26:43.0), and plays none when a talk follows the drop (3:14:41.5).
+
+Guard: `tests/unit/test_banners_wait_for_play.c` lowers the level during play, during a pause, during a demo and before each of the other screens.
+
+### 403. White cuts and spotlights covered the film strips
+
+In a flashback the port drew each white cut, spotlight and mask over the film strips (video 0:14:03.5 and 6:14:58.1). The PC version keeps the strips and their white holes on top (0:16:42.5 and 6:43:36.5), and only black dims them.
+
+The strips were part of the world, and the light is drawn after the world. The strips exist only in the remaster, so native has no rule for them.
+
+The class: every light, mask, flash and white wipe in a flashback. `scene_view_light_reaches_the_film` lists them, and `script_view_draw_on_covers` draws the strips again above them.
+
+Guard: `tests/unit/test_light_above_the_covers.c` checks that the strips come after each light and take the black fade.
+
+### 404. The camera stayed still when a script aimed it at the soul's core
+
+While Missile and Sissel talk about the bullet in the finale, the camera left the matching half potato off the left edge (video 8:04:30.5). The PC version centres the soul and shows all three cores.
+
+Op 0xce pans to an object, and the script names it `?`. Native `func_02028170` reads that as the script's own object, and `func_0200faa4` then takes the soul's core because the node is -1. The port looked for an object called `?`, found none and left the camera where it was.
+
+The class: all 30 pans that name `?`, in st07_game000, st07_game002, st07_game003, st13_game012, st13_game013 and st13_game021. The other ops that take an object's name already read `?`.
+
+Guard: `tests/unit/test_pan_to_the_soul_core.c` pans with `?` from a script object that is drawn and from one that isn't.
+
+### 405. A camera placed below the art was pulled back up
+
+In the finale the cat and the man in red stood 24 DS pixels too low, and the text box covered the cat (video 8:13:43.5). The PC version shows both above the box (8:44:27.0).
+
+The script loads room 223 with the camera at row 24. The room is 240 rows tall and its art is 192. Native op 0xc1 (`func_02023fdc`, `func_0200ecb0`) keeps that row. The port kept it too, but the drawing code moves the view until it holds only art, so the picture went back to row 0.
+
+The class: rooms taller than their art, which are 59, 92 and 223. Scripts place the camera below the art in rooms 59 and 223, four times in all. The width still follows the art, because the Vita shows more of a room than the DS does.
+
+Follow-up: in a room one screen tall, a shake moved the picture up and never down. The port added the shake of op 0x2a to the camera row, so a downward shake looked like a camera placed below the art. Native `func_0200f384` adds the shake after the camera's limits, and the PC version does the same. While the minister shouts "Emma!" in st09_demo002 its picture moves 2 DS pixels each way and black shows past the art (4:33:55.9). The port now places the view from the resting camera and then adds the shake, sideways as well. A pinned light stays still while the room shakes. The class is every shake: 175 calls of op 0x2a in 55 scripts, and the talk pages that shake. Of the 167 rooms with art, 126 let the camera reach the bottom edge.
+
+Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a room with the camera 24 rows below its art, and shakes it in four directions with the camera on the edge and below it. `tests/unit/test_pinned_light_draw.c` shakes a pinned light and one in the world.
+
+### 406. A light pinned to the screen missed its target at the edge of a room
+
+The light on Jowd's watch fell left of the chain (video 6:50:45.5). The PC version centres it on the chain (7:21:14.5).
+
+Native op 0xbe can pin a light to the DS screen, and the script places it for the DS camera. Room 83 is 288 pixels wide and the camera rests at its right edge. The Vita's view is wider than the room, so the port centres the art, which moves it 16 pixels to the right. The light stayed where the DS had it.
+
+The class: every pinned light and beam whose view can't centre the camera. `view_of_stage` now records how far the art moved, and `ds_x_to_screen` and `ds_y_to_screen` move the light by the same amount.
+
+Guard: `tests/unit/test_pinned_light_draw.c` puts a pinned light at the edge of a narrow room and checks that it falls on the same art as a light placed in the world.
 
 ### 501. Music turned down to nothing ended, and the order to raise it muted a later song
 
@@ -3379,6 +3521,14 @@ The class: every moment when loud effects overlap, in both sets.
 
 Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume, then `pcm_mix_finish` turns the whole mix down for a peak that does not fit and brings the level back over about a third of a second. This is the port's own choice, because the native code does not show how the DS mix sounds at these levels. `tests/unit/test_pcm_mix.c` checks cancelled peaks, balance, shape and recovery, and `tests/unit/test_sound_engine.c` checks that a loud mix at low volume matches the clip.
 
+### 407. A message the set lacks could hold a script for good
+
+Some calls in the package's scripts name a message the package doesn't have. If such a call came while a talk was still open, the port dropped that talk but still counted it as open. Op 0x39 then waited forever and the world stayed paused. No report of it exists yet.
+
+The class: every talk a script opens with ops 0x37, 0x5c and 0xdb, because all three go through `script_talk_open`. It now closes the open talk on the next tick.
+
+Guard: `tests/unit/test_talk_wait.c` calls a missing message with no talk open and on top of four kinds of talk.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
@@ -3387,7 +3537,6 @@ Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume,
 - Action selection for player mark layouts: 14 shapes exist. The port uses the rising line in the ghost view and for a core with no action, and the flat line in the living world for a core with one, each to the left or right by position. The footage fits neither rule. The cot, tire, refrigerator, mannequin and cart get the rising line. The ladder, streetlight, wrecking ball, bowl, umbrella and dictionary get the flat one, and the umbrella's is flat in both views. The shape looks chosen per core, and where the remaster keeps the choice is not found.
 - The ghost view's action icon. The footage draws a red cross beside the action there and a button in the living world. The port draws only the button.
 - Effect classes with no port yet, named from the class registry in the RAM dump: `uPhoneBorderEffect` (id 59), `uBlackDarkness` (ids 151, 228, 229), `uLanternLightBlackSt02_01` (id 119, 57 sites in stage 2), `uNightVisionGoggle` (57), `uElectricTorch` (56). Class ids group by factory in `data_020ac194`; key any port by factory, as the chapter cards are.
-- Plain effect kinds with no row in any remaster effect list (root cause 250 lists them all): kind 3 (id 6, the ripple, 50 sites in nine stages), 0x83 (id 207, the dog's bark) and 0x86 (id 61, `ST06_EXCLAMATION`). Where the remaster draws them from is not found.
 - Telephone lines and neon (root cause 78): free units are tracked but not drawn. The line art comes from `func_0205693c` on the sprite set at `data_020cf724`, with `uTelephoneCore`'s icon at `data_020cfe2c`; neither set is mapped to a remaster texture yet.
 - Op 0x9f (case at `0x020253bc`): on a `uGimmick`, writes `words[2]` into the top half of core `words[1]`'s `+0x14` word (`func_02026700`); the enable bit 0 of that word is ops 0x9d and 0x9e. What reads the top half is not found, so it is not ported (state nothing reads).
 - Op 0x5b (14 scripts, always after op 0x4d) is native `func_02010874`: it clears the eight balloon slot words at `game+0xe1c` and closes the balloons with the force bit set (`func_020109c8`); the port closes every balloon, as op 0x57 does. Whether a closing animation plays is not traced.

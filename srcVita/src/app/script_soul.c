@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "script_background_loop.h"
 #include "script_classes.h"
 #include "script_machine.h"
 #include "ds_units.h"
@@ -1057,7 +1058,38 @@ void script_soul_set_fate_level(struct script_machine *machine, int level)
     }
     machine->fate_previous_level = previous;
     machine->fate_level = level;
-    if (level >= FATE_LEVEL_LOWEST_WIPE && level <= FATE_LEVEL_HIGHEST_WIPE && previous > level && script_flags_read(&machine->flags, FATE_SECTION_FLAG)) {
+}
+
+//* native pGameMainNormal stays through a scripted demo, and only another main screen takes its place
+static int another_screen_replaces_normal_play(const struct script_machine *machine)
+{
+    if (machine->mode_byte != SCRIPT_MODE_NORMAL && machine->mode_byte != SCRIPT_MODE_DEMO) {
+        return 1;
+    }
+    return machine->soul.is_on || machine->soul.is_leaving_view || machine->soul.dead_talk_is_on || script_exchange_is_on(machine) || machine->movie_ticks_left > 0 || machine->phone_book_is_open || machine->narration.is_running || machine->talk.phase != SCRIPT_TALK_CLOSED;
+}
+
+//* native func_02032488 compares the level only in unpaused normal play, and func_02032328 takes the level as it is on the way in
+static void announce_the_fate_level(struct script_machine *machine)
+{
+    int known;
+    int level;
+
+    if (another_screen_replaces_normal_play(machine)) {
+        machine->normal_play_was_left = 1;
+        return;
+    }
+    level = machine->fate_level;
+    if (machine->normal_play_was_left) {
+        machine->normal_play_was_left = 0;
+        machine->fate_level_the_banner_knows = level;
+    }
+    if (machine->pause_bit || machine->mode_byte != SCRIPT_MODE_NORMAL) {
+        return;
+    }
+    known = machine->fate_level_the_banner_knows;
+    machine->fate_level_the_banner_knows = level;
+    if (level >= FATE_LEVEL_LOWEST_WIPE && level <= FATE_LEVEL_HIGHEST_WIPE && known > level && script_flags_read(&machine->flags, FATE_SECTION_FLAG)) {
         start_ui_clip(machine, fate_wipe_clips[level - FATE_LEVEL_LOWEST_WIPE], level, level);
     }
 }
@@ -1171,6 +1203,12 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
         script_machine_note(machine, NULL, "eyecatch_kind_not_ported", kind);
         return;
     }
+    if (strcmp(kind, "NumberGet") == 0 && !script_phone_book_takes_the_trace(machine)) {
+        machine->pause_bit = 0;
+        script_machine_send(machine, "*", "number_get", "cancel");
+        return;
+    }
+    machine->normal_play_was_left = 1;
     start_ui_clip(machine, clip, machine->fate_previous_level, machine->fate_level);
     if (machine->outputs->sound_played != NULL) {
         machine->outputs->sound_played(strcmp(kind, "DestinyUpdate") == 0 ? EYECATCH_SOUND_UPDATE : (strcmp(clip, "BANGO") == 0 ? EYECATCH_SOUND_NUMBER : EYECATCH_SOUND_TRICK));
@@ -1659,7 +1697,11 @@ static void run_exception_command(struct script_machine *machine, const char *ar
     if (set_long_hand(machine, arg)) {
         return;
     }
-    if (strcmp(arg, "CoreHoseiOff") == 0) {
+    if (strcmp(arg, "BgLoopOn") == 0) {
+        script_background_loop_set(machine, 1);
+    } else if (strcmp(arg, "BgLoopOff") == 0) {
+        script_background_loop_set(machine, 0);
+    } else if (strcmp(arg, "CoreHoseiOff") == 0) {
         machine->soul.camera_follow_is_off = 1;
     } else if (strcmp(arg, "CoreHoseiOn") == 0) {
         machine->soul.camera_follow_is_off = 0;
@@ -3671,6 +3713,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     report_possession_effects(machine);
     send_trick_action_when_due(machine);
     run_countdown(machine);
+    announce_the_fate_level(machine);
     put_the_side_hourglass_away_outside_a_rescue(machine);
     script_pills_step(machine);
     script_hints_step(machine);
