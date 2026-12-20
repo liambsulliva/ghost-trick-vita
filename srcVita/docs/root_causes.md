@@ -2526,6 +2526,14 @@ Guard: `renderer_end_frame` waits every vblank of a capped frame on the main thr
 
 Still open: fast forward runs under the cap too, so it covers about 143 ticks a second in DS art against about 340 in the remastered set.
 
+### 320. The side label and hourglass stayed up over white flashes and black narration
+
+Seen in the full recording: the "4 Minutes Before Death" label stood on the white screen either side of the rewind film, and the label and hourglass stayed on the black screen behind "So I lost my life tonight". Root cause 85 tied them to the brightness fade to black alone. A screen can also go blank through the white half of that fade (ops 0xd and 0xe, the display's master brightness, `func_0206f51c`) and through the mask fade, black in ops 0xf and 0x10 and white in 0x11 and 0x12 (`func_02056964`, `func_02056d68`, colored by `func_0200ee34`, all from `func_02023fdc`). In the remaster the label and hourglass stand on side panels outside the 4:3 picture, so a blank picture never sits behind them. The port's picture fills the screen, so they have to go blank with it. The DS set has no label.
+
+The class: every full-screen cover, in every chapter, and everything drawn after the covers that asks whether the picture can be seen: the side label, the hourglass, the pills, the pause button and the tap balloons.
+
+Guard: `scene_stage_cover_amount` joins the fade, the flash, the mask fade and a closed iris into one amount, and a beam or an open iris keeps it at 0 because part of the picture still shows. The side HUD fades by it, and the pills, the pause button and the tap balloons neither draw nor answer once it is full. `tests/unit/test_script_ui_view.c` checks each cover, half and full, and that a beam keeps the HUD up.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

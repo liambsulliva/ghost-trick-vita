@@ -388,6 +388,11 @@ void scene_stage_set_fade(float fade_amount)
     stage.fade_amount = fade_amount;
 }
 
+float scene_stage_cover_amount(void)
+{
+    return 1.0f - (1.0f - stage.fade_amount) * (1.0f - scene_effects_cover_amount(&stage.effects));
+}
+
 static void advance_object(struct scene_object *object, unsigned long long elapsed_us)
 {
     unsigned int previous_frame;

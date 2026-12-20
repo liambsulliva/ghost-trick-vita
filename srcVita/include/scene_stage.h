@@ -100,6 +100,7 @@ void scene_stage_set_object_views(const char *object_name, int shows_in_living_v
 void scene_stage_show_card(const char *texture_name);
 void scene_stage_hide_card(void);
 void scene_stage_set_fade(float fade_amount);
+float scene_stage_cover_amount(void);
 void scene_stage_advance_objects(unsigned long long elapsed_us);
 void scene_stage_log_coverage(void);
 void scene_stage_request_animation_textures(const struct animation *animation);

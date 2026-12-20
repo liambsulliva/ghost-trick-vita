@@ -114,6 +114,15 @@ static void test_pills_hide_under_a_card_or_a_full_fade(void)
     CHECK_INT(script_ui_view_pill_at(100.0f, 510.0f), -1);
     scene_stage_hide_card();
     CHECK(pill_draws_now() > 0);
+    scene_effects_set_flash(scene_stage_effects(), 1.0f);
+    CHECK_INT(pill_draws_now(), 0);
+    CHECK_INT(script_ui_view_pill_at(100.0f, 510.0f), -1);
+    scene_effects_set_flash(scene_stage_effects(), 0.0f);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 1.0f, 0);
+    CHECK_INT(pill_draws_now(), 0);
+    CHECK_INT(script_ui_view_pill_at(100.0f, 510.0f), -1);
+    scene_effects_reset(scene_stage_effects());
+    CHECK(pill_draws_now() > 0);
 }
 
 static int a_pressed_ring_is_drawn_at_the_top_right(void)
@@ -207,6 +216,39 @@ static void test_the_rewind_button_answers_only_while_it_is_up(void)
     CHECK(!script_ui_view_rewind_button_is_at(100.0f, 100.0f));
 }
 
+static int side_hud_draws(void)
+{
+    fake_renderer_clear_draws();
+    script_ui_view_draw_under_talk();
+    return fake_renderer_draw_count();
+}
+
+static void check_each_full_cover_hides_the_side_hud(void)
+{
+    struct scene_effects *effects;
+
+    effects = scene_stage_effects();
+    scene_effects_set_flash(effects, 1.0f);
+    CHECK_INT(side_hud_draws(), 0);
+    scene_effects_set_flash(effects, 0.5f);
+    CHECK(side_hud_draws() > 0);
+    CHECK(fake_renderer_draw(0)->color.alpha == 0.5f);
+    scene_effects_set_flash(effects, 0.0f);
+    scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
+    CHECK_INT(side_hud_draws(), 0);
+    scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 1);
+    CHECK_INT(side_hud_draws(), 0);
+    scene_effects_set_cover_mask(effects, 1, 0, 0.25f, 0);
+    CHECK(side_hud_draws() > 0);
+    CHECK(fake_renderer_draw(0)->color.alpha == 0.75f);
+    scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
+    scene_effects_create_beam(effects, "lamp", 0.0f, 0.0f, 10.0f, 10.0f, 5.0f);
+    CHECK(side_hud_draws() > 0);
+    scene_effects_reset(effects);
+    CHECK(side_hud_draws() > 0);
+    CHECK(fake_renderer_draw(0)->color.alpha == 1.0f);
+}
+
 static void test_the_side_label_and_hourglass_draw_under_the_talk(void)
 {
     static struct script_tables tables;
@@ -228,31 +270,37 @@ static void test_the_side_label_and_hourglass_draw_under_the_talk(void)
     view.fate_level = 3;
     view.world_is_running = 1;
     script_ui_view_hud_changed(&view);
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    scene_effects_reset(scene_stage_effects());
     fake_renderer_clear_draws();
     script_ui_view_draw();
     main_draws = fake_renderer_draw_count();
     fake_renderer_clear_draws();
-    script_ui_view_draw_under_talk(0.0f);
+    script_ui_view_draw_under_talk();
     CHECK_INT(main_draws, 0);
     CHECK(fake_renderer_draw_count() > 0);
     fake_renderer_clear_draws();
-    script_ui_view_draw_under_talk(1.0f);
+    scene_stage_set_fade(1.0f);
+    script_ui_view_draw_under_talk();
     CHECK_INT(fake_renderer_draw_count(), 0);
+    scene_stage_set_fade(0.0f);
+    check_each_full_cover_hides_the_side_hud();
     view.is_hidden_for_movie = 1;
     script_ui_view_hud_changed(&view);
     fake_renderer_clear_draws();
-    script_ui_view_draw_under_talk(0.0f);
+    script_ui_view_draw_under_talk();
     CHECK_INT(fake_renderer_draw_count(), 0);
     view.is_hidden_for_movie = 0;
     view.swirl_is_on = 1;
     script_ui_view_hud_changed(&view);
     fake_renderer_clear_draws();
-    script_ui_view_draw_under_talk(0.0f);
+    script_ui_view_draw_under_talk();
     CHECK_INT(fake_renderer_draw_count(), 0);
     view.swirl_is_on = 0;
     script_ui_view_hud_changed(&view);
     fake_renderer_clear_draws();
-    script_ui_view_draw_under_talk(0.0f);
+    script_ui_view_draw_under_talk();
     CHECK(fake_renderer_draw_count() > 0);
 }
 
