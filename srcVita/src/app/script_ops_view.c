@@ -163,10 +163,6 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
     if (name == NULL) {
         return;
     }
-    script_soul_effect_spawned(machine, (int)words[0], name);
-    if (machine->outputs->effect_spawned == NULL) {
-        return;
-    }
     offset_x = fixed_to_float(script_machine_u32(words, 1));
     offset_y = fixed_to_float(script_machine_u32(words, 3));
     x = offset_x;
@@ -176,6 +172,10 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
         script_machine_node_position(object, signed_word(words[10]), &x, &y);
         x = x + offset_x;
         y = y + offset_y;
+    }
+    script_soul_effect_spawned(machine, (int)words[0], name, x, y, signed_word(words[12]));
+    if (machine->outputs->effect_spawned == NULL) {
+        return;
     }
     machine->outputs->effect_spawned((int)words[0], name, x, y);
     if (machine->outputs->effect_level_set != NULL) {

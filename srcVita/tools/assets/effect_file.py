@@ -598,6 +598,13 @@ def movie_jumps(scripts, labels, baked_per_movie_frame, baked_frames):
     return rows
 
 
+def loop_jump_rows(playback, baked_frames):
+    loops_inside = playback["after_last"] == "loop" and playback["loop_start"] is not None and playback["loop_start"] < playback["frame_count"] < baked_frames
+    if playback["jumps"] or not loops_inside:
+        return playback["jumps"]
+    return [{"frame": playback["frame_count"] - 1, "condition": JUMP_ALWAYS, "value": 0, "target": playback["loop_start"]}]
+
+
 def playback_of(timeline, main, baked_frames):
     movie_frames = len(main["frames"])
     baked_per_movie_frame = baked_frames / float(movie_frames) if movie_frames else 1.0
@@ -730,7 +737,7 @@ def read_effect(user_bytes):
         "after_last": playback["after_last"],
         "labels": playback["labels"],
         "statuses": playback["statuses"],
-        "jumps": playback["jumps"],
+        "jumps": loop_jump_rows(playback, baked_frames),
         "sounds": playback["sounds"],
         "vertices": quad_vertices,
         "last_shape_pivot": pivot,

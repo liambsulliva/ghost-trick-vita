@@ -210,8 +210,8 @@ MUTATIONS = [
     ("src/app/scene_view.c", "if (!renderer_snapshot_begin()) {\n        return 0;\n    }\n", "renderer_snapshot_begin();\n"),
     ("src/app/scene_view.c", "    draw_layers_over_the_world(stage);\n    renderer_snapshot_end();", "    renderer_snapshot_end();"),
     ("src/app/scene_view.c", "    renderer_snapshot_end();\n", ""),
-    ("src/app/scene_view.c", "        draw_overlays(stage, &view);\n    }\n    draw_dim(&stage->effects);\n}\n\nstatic void draw_dissolve", "        draw_overlays(stage, &view);\n    }\n    draw_dim(&stage->effects);\n    draw_text_lines(stage);\n}\n\nstatic void draw_dissolve"),
-    ("src/app/scene_view.c", "        draw_overlays(stage, &view);\n    }\n    draw_dim(&stage->effects);\n}\n\nstatic void draw_dissolve", "        draw_overlays(stage, &view);\n    }\n    draw_dim(&stage->effects);\n    draw_flash(&stage->effects);\n}\n\nstatic void draw_dissolve"),
+    ("src/app/scene_view.c", "        draw_overlays(stage, &view);\n    }\n    draw_white_wipe(&stage->effects);\n    draw_dim(&stage->effects);\n}\n\nstatic void draw_dissolve", "        draw_overlays(stage, &view);\n    }\n    draw_white_wipe(&stage->effects);\n    draw_dim(&stage->effects);\n    draw_text_lines(stage);\n}\n\nstatic void draw_dissolve"),
+    ("src/app/scene_view.c", "        draw_overlays(stage, &view);\n    }\n    draw_white_wipe(&stage->effects);\n    draw_dim(&stage->effects);\n}\n\nstatic void draw_dissolve", "        draw_overlays(stage, &view);\n    }\n    draw_white_wipe(&stage->effects);\n    draw_dim(&stage->effects);\n    draw_flash(&stage->effects);\n}\n\nstatic void draw_dissolve"),
     ("include/scene_view.h", "((float)RENDERER_WIDTH / 2.0f)", "((float)RENDERER_WIDTH / 3.0f)"),
     ("include/scene_view.h", "((float)RENDERER_HEIGHT + SCENE_VIEW_DS_SCREEN_HEIGHT * VITA_PIXELS_PER_DS_PIXEL) / 2.0f)", "((float)RENDERER_HEIGHT) / 2.0f)"),
     ("src/vita/renderer.c", "    create_snapshot_target();\n", ""),
@@ -503,7 +503,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "draw_overlays(stage, &view);\n", ""),
     ("src/app/scene_view.c", "draw_text_lines(stage);\n", ""),
     ("src/app/scene_view.c", "draw_mask_or_iris(&stage->effects, &view);\n    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }", "if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n    draw_mask_or_iris(&stage->effects, &view);"),
-    ("src/app/scene_view.c", "if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n    draw_dim(&stage->effects);", "draw_dim(&stage->effects);\n    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }"),
+    ("src/app/scene_view.c", "if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n    draw_white_wipe(&stage->effects);\n    draw_dim(&stage->effects);", "draw_dim(&stage->effects);\n    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }"),
     ("src/app/scene_view.c", "draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);\n    draw_text_lines(stage);", "draw_text_lines(stage);\n    draw_stage_layers(stage);\n    draw_dissolve(&stage->effects);"),
     ("src/app/scene_view.c", "draw_text_lines(stage);\n    draw_flash(&stage->effects);", "draw_flash(&stage->effects);\n    draw_text_lines(stage);"),
     ("src/app/scene_view.c", "renderer_draw_filled_rect(area, missing_texture_color);", ""),
@@ -568,6 +568,11 @@ MUTATIONS = [
     ("src/app/script_file.c", "file->code = &data[SCRIPT_FILE_HEADER_SIZE];", "file->code = data;"),
     ("src/app/script_file.c", "file->word_count = code_size / SCRIPT_FILE_BYTES_PER_WORD;", "file->word_count = code_size;"),
     ("src/app/script_file.c", "file->string_size = string_size;", "file->string_size = string_size + label_size;"),
+    ("src/app/script_soul.c", "is_scripted_view = machine->phone_view_is_on || machine->demo_soul_is_on;", "is_scripted_view = machine->phone_view_is_on;"),
+    ("src/app/script_bridge.c", "if (is_scripted_view && !is_dead && ", "if (is_scripted_view && "),
+    ("src/app/scene_view.c", "    draw_white_wipe(&stage->effects);\n", ""),
+    ("src/app/script_bridge.c", "    scene_effects_set_white_wipe(scene_stage_effects(), white_wipe_size, white_wipe_alpha);\n", ""),
+    ("src/app/scene_stage.c", "scene_effects_fade_to_grey(&stage.effects, ticks);", "scene_effects_set_grey(&stage.effects, 1.0f);"),
 ]
 
 PYTHON_MUTATIONS = [
@@ -869,6 +874,7 @@ PYTHON_MUTATIONS = [
     ("tools/assets/audio_file.py", '"ogg": data[WRAPPER_SIZE:],', '"ogg": data,'),
     ("tools/assets/audio_file.py", "last = min(last, frame_count - 1)", "last = min(last, frame_count)"),
     ("tools/assets/audio_file.py", "ogg.rfind(OGG_MAGIC)", "ogg.find(OGG_MAGIC)"),
+    ("tools/assets/effect_file.py", 'if playback["jumps"] or not loops_inside:', "if True:"),
 ]
 
 

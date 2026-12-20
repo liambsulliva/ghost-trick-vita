@@ -62,6 +62,8 @@ static int zoom_ticks_left;
 static int soul_vision_is_on;
 static int mask_is_on;
 #define NO_MOVIE_SOUND -1
+//* native func_020472f0 raises its grey by 0x800 a tick up to 0x1f000 when a script gives no time
+#define GREY_WORLD_TICKS 62
 
 typedef char the_stage_holds_every_script_object[SCENE_OBJECT_MAX >= SCRIPT_OBJECT_MAX ? 1 : -1];
 static int movie_sound_kind_waiting = NO_MOVIE_SOUND;
@@ -110,10 +112,16 @@ static void on_swirl_changed(int is_on)
 
 static void on_stage_cleared(void)
 {
+    float white_wipe_size;
+    float white_wipe_alpha;
+
+    white_wipe_size = scene_stage_effects()->white_wipe_size;
+    white_wipe_alpha = scene_stage_effects()->white_wipe_alpha;
     scene_stage_clear_room();
     scene_layers_clear(scene_stage_layers());
     scene_effects_reset(scene_stage_effects());
     scene_effects_set_flash(scene_stage_effects(), (float)white_level / ((float)NATIVE_BRIGHTNESS_SCALE));
+    scene_effects_set_white_wipe(scene_stage_effects(), white_wipe_size, white_wipe_alpha);
     mask_is_on = 0;
     scene_view_forget_held_poses();
     script_view_effect_deleted(ALL_EFFECTS_NAME);
@@ -229,11 +237,11 @@ static int record_of(const struct script_actor_view *actor, int records_per_fram
     return actor->frame_word_index * records_per_frame + (actor->ticks_into_frame * records_per_frame) / DS_TICKS_PER_FRAME;
 }
 
-static void on_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_phone_view)
+static void on_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
 {
     const struct script_soul_style *style;
 
-    if (is_phone_view && !script_class_is_human(class_id)) {
+    if (is_scripted_view && !is_dead && !script_class_is_human(class_id)) {
         style = script_tables_phone_view_style(tables);
     } else {
         style = script_tables_soul_style(tables, script_class_of_soul_style(class_id), script_class_is_human(class_id), has_core, is_active, is_dead);
@@ -274,6 +282,17 @@ static void on_brightness_changed(int signed_level)
     black_level = signed_level < 0 ? -signed_level : 0;
     white_level = signed_level > 0 ? signed_level : 0;
     scene_effects_set_flash(scene_stage_effects(), (float)white_level / ((float)NATIVE_BRIGHTNESS_SCALE));
+}
+
+static void on_white_wipe_changed(float size, float alpha)
+{
+    scene_effects_set_white_wipe(scene_stage_effects(), size, alpha);
+}
+
+static void turn_the_world_grey(const char *name, float x)
+{
+    snprintf(grey_world_effect, sizeof(grey_world_effect), "%s", name);
+    scene_stage_fade_to_mono(x >= 1.0f ? (int)x : GREY_WORLD_TICKS);
 }
 
 static void hide_the_card(void)
@@ -442,8 +461,7 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
         if (class_spec != NULL) {
             if (class_spec->kind == CLASS_EFFECT_DRAWN_ELSEWHERE) {
                 if (class_spec->variant == 1) {
-                    snprintf(grey_world_effect, sizeof(grey_world_effect), "%s", name);
-                    scene_stage_set_mono_mode(1);
+                    turn_the_world_grey(name, x);
                 }
                 return;
             }
@@ -462,8 +480,7 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
         script_ui_view_clip_started(row->texture_name, 0, 0);
         break;
     case SCRIPT_EFFECT_GREY_WORLD:
-        snprintf(grey_world_effect, sizeof(grey_world_effect), "%s", name);
-        scene_stage_set_mono_mode(1);
+        turn_the_world_grey(name, x);
         break;
     case SCRIPT_EFFECT_DISSOLVE:
         start_dissolve(row, name);
@@ -1023,12 +1040,12 @@ static void timed_soul_mark_changed(int is_shown, int core_info, int age_ticks, 
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
-static void timed_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_phone_view)
+static void timed_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
 {
     unsigned long long started_us;
 
     started_us = clock_now_us();
-    on_soul_object_styled(object_name, class_id, has_core, is_active, is_dead, is_phone_view);
+    on_soul_object_styled(object_name, class_id, has_core, is_active, is_dead, is_scripted_view);
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
@@ -1077,6 +1094,7 @@ static const struct script_outputs bridge_outputs = {
     .mask_fade_color_changed = on_mask_fade_color_changed,
     .actor_changed = timed_actor_changed,
     .brightness_changed = on_brightness_changed,
+    .white_wipe_changed = on_white_wipe_changed,
     .background_color_level_changed = on_background_color_level_changed,
     .mask_fade_changed = on_mask_fade_changed,
     .beam_created = on_beam_created,

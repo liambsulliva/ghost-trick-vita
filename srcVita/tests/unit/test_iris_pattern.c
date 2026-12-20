@@ -67,8 +67,25 @@ static void test_every_pixel_is_black(void)
     CHECK_INT(mismatches, 0);
 }
 
+static void test_the_white_wipe_is_solid_in_the_middle_and_fades_to_nothing_at_its_rim(void)
+{
+    int index;
+
+    white_wipe_pattern_fill(pixels, SIZE);
+    CHECK_INT(alpha_at(MIDDLE, MIDDLE), 255);
+    CHECK_INT(alpha_at(MIDDLE + 8, MIDDLE), 255);
+    CHECK(alpha_at(MIDDLE + 19, MIDDLE) > 110 && alpha_at(MIDDLE + 19, MIDDLE) < 150);
+    CHECK(alpha_at(SIZE - 1, MIDDLE) < 8);
+    CHECK_INT(alpha_at(0, 0), 0);
+    for (index = 1; index < MIDDLE; index++) {
+        CHECK(alpha_at(MIDDLE + index, MIDDLE) <= alpha_at(MIDDLE + index - 1, MIDDLE));
+    }
+    CHECK_INT(pixels[0] + pixels[1] + pixels[2], 3 * 255);
+}
+
 int main(void)
 {
+    test_the_white_wipe_is_solid_in_the_middle_and_fades_to_nothing_at_its_rim();
     test_the_middle_is_clear_up_to_half_the_radius();
     test_the_edge_falls_in_a_straight_line_from_clear_to_solid();
     test_the_whole_border_is_solid_so_it_meets_the_black_rects_with_no_seam();

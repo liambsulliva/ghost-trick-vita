@@ -15,6 +15,7 @@
 static struct script_machine machine;
 static int styled_count;
 static int active_count;
+static int scripted_view_count;
 static int marked_count;
 static int view_the_stage_was_told;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 64];
@@ -22,13 +23,13 @@ static unsigned char next_scene[SCRIPT_FILE_HEADER_SIZE + 64];
 
 static const char strings[] = "\0\0b\0";
 
-static void on_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_phone_view)
+static void on_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
 {
     (void)object_name;
     (void)class_id;
     (void)has_core;
     (void)is_dead;
-    (void)is_phone_view;
+    scripted_view_count = scripted_view_count + is_scripted_view;
     styled_count = styled_count + 1;
     active_count = active_count + is_active;
 }
@@ -91,6 +92,7 @@ static void start_with_two_objects(void)
     script_soul_set_first_core(&machine, 0, 0);
     styled_count = 0;
     active_count = 0;
+    scripted_view_count = 0;
     marked_count = 0;
 }
 
@@ -107,6 +109,7 @@ static void test_a_scripted_soul_view_styles_every_object_and_marks_no_core(void
     machine.demo_soul_is_on = 1;
     script_soul_step_before_tasks(&machine);
     CHECK_INT(styled_count, 2);
+    CHECK_INT(scripted_view_count, 2);
     CHECK_INT(active_count, 0);
     CHECK_INT(marked_count, 0);
 }
@@ -117,6 +120,7 @@ static void test_the_player_s_view_styles_every_object_too(void)
     machine.soul.is_on = 1;
     script_soul_step_before_tasks(&machine);
     CHECK_INT(styled_count, 2);
+    CHECK_INT(scripted_view_count, 0);
     CHECK_INT(active_count, 1);
 }
 

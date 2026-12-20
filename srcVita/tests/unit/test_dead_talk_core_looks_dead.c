@@ -33,14 +33,14 @@ static void note_core(int object_index, int slot, float x, float y, int is_dead,
     }
 }
 
-static void note_style(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_phone_view)
+static void note_style(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
 {
     int index;
 
     (void)class_id;
     (void)has_core;
     (void)is_active;
-    (void)is_phone_view;
+    (void)is_scripted_view;
     for (index = 0; index < 3; index++) {
         if (strcmp(object_name, machine.objects[index].name) == 0) {
             object_styled_dead[index] = is_dead;

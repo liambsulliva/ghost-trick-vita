@@ -16,6 +16,9 @@
 #define READ_AHEAD_TICKS 120u
 #define LOWER_THAN_ANY_LAYER INT_MIN
 #define IRIS_TEXTURE_SIZE 256
+#define WHITE_WIPE_TEXTURE_SIZE 128
+//* native's quarter is 64 DS pixels, and the port's view is 1.23 times as far from its middle to a corner as the DS screen
+#define WHITE_WIPE_DIAMETER_PX (128.0f * 1.23f * VITA_PIXELS_PER_DS_PIXEL)
 #define MASK_RECT_COUNT_WORTH_LOGGING 600
 #define MISSING_TEXT_MARKER_WIDTH 400.0f
 #define MISSING_TEXT_MARKER_HEIGHT 52.0f
@@ -39,6 +42,7 @@ static const struct renderer_color missing_texture_color = { 1.0f, 0.0f, 1.0f, 0
 static const struct renderer_color ghost_copy_lavender = { 16.0f / 31.0f, 16.0f / 31.0f, 1.0f, 1.0f };
 
 static renderer_texture iris_texture;
+static renderer_texture white_wipe_texture;
 static int largest_logged_mask_rect_count;
 
 static struct renderer_rect whole_texture_area(void)
@@ -343,15 +347,36 @@ static struct renderer_color object_paint(const struct scene_stage *stage, const
     return color;
 }
 
-static const char *art_under_the_screen_filter(const struct scene_stage *stage, const char *texture_name, char *grayscale_name)
+static const char *name_of_the_grey_art(const char *texture_name, char *grayscale_name)
 {
-    if (!stage->mono_mode_is_on || stage->soul_mode_is_on) {
-        return texture_name;
-    }
     if (snprintf(grayscale_name, ASSET_NAME_MAX, "%s" TEXTURE_CACHE_GRAYSCALE_SUFFIX, texture_name) >= ASSET_NAME_MAX) {
         return texture_name;
     }
     return grayscale_name;
+}
+
+static const char *art_under_the_screen_filter(const struct scene_stage *stage, const char *texture_name, char *grayscale_name)
+{
+    if (!stage->mono_mode_is_on || stage->soul_mode_is_on || stage->effects.grey_level.value < 1.0f) {
+        return texture_name;
+    }
+    return name_of_the_grey_art(texture_name, grayscale_name);
+}
+
+static int the_grey_is_coming_in(const struct scene_stage *stage)
+{
+    return stage->mono_mode_is_on && !stage->soul_mode_is_on && stage->effects.grey_level.value < 1.0f;
+}
+
+static void draw_the_grey_coming_in(const struct scene_stage *stage, const char *texture_name, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color)
+{
+    char grayscale_name[ASSET_NAME_MAX];
+
+    if (!the_grey_is_coming_in(stage)) {
+        return;
+    }
+    color.alpha = color.alpha * stage->effects.grey_level.value;
+    draw_when_ready(name_of_the_grey_art(texture_name, grayscale_name), screen_area, texture_area, color, 0);
 }
 
 static const char *plate_art_name(const struct scene_stage *stage, const struct scene_plate *plate, char *grayscale_name)
@@ -392,6 +417,7 @@ static void draw_plates(const struct scene_stage *stage, const struct screen_vie
             texture_cache_use_or_start_loading(other);
         }
         if (draw_when_ready(wanted, screen_area, texture_area, color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : stage->background_color_level), 0) || other[0] == '\0') {
+            draw_the_grey_coming_in(stage, plate->texture_name, screen_area, texture_area, color_at_level(stage->background_color_level));
             continue;
         }
         draw_when_ready(other, screen_area, texture_area, color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : stage->background_color_level), 0);
@@ -421,6 +447,9 @@ static void read_art_ahead(const struct scene_stage *stage, const struct scene_o
         ticks = ticks + ahead->ticks;
         if (!animation_frame_is_blank(ahead) && strcmp(last_name, ahead->texture_name) != 0) {
             texture_cache_keep_or_start_reading_ahead(art_under_the_screen_filter(stage, ahead->texture_name, grayscale_name));
+            if (the_grey_is_coming_in(stage)) {
+                texture_cache_keep_or_start_reading_ahead(name_of_the_grey_art(ahead->texture_name, grayscale_name));
+            }
             last_name = ahead->texture_name;
         }
     }
@@ -466,6 +495,9 @@ static void draw_object(const struct scene_stage *stage, const struct screen_vie
     read_art_ahead(stage, object);
     wanted = art_under_the_screen_filter(stage, frame->texture_name, grayscale_name);
     if (draw_when_ready(wanted, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint, paint_is_flat)) {
+        if (!paint_is_flat) {
+            draw_the_grey_coming_in(stage, frame->texture_name, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint);
+        }
         if (object->flash_alpha > 0.0f && !stage->soul_mode_is_on && object->ghost_copy_level == SCENE_NO_GHOST_COPY) {
             paint = white;
             paint.alpha = object->flash_alpha;
@@ -731,28 +763,59 @@ static void draw_flash(const struct scene_effects *effects)
     }
 }
 
-void scene_view_start(void)
+static void draw_white_wipe(const struct scene_effects *effects)
 {
+    struct renderer_rect area;
+    struct renderer_color color;
+
+    if (effects->white_wipe_alpha <= 0.0f || effects->white_wipe_size <= 0.0f || white_wipe_texture == RENDERER_NO_TEXTURE) {
+        return;
+    }
+    color = white;
+    color.alpha = effects->white_wipe_alpha;
+    area.width = effects->white_wipe_size * WHITE_WIPE_DIAMETER_PX;
+    area.height = area.width;
+    area.x = ((float)RENDERER_WIDTH - area.width) / 2.0f;
+    area.y = ((float)RENDERER_HEIGHT - area.height) / 2.0f;
+    renderer_draw_sprite(white_wipe_texture, area, whole_texture_area(), color);
+}
+
+static renderer_texture texture_of_pattern(void (*fill)(unsigned char *rgba_pixels, int size), int size, const char *failure)
+{
+    renderer_texture texture;
     unsigned char *pixels;
 
-    iris_texture = RENDERER_NO_TEXTURE;
-    pixels = mem_alloc(IRIS_TEXTURE_SIZE * IRIS_TEXTURE_SIZE * 4);
+    texture = RENDERER_NO_TEXTURE;
+    pixels = mem_alloc((unsigned int)(size * size) * 4u);
     if (pixels != NULL) {
-        iris_pattern_fill(pixels, IRIS_TEXTURE_SIZE);
-        iris_texture = renderer_texture_create(pixels, IRIS_TEXTURE_SIZE, IRIS_TEXTURE_SIZE);
+        fill(pixels, size);
+        texture = renderer_texture_create(pixels, size, size);
         mem_free(pixels);
     }
-    if (iris_texture == RENDERER_NO_TEXTURE) {
-        run_log_write("scene iris_texture_failed");
+    if (texture == RENDERER_NO_TEXTURE) {
+        run_log_write("%s", failure);
     }
+    return texture;
+}
+
+void scene_view_start(void)
+{
+    iris_texture = texture_of_pattern(iris_pattern_fill, IRIS_TEXTURE_SIZE, "scene iris_texture_failed");
+    white_wipe_texture = texture_of_pattern(white_wipe_pattern_fill, WHITE_WIPE_TEXTURE_SIZE, "scene white_wipe_texture_failed");
+}
+
+static void destroy_pattern(renderer_texture *texture)
+{
+    if (*texture != RENDERER_NO_TEXTURE) {
+        renderer_texture_destroy(*texture);
+    }
+    *texture = RENDERER_NO_TEXTURE;
 }
 
 void scene_view_stop(void)
 {
-    if (iris_texture != RENDERER_NO_TEXTURE) {
-        renderer_texture_destroy(iris_texture);
-    }
-    iris_texture = RENDERER_NO_TEXTURE;
+    destroy_pattern(&iris_texture);
+    destroy_pattern(&white_wipe_texture);
 }
 
 static void draw_overlays(const struct scene_stage *stage, const struct screen_view *view)
@@ -838,6 +901,7 @@ static void draw_layers_over_the_world(const struct scene_stage *stage)
     if (!stage->soul_mode_is_on) {
         draw_overlays(stage, &view);
     }
+    draw_white_wipe(&stage->effects);
     draw_dim(&stage->effects);
 }
 

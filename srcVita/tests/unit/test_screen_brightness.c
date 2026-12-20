@@ -84,9 +84,9 @@ static void test_a_fade_to_black_reaches_the_screen_when_no_white_wipe_runs(void
 static void test_a_running_white_wipe_still_wins_over_black(void)
 {
     start_a_waiting_scene(1);
-    script_soul_effect_spawned(&machine, WHITE_WIPE_EFFECT, "wipe");
+    script_soul_effect_spawned(&machine, WHITE_WIPE_EFFECT, "wipe", 0.0f, 0.0f, 0);
     run_ticks(80);
-    CHECK_INT(last_brightness, NATIVE_BRIGHTNESS_SCALE);
+    CHECK_INT(last_brightness, 0);
 }
 
 int main(void)

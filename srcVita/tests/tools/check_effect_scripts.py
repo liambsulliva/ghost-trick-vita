@@ -59,6 +59,10 @@ def main():
                 failures.append("%s: status %d starts at frame %d of %d" % (name, status, frame, frame_count))
             if status >= status_limit:
                 failures.append("%s: status %d does not fit SCRIPT_FX_STATUS_MAX %d" % (name, status, status_limit))
+        loop_end = effect["frame_count"]
+        loops_early = effect["after_last"] == "loop" and effect["loop_start"] is not None and effect["loop_start"] < loop_end < frame_count
+        if loops_early and not effect["jumps"]:
+            failures.append("%s: loops at frame %d of %d with no jump, so frames after the loop play" % (name, loop_end, frame_count))
         if effect["jumps"]:
             with_jumps.append("%s(%d)" % (name, len(effect["jumps"])))
             jump_rows += len(effect["jumps"])
