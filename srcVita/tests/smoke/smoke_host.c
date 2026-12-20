@@ -306,6 +306,10 @@ void screen_watch_publish(void)
 {
 }
 
+void screen_recorder_load(void)
+{
+}
+
 void screen_burst_reserve_memory(void)
 {
 }
