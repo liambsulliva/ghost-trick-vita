@@ -6,6 +6,11 @@ BUILD_ID := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)$(she
 
 ifeq ($(DEBUG),1)
 BUILD_ID := $(BUILD_ID)-debug
+# A development debug build gets its own bubble, and only the published debug package installs over the player's.
+ifneq ($(RELEASE),1)
+TITLE    := Ghost Trick Debug
+TITLE_ID := GHTRDBG01
+endif
 endif
 
 PREFIX  := arm-vita-eabi
@@ -100,7 +105,11 @@ build/$(TARGET).velf: build/$(TARGET).elf FORCE
 build/eboot.bin: build/$(TARGET).velf FORCE
 	vita-make-fself -s $< $@
 
-build/param.sfo: Makefile
+build/title.txt: FORCE
+	@mkdir -p build
+	@echo '$(TITLE_ID) $(APP_VER) $(TITLE)' | cmp -s - $@ || echo '$(TITLE_ID) $(APP_VER) $(TITLE)' > $@
+
+build/param.sfo: Makefile build/title.txt
 	@mkdir -p build
 	vita-mksfoex -d ATTRIBUTE2=12 -s TITLE_ID=$(TITLE_ID) -s APP_VER=$(APP_VER) -s VERSION=$(APP_VER) "$(TITLE)" $@
 

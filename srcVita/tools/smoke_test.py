@@ -40,7 +40,7 @@ LOG_LINE_PATTERN = re.compile(r"^\[\s*\d+\.\d+\] (.*)$")
 STEP_DONE_PATTERN = re.compile(r"route_step_done name=(\d+):")
 PACKAGE_FILES = ("eboot.bin", "sce_sys/param.sfo", "sce_sys/icon0.png", "sce_sys/livearea/contents/bg.png", "sce_sys/livearea/contents/startup.png", "sce_sys/livearea/contents/template.xml")
 USUAL_SDK_FOLDER = "/usr/local/vitasdk"
-PACKAGE_TEXTS = (b"smoke begin name=", b"GHTR00001")
+PACKAGE_TEXTS = (b"smoke begin name=", b"GHTRDBG01")
 FAILURE_LINES_KEPT = 40
 BUTTONS = {"up": 0x1, "down": 0x2, "left": 0x4, "right": 0x8, "cross": 0x10, "circle": 0x20, "square": 0x40, "triangle": 0x80, "l": 0x100, "r": 0x200, "start": 0x400, "select": 0x800}
 

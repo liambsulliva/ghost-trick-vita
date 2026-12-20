@@ -99,7 +99,7 @@ If you see something else:
 | Magenta blocks                                                  | `textures/` is missing or out of date                            | `texture missing`                        |
 | Rooms with nothing in them                                      | `animations/` is missing or out of date                          | `animation missing`, `animation invalid` |
 
-The app writes no log, to save space on the memory card. To see why something went wrong, install the same version's debug package, `ghosttrick-<version>-debug.vpk` from the Releases page (or `make -C srcVita DEBUG=1`), over it and launch it again. It writes `ux0:data/ghosttrick/run.log`, keeping earlier launches, so read below the last `--- launch` line. Installing the regular package again deletes the log.
+The app writes no log, to save space on the memory card. To see why something went wrong, install the same version's debug package, `ghosttrick-<version>-debug.vpk` from the Releases page (or `make -C srcVita release-debug`), over it and launch it again. It writes `ux0:data/ghosttrick/run.log`, keeping earlier launches, so read below the last `--- launch` line. Installing the regular package again deletes the log.
 
 ### Update to a new version
 

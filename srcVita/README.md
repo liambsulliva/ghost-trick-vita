@@ -335,7 +335,7 @@ The device loop installs this build. It can play through the game by itself, at 
 make -C srcVita DEBUG=1
 ```
 
-It adds `-debug` to the build id and keeps its objects in `build/obj_debug`, so it never mixes with the player's build. SQUARE saves a screen capture, and the [debug controls](#debug-controls) are on. It reads these lines from the commands file, which `vita_loop.py app-command` writes. A thread of its own looks for the file ten times a second (`src/vita/command_reader.c`), so a debug run's frames carry no card opens the player's build would not:
+It adds `-debug` to the build id and keeps its objects in `build/obj_debug`, so it never mixes with the player's build. It also installs as its own bubble, "Ghost Trick Debug" with title id `GHTRDBG01`, beside the player's `GHTR00001`, and `vita_loop.py` drives that bubble. Both read the same `ux0:data/ghosttrick/` folder. `make release-debug` keeps the player's id, because that package is meant to be installed over the player's copy. SQUARE saves a screen capture, and the [debug controls](#debug-controls) are on. It reads these lines from the commands file, which `vita_loop.py app-command` writes. A thread of its own looks for the file ten times a second (`src/vita/command_reader.c`), so a debug run's frames carry no card opens the player's build would not:
 
 | Line | What it does |
 |---|---|

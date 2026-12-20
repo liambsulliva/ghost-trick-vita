@@ -233,7 +233,7 @@ class PackageTests(unittest.TestCase):
         self.package = os.path.join(self.folder.name, "ghosttrick-debug.vpk")
         self.elf = os.path.join(self.folder.name, "ghosttrick-debug.elf")
 
-    def write(self, names, elf_text=b"..smoke begin name=%s..", sfo=b"TITLE GHTR00001"):
+    def write(self, names, elf_text=b"..smoke begin name=%s..", sfo=b"TITLE GHTRDBG01"):
         with zipfile.ZipFile(self.package, "w") as package:
             for name in names:
                 package.writestr(name, sfo if name.endswith("param.sfo") else b"data")
