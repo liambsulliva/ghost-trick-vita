@@ -12,6 +12,7 @@
 #include "game_settings.h"
 #include "game_save.h"
 #include "fixtures/fixture_facts.h"
+#include "fixtures/script_assembler.h"
 #include "fixtures/script_pack_bytes.h"
 #include "fixtures/sine_mono_ogg.h"
 #include "fixtures/sine_stereo_ogg.h"
@@ -26,6 +27,7 @@
 #include "pause_menu.h"
 #include "script_player.h"
 #include "script_ui_view.h"
+#include "script_view.h"
 #include "title_menu.h"
 #include "unlock_code.h"
 #include "viewer_app.h"
@@ -2600,6 +2602,53 @@ static void test_without_title_art_the_app_plays_the_opening(void)
     viewer_app_stop();
 }
 
+static unsigned int ticks_in_the_frame_that_asks_for_a_still(unsigned int wait)
+{
+    static struct script_assembler scene;
+    struct input_state no_input;
+    unsigned int tick_before;
+    unsigned int ticks;
+    int frame;
+
+    memset(&no_input, 0, sizeof(no_input));
+    script_assembler_begin(&scene);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, wait);
+    script_assembler_word(&scene, 0xf3);
+    script_assembler_word(&scene, 0);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 600);
+    script_assembler_word(&scene, 0);
+    script_assembler_string(&scene, "*");
+    script_assembler_finish(&scene);
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\n");
+    fake_files_add("assets/scripts/route.lmg", scene.file, scene.file_size);
+    viewer_app_start("assets");
+    CHECK(viewer_app_play_script("route"));
+    ticks = 0;
+    for (frame = 0; frame < 400 && !script_view_screen_still_is_waiting(); frame++) {
+        tick_before = script_player_tick();
+        fake_clock_advance_us(2 * FRAME_US);
+        viewer_app_update(&no_input, 2 * FRAME_US);
+        ticks = script_player_tick() - tick_before;
+        if (!script_view_screen_still_is_waiting()) {
+            draw_frame();
+        }
+    }
+    CHECK(script_view_screen_still_is_waiting());
+    draw_frame();
+    CHECK(!script_view_screen_still_is_waiting());
+    viewer_app_stop();
+    return ticks;
+}
+
+static void test_the_game_waits_for_a_draw_once_a_still_is_asked_for(void)
+{
+    CHECK_INT(ticks_in_the_frame_that_asks_for_a_still(30) + ticks_in_the_frame_that_asks_for_a_still(31), 3);
+}
+
 static void test_the_play_script_command_leaves_the_title_and_starts_the_opening(void)
 {
     set_up_platform();
@@ -2986,6 +3035,7 @@ int main(void)
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();
     test_without_title_art_the_app_plays_the_opening();
+    test_the_game_waits_for_a_draw_once_a_still_is_asked_for();
     test_the_play_script_command_leaves_the_title_and_starts_the_opening();
     test_start_opens_the_pause_menu_only_while_its_button_shows();
     test_app_without_assets_shows_placeholder_and_says_so();
