@@ -3145,6 +3145,16 @@ The class: every change of the fate level. `announce_the_fate_level` now runs on
 
 Guard: `tests/unit/test_banners_wait_for_play.c` lowers the level during play, during a pause and during a scene.
 
+### 403. White cuts and spotlights covered the film strips
+
+In a flashback the port drew each white cut, spotlight and mask over the film strips (video 0:14:03.5 and 6:14:58.1). The PC version keeps the strips and their white holes on top (0:16:42.5 and 6:43:36.5), and only black dims them.
+
+The strips were part of the world, and the light is drawn after the world. The strips exist only in the remaster, so native has no rule for them.
+
+The class: every light, mask, flash and white wipe in a flashback. `scene_view_light_reaches_the_film` lists them, and `script_view_draw_on_covers` draws the strips again above them.
+
+Guard: `tests/unit/test_light_above_the_covers.c` checks that the strips come after each light and take the black fade.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

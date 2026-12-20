@@ -2186,7 +2186,7 @@ static void draw_swirl(void)
     }
 }
 
-static void draw_film_corner(float x, float offset, int is_at_left, int is_at_bottom)
+static void draw_film_corner(float x, float offset, int is_at_left, int is_at_bottom, struct renderer_color tint)
 {
     const struct cached_texture *texture;
     struct renderer_rect area;
@@ -2204,39 +2204,44 @@ static void draw_film_corner(float x, float offset, int is_at_left, int is_at_bo
     part.width = is_at_left ? -1.0f : 1.0f;
     part.y = is_at_bottom ? 1.0f : FILM_CORNER_FIRST_V;
     part.height = is_at_bottom ? FILM_CORNER_FIRST_V - 1.0f : 1.0f - FILM_CORNER_FIRST_V;
-    renderer_draw_sprite(texture->texture, area, part, white);
+    renderer_draw_sprite(texture->texture, area, part, tint);
 }
 
-static void draw_film_belts(void);
+static void draw_film_belts(float light);
 
 static void draw_film_frame(void)
 {
     if (!film_belts_are_drawn(&film_belts) || still_is_wanted) {
         return;
     }
-    draw_film_belts();
+    draw_film_belts(1.0f);
 }
 
-static void draw_film_belts(void)
+static void draw_film_belts(float light)
 {
+    struct renderer_color tint;
     struct phone_split_layout split;
     float belt_offset;
     float left_corner_x;
     float right_corner_x;
     float tile_x;
 
+    tint = white;
+    tint.red = light;
+    tint.green = light;
+    tint.blue = light;
     phone_split_layout(&split);
     belt_offset = film_belts_offset_px(&film_belts);
     for (tile_x = FILM_FIRST_TILE_X - film_scroll; tile_x < (float)RENDERER_WIDTH; tile_x += FILM_TILE_SIZE) {
-        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, -FILM_TILE_ABOVE_SCREEN - belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
-        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, (float)RENDERER_HEIGHT - FILM_TILE_SIZE + FILM_TILE_ABOVE_SCREEN + belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, white);
+        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, -FILM_TILE_ABOVE_SCREEN - belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, tint);
+        draw_named_texture(FILM_STRIP_TEXTURE, tile_x, (float)RENDERER_HEIGHT - FILM_TILE_SIZE + FILM_TILE_ABOVE_SCREEN + belt_offset, FILM_TILE_SIZE, FILM_TILE_SIZE, tint);
     }
     left_corner_x = -FILM_CORNER_BEYOND_SCREEN + split.side_column_width;
     right_corner_x = (float)RENDERER_WIDTH + FILM_CORNER_BEYOND_SCREEN - FILM_CORNER_WIDTH - split.side_column_width;
-    draw_film_corner(left_corner_x, belt_offset, 1, 0);
-    draw_film_corner(right_corner_x, belt_offset, 0, 0);
-    draw_film_corner(left_corner_x, belt_offset, 1, 1);
-    draw_film_corner(right_corner_x, belt_offset, 0, 1);
+    draw_film_corner(left_corner_x, belt_offset, 1, 0, tint);
+    draw_film_corner(right_corner_x, belt_offset, 0, 0, tint);
+    draw_film_corner(left_corner_x, belt_offset, 1, 1, tint);
+    draw_film_corner(right_corner_x, belt_offset, 0, 1, tint);
 }
 
 static int movie_frame_is_ready(int frame, const struct cached_texture **texture)
@@ -2581,18 +2586,35 @@ static void draw_staff_roll(void)
     }
 }
 
+//* the PC version keeps the strips and their white holes above every light and flash, and black dims them
+static void draw_film_belts_over_the_light(void)
+{
+    const struct scene_stage *stage;
+    struct phone_split_layout split;
+    float light;
+
+    stage = scene_stage_view();
+    phone_split_layout(&split);
+    if (!film_belts_are_drawn(&film_belts) || split.side_column_width > 0.0f || script_view_screen_still_is_waiting() || !(still_is_ready || scene_view_light_reaches_the_film(&stage->effects))) {
+        return;
+    }
+    light = still_is_ready && still_holds_a_fade ? 1.0f : 1.0f - stage->fade_amount;
+    if (!still_is_ready) {
+        light = light * stage->effects.brightness.value;
+    }
+    draw_film_belts(light);
+}
+
 void script_view_draw_on_covers(void)
 {
     draw_screen_still();
     if (still_is_ready && !still_holds_a_cover) {
         scene_view_draw_scripted_cover(&scene_stage_view()->effects);
     }
-    if (film_belts_are_drawn(&film_belts) && still_is_ready) {
-        draw_film_belts();
-    }
     if (still_is_ready && !still_holds_a_fade) {
         scene_view_draw_brightness(scene_stage_view());
     }
+    draw_film_belts_over_the_light();
     soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     script_ui_view_draw_under_talk();
     if (talk_is_showing && talk.page != NULL && talk.book != NULL) {

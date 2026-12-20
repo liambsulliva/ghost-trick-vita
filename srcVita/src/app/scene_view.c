@@ -1095,6 +1095,11 @@ void scene_view_draw_brightness(const struct scene_stage *stage)
     draw_black_fade(stage->fade_amount);
 }
 
+int scene_view_light_reaches_the_film(const struct scene_effects *effects)
+{
+    return effects->iris_is_on || effects->mask_is_on || effects->flash_level.value > 0.0f || effects->white_wipe_alpha > 0.0f;
+}
+
 void scene_view_draw_covers(const struct scene_stage *stage)
 {
     draw_layers_over_the_world(stage);

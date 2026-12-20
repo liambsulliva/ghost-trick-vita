@@ -24,6 +24,7 @@ void scene_view_draw_world(const struct scene_stage *stage);
 void scene_view_draw_covers(const struct scene_stage *stage);
 //* the black or white a script lays over the picture, for a still drawn above the world
 void scene_view_draw_scripted_cover(const struct scene_effects *effects);
+int scene_view_light_reaches_the_film(const struct scene_effects *effects);
 void scene_view_draw_brightness(const struct scene_stage *stage);
 int scene_view_snapshot_stage(const struct scene_stage *stage);
 
