@@ -152,6 +152,38 @@ void scene_effects_ramp_beam_cover(struct scene_effects *effects, const char *na
     ramp_begin(&beam->cover_alpha, cover_alpha, ticks);
 }
 
+static int any_beam_is_in_use(const struct scene_effects *effects)
+{
+    int index;
+
+    for (index = 0; index < SCENE_BEAM_MAX; index++) {
+        if (effects->beams[index].in_use) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static float mask_cover_amount(const struct scene_effects *effects)
+{
+    if (effects->iris_is_on) {
+        return effects->iris_radius.value <= 0.0f ? effects->iris_alpha.value : 0.0f;
+    }
+    if (!effects->mask_is_on || any_beam_is_in_use(effects)) {
+        return 0.0f;
+    }
+    if (!effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on)) {
+        return 1.0f;
+    }
+    return effects->mask_fade_alpha;
+}
+
+//* how much of the whole picture one flat color hides, 0 while a beam or an open iris still shows some of it
+float scene_effects_cover_amount(const struct scene_effects *effects)
+{
+    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - effects->flash_level.value);
+}
+
 void scene_effects_set_cover_mask(struct scene_effects *effects, int should_be_on, int is_opaque, float fade_alpha, int fade_is_white)
 {
     effects->mask_is_on = should_be_on;

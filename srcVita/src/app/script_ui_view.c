@@ -755,20 +755,22 @@ static void draw_element(const struct ui_element *element, const struct playing_
     }
 }
 
-static void draw_side_hud(float screen_fade)
+static void draw_side_hud(void)
 {
     const struct cached_texture *label;
     struct renderer_color tint;
+    float cover;
     float dim;
 
-    if (!hud.side_is_on || hud.swirl_is_on || screen_fade >= 1.0f) {
+    cover = scene_stage_cover_amount();
+    if (!hud.side_is_on || hud.swirl_is_on || cover >= 1.0f) {
         return;
     }
     dim = hud.world_is_running ? 1.0f : SIDE_DIM;
     tint.red = dim;
     tint.green = dim;
     tint.blue = dim;
-    tint.alpha = screen_fade > 0.0f ? 1.0f - screen_fade : 1.0f;
+    tint.alpha = 1.0f - cover;
     label = ready_texture(SIDE_LABEL_TEXTURE);
     if (label != NULL) {
         draw_turned_sprite(label->texture, SIDE_LABEL_X, SIDE_LABEL_Y, SIDE_LABEL_LENGTH, SIDE_LABEL_THICKNESS, SIDE_LABEL_ROTATION, tint);
@@ -1044,10 +1046,7 @@ static int point_is_in_box(float x, float y, float left, float top, float width,
 
 static int the_picture_is_covered(void)
 {
-    const struct scene_stage *stage;
-
-    stage = scene_stage_view();
-    return stage->card_texture[0] != '\0' || stage->fade_amount >= 1.0f;
+    return scene_stage_view()->card_texture[0] != '\0' || scene_stage_cover_amount() >= 1.0f;
 }
 
 static const char *const question_lines[SCRIPT_QUESTION_KIND_COUNT] = {
@@ -1455,12 +1454,12 @@ int script_ui_view_start_button_is_shown(void)
     return ui_is_showing();
 }
 
-void script_ui_view_draw_under_talk(float screen_fade)
+void script_ui_view_draw_under_talk(void)
 {
     if (tables == NULL || hud.is_hidden_for_movie) {
         return;
     }
-    draw_side_hud(screen_fade);
+    draw_side_hud();
 }
 
 static void draw_phone_book_hint(const char *glyph, const char *key, float left, float y)

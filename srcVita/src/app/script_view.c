@@ -2055,7 +2055,7 @@ void script_view_draw_on_covers(void)
     }
     soul_transition_draw(scene_stage_soul_ghost());
     draw_staff_roll();
-    script_ui_view_draw_under_talk(scene_stage_view()->fade_amount);
+    script_ui_view_draw_under_talk();
     if (talk_is_showing && talk.page != NULL && talk.book != NULL) {
         draw_talk();
     }
