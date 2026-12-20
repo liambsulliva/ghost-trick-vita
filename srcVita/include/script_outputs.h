@@ -140,6 +140,8 @@ struct script_sound_start {
     int fade_in_ticks;
 };
 
+#define SCRIPT_MUSIC_VOLUME_FULL 256
+
 struct script_outputs {
     void (*fetched)(const struct script_fetch *fetch);
     void (*stage_cleared)(void);
@@ -180,7 +182,7 @@ struct script_outputs {
     void (*balloon_shaken)(int slot, int strength, int ticks);
     void (*music_prepared)(int id);
     void (*music_started)(int id);
-    void (*music_faded_in)(int id, int fade_in_ticks);
+    void (*music_started_at)(int id, int volume, int fade_in_ticks);
     void (*music_stopped)(int fade_ticks);
     void (*sound_played)(int kind);
     unsigned int (*sound_started)(const struct script_sound_start *start);

@@ -48,6 +48,7 @@ struct music_wish {
     int is_looping;
     int fade_ticks;
     int fade_in_ticks;
+    int start_gain;
     int should_shut_down;
     int starve_ms;
 };
@@ -180,7 +181,12 @@ void music_engine_init(const char *music_folder)
     }
 }
 
-static void post_wish(const char *name, int should_play, int is_looping, int fade_ticks, int fade_in_ticks)
+static int gain_of_volume(int volume_out_of_256)
+{
+    return volume_out_of_256 * PCM_RAMP_FULL_GAIN / MUSIC_VOLUME_FULL;
+}
+
+static void post_wish(const char *name, int should_play, int is_looping, int fade_ticks, int fade_in_ticks, int volume_out_of_256)
 {
     audio_mailbox_lock();
     mailbox.generation = mailbox.generation + 1;
@@ -190,13 +196,14 @@ static void post_wish(const char *name, int should_play, int is_looping, int fad
     mailbox.is_looping = is_looping;
     mailbox.fade_ticks = fade_ticks;
     mailbox.fade_in_ticks = fade_in_ticks;
+    mailbox.start_gain = gain_of_volume(volume_out_of_256);
     prepared_name[0] = '\0';
     audio_mailbox_unlock();
 }
 
 void music_request_prepare(const char *name)
 {
-    post_wish(name, 0, 0, MUSIC_QUICK_FADE_TICKS, 0);
+    post_wish(name, 0, 0, MUSIC_QUICK_FADE_TICKS, 0, MUSIC_VOLUME_FULL);
 }
 
 int music_prepare_is_done(const char *name)
@@ -214,24 +221,24 @@ int music_prepare_is_done(const char *name)
 
 void music_request_play(const char *name, int is_looping)
 {
-    post_wish(name, 1, is_looping, MUSIC_QUICK_FADE_TICKS, 0);
+    post_wish(name, 1, is_looping, MUSIC_QUICK_FADE_TICKS, 0, MUSIC_VOLUME_FULL);
 }
 
-void music_request_play_fading_in(const char *name, int is_looping, int fade_in_ticks)
+void music_request_play_at(const char *name, int is_looping, int volume_out_of_256, int fade_in_ticks)
 {
-    post_wish(name, 1, is_looping, MUSIC_QUICK_FADE_TICKS, fade_in_ticks);
+    post_wish(name, 1, is_looping, MUSIC_QUICK_FADE_TICKS, fade_in_ticks, volume_out_of_256);
 }
 
 void music_request_stop(int fade_ticks)
 {
-    post_wish("", 0, 0, fade_ticks, 0);
+    post_wish("", 0, 0, fade_ticks, 0, MUSIC_VOLUME_FULL);
 }
 
 void music_request_volume(int volume_out_of_256, int ticks)
 {
     audio_mailbox_lock();
     mailbox.volume_generation = mailbox.volume_generation + 1;
-    mailbox.volume_gain = volume_out_of_256 * PCM_RAMP_FULL_GAIN / MUSIC_VOLUME_FULL;
+    mailbox.volume_gain = gain_of_volume(volume_out_of_256);
     mailbox.volume_ticks = ticks;
     audio_mailbox_unlock();
 }
@@ -266,7 +273,7 @@ void music_shutdown(void)
     if (!worker_is_running) {
         return;
     }
-    post_wish("", 0, 0, MUSIC_QUICK_FADE_TICKS, 0);
+    post_wish("", 0, 0, MUSIC_QUICK_FADE_TICKS, 0, MUSIC_VOLUME_FULL);
     audio_mailbox_lock();
     mailbox.should_shut_down = 1;
     audio_mailbox_unlock();
@@ -584,7 +591,7 @@ static int open_port(void)
     return 1;
 }
 
-static void start_playing(int is_looping, int fade_in_ticks)
+static void start_playing(int is_looping, int start_gain, int fade_in_ticks)
 {
     if (!music_source_begin(&source, is_looping)) {
         run_log_write("music decoder_failed name=%s error=rewind", loaded_name);
@@ -608,7 +615,7 @@ static void start_playing(int is_looping, int fade_in_ticks)
         abandon_playback();
         return;
     }
-    playing_gain = PCM_RAMP_FULL_GAIN;
+    playing_gain = start_gain;
     begin_ramp(0, playing_gain, fade_in_ticks > 0 ? (unsigned int)fade_in_ticks * FRAMES_PER_TICK : RAMP_IN_FRAMES);
 }
 
@@ -616,7 +623,7 @@ static void finish_the_wish(void)
 {
     publish_prepared_name(wish_in_hand.track_name);
     if (wish_in_hand.should_play && track_is_loaded) {
-        start_playing(wish_in_hand.is_looping, wish_in_hand.fade_in_ticks);
+        start_playing(wish_in_hand.is_looping, wish_in_hand.start_gain, wish_in_hand.fade_in_ticks);
     }
 }
 

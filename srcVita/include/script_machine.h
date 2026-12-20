@@ -796,7 +796,7 @@ struct script_actor *script_machine_current_actor(struct script_machine *machine
 void script_machine_send(struct script_machine *machine, const char *target, const char *verb, const char *arg);
 int script_machine_handles(const struct script_machine *machine, const char *verb, const char *arg);
 void script_machine_start_music(struct script_machine *machine, int id);
-void script_machine_fade_in_music(struct script_machine *machine, int id, int fade_in_ticks);
+void script_machine_start_music_at(struct script_machine *machine, int id, int volume, int fade_in_ticks);
 void script_machine_stop_music(struct script_machine *machine, int fade_ticks);
 unsigned int script_machine_u32(const unsigned int *words, int first);
 

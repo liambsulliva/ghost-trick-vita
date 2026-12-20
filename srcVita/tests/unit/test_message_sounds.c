@@ -25,7 +25,7 @@ static unsigned int on_sound_started(const struct script_sound_start *start) { h
 static void on_sound_played(int kind) { hear("sound", kind, 0); }
 static void on_sound_kind_stopped(int kind) { hear("stop", kind, 0); }
 static void on_music_started(int id) { hear("music", id, 0); }
-static void on_music_faded_in(int id, int ticks) { hear("music", id, ticks); }
+static void on_music_started_at(int id, int volume, int ticks) { (void)id; hear("music_at", volume, ticks); }
 static void on_music_stopped(int ticks) { hear("music_stop", ticks, 0); }
 static void on_music_volume_changed(int volume, int ticks) { hear("volume", volume, ticks); }
 
@@ -34,7 +34,7 @@ static const struct script_outputs outputs = {
     .sound_played = on_sound_played,
     .sound_kind_stopped = on_sound_kind_stopped,
     .music_started = on_music_started,
-    .music_faded_in = on_music_faded_in,
+    .music_started_at = on_music_started_at,
     .music_stopped = on_music_stopped,
     .music_volume_changed = on_music_volume_changed
 };
@@ -99,8 +99,8 @@ static void test_each_cue_plays_once_when_the_text_reaches_it(void)
     step(60);
     CHECK_INT(times_heard("sound 23 0"), 1);
     CHECK_INT(times_heard("stop 134 0"), 1);
-    CHECK_INT(times_heard("music 17 120"), 1);
-    CHECK_INT(times_heard("volume 128 120"), 1);
+    CHECK_INT(times_heard("music_at 128 120"), 1);
+    CHECK_INT(times_heard("volume 128 120"), 0);
     CHECK_INT(machine.music_id, 17);
     press();
     step(80);
@@ -119,7 +119,7 @@ static void test_a_page_cut_short_still_does_what_its_text_asks_for(void)
     step(2);
     CHECK_INT(times_heard("sound 23 0"), 1);
     CHECK_INT(times_heard("stop 134 0"), 1);
-    CHECK_INT(times_heard("music 17 120"), 1);
+    CHECK_INT(times_heard("music_at 128 120"), 1);
 }
 
 static void test_fast_forward_drops_the_sounds_and_keeps_the_music(void)
@@ -130,7 +130,7 @@ static void test_fast_forward_drops_the_sounds_and_keeps_the_music(void)
     step(TICKS_TO_OPEN + 60);
     CHECK_INT(times_heard("sound 23 0"), 0);
     CHECK_INT(times_heard("volume 256 100"), 1);
-    CHECK_INT(times_heard("music 17 120"), 1);
+    CHECK_INT(times_heard("music_at 128 120"), 1);
 }
 
 static void test_a_track_that_already_plays_is_left_alone(void)
@@ -139,8 +139,26 @@ static void test_a_track_that_already_plays_is_left_alone(void)
     machine.music_id = 17;
     script_talk_open(&machine, "all");
     step(TICKS_TO_OPEN + 60);
-    CHECK_INT(times_heard("music 17 120"), 0);
+    CHECK_INT(times_heard("music_at 128 120"), 0);
     CHECK_INT(times_heard("volume 128 120"), 0);
+}
+
+static void test_only_the_fading_start_order_carries_a_volume(void)
+{
+    unsigned int words[4];
+
+    set_up();
+    memset(&vm, 0, sizeof(vm));
+    memset(words, 0, sizeof(words));
+    words[0] = 4;
+    words[1] = 100;
+    words[2] = 60;
+    (void)script_ops_media_run(&machine, &vm, 0x107, words);
+    CHECK_INT(times_heard("music_at 100 60"), 1);
+    words[0] = 6;
+    words[1] = 0;
+    (void)script_ops_media_run(&machine, &vm, 0x106, words);
+    CHECK_INT(times_heard("music 6 0"), 1);
 }
 
 static void test_a_named_page_sound_lasts_for_one_page_turn(void)
@@ -202,6 +220,7 @@ int main(void)
     test_a_page_cut_short_still_does_what_its_text_asks_for();
     test_fast_forward_drops_the_sounds_and_keeps_the_music();
     test_a_track_that_already_plays_is_left_alone();
+    test_only_the_fading_start_order_carries_a_volume();
     test_a_named_page_sound_lasts_for_one_page_turn();
     test_a_balloon_plays_its_sound_once_as_it_grows();
     test_a_cue_row_with_the_wrong_fields_is_refused();

@@ -529,14 +529,14 @@ void script_machine_start_music(struct script_machine *machine, int id)
     }
 }
 
-void script_machine_fade_in_music(struct script_machine *machine, int id, int fade_in_ticks)
+void script_machine_start_music_at(struct script_machine *machine, int id, int volume, int fade_in_ticks)
 {
-    if (machine->music_id == id || fade_in_ticks <= 0 || machine->outputs->music_faded_in == NULL) {
+    if (machine->music_id == id || (volume == SCRIPT_MUSIC_VOLUME_FULL && fade_in_ticks <= 0) || machine->outputs->music_started_at == NULL) {
         script_machine_start_music(machine, id);
         return;
     }
     machine->music_id = id;
-    machine->outputs->music_faded_in(id, fade_in_ticks);
+    machine->outputs->music_started_at(id, volume, fade_in_ticks);
 }
 
 void script_machine_stop_music(struct script_machine *machine, int fade_ticks)
@@ -737,7 +737,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         script_machine_start_music(machine, (int)words[0]);
         break;
     case 0x107:
-        script_machine_fade_in_music(machine, (int)words[0], (int)words[2]);
+        script_machine_start_music_at(machine, (int)words[0], (int)words[1], (int)words[2]);
         break;
     case 0x108:
         script_machine_stop_music(machine, (int)words[0]);

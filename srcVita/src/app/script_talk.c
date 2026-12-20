@@ -17,7 +17,6 @@
 #define PAGE_FIELDS_WITH_WINDOW_EFFECTS 15
 #define CUE_FIELDS 3
 #define CUE_FIELDS_WITH_SOUND 6
-#define MUSIC_VOLUME_FULL 256
 #define HIDDEN_THROUGHOUT (-1)
 #define WHITE_IN_FADE_KIND 2
 #define FLASH_FRAMES 4
@@ -605,17 +604,6 @@ static int a_cue_is_due(const struct script_machine *machine, const struct scrip
     return !page->reveal_is_fade || cue->glyph == 0 || machine->talk.fade_ticks >= FADE_IN_TICKS;
 }
 
-static void start_the_music(struct script_machine *machine, const struct script_talk_cue *cue)
-{
-    if (machine->music_id == cue->value) {
-        return;
-    }
-    script_machine_fade_in_music(machine, cue->value, cue->ticks);
-    if (cue->volume != MUSIC_VOLUME_FULL && machine->outputs->music_volume_changed != NULL) {
-        machine->outputs->music_volume_changed(cue->volume, cue->ticks);
-    }
-}
-
 static void run_the_cue(struct script_machine *machine, const struct script_talk_cue *cue)
 {
     switch (cue->effect) {
@@ -637,7 +625,7 @@ static void run_the_cue(struct script_machine *machine, const struct script_talk
         }
         break;
     case SCRIPT_TALK_CUE_STARTS_MUSIC:
-        start_the_music(machine, cue);
+        script_machine_start_music_at(machine, cue->value, cue->volume, cue->ticks);
         break;
     case SCRIPT_TALK_CUE_CHANGES_THE_MUSIC_VOLUME:
         if (machine->outputs->music_volume_changed != NULL) {

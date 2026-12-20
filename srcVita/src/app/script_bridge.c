@@ -836,7 +836,7 @@ static void on_music_prepared(int id)
     music_request_prepare(name);
 }
 
-static void play_music(int id, int fade_in_ticks)
+static void play_music(int id, int volume, int fade_in_ticks)
 {
     const char *name;
     char number[16];
@@ -848,17 +848,17 @@ static void play_music(int id, int fade_in_ticks)
         return;
     }
     write_cue("music", name);
-    music_request_play_fading_in(name, 1, fade_in_ticks);
+    music_request_play_at(name, 1, volume, fade_in_ticks);
 }
 
 static void on_music_started(int id)
 {
-    play_music(id, 0);
+    play_music(id, SCRIPT_MUSIC_VOLUME_FULL, 0);
 }
 
-static void on_music_faded_in(int id, int fade_in_ticks)
+static void on_music_started_at(int id, int volume, int fade_in_ticks)
 {
-    play_music(id, fade_in_ticks);
+    play_music(id, volume, fade_in_ticks);
 }
 
 static void on_music_stopped(int fade_ticks)
@@ -1166,7 +1166,7 @@ static const struct script_outputs bridge_outputs = {
     .balloon_shaken = on_balloon_shaken,
     .music_prepared = on_music_prepared,
     .music_started = on_music_started,
-    .music_faded_in = on_music_faded_in,
+    .music_started_at = on_music_started_at,
     .music_stopped = on_music_stopped,
     .sound_kind_stopped = on_sound_kind_stopped,
     .music_volume_changed = on_music_volume_changed,
