@@ -600,8 +600,45 @@ static void test_a_sharp_set_draws_the_rewind_button_whole_with_its_words(void)
     script_ui_view_hud_changed(&view);
 }
 
+static void test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_label(void)
+{
+    static const char flash_clip[] = "clip FLASH 4\nelement rect - 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 960\ntrack h 0 544\ntrack alpha 0 1\nelement rect - 1 0 0\ntrack x 0 480\ntrack y 0 272\ntrack w 0 100\ntrack h 0 100\ntrack alpha 0 1\n";
+    static struct script_tables tables;
+    struct script_hud_view view;
+    int index;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/side_label.gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("side_label")->state == CACHED_TEXTURE_READY);
+    memset(&tables, 0, sizeof(tables));
+    CHECK(ui_clips_read(&tables.ui_clips, flash_clip, sizeof(flash_clip) - 1));
+    script_ui_view_start(&tables);
+    memset(&view, 0, sizeof(view));
+    view.side_is_on = 1;
+    view.world_is_running = 1;
+    script_ui_view_hud_changed(&view);
+    script_ui_view_clip_started("FLASH", 0, 0);
+    fake_renderer_clear_draws();
+    script_ui_view_draw_under_talk(0.0f);
+    CHECK(fake_renderer_draw_count() > 1);
+    CHECK(fake_renderer_draw(0)->is_filled_rect);
+    CHECK(fake_renderer_draw(0)->screen_area.width == 960.0f);
+    for (index = 1; index < fake_renderer_draw_count(); index++) {
+        CHECK(!fake_renderer_draw(index)->is_filled_rect);
+    }
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    CHECK_INT(fake_renderer_draw_count(), 1);
+    CHECK(fake_renderer_draw(0)->screen_area.width == 100.0f);
+    script_ui_view_stop_clips();
+}
+
 int main(void)
 {
+    test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_label();
     test_a_shown_pill_answers_a_tap_inside_it();
     test_the_side_label_and_hourglass_draw_under_the_talk();
     test_a_sliding_or_pressed_pill_does_not_answer();
