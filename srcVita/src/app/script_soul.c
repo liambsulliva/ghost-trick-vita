@@ -337,6 +337,11 @@ static int core_info_for_the_label(const struct script_machine *machine)
     return script_class_is_gimmick(actor->class_id) ? actor->core_infos[machine->soul.active_slot] : NO_CORE_INFO;
 }
 
+static int another_picture_hides_the_mark(const struct script_machine *machine)
+{
+    return machine->swirl_is_on || machine->soul.dead_talk_is_on || machine->film_frame_is_on || machine->soul.phone_split_name[0] != '\0';
+}
+
 static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -379,7 +384,7 @@ static void report_soul_view(struct script_machine *machine)
         machine->outputs->soul_chain_moved(soul->chain.x, soul->chain.y, soul->is_on && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
     if (machine->outputs->soul_mark_changed != NULL) {
-        if (soul->mark_age_ticks >= 0 && soul->active_object != NO_CORE && soul->drag_ticks_left == 0) {
+        if (soul->mark_age_ticks >= 0 && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine)) {
             float x;
             float y;
 
@@ -1391,6 +1396,10 @@ static void age_the_player_mark(struct script_machine *machine)
     }
     if (!soul->is_on && machine->pause_bit && machine->talk.phase != SCRIPT_TALK_CLOSED) {
         soul->mark_age_ticks = MARK_IS_OFF;
+        return;
+    }
+    if (another_picture_hides_the_mark(machine)) {
+        soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS + MARK_REPEAT_TICKS - 1;
         return;
     }
     soul->mark_age_ticks = soul->mark_age_ticks + 1;

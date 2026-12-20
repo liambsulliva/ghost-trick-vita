@@ -2858,6 +2858,20 @@ The class: every ghost view and every talk with the dead in a room with a light 
 
 Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
 
+### 390. The possessed object's marker pulsed over calls and talks with the dead
+
+In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
+
+Native: the ring belongs to the remaster, so the PC version decides when it shows. The DS draws its cores from pGameMainSV only. A talk with the dead leaves that state through `func_02033140`, which releases them (root cause 203). A call is `uTelephoneChangeEffect` (`func_02049538`), which shows another room beside this one.
+
+The port placed the marker by the possessed object's position and repeated it every 260 ticks, whatever picture was up. In the call the object was the cart in Kamila's room, so the marker landed in Lynne's half.
+
+The class: every picture that replaces the room the soul is in, which is the vortex, a talk with the dead, a memory film and a split-screen call. In a replay of the whole game the marker was up for about 43,000 ticks under a talk with the dead, 208 in a film, 115 under the vortex alone and 72 in one later call. `another_picture_hides_the_mark` now hides it in all four, and its cycle starts again when the room comes back.
+
+The replay's route does not bring the marker up in the recorded call, because the route changed with root cause 343. The unit test covers that case.
+
+Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a running marker, in the living world and in the ghost view. It checks that nothing shows for three cycles and that the marker returns on the next tick.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

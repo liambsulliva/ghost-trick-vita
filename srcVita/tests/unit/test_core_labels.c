@@ -23,6 +23,9 @@
 #define CYCLE_TICKS 260
 #define CYCLES 3
 
+#define PHONE_SPLIT_EFFECT 48
+#define COVER_KINDS 4
+
 static struct script_machine machine;
 static struct script_tables tables;
 static int mark_is_shown;
@@ -200,8 +203,55 @@ static void test_the_view_draws_the_row_of_the_core_state(void)
     }
 }
 
+static void cover_the_world(int cover, int is_on)
+{
+    if (cover == 0) {
+        machine.swirl_is_on = is_on;
+    } else if (cover == 1) {
+        machine.soul.dead_talk_is_on = is_on;
+    } else if (cover == 2) {
+        machine.film_frame_is_on = is_on;
+    } else if (is_on) {
+        script_soul_effect_spawned(&machine, PHONE_SPLIT_EFFECT, "split");
+    } else {
+        script_soul_effect_deleted(&machine, "split");
+    }
+}
+
+static void check_the_mark_waits_for_the_picture(int ghost_view_is_on)
+{
+    int cover;
+    int tick;
+
+    for (cover = 0; cover < COVER_KINDS; cover++) {
+        set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+        machine.soul.is_on = ghost_view_is_on;
+        machine.mode_byte = SCRIPT_MODE_NORMAL;
+        script_soul_start_player_mark(&machine);
+        script_soul_step_before_tasks(&machine);
+        CHECK_INT(mark_is_shown, 1);
+        cover_the_world(cover, 1);
+        for (tick = 0; tick < CYCLE_TICKS * CYCLES; tick++) {
+            script_soul_step_before_tasks(&machine);
+            CHECK_INT(mark_is_shown, 0);
+        }
+        CHECK(!script_soul_mark_is_showing(&machine));
+        cover_the_world(cover, 0);
+        script_soul_step_before_tasks(&machine);
+        CHECK_INT(mark_is_shown, 1);
+        CHECK(script_soul_mark_is_showing(&machine));
+    }
+}
+
+static void test_the_mark_waits_while_another_picture_covers_the_world(void)
+{
+    check_the_mark_waits_for_the_picture(0);
+    check_the_mark_waits_for_the_picture(1);
+}
+
 int main(void)
 {
+    test_the_mark_waits_while_another_picture_covers_the_world();
     test_the_label_follows_the_core_state_and_slot();
     test_a_core_with_no_info_table_names_no_label();
     test_the_ghost_view_repeats_the_mark_under_an_open_talk();
