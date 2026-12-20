@@ -11,7 +11,13 @@ struct pcm_mix_gain {
     int right_step;
 };
 
-void pcm_mix_add(short *into, const short *from, unsigned int sample_count);
-void pcm_mix_add_with_gain(short *into, const short *from, unsigned int frame_count, struct pcm_mix_gain *gain);
+struct pcm_mix_limiter {
+    int gain;
+};
+
+void pcm_mix_add(int *into, const short *from, unsigned int sample_count);
+void pcm_mix_add_with_gain(int *into, const short *from, unsigned int frame_count, struct pcm_mix_gain *gain);
+void pcm_mix_limiter_begin(struct pcm_mix_limiter *limiter);
+void pcm_mix_finish(short *into, const int *from, unsigned int frame_count, struct pcm_mix_limiter *limiter);
 
 #endif

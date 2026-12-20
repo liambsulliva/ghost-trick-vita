@@ -3199,6 +3199,18 @@ The class: every op 0x109, 133 in all. 47 of them, in 28 scripts, go to 0.
 
 Guard: the engine closes a track only after a stop, and a new track drops the volume orders given before it. `tests/unit/test_music_engine.c` checks that silent music plays on and comes back, that it still stops when asked, that an older order can't mute a new track, and that an order given while the track loads still counts.
 
+### 502. Loud effects that overlap were cut flat one by one
+
+In the full recording three copies of `gim_396` in the submarine's hold (video 6:53:12.1) put 7,887 samples near the limit in 3.5 s, against 177 for one copy. Both meteor impacts and the hatch at 7:22:33.0 did the same.
+
+The effects mixer added each voice into 16-bit samples and cut the sum to fit after every voice. A later voice could not cancel a peak that was already cut. The player's volume came last, so a low volume played the same distortion quietly.
+
+The remaster's clips are mastered close to full scale, and several decode past it on their own (`gim_437` peaks at +0.9 dB, the DS version at -5.4 dB). Any two loud ones therefore overflow. The flat peaks inside `gim_437` are in the remaster's own file and stay.
+
+The class: every moment when loud effects overlap, in both sets.
+
+Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume, then `pcm_mix_finish` turns the whole mix down for a peak that does not fit and brings the level back over about a third of a second. This is the port's own choice, because the native code does not show how the DS mix sounds at these levels. `tests/unit/test_pcm_mix.c` checks cancelled peaks, balance, shape and recovery, and `tests/unit/test_sound_engine.c` checks that a loud mix at low volume matches the clip.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

@@ -168,6 +168,8 @@ static struct sound_voice voices[SOUND_VOICE_MAX];
 static struct sound_totals totals;
 static struct window_totals window;
 static short grain[SOUND_GRAIN_FRAMES * SAMPLES_PER_FRAME] __attribute__((aligned(AUDIO_PORT_BUFFER_ALIGNMENT)));
+static int mix[SOUND_GRAIN_FRAMES * SAMPLES_PER_FRAME];
+static struct pcm_mix_limiter limiter;
 static int port_is_open;
 static int port_has_failed;
 static int thread_line_is_written;
@@ -954,7 +956,7 @@ static void begin_gain(struct sound_voice *voice, struct pcm_mix_gain *gain)
     gain->right_step = (voice->right_gain - right) * (1 << PCM_MIX_GAIN_FINE_BITS) / SOUND_GRAIN_FRAMES;
 }
 
-static void mix_frames(short *into, const short *from, unsigned int frames, struct pcm_mix_gain *gain)
+static void mix_frames(int *into, const short *from, unsigned int frames, struct pcm_mix_gain *gain)
 {
     int full;
 
@@ -988,7 +990,7 @@ static void mix_voice_into_grain(struct sound_voice *voice)
         ready_end = frames_ready < end_frame ? frames_ready : end_frame;
         frames = ready_end > voice->next_frame ? ready_end - voice->next_frame : 0;
         frames = frames < SOUND_GRAIN_FRAMES - frames_mixed ? frames : SOUND_GRAIN_FRAMES - frames_mixed;
-        mix_frames(&grain[frames_mixed * SAMPLES_PER_FRAME], &voice->clip->frames[voice->next_frame * SAMPLES_PER_FRAME], frames, &gain);
+        mix_frames(&mix[frames_mixed * SAMPLES_PER_FRAME], &voice->clip->frames[voice->next_frame * SAMPLES_PER_FRAME], frames, &gain);
         voice->next_frame = voice->next_frame + frames;
         frames_mixed = frames_mixed + frames;
         if (is_looping && voice->next_frame >= end_frame) {
@@ -1055,12 +1057,15 @@ static void mix_grain(void)
 {
     int index;
 
-    memset(grain, 0, sizeof(grain));
+    memset(mix, 0, sizeof(mix));
     for (index = 0; index < SOUND_VOICE_MAX; index++) {
         if (voices[index].clip != NULL && voices[index].has_started) {
             mix_voice_into_grain(&voices[index]);
         }
     }
+    //* the volume goes in before the limiter, so a mix the player turned down isn't squashed first
+    audio_volume_scale_mix(AUDIO_PORT_SOUND, mix, SOUND_GRAIN_FRAMES * SAMPLES_PER_FRAME);
+    pcm_mix_finish(grain, mix, SOUND_GRAIN_FRAMES, &limiter);
 }
 
 static unsigned long long larger_of(unsigned long long first, unsigned long long second)
@@ -1108,7 +1113,6 @@ static int submit_grain(unsigned long long mix_us)
     previous_return_us = totals.last_submit_ended_us;
     submit_started_us = clock_now_us();
     window.gap_us_max = larger_of(window.gap_us_max, submit_started_us - previous_return_us);
-    audio_volume_scale(AUDIO_PORT_SOUND, grain, SOUND_GRAIN_FRAMES * SAMPLES_PER_FRAME);
     result = audio_port_submit(AUDIO_PORT_SOUND, grain);
     totals.last_submit_ended_us = clock_now_us();
     if (result < 0) {
@@ -1185,6 +1189,7 @@ static void open_port(void)
     totals.started_us = clock_now_us();
     totals.last_submit_ended_us = totals.started_us;
     port_is_open = 1;
+    pcm_mix_limiter_begin(&limiter);
     memset(grain, 0, sizeof(grain));
     if (!submit_grain(0)) {
         give_up_on_port();
