@@ -3,6 +3,10 @@
 #define DEFAULT_LEVEL_FOR_HUMAN 6
 #define DEFAULT_LEVEL_FOR_DEAD_GIMMICK 4
 #define DEFAULT_LEVEL_FOR_GIMMICK 9
+#define LAYER_PER_LEVEL 256
+#define HIGHEST_LEVEL 15
+#define LEVEL_OVER_EVERY_OBJECT (-1)
+#define CREATION_INDEX_TOP 255
 
 int script_class_is_human(unsigned int class_id)
 {
@@ -58,4 +62,13 @@ int script_class_default_level(unsigned int class_id)
         return DEFAULT_LEVEL_FOR_HUMAN;
     }
     return class_id == SCRIPT_CLASS_GMK_COMMON_DEAD ? DEFAULT_LEVEL_FOR_DEAD_GIMMICK : DEFAULT_LEVEL_FOR_GIMMICK;
+}
+
+//* native's uPastDeadSprite (func_0202966c) draws on the 3D layer with the soul, over every object whatever level its script gives it
+int script_class_layer(unsigned int class_id, int level, int creation_index)
+{
+    if (script_class_is_past_dead(class_id)) {
+        level = LEVEL_OVER_EVERY_OBJECT;
+    }
+    return (HIGHEST_LEVEL - level) * LAYER_PER_LEVEL + (CREATION_INDEX_TOP - creation_index);
 }

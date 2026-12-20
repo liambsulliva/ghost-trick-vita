@@ -26,9 +26,6 @@
 #define PENDING_OVERLAY_MAX 64
 #define OVERLAYS_PER_BALLOON 4
 #define BALLOON_SHAKE_DS_PIXELS_PER_STRENGTH 2.0f
-#define LAYER_PER_LEVEL 256
-#define LEVEL_COUNT 15
-#define CREATION_INDEX_TOP 255
 #define DS_TICKS_PER_FRAME 4
 #define LOGGED_ONCE_MAX 256
 #define LOG_FOR_TOOLS_DISSOLVE "scene dissolve ticks=%d end_zoom=%.3f snapshot=%d snapshot_us=%llu"
@@ -272,7 +269,7 @@ static void on_actor_changed(const struct script_actor_view *actor)
         log_once("no_motion_row", actor->name);
         return;
     }
-    scene_stage_place_object(actor->name, row->animation_name, (float)actor->x, (float)actor->y, (LEVEL_COUNT - actor->level) * LAYER_PER_LEVEL + (CREATION_INDEX_TOP - actor->creation_index), record_of(actor, row->records_per_frame));
+    scene_stage_place_object(actor->name, row->animation_name, (float)actor->x, (float)actor->y, script_class_layer(actor->class_id, actor->level, actor->creation_index), record_of(actor, row->records_per_frame));
     scene_stage_set_object_flipped(actor->name, actor->is_flipped);
     scene_stage_set_object_color_level(actor->name, actor->color_level);
     scene_stage_set_object_color_filter(actor->name, actor->color_filter);

@@ -295,6 +295,7 @@ MUTATIONS = [
     ("src/app/script_soul.c", "outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT)", "outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK)"),
     ("src/app/script_soul.c", "    machine->retry_fades_in_from_black = 1;", "    machine->retry_fades_in_from_black = 0;"),
     ("src/app/script_fades.c", "#define RETRY_FADE_IN_FRAMES 15", "#define RETRY_FADE_IN_FRAMES 30"),
+    ("src/app/script_classes.c", "    if (script_class_is_past_dead(class_id)) {\n        level = LEVEL_OVER_EVERY_OBJECT;\n    }\n", ""),
     ("src/app/script_motion.c", "            if ((word >> FRAME_NUMBER_BITS) != 0) {\n                actor->frame_word_index = actor->frame_word_index + 1;\n            }\n            actor->table_word = actor->table_word + 1;\n            actor->resume_word", "            actor->table_word = actor->table_word + 1;\n            actor->resume_word"),
     ("src/app/phone_split.c", "|| spawn->keeps_the_picture)", ")"),
     ("src/app/phone_split.c", "    if (spawn->opens_from_the_right) {\n        turn_the", "    if (0) {\n        turn_the"),

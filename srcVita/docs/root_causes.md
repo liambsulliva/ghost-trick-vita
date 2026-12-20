@@ -3187,6 +3187,16 @@ The class: all 33 uses of op 0x118 in the scripts. `find_the_start_frame` counts
 
 Guard: `tests/unit/test_motion_start_frame.c` checks the drawing as well as the frame number.
 
+### 384. The purple body lay behind the furniture
+
+In the minister's office (video 4:14:26.2) the purple body was hidden by the desk. The port sorted it by the level its script gives.
+
+Native: `uHumPastDead` draws through `uPastDeadSprite` (`func_0202966c`), which puts it on the 3D layer with the soul at priority 0x5f0. Every object is a 2D sprite under that layer, so the level never matters.
+
+The class: every body of `uHumPastDead` and its Missile form. `script_class_layer` in `script_classes.c` puts them over level 0.
+
+Guard: `tests/unit/test_ghost_copy.c` checks the body against objects at every level.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
