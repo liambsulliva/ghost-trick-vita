@@ -3211,6 +3211,16 @@ The class: every room whose script turns the loop on, and every light a script m
 
 Guard: `tests/unit/test_background_loop.c` checks the speeds, the pauses, the hiding ops and that both pictures cover the screen at every position. `tests/tools/test_passing_lights.py` checks that both sets bake the art under the names the game asks for.
 
+### 386. The lights in dark rooms stood half a screen away from their owners
+
+When Alma opens the door to the dark flat (video 4:41:11.5), the light through the door was missing. The port took the stage camera for the middle of the screen when it placed lights on the dark cover. The camera is the top left corner of the DS screen, so every light sat 128 pixels too far right and 96 too far down. The door's light also opened to the wrong side and was 8 pixels short.
+
+`func_0204ddac` draws the door's light as a triangle that opens to the left, or to the right when the script flips it. Its top is 104 pixels above the floor. The cover now takes its position and scale from `scene_view_world_to_screen`, as everything else on the stage does, so it also follows the view where that stops at the edge of a room.
+
+The class: every lantern, torch, helmet light, door light and dark box (effects 56, 64, 65, 118, 119, 146 to 150 and 228), in chapters 2, 3, 7 and 14.
+
+Guard: `tests/unit/test_circles_open_the_darkness.c` checks that a light opens the darkness where it stands at two camera positions, and that a door's light falls to its left.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

@@ -24,6 +24,7 @@
 #define VIEW_EFFECT_MAX 16
 #define VIEW_CLASS_EFFECT_MAX 24
 #define VIEW_FREE_UNIT_MAX 16
+#define COVER_PIXELS_PER_SCREEN_PIXEL ((float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH)
 #define FREE_UNIT_TELEPHONE_CORE 0x74c365b4u
 #define FREE_UNIT_TELEPHONE_LINE 0x19062b66u
 #define FREE_UNIT_TELEPHONE_LINE_LEFT 0x30176a2bu
@@ -1212,11 +1213,12 @@ static void draw_dark_cover_effects(void)
         return;
     }
     stage = scene_stage_view();
-    view.center_x = (float)DARK_COVER_WIDTH * 0.5f;
-    view.center_y = (float)DARK_COVER_HEIGHT * 0.5f;
-    view.camera_x = stage->camera_x - stage->object_origin_x;
-    view.camera_y = stage->camera_y - stage->object_origin_y;
-    view.pixels_per_unit = (float)DARK_COVER_HEIGHT / (float)DS_VIEW_HEIGHT;
+    scene_view_world_to_screen(stage, 0.0f, 0.0f, &view.center_x, &view.center_y);
+    view.center_x = view.center_x * COVER_PIXELS_PER_SCREEN_PIXEL;
+    view.center_y = view.center_y * COVER_PIXELS_PER_SCREEN_PIXEL;
+    view.camera_x = 0.0f;
+    view.camera_y = 0.0f;
+    view.pixels_per_unit = VITA_PIXELS_PER_DS_PIXEL * COVER_PIXELS_PER_SCREEN_PIXEL;
     class_effects_darken(&dark_cover_state, active, count, &view);
     light_the_circles(&dark_cover_state, stage);
     if (dark_cover_finish(&dark_cover_state) || dark_cover_texture == RENDERER_NO_TEXTURE) {

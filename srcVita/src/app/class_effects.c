@@ -21,7 +21,7 @@
 #define ELECTRIC_TORCH_LENGTH 76.0f
 #define ELECTRIC_TORCH_START_WIDTH 10.0f
 #define ELECTRIC_TORCH_END_WIDTH 54.0f
-#define DOOR_LIGHT_HEIGHT 96.0f
+#define DOOR_LIGHT_HEIGHT 104.0f
 #define SMOKE_SPAWN_PERIOD 8
 #define SMOKE_ALPHA_TOP 0x10000
 #define SMOKE_ALPHA_RISE 0x800
@@ -650,7 +650,7 @@ void class_effects_darken(struct dark_cover *cover, const struct class_effect *c
             if (shape != NULL) {
                 shape->x = cover_x_of(view, effect->x);
                 shape->y = cover_y_of(view, effect->y);
-                shape->radius_x = ((float)effect->width / FIXED_SCALE) * view->pixels_per_unit;
+                shape->radius_x = (effect->is_flipped ? 1.0f : -1.0f) * ((float)effect->width / FIXED_SCALE) * view->pixels_per_unit;
                 shape->length = DOOR_LIGHT_HEIGHT * view->pixels_per_unit;
             }
             break;
