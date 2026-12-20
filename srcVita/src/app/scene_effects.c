@@ -7,6 +7,7 @@
 #define SCENE_FILE_IRIS_NAME ""
 //* native func_02062510 takes 0x200 of 0x1000 a tick off a circle that a larger one touches
 #define IRIS_MERGE_TICKS 8.0f
+#define FAINTEST_COVER_ALPHA (1.0f / 31.0f)
 
 static void ramp_begin(struct scene_ramp *ramp, float target, int ticks)
 {
@@ -270,12 +271,17 @@ void scene_effects_ramp_beam_cover(struct scene_effects *effects, const char *na
     ramp_begin(&beam->cover_alpha, cover_alpha, ticks);
 }
 
-static int any_beam_is_in_use(const struct scene_effects *effects)
+int scene_effects_beam_is_open(const struct scene_beam *beam)
+{
+    return beam->in_use && beam->half_width.value > 0.0f && beam->cover_alpha.value >= FAINTEST_COVER_ALPHA;
+}
+
+static int any_beam_is_open(const struct scene_effects *effects)
 {
     int index;
 
     for (index = 0; index < SCENE_BEAM_MAX; index++) {
-        if (effects->beams[index].in_use) {
+        if (scene_effects_beam_is_open(&effects->beams[index])) {
             return 1;
         }
     }
@@ -305,10 +311,13 @@ static float mask_cover_amount(const struct scene_effects *effects)
     if (scene_effects_any_iris(effects)) {
         return iris_cover_amount(effects);
     }
-    if (!effects->mask_is_on || any_beam_is_in_use(effects)) {
+    if (!effects->mask_is_on || any_beam_is_open(effects)) {
         return 0.0f;
     }
-    return !effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on) ? 1.0f : 0.0f;
+    if (!effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on)) {
+        return 1.0f;
+    }
+    return scene_effects_strongest_beam_cover(effects);
 }
 
 static float script_fade_amount(const struct scene_effects *effects)

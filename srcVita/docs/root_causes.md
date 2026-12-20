@@ -3014,6 +3014,33 @@ The class: every room with more than one script light, every script light in a r
 
 Guard: `scene_effects.c` keeps the circles by name and `scene_view.c` draws their union. `script_view.c` opens each circle in the darkness and draws the goggles after the circles. `tests/unit/test_scene_effects.c` checks names, the ghost view rule and the shrinking. `tests/unit/test_pinned_light_draw.c` checks two circles on screen, apart and touching. `tests/unit/test_light_ops.c` checks the last word of op 0xbe. `tests/unit/test_circles_open_the_darkness.c` checks the darkness and the order of circles, goggles and marks. Not done: a lantern does not open a script circle's own black, and no scene in the route has both.
 
+### 358. Four effect movies baked no pages, and a deleted effect skipped its finish
+
+In the first morgue scene (`st02_game036`, video 6:37:49.0) the slab is empty before the examiner says the body vanished. On PC the man in red lies there and fades out over a second. The body is effect 116, the movie `st02_shitai_00`, which a script spawns and deletes.
+
+There were three faults.
+
+- A sheet lists an offset for each cell, and the converter reads a (0, 0) offset as a blank cell. Five sheets have (0, 0) for every cell, because they carry no offsets at all, so every frame was dropped. They are `st02_shitai_00`, `cmn_ef_noise` (the static on calls and tapes), `cmn_ef_noise_wide`, `st03_alert_00` (the prison's red alert) and `st14_haikei_00`.
+- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
+- A movie that reached its end gave its slot back only when it was drawn. During a fast forward the 16 slots filled up, and later effects never appeared.
+
+The class: every sheet without offsets, every effect a script deletes that has a `finish`, and every effect that ends off screen.
+
+Guard: `read_effect` treats a cell as blank only when the sheet has offsets. Without them it centres the art on the shapes the timeline places (`rect_on_placed_shapes`). A cell of one colour keeps one small square, so the red alert takes 2 MB instead of 36. The converter writes `fxfinish` and a frame's alpha, and `fx_playhead_finish` plays it. `tests/tools/test_effect_loops.py` and `test_effect_pieces.py` check the placement, the finish and the flat cells. `tests/tools/check_effect_scripts.py` fails when every frame of a movie is blank. `tests/unit/test_effects_play_their_finish.c` checks the fade and the slots.
+
+### 359. Old light beams cut holes in the black between scenes
+
+In Chapters 17 and 18 the last scene shows through a beam behind lines that PC plays on plain black. There are ten places, such as 7:32:58.5 (the junkyard), 8:13:16.5 (Jowd and Lynne) and 8:26:58.5 (the apartment). At 8:15:07.9 the beam on Jowd and Lynne also opens again beside the cat's.
+
+The scripts leave these beams alive, and native hides them in two ways.
+
+- Each native beam owns a sheet of darkness (`func_0206338c`) and cuts only such sheets. The script's fade (ops 0xf to 0x12) is a plain sheet of its own (`func_02056964`), which nothing cuts. The port drew the fade with the beams' openings left out, and it skipped the fade while a light circle was open.
+- `func_0206348c` draws a beam's opening only while its darkness is at least 1 of 31. Jowd's beam had faded to 0, so it opens nothing. The port let every living beam open the dark of the others.
+
+The class: every script fade over a beam or a light circle that still exists, 45 stretches in the route, and every faded beam beside a new one.
+
+Guard: `scene_view_draw_scripted_cover` covers the whole screen after the beams and circles. `scene_effects_beam_is_open` decides both the drawing and the side label's fade. `tests/unit/test_pinned_light_draw.c` checks the fade over a beam and over a circle, and a faded beam beside a full one. `tests/unit/test_script_ui_view.c` checks the side label.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

@@ -185,6 +185,19 @@ static void test_a_pinned_beam_lights_the_screen_wherever_the_camera_is(void)
     scene_view_stop();
 }
 
+static void test_a_beam_faded_to_nothing_opens_no_other_beam_s_dark(void)
+{
+    float alone;
+
+    alone = lit_width_under_a_camera_away_from_the_beam(1);
+    scene_effects_create_beam(scene_stage_effects(), "old", 40.0f, -50.0f, 40.0f, 172.0f, BEAM_HALF_WIDTH);
+    scene_effects_pin_beam(scene_stage_effects(), "old", 1);
+    CHECK(lit_width_of_the_middle_row() > alone);
+    scene_effects_ramp_beam_cover(scene_stage_effects(), "old", 0.0f, 0);
+    CHECK(lit_width_of_the_middle_row() == alone);
+    scene_view_stop();
+}
+
 static int the_last_draw_covers_the_screen_with(float red, float alpha)
 {
     const struct fake_draw *draw;
@@ -212,6 +225,7 @@ static void test_a_script_fade_covers_what_a_light_leaves_open(void)
 
 int main(void)
 {
+    test_a_beam_faded_to_nothing_opens_no_other_beam_s_dark();
     test_a_script_fade_covers_what_a_light_leaves_open();
     test_two_lights_each_open_the_dark();
     test_lights_with_crossing_squares_cover_each_pixel_once();

@@ -250,6 +250,12 @@ static void check_each_full_cover_hides_the_side_hud(void)
     scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
     CHECK_INT(side_hud_draws(), 0);
     scene_effects_reset(effects);
+    scene_effects_set_cover_mask(effects, 1, 0, 0.0f, 0);
+    scene_effects_create_beam(effects, "lamp", 0.0f, 0.0f, 10.0f, 10.0f, 0.0f);
+    CHECK_INT(side_hud_draws(), 0);
+    scene_effects_ramp_beam_cover(effects, "lamp", 0.0f, 0);
+    CHECK(side_hud_draws() > 0);
+    scene_effects_reset(effects);
     scene_effects_create_iris(effects, "lamp", 128.0f, 96.0f, 40.0f, 1.0f, 0);
     scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
     CHECK_INT(side_hud_draws(), 0);

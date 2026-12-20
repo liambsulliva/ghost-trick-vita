@@ -40,6 +40,14 @@ TEST_FILES_MOST_LIKELY_TO_CATCH = {
 }
 
 MUTATIONS = [
+    ("src/app/fx_playhead.c", "playhead->is_finishing && playhead->frame >= movie->finish_last_frame", "0"),
+    ("src/app/fx_playhead.c", "movie->finish_last_frame >= movie->frame_count", "0"),
+    ("src/app/script_view.c", "tint.alpha = frame->alpha * (float)effect->fade_ticks_left", "tint.alpha = (float)effect->fade_ticks_left"),
+    ("src/app/script_view.c", "            if (effects[index].playhead.is_over) {\n", "            if (0) {\n"),
+    ("src/app/scene_effects.c", "beam->half_width.value > 0.0f && beam->cover_alpha.value >= FAINTEST_COVER_ALPHA", "beam->half_width.value > 0.0f"),
+    ("src/app/scene_effects.c", "beam->in_use && beam->half_width.value > 0.0f &&", "beam->in_use &&"),
+    ("src/app/scene_effects.c", "(1.0f - script_fade_amount(effects)) * ", ""),
+    ("src/app/scene_view.c", "    scene_view_draw_scripted_cover(&stage->effects);\n", ""),
     ("src/app/animation.c", "frame_index + 1 < animation->frame_count", "frame_index < animation->frame_count"),
     ("src/app/animation.c", "player->time_in_frame_us < duration_us", "player->time_in_frame_us <= duration_us"),
     ("src/app/animation.c", "frame->ticks == 0", "frame->ticks == 99"),

@@ -669,7 +669,7 @@ static int find_beam_triangles_on_screen(const struct scene_effects *effects, co
     count = 0;
     for (index = 0; index < SCENE_BEAM_MAX; index++) {
         beam = &effects->beams[index];
-        if (beam->in_use) {
+        if (scene_effects_beam_is_open(beam)) {
             triangles[count].apex_x = beam_x_to_screen(beam, view, beam->apex_x.value);
             triangles[count].apex_y = beam_y_to_screen(beam, view, beam->apex_y.value);
             triangles[count].base_x = beam_x_to_screen(beam, view, beam->base_x.value);
