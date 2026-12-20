@@ -102,6 +102,7 @@ enum tutorial_mode {
 #define LEAP_SWIRL_AFTER_TICKS 102
 #define LEAP_MESSAGE_AFTER_TICKS 282
 #define REWIND_PRESS_TO_MOVIE_TICKS 63
+#define REWIND_MUSIC_FADE_TICKS 30
 #define MARK_IS_OFF -1
 #define MARK_LAST_TICK 165
 #define MARK_REPEAT_TICKS 260
@@ -1875,6 +1876,14 @@ static void run_dead_talk_command(struct script_machine *machine, const char *ar
     }
 }
 
+//* native func_0203e318 fades the music out over 30 frames once Rewind is pressed, except in its final mode
+static void fade_the_music_for_the_rewind(struct script_machine *machine)
+{
+    if (!machine->soul.time_leap_is_final) {
+        script_machine_stop_music(machine, REWIND_MUSIC_FADE_TICKS);
+    }
+}
+
 static void start_the_time_jump(struct script_machine *machine)
 {
     script_machine_black_out_the_swirl(machine);
@@ -1886,6 +1895,7 @@ static void start_the_time_jump(struct script_machine *machine)
         if (machine->movie_ticks_left == 0) {
             script_fades_end_a_movie(machine, machine->movie_class_id);
         }
+        machine->soul.time_jump_holds_the_room = machine->movie_ticks_left > 0;
     }
     machine->side_hourglass_leaves_with_the_scene = 1;
     schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);
@@ -1933,7 +1943,9 @@ static void run_timeleap_command(struct script_machine *machine, const char *arg
         //* native func_0203e508 only asks for demo mode, as op 0x68 does, and leaves the vortex up until op 0xdf
         script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "SELECT") == 0 || ((strcmp(arg, "RESTART") == 0 || strcmp(arg, "RESTART FINAL") == 0) && !timeleap_is_up(machine))) {
+        machine->soul.time_leap_is_final = strcmp(arg, "RESTART FINAL") == 0;
         if (machine->auto_press == SCRIPT_AUTO_FAST) {
+            fade_the_music_for_the_rewind(machine);
             start_the_time_jump(machine);
         } else {
             machine->soul.rewind_select_ticks = 1;
@@ -2171,6 +2183,29 @@ int script_soul_step_the_rewind_of_a_retry(struct script_machine *machine)
     return 1;
 }
 
+//* the five pGameRestart classes run func_0203e890, which plays the clock as a child and sends timeleap jump when it ends, so the room's scripts stand still meanwhile
+int script_soul_step_the_time_jump(struct script_machine *machine)
+{
+    if (!machine->soul.time_jump_holds_the_room) {
+        return 0;
+    }
+    if (machine->movie_ticks_left > 0) {
+        machine->movie_ticks_left = machine->movie_ticks_left - 1;
+        if (machine->movie_ticks_left == 0) {
+            script_fades_end_a_movie(machine, machine->movie_class_id);
+        }
+    }
+    if (machine->movie_ticks_left == 0) {
+        machine->soul.time_jump_holds_the_room = 0;
+        if (machine->soul.time_jump_event.target != NULL) {
+            machine->soul.time_jump_event.at = (long long)machine->tick;
+        }
+    }
+    script_fades_update(machine);
+    report_hud(machine);
+    return 1;
+}
+
 static void retry_after_the_game_over(struct script_machine *machine)
 {
     retry_the_fate_attempt(machine, "game_over_retry");
@@ -2371,6 +2406,7 @@ static void take_press(struct script_machine *machine)
     if (soul->rewind_select_ticks >= SCRIPT_REWIND_SLIDE_TICKS) {
         if (soul->rewind_press_ticks == 0) {
             soul->rewind_press_ticks = 1;
+            fade_the_music_for_the_rewind(machine);
         }
         return;
     }

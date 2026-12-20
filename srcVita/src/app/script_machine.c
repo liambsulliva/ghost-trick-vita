@@ -2162,7 +2162,7 @@ void script_machine_tick(struct script_machine *machine)
     if (script_soul_step_eyecatch(machine)) {
         return;
     }
-    if (script_soul_step_question(machine) || script_soul_step_the_rewind_of_a_retry(machine)) {
+    if (script_soul_step_question(machine) || script_soul_step_the_rewind_of_a_retry(machine) || script_soul_step_the_time_jump(machine)) {
         return;
     }
     if (machine->is_finished) {

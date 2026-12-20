@@ -3221,6 +3221,20 @@ The class: every sound that starts without a tag and whose clip has loop points.
 
 Guard: `sound_engine.c` loops any voice whose clip has loop points, and a `*` stop covers every looping voice. `test_a_loop_with_no_tag_keeps_playing_until_a_scene_change_stops_it` in `tests/unit/test_sound_engine.c` covers both, and two mutations put the tag back into each test.
 
+### 461. The room kept running behind the rewind clock
+
+In the basement rewind of `st02_game032` (video 6:12:01.3 to 6:12:03.7, PC 6:40:29.5 to 6:40:33.0) the countdown song bgm06 played for 2.4 s over the clock and its white flash, then cut out. PC is silent. Three other rewinds played room sounds over the clock: gim_181 at 1:59:49.9, gim_228 and gim_230 at 3:37:16.8, and gim_304 at 5:28:00.6.
+
+The song came from the room. While the clock played, the `sys` object went on with its own path into `sys_act030`. Starting that act sends `SYSTEM ACT_JUMP`, and its handler calls `CF_COUNTDOWN_BGM` (0xaec8). That stops the music over 60 ticks, waits 60 and starts song 6. The scene change at the end of the clock then cut it.
+
+Native: once Rewind is pressed, the time-leap task (`func_0203e318`, state 5) fades both screens and calls `func_0202a068`, which fades music slot 0 over 30 frames unless the task is in its final mode. When the fade is done it hands over to a restart state. Five `pGameRestart` classes share the update `func_0203e890`: it resets the world (`func_0200ec24`), plays the clock as a child task and sends `timeleap` `jump` only once that child ends (`func_02022dc8`, `func_0200da04`). The room's scripts stand still meanwhile, as in a retry's rewind (root cause 96).
+
+The port started the clock and kept ticking the room behind it, and it left the music playing.
+
+The class: every rewind clock that `Timeleap SELECT` or `RESTART` starts, in every chapter.
+
+Guard: `script_soul_step_the_time_jump` holds the whole tick while the clock plays and sends `timeleap jump` when it ends, as the retry's rewind already did. A press on Rewind fades the music over 30 ticks, except after `RESTART FINAL`. `test_the_room_stands_still_while_the_rewind_clock_plays` in `tests/unit/test_movie_ends.c` and `test_the_final_rewind_keeps_the_music` and the rewind press test in `tests/unit/test_route_pad.c` cover it, with three mutations.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
