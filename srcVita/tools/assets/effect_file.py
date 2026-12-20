@@ -579,7 +579,7 @@ def movie_jumps(scripts, labels, baked_per_movie_frame, baked_frames):
     rows = []
     for script in scripts:
         if script["rows"] is UNRESOLVED:
-            return []
+            continue
         last_baked_frame = int(round((script["frame"] + 1) * baked_per_movie_frame)) - 1
         if last_baked_frame < 0:
             continue
@@ -599,6 +599,12 @@ def movie_jumps(scripts, labels, baked_per_movie_frame, baked_frames):
         if len(rows) == 1 and (rows[0]["target"] != rows[0]["frame"] or rows[0]["frame"] >= baked_frames - 1):
             return []
     return rows
+
+
+def jumps_only_reach_the_last_frame(jumps, last_frame_start):
+    """A movie that sends every branch to its last frame has ended there."""
+    targets = [row["target"] for row in jumps if row["target"] != FALL_THROUGH]
+    return bool(targets) and all(target >= last_frame_start for target in targets)
 
 
 def loop_jump_rows(playback, baked_frames):
@@ -676,7 +682,7 @@ def playback_of(timeline, main, baked_frames):
 
     frame_count = baked_frames
     if jumps:
-        after_last = "end" if removes_itself_at is not None else "loop"
+        after_last = "end" if removes_itself_at is not None or jumps_only_reach_the_last_frame(jumps, int(round((movie_frames - 1) * baked_per_movie_frame))) else "loop"
         loop_start = 0
     elif loop_jump_frame is not None:
         frame_count = min(frame_count, loop_jump_frame + 1)

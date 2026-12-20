@@ -78,5 +78,22 @@ class SheetWithoutOffsetsTest(unittest.TestCase):
         self.assertEqual(self.rect_of((0, 128, 0, 192), [item(2)], (512, 384)), (-128.0, -96.0, 256.0, 192.0))
 
 
+
+class BranchesToTheLastFrameTest(unittest.TestCase):
+    def script(self, frame, rows):
+        return {"frame": frame, "calls": [], "rows": rows}
+
+    def test_a_pick_the_converter_cannot_read_falls_through_to_the_first_branch(self):
+        scripts = [self.script(0, effect_file.UNRESOLVED), self.script(10, [(effect_file.JUMP_ALWAYS, 0, ("goto", "end"))]), self.script(24, [(effect_file.JUMP_ALWAYS, 0, ("goto", "end"))])]
+        rows = effect_file.movie_jumps(scripts, {"end": 194}, 2.0, 196)
+        self.assertEqual([(row["frame"], row["target"]) for row in rows], [(21, 194), (49, 194)])
+
+    def test_a_movie_that_sends_every_branch_to_its_last_frame_has_ended(self):
+        jumps = [{"frame": 21, "condition": effect_file.JUMP_ALWAYS, "value": 0, "target": 194}, {"frame": 49, "condition": effect_file.JUMP_ALWAYS, "value": 0, "target": 194}]
+        self.assertTrue(effect_file.jumps_only_reach_the_last_frame(jumps, 194))
+        self.assertFalse(effect_file.jumps_only_reach_the_last_frame(jumps + [{"frame": 60, "condition": effect_file.JUMP_ALWAYS, "value": 0, "target": 2}], 194))
+        self.assertFalse(effect_file.jumps_only_reach_the_last_frame([{"frame": 3, "condition": effect_file.JUMP_ALWAYS, "value": 0, "target": effect_file.FALL_THROUGH}], 194))
+
+
 if __name__ == "__main__":
     unittest.main()

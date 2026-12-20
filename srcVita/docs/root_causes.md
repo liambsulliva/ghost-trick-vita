@@ -3441,6 +3441,16 @@ The six blue ghost scenes in the last chapters (video 7:26:49 to 8:19:25) were l
 
 Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sissel's with red swapped for the ghost's colour.
 
+### 453. The guitar's sparks stopped after a few bursts
+
+After the O pad trick (video 2:28:33), the prisoner played on with no blue and gold sparks, while the PC kept them. The script spawns effect 123, `st03_onnpu_00`, on every beat. Each burst in the remaster's movie jumps to its blank last frame, labelled `end`. The movie's first frame picks a burst from a roll the converter cannot read, so the converter dropped every jump and looped the movie on that blank frame. Each spark stayed alive and drew nothing, and after sixteen of them `script_view` had no slot for the next.
+
+`movie_jumps` now skips the pick it cannot read, so the movie plays its first burst. A movie that sends every branch to its last frame ends there and frees its slot.
+
+The class: every movie whose jumps all reach its last frame, and every movie that loops on frames that draw nothing. Only `st03_onnpu_00` is either. It needs a bake of the remastered set.
+
+Guard: `tests/tools/test_effect_loops.py` checks the skipped pick and the end. `check_effect_scripts.py` fails for any movie that loops on frames that draw nothing.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
@@ -3575,5 +3585,5 @@ Guard: `tests/unit/test_talk_wait.c` calls a missing message with no talk open a
 
 - The route driver starts a dead talk from any distance. In st04_game010 a `dead_talk` step on `linne_core` ran with the soul on the telephone, six hops away, and skipped the bell, the pot ride and Rindge's talk. The route now walks there, but whether the pad path on the Vita enforces reach for a dead talk is not checked.
 - Missile's exchange (root cause 124), what is not ported or not checked: the swap effect (`func_0205e294`, `func_0205e2a4`, waited on by `func_0205e2b4`; the port waits the 0x19 chain ticks only), the outline drawn on the two cores, the 0x30-tick fade of the chain after Unlock (soul state 6), the button icons (the two pills are baked words, `Swap` and `Unlock`, with no icon, and their look is not compared to footage), and op 0xa5 outside a link, where native moves the chain root (`func_0206115c`). No routed scene uses a swap yet, so the pad path is covered by unit tests only.
-- Effects (root cause 125), what is not ported or not checked: `st03_onnpu_00` picks one of eight labels from a roll and a second variable the game sets, which the converter cannot describe, so it still plays as one plain loop (it is the one name in `STILL_PLAYED_AS_A_PLAIN_LOOP` in `check_effect_scripts.py`). Ops 0xb3 and 0xb9 on class effects with no port (lamps, goggles, `ef_black`) do nothing. `coreactionexchangecore` stops at frame 30 until native sends it to its label `finish`; the sender is not found and no set bakes it yet. The staff roll and the fades were not compared to footage or seen on the device, and the ending's sub screen (`pGameSubEnding`) is not drawn.
+- Effects (root cause 125), what is not ported or not checked: `st03_onnpu_00` picks one of eight labels from a roll and a second variable the game sets, which the converter cannot describe, so it always plays the first (it is the one name in `PLAYS_ITS_FIRST_BRANCH` in `check_effect_scripts.py`, root cause 453). Ops 0xb3 and 0xb9 on class effects with no port (lamps, goggles, `ef_black`) do nothing. `coreactionexchangecore` stops at frame 30 until native sends it to its label `finish`; the sender is not found and no set bakes it yet. The staff roll and the fades were not compared to footage or seen on the device, and the ending's sub screen (`pGameSubEnding`) is not drawn.
 - Chapter 18 (st13_game020 to 022, then st15) can be entered in `script_replay` with `--start chapter --chapter-mark 17 --set-flag 1232 --set-flag 11c0 --set-flag 1145 --set-flag 11c3 --set-flag 11ea`. That is a diagnostic entry, not a route.

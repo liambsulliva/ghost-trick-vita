@@ -964,6 +964,8 @@ PYTHON_MUTATIONS = [
     ("tools/assets/audio_file.py", "last = min(last, frame_count - 1)", "last = min(last, frame_count)"),
     ("tools/assets/audio_file.py", "ogg.rfind(OGG_MAGIC)", "ogg.find(OGG_MAGIC)"),
     ("tools/assets/effect_file.py", 'if playback["jumps"] or not loops_inside:', "if True:"),
+    ("tools/assets/effect_file.py", 'if script["rows"] is UNRESOLVED:\n            continue', 'if script["rows"] is UNRESOLVED:\n            return []'),
+    ("tools/assets/effect_file.py", "return bool(targets) and all(target >= last_frame_start for target in targets)", "return False"),
 ]
 
 
