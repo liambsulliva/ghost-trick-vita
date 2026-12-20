@@ -79,6 +79,35 @@ static void test_a_pinned_light_stays_on_its_art_at_the_edge_of_a_narrow_room(vo
     scene_view_stop();
 }
 
+static void test_a_shake_moves_the_world_and_not_a_pinned_light(void)
+{
+    float pinned_x;
+    float pinned_y;
+    float world_x;
+    float world_y;
+
+    set_up_a_light_at_the_ds_screen_middle();
+    scene_stage_add_plate("room_83", 0.0f, 0.0f, NARROW_ROOM_WIDTH, 192.0f);
+    draw_and_find_the_light();
+    world_x = light_centre_x;
+    world_y = light_centre_y;
+    scene_stage_shake_camera(2.0f, 4.0f);
+    draw_and_find_the_light();
+    CHECK(fabsf(world_x - light_centre_x - 2.0f * VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    CHECK(fabsf(world_y - light_centre_y - 4.0f * VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    scene_stage_shake_camera(0.0f, 0.0f);
+    scene_effects_pin_iris(scene_stage_effects(), "light", 1);
+    draw_and_find_the_light();
+    pinned_x = light_centre_x;
+    pinned_y = light_centre_y;
+    CHECK(pinned_x != NOT_DRAWN);
+    scene_stage_shake_camera(2.0f, 4.0f);
+    draw_and_find_the_light();
+    CHECK(light_centre_x == pinned_x);
+    CHECK(light_centre_y == pinned_y);
+    scene_view_stop();
+}
+
 static void test_a_light_in_the_world_moves_with_the_camera(void)
 {
     float first_x;
@@ -271,6 +300,7 @@ int main(void)
     test_a_pinned_beam_lights_the_screen_wherever_the_camera_is();
     test_a_pinned_light_stays_put_when_the_camera_moves();
     test_a_pinned_light_stays_on_its_art_at_the_edge_of_a_narrow_room();
+    test_a_shake_moves_the_world_and_not_a_pinned_light();
     test_a_light_in_the_world_moves_with_the_camera();
     return test_finish("unit/pinned_light_draw");
 }

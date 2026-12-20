@@ -876,7 +876,10 @@ static int step_shake(struct script_machine *machine)
 static void show_camera(struct script_machine *machine)
 {
     if (machine->outputs->camera_moved != NULL) {
-        machine->outputs->camera_moved(machine->camera_x + machine->shake_offset_x, machine->camera_y + machine->shake_offset_y);
+        machine->outputs->camera_moved(machine->camera_x, machine->camera_y);
+    }
+    if (machine->outputs->camera_shaken != NULL) {
+        machine->outputs->camera_shaken(machine->shake_offset_x, machine->shake_offset_y);
     }
 }
 

@@ -215,6 +215,9 @@ static struct screen_view view_of_stage(const struct scene_stage *stage)
     }
     view.moved_x = centred_left - view.left;
     view.moved_y = centred_top - view.top;
+    //* native func_0200f384 shakes the camera after its limits, so the picture may pass the edge of the art
+    view.left = view.left + stage->shake_x;
+    view.top = view.top + stage->shake_y;
     return view;
 }
 

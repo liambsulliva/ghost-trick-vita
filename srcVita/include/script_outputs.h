@@ -148,6 +148,7 @@ struct script_outputs {
     void (*room_loaded)(int room, int camera_x, int camera_y);
     void (*camera_cut)(int x, int y);
     void (*camera_moved)(int x, int y);
+    void (*camera_shaken)(int x, int y);
     void (*world_origin_changed)(int x, int y);
     void (*ui_clip_started)(const char *name, int level_from, int level_to);
     void (*death_card_line_changed)(int place, int clock);

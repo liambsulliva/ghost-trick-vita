@@ -1222,8 +1222,8 @@ static void draw_dark_cover_effects(void)
     stage = scene_stage_view();
     view.center_x = (float)DARK_COVER_WIDTH * 0.5f;
     view.center_y = (float)DARK_COVER_HEIGHT * 0.5f;
-    view.camera_x = stage->camera_x - stage->object_origin_x;
-    view.camera_y = stage->camera_y - stage->object_origin_y;
+    view.camera_x = stage->camera_x + stage->shake_x - stage->object_origin_x;
+    view.camera_y = stage->camera_y + stage->shake_y - stage->object_origin_y;
     view.pixels_per_unit = (float)DARK_COVER_HEIGHT / (float)DS_VIEW_HEIGHT;
     class_effects_darken(&dark_cover_state, active, count, &view);
     light_the_circles(&dark_cover_state, stage);

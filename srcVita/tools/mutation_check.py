@@ -92,6 +92,8 @@ MUTATIONS = [
     ("src/app/scene_view.c", "view.top = centred_top;", "view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, view.art.bottom);"),
     ("src/app/scene_view.c", "view.moved_x = centred_left - view.left;", "view.moved_x = 0.0f;"),
     ("src/app/scene_view.c", "stage->camera_y + SCENE_VIEW_DS_SCREEN_HEIGHT > view.art.bottom ?", "0 ?"),
+    ("src/app/scene_view.c", "view.left = view.left + stage->shake_x;", ""),
+    ("src/app/scene_view.c", "view.top = view.top + stage->shake_y;", ""),
     ("src/app/scene_view.c", "plate->y + plate->height > stage->camera_y", "1"),
     ("src/app/scene_view.c", "draw_black_around_art(&view);", ""),
     ("src/app/scene_view.c", "renderer_draw_filled_rect(whole_screen_area(), black);", ""),

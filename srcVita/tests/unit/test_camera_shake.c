@@ -6,6 +6,8 @@ static struct script_machine machine;
 static struct script_outputs outputs;
 static int shown_x;
 static int shown_y;
+static int shown_shake_x;
+static int shown_shake_y;
 static int shows;
 
 static void on_camera_moved(int x, int y)
@@ -15,11 +17,18 @@ static void on_camera_moved(int x, int y)
     shows = shows + 1;
 }
 
+static void on_camera_shaken(int x, int y)
+{
+    shown_shake_x = x;
+    shown_shake_y = y;
+}
+
 static void start_shake(int level, int ticks)
 {
     memset(&machine, 0, sizeof(machine));
     memset(&outputs, 0, sizeof(outputs));
     outputs.camera_moved = on_camera_moved;
+    outputs.camera_shaken = on_camera_shaken;
     machine.outputs = &outputs;
     machine.camera_x = 100;
     machine.camera_y = 50;
@@ -60,8 +69,10 @@ static void test_level_one_shakes_two_pixels_and_changes_every_fourth_tick(void)
         }
         if (machine.shake_offset_x != 0 || machine.shake_offset_y != 0) {
             CHECK(is_scaled_direction(machine.shake_offset_x, machine.shake_offset_y, 2));
-            CHECK_INT(shown_x, 100 + machine.shake_offset_x);
-            CHECK_INT(shown_y, 50 + machine.shake_offset_y);
+            CHECK_INT(shown_x, 100);
+            CHECK_INT(shown_y, 50);
+            CHECK_INT(shown_shake_x, machine.shake_offset_x);
+            CHECK_INT(shown_shake_y, machine.shake_offset_y);
         }
         last_x = machine.shake_offset_x;
         last_y = machine.shake_offset_y;
@@ -74,6 +85,8 @@ static void test_level_one_shakes_two_pixels_and_changes_every_fourth_tick(void)
     CHECK_INT(machine.shake_offset_y, 0);
     CHECK_INT(shown_x, 100);
     CHECK_INT(shown_y, 50);
+    CHECK_INT(shown_shake_x, 0);
+    CHECK_INT(shown_shake_y, 0);
     CHECK_INT(machine.camera_x, 100);
 }
 

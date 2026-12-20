@@ -397,6 +397,12 @@ void scene_stage_set_camera(float x, float y)
     stage.camera_y = y;
 }
 
+void scene_stage_shake_camera(float x, float y)
+{
+    stage.shake_x = x;
+    stage.shake_y = y;
+}
+
 void scene_stage_show_card(const char *texture_name)
 {
     snprintf(stage.card_texture, sizeof(stage.card_texture), "%s", texture_name);

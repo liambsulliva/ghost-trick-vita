@@ -3249,7 +3249,9 @@ The script loads room 223 with the camera at row 24. The room is 240 rows tall a
 
 The class: rooms taller than their art, which are 59, 92 and 223. Scripts place the camera below the art in rooms 59 and 223, four times in all. The width still follows the art, because the Vita shows more of a room than the DS does.
 
-Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a room with the camera 24 rows below its art.
+Follow-up: in a room one screen tall, a shake moved the picture up and never down. The port added the shake of op 0x2a to the camera row, so a downward shake looked like a camera placed below the art. Native `func_0200f384` adds the shake after the camera's limits, and the PC version does the same. While the minister shouts "Emma!" in st09_demo002 its picture moves 2 DS pixels each way and black shows past the art (4:33:55.9). The port now places the view from the resting camera and then adds the shake, sideways as well. A pinned light stays still while the room shakes. The class is every shake: 175 calls of op 0x2a in 55 scripts, and the talk pages that shake. Of the 167 rooms with art, 126 let the camera reach the bottom edge.
+
+Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a room with the camera 24 rows below its art, and shakes it in four directions with the camera on the edge and below it. `tests/unit/test_pinned_light_draw.c` shakes a pinned light and one in the world.
 
 ### 406. A light pinned to the screen missed its target at the edge of a room
 

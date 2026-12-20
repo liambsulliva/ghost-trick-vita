@@ -172,6 +172,11 @@ static void on_camera_moved(int x, int y)
     scene_stage_set_camera((float)x, (float)y);
 }
 
+static void on_camera_shaken(int x, int y)
+{
+    scene_stage_shake_camera((float)x, (float)y);
+}
+
 static void on_screen_filter_changed(int mode)
 {
     scene_stage_set_mono_mode(mode == SCREEN_FILTER_GRAYSCALE);
@@ -458,8 +463,8 @@ static void on_phone_split_spawned(int id, const char *name, const struct phone_
         return;
     }
     stage = scene_stage_view();
-    camera_x = stage->camera_x - stage->object_origin_x;
-    scene_view_world_to_screen(stage, camera_x, stage->camera_y - stage->object_origin_y, &left_px, &top_px);
+    camera_x = stage->camera_x + stage->shake_x - stage->object_origin_x;
+    scene_view_world_to_screen(stage, camera_x, stage->camera_y + stage->shake_y - stage->object_origin_y, &left_px, &top_px);
     phone_split_plan(request, camera_x, left_px, &spawn);
     script_view_phone_split_spawned(row, name, &spawn);
 }
@@ -1109,6 +1114,7 @@ static const struct script_outputs bridge_outputs = {
     .room_loaded = on_room_loaded,
     .camera_cut = on_camera_cut,
     .camera_moved = timed_camera_moved,
+    .camera_shaken = on_camera_shaken,
     .world_origin_changed = on_world_origin_changed,
     .ui_clip_started = on_ui_clip_started,
     .death_card_line_changed = on_death_card_line_changed,
@@ -1199,6 +1205,7 @@ static void point_the_views_at(const struct script_tables *new_tables)
 {
     tables = new_tables;
     scene_stage_set_world_covered(0);
+    scene_stage_shake_camera(0.0f, 0.0f);
     script_view_start(new_tables);
     script_ui_view_start(new_tables);
     memset(open_balloon_rows, 0, sizeof(open_balloon_rows));
