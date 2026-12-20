@@ -223,8 +223,26 @@ static void test_a_script_fade_covers_what_a_light_leaves_open(void)
     scene_view_stop();
 }
 
+static void test_a_beam_s_dark_is_black_at_the_beam_s_own_strength(void)
+{
+    const struct fake_draw *dark;
+    int index;
+
+    (void)lit_width_under_a_camera_away_from_the_beam(1);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 0.0f, 0);
+    scene_effects_ramp_beam_cover(scene_stage_effects(), "spot", 0.5f, 0);
+    (void)lit_width_of_the_middle_row();
+    dark = NULL;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        dark = fake_renderer_draw(index)->is_rect_batch ? fake_renderer_draw(index) : dark;
+    }
+    CHECK(dark != NULL && dark->color.red == 0.0f && dark->color.green == 0.0f && dark->color.blue == 0.0f && dark->color.alpha == 0.5f);
+    scene_view_stop();
+}
+
 int main(void)
 {
+    test_a_beam_s_dark_is_black_at_the_beam_s_own_strength();
     test_a_beam_faded_to_nothing_opens_no_other_beam_s_dark();
     test_a_script_fade_covers_what_a_light_leaves_open();
     test_two_lights_each_open_the_dark();
