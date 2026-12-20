@@ -1087,9 +1087,7 @@ enum script_step_result script_ops_view_run(struct script_machine *machine, stru
         reset_camera_bands(machine);
         break;
     case 0x13:
-        if (machine->outputs->screen_filter_changed != NULL) {
-            machine->outputs->screen_filter_changed((int)(words[0] & 7));
-        }
+        script_motion_set_screen_filter(machine, (int)(words[0] & 7));
         break;
     case 0x2a:
         machine->shake_level = (int)words[0];

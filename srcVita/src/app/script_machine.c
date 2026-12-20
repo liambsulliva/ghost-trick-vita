@@ -1888,6 +1888,7 @@ static void tear_down_script(struct script_machine *machine)
     machine->soul_vision_message_at = NEVER;
     machine->film_frame_is_on = 0;
     machine->swirl_is_on = 0;
+    machine->new_art_keeps_its_colors = 0;
     if (machine->demo_soul_is_on) {
         machine->demo_soul_is_on = 0;
         if (machine->outputs->soul_vision_changed != NULL) {

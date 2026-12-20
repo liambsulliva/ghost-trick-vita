@@ -1625,6 +1625,11 @@ static void run_exception_command(struct script_machine *machine, const char *ar
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_CICEL);
     } else if (strcmp(arg, "Boss:On") == 0) {
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_BOSS);
+    } else if (strcmp(arg, "ObjColorModeReset") == 0) {
+        machine->new_art_keeps_its_colors = 1;
+    } else if (strcmp(arg, "ColorTest") == 0) {
+        machine->new_art_keeps_its_colors = 1;
+        script_motion_reload_the_colors(machine, "cicel");
     }
 }
 
@@ -2350,7 +2355,7 @@ static void follow_core_in_ghost_view(struct script_machine *machine, float core
 
 static int normal_play_is_running(const struct script_machine *machine)
 {
-    return !machine->soul.is_on && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL;
+    return !machine->soul.is_on && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && !machine->film_frame_is_on && !machine->swirl_is_on;
 }
 
 static void count_the_wait_before_following(struct script_machine *machine)
@@ -2442,7 +2447,7 @@ static void follow_core_with_camera(struct script_machine *machine)
 
     soul = &machine->soul;
     count_the_wait_before_following(machine);
-    if (machine->auto_press == SCRIPT_AUTO_FAST || soul->camera_follow_is_off || soul->view_follow_is_off || soul->camera_is_locked || machine->pan_is_active || soul->active_object == NO_CORE) {
+    if (machine->auto_press == SCRIPT_AUTO_FAST || soul->camera_follow_is_off || soul->view_follow_is_off || soul->camera_is_locked || soul->dead_talk_is_on || machine->pan_is_active || soul->active_object == NO_CORE) {
         return;
     }
     if (soul->is_on && (soul->view_is_a_tutorial || core_is_busy(machine))) {

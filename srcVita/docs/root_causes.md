@@ -2350,7 +2350,7 @@ The whole-game run on the Vita logged `op_not_ported` for 20 ops. Each had a len
 - **0x48** sets how near the soul's core must be to a tap balloon (`func_020106ec`, balloon `+0x124`, read by `func_020451ec`: a far balloon is dimmed and its tap sends `* talk out of range`). The port keeps `reach_px` and does not enforce it. Measured from the balloon's anchor, the technician's balloon in st01_game020 is 161 pixels from the umbrella's core against a reach of 144, yet the footage route taps it from there and the scene goes on, so the port's point is not native's. Enforcing it stopped the route at step 251.
 - **0x49** keeps the camera where it is on a tap (`func_0201070c`, balloon `+0x11c`). Without it native's tap (`func_020453fc`) pans to the balloon's owner (`func_0200f718`, 0x10000) and delivers when the pan ends (`func_020450ec`). The port delivered at once and never panned, as if every balloon had 0x49. `script_balloons_tap` now pans first for a left-group balloon with an owner, and `script_balloons_count_down` delivers when the pan is over.
 - **0x14** sets an actor colour filter (`func_0205953c`, actor `+0xc3`): mode 9 is the red alarm filter `data_020cf828` (`func_0200d2c8`: saturation times 3/4, red times 5/4, green and blue times 3/4), any other mode none. The port keeps `color_filter` on the actor and multiplies green and blue by 0.6 outside the ghost view, which is close and not exact. st14, beside the `red_efec` effect.
-- **0x9a, 0xaf** set and lift a palette override on an actor (`func_0205902c`, actor `+0xc0`, applied by `func_0205964c` through `func_0200bb8c`; `func_02059020` and slot 15 restore it). The port keeps `palette_override` and draws nothing from it: the second palette is not baked. One guard in st03_game003 and four sites in st14_game050.
+- **0x9a, 0xaf** set and lift a palette override on an actor (`func_0205902c`, actor `+0xc0`, applied by `func_0205964c` through `func_0200bb8c`; `func_02059020` and slot 15 restore it). The port keeps `palette_override` and draws nothing from it: the second palette is not baked. Op 0xaf also gives an actor its colours back under the gray filter, which root cause 348 covers. One guard in st03_game003 and four sites in st14_game050.
 - **0x119** makes an actor share another's tile memory (`func_020598a4`, read by the tile streamer `func_0200857c`). It is VRAM saving for the prison's repeated props and changes nothing a player sees, so it is filed as stores-only. The earlier note that it links motion controllers was wrong.
 - **0xb4, 0xb5, 0xb6, 0xb7** move an effect (`func_020271c8`), seek its movie to a tick (`func_0202722c`, `func_0202d8f8`), set its scale (`func_02027274`) and ramp its scale over ticks (`func_020272d0`, stepped by `func_02066928`). `script_view` now keeps a scale and a ramp per effect and applies them to movie frames and flipbooks. Op 0xb0's own scale words were dropped too, so `pipe_efc2` (0.5) and the st14 steam drew at full size; `spawn_effect` now passes them. The effect visitor's `@part` name form (`func_02026d34`) is matched as well.
 - **0xeb** clears the trick hold on every core of the named actors (`func_02026ff0`), the bit ops 0xe9 and 0xea write.
@@ -2726,11 +2726,11 @@ Guard: `scene_layers.c` keeps the overlay slots sorted by id, and a balloon's id
 
 ### 342. A chained scene showed its room before the chapter title
 
-In the full recording, the next room showed for up to 1.7 s before the titles of Chapters 4, 5, 6 and 14 (video 1:15:27.0, 1:46:15.2 and 2:15:46.5 among them). The PC version stays black there.
+In the full recording, the next room showed for up to 1.7 s before the titles of Chapters 4, 5, 6, 8, 11, 13, 14, 16 and 17 (video 1:15:27.0, 1:46:15.2 and 2:15:46.5 among them). Both failed rescues did the same on their retry (1:32:08.9 and 2:04:38.6). The PC version stays black there. The red spokes before Chapters 8 and 10 have their own cause, 349.
 
 Native: `func_02031e30` starts every scene. When the brightness level at `data_020c9e88+0x12` is 0, it sets the level to -0x10, which is full black, and the scene's own ops fade it in. A level that is not 0 stays, so the white a rewind movie leaves (root cause 310) carries into the next scene. The port blackened only the first scene the player opened. A scene that followed another started at full brightness, so its room showed from op 0xc1 until the opening act put up the mask and the title. That is 4 ticks in the script, and waiting for art on the Vita stretched it.
 
-The class: every scene that follows another, in every chapter. `load_pending_script` now starts a scene black when the brightness is 0.
+The class: every scene that follows another, in every chapter, and every retry, which reloads its scene through the same step. `load_pending_script` now starts a scene black when the brightness is 0. In the replay both retries go black on the tick the room loads.
 
 In a replay of the whole game, all 18 titles start with the brightness at 0 or reach it one tick later, and no narration starts under a full black screen. The scenes that never fade in are the 271-tick interludes that stop the music between scenes. They draw nothing and were black in the recording too.
 
@@ -2776,7 +2776,7 @@ Guard: `tests/unit/test_side_hourglass.c` checks the save, the leap, a new scene
 
 ### 346. The last talk and the room showed around the staff names in the credits
 
-In the full recording a speaker stood over the staff names on nine of the eleven pages before the closing scene (video 8:38:31.3, 8:39:43.5 and 8:41:21.9), and a strip of the last room showed on either side. The PC version shows a clear black card (9:11:17.4).
+In the full recording the dialogue stayed up over all eleven credit pages before the closing scene, and on nine of them a speaker stood over the staff names (video 8:38:31.3, 8:39:43.5 and 8:41:21.9), and a strip of the last room showed on either side. The PC version shows a clear black card (9:11:17.4).
 
 Native: op 0xf8 starts the staff roll's own state (`func_0203dbf0`), which replaces the picture with a full-screen page. Each script then fades the page in over 25 frames (op 0xb) and out over 45 (op 0xc). Those ops use the display's master brightness, which dims the whole screen, so the page fades with it. On PC the names fade in and out.
 
@@ -2789,6 +2789,44 @@ The class: everything the port draws over the picture while a staff page is up, 
 Root causes 213 and 297 still hold. The scenes between the pages fill the screen with no bars, because the black belongs to the page and leaves with it. The credits under Options keep their own frame and fade.
 
 Guard: `tests/unit/test_ending_credits_have_no_side_bars.c` opens a talk and the side label under a staff page. It checks that nothing but the page is drawn after the full black, that a half fade and a full fade cover the page, and that the talk is drawn again, with no black, once the page leaves.
+
+### 347. The camera followed the soul during memory films
+
+In the full recording the junkyard memory opened too far right and then cut further right (video 0:11:15.0 to 0:11:21.5), so Sissel's body was out of the picture. The shot of Lynne and Sissel in Chapter 7 was framed wrong in the same way (2:52:09.0). The PC version keeps both people in the shot (0:13:12.0 and 3:02:48.0).
+
+Native: only normal play's update (`func_0203696c`) follows the soul's core with the camera. Entering normal play (`func_020368e4`) closes the film frame through `func_02010d18` and waits 4 frames before it follows, so a film never runs inside that state. A dead talk or a leap through time moves the main state to `pGameMainDeadTalk` (`func_0203bd18`, `func_0203b648`), so neither normal play nor the ghost view (`func_02032914`) follows.
+
+The port has no such states. It followed whenever the mode byte said normal play, and these scripts leave it there during their films. Both scripts put the camera at 0 and the port moved it towards the soul, 5.5 DS pixels a tick.
+
+The class: every film and every swirl in normal play, and every dead talk in the ghost view. A replay of the whole game found the follow running in two films (st01_game001 and st04_game000), under the swirl in the same two scenes, and in dead talks in seven others. `normal_play_is_running` is now false while a film frame or the swirl is up, and `follow_core_with_camera` stops during a dead talk. A film in the ghost view with no dead talk still follows, as native's ghost view does.
+
+In a replay of both sets the camera stays at 0 through both films. Pictures drawn on the Mac show the same framing as the PC version.
+
+Guard: `tests/unit/test_camera_waits_after_control_returns.c` holds the camera through a film and the swirl, and checks that it follows again after the 4 ticks. `tests/unit/test_ghost_view_camera_follow.c` does the same for a dead talk.
+
+### 348. Sissel's body stayed gray in the junkyard memory
+
+In the same film the PC version turns Sissel's body red while the rest stays gray (0:13:15.0). In the port the whole picture stayed gray.
+
+Native: op 0x13 (`func_0200e930`) filters the palettes of everything on screen and stores the mode in a table (`func_0202f3a4`), so palettes loaded later are filtered too (`func_0202f3b0`). `GameApp Exception ColorTest` (`func_02013b18`) clears the actors' entry in that table and reloads the palette of the actor named `cicel` (`func_02059020`, then slot 15). He gets his colours back and the others keep the gray. `ObjColorModeReset` clears the entry alone, and op 0xaf reloads the palette of the actor it names. The port ignored both commands, and op 0xaf changed nothing on screen.
+
+The class: every use of the two commands and op 0xaf. That is the film in st01_game001 and the memories in st14_game050. The machine now keeps `new_art_keeps_its_colors`, and each actor keeps `keeps_its_colors`. The stage draws such an actor from its normal art while the filter is on. Every op 0x13 clears both, as native's does.
+
+The coloured art has to load during the white flash, 8 ticks before it shows, so both sets need a new art plan.
+
+Guard: `tests/unit/test_colors_kept_under_the_gray_filter.c` checks the two commands, the reload and the filter's reset, and that the stage picks the normal art for the actor that keeps its colours.
+
+### 349. Red spokes showed over the black before a chapter title
+
+In the full recording red spokes spread over the black screen before the titles of Chapters 8 and 10, and over the title itself. The PC version goes from black straight to the title.
+
+Native: the scenes st03_game003 and st09_game001 open the ghost view while the display's master brightness is at full black. The brightness dims everything the display shows, so the transition runs unseen. The port draws the transition after the fade and the title card, so neither covered it.
+
+The screen still (op 0xf3) had the same fault. It was drawn over the fade, so the white at the end of the junkyard film stayed hidden until the still went away.
+
+The class: everything `script_view_draw_on_covers` draws before the talk. The transition now takes the light left by the fade, and draws nothing at full black or while a card is up. The fade and the white are drawn again over a still, unless the still was taken during a fade and already holds it.
+
+Guard: `tests/unit/test_light_above_the_covers.c` opens the ghost view behind black, behind a quarter fade and behind a card, and takes a still before white, before black and during a fade. `tests/unit/test_soul_transition.c` checks every tick of the transition at no light and at half light.
 
 
 ## Still open

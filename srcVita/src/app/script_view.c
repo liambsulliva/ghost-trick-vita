@@ -221,6 +221,7 @@ static float film_scroll;
 static int still_is_wanted;
 static int still_is_ready;
 static float still_alpha = 1.0f;
+static int still_holds_a_fade;
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
 static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
     { 0.0f, 0.0f, 0.0f, 1.0f },
@@ -2424,6 +2425,14 @@ int script_view_wants_snapshot(void)
     return soul_transition_wants_snapshot() || (still_is_wanted && !still_is_ready) || phone_split_wants_capture();
 }
 
+static int the_screen_is_at_full_light(void)
+{
+    const struct scene_stage *stage;
+
+    stage = scene_stage_view();
+    return stage->fade_amount <= 0.0f && stage->effects.flash_level.value <= 0.0f;
+}
+
 void script_view_snapshot_taken(void)
 {
     soul_transition_snapshot_taken();
@@ -2432,6 +2441,7 @@ void script_view_snapshot_taken(void)
     }
     if (still_is_wanted) {
         still_is_ready = 1;
+        still_holds_a_fade = !the_screen_is_at_full_light();
     }
 }
 
@@ -2447,6 +2457,14 @@ static void draw_screen_still(void)
     whole_screen.width = (float)RENDERER_WIDTH;
     whole_screen.height = (float)RENDERER_HEIGHT;
     renderer_draw_snapshot(whole_screen, still_alpha);
+}
+
+static float light_above_the_covers(void)
+{
+    const struct scene_stage *stage;
+
+    stage = scene_stage_view();
+    return stage->card_texture[0] != '\0' ? 0.0f : 1.0f - stage->fade_amount;
 }
 
 void script_view_staff_roll_changed(int is_drawn, int page, int screen_count, float scroll)
@@ -2548,7 +2566,10 @@ void script_view_draw_on_covers(void)
     if (film_belts_are_drawn(&film_belts) && still_is_ready) {
         draw_film_belts();
     }
-    soul_transition_draw(scene_stage_soul_ghost());
+    if (still_is_ready && !still_holds_a_fade) {
+        scene_view_draw_brightness(scene_stage_view());
+    }
+    soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     script_ui_view_draw_under_talk();
     if (talk_is_showing && talk.page != NULL && talk.book != NULL) {
         draw_talk();

@@ -22,6 +22,7 @@ void scene_view_world_to_screen(const struct scene_stage *stage, float x, float 
 void scene_view_forget_held_poses(void);
 void scene_view_draw_world(const struct scene_stage *stage);
 void scene_view_draw_covers(const struct scene_stage *stage);
+void scene_view_draw_brightness(const struct scene_stage *stage);
 int scene_view_snapshot_stage(const struct scene_stage *stage);
 
 #endif

@@ -37,6 +37,7 @@ struct script_actor_view {
     int core_y;
     int color_level;
     int color_filter;
+    int keeps_its_colors;
     int ghost_copy_level;
 };
 

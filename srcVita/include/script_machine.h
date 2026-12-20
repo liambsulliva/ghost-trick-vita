@@ -156,6 +156,7 @@ struct script_actor {
     int color_level;
     int color_filter;
     int palette_override;
+    int keeps_its_colors;
     int is_flipped;
     int stepping_is_stopped;
     int speed_shift;
@@ -596,6 +597,7 @@ struct script_machine {
     int mode_byte;
     int film_frame_is_on;
     int swirl_is_on;
+    int new_art_keeps_its_colors;
     int talk_is_open;
     struct script_choice choice;
     int has_runner;
@@ -785,6 +787,8 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
 enum script_step_result script_choice_run_op(struct script_machine *machine, struct script_vm *vm, unsigned int op, const unsigned int *words);
 
 void script_motion_update_all(struct script_machine *machine);
+void script_motion_reload_the_colors(struct script_machine *machine, const char *name);
+void script_motion_set_screen_filter(struct script_machine *machine, int mode);
 void script_motion_hard_hide(struct script_actor *actor);
 void script_fades_update(struct script_machine *machine);
 void script_ghost_copies_update(struct script_machine *machine);

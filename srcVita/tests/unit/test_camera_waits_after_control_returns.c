@@ -8,6 +8,7 @@
 #define CORE_Y 96
 #define TICKS_HELD_STILL 3
 #define TICKS_TO_GATHER_SPEED 20
+#define TICKS_IN_A_FILM 140
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
@@ -71,8 +72,32 @@ static void test_the_camera_waits_again_after_every_pause_and_drops_its_speed(vo
     check_the_camera_stays_then_follows();
 }
 
+static void test_the_camera_stays_where_a_memory_film_put_it(void)
+{
+    start_a_demo_with_a_far_core();
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    machine.film_frame_is_on = 1;
+    run_ticks(TICKS_IN_A_FILM);
+    CHECK_INT(machine.camera_x, 0);
+    machine.film_frame_is_on = 0;
+    check_the_camera_stays_then_follows();
+}
+
+static void test_the_camera_stays_under_the_swirl(void)
+{
+    start_a_demo_with_a_far_core();
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    machine.swirl_is_on = 1;
+    run_ticks(TICKS_IN_A_FILM);
+    CHECK_INT(machine.camera_x, 0);
+    machine.swirl_is_on = 0;
+    check_the_camera_stays_then_follows();
+}
+
 int main(void)
 {
+    test_the_camera_stays_where_a_memory_film_put_it();
+    test_the_camera_stays_under_the_swirl();
     test_the_camera_waits_when_a_demo_gives_control_back();
     test_the_camera_waits_again_after_every_pause_and_drops_its_speed();
     return test_finish("unit/camera_waits_after_control_returns");

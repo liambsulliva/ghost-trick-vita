@@ -73,8 +73,21 @@ static void test_a_player_view_after_a_tutorial_follows_again(void)
     CHECK(machine.camera_x > 0);
 }
 
+static void test_a_dead_talk_holds_the_camera(void)
+{
+    start_a_room_with_a_far_core();
+    script_soul_run_command(&machine, "CustomSoulVision", "NoEffectStart");
+    machine.soul.dead_talk_is_on = 1;
+    run_ticks(TICKS_IN_THE_VIEW);
+    CHECK_INT(machine.camera_x, 0);
+    machine.soul.dead_talk_is_on = 0;
+    run_ticks(TICKS_IN_THE_VIEW);
+    CHECK(machine.camera_x > 0);
+}
+
 int main(void)
 {
+    test_a_dead_talk_holds_the_camera();
     test_the_player_view_follows_the_core();
     test_the_tutorial_view_leaves_the_camera_where_the_script_put_it();
     test_a_busy_core_is_not_followed();
