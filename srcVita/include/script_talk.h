@@ -77,6 +77,12 @@ struct script_talk_balloon_sound {
     int kind;
 };
 
+enum script_talk_pace {
+    SCRIPT_TALK_TYPES,
+    SCRIPT_TALK_IS_A_PICTURE,
+    SCRIPT_TALK_HAS_NO_DELAY
+};
+
 struct script_talk_page {
     char face_texture[ASSET_NAME_MAX];
     int has_face;
@@ -90,6 +96,7 @@ struct script_talk_page {
     int quake_frames;
     int quake_moves_the_window;
     int white_to_black_frames;
+    int pace;
     int more_pauses_after;
     int hidden_cues;
     int first_cue;

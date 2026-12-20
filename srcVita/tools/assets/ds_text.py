@@ -323,6 +323,8 @@ def draw_items(font, items, color, row_index=0, line_spacing=0):
     icons = []
     for item in items:
         if item[0] == "control":
+            if item[1] == DOUBLE_WIDTH_TOGGLE:
+                raise DsTextError("a line asks for double width, which the DS shows as a picture and only a talk page can")
             if item[1] == COLOR and item[2]:
                 color = item[2][0]
             previous = CONTROL_CODE_BASE + item[1]

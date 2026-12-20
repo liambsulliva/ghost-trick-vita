@@ -13,7 +13,7 @@ FULL_VOLUME = 256
 SILENT_KINDS = (0, 33)
 CUE_OF_TAG = {"mes_se_play": CUE_SOUND, "mes_se_stop": CUE_SOUND_STOP, "mes_bgm_play": CUE_MUSIC, "mes_bgm_play_vol": CUE_MUSIC, "mes_bgm_change_vol": CUE_MUSIC_VOLUME, "mes_bgm_stop": CUE_MUSIC_STOP, "pf_se_play": CUE_PAGE_SOUND}
 #* func_0201824c, func_02018288, func_020182bc, func_020182e4, func_0201831c, func_02018188 and func_0201833c
-CUE_OF_CODE = {0x0d: CUE_SOUND, 0x0e: CUE_SOUND_STOP, 0x1c: CUE_MUSIC, 0x1d: CUE_MUSIC, 0x1e: CUE_MUSIC_STOP, 0x26: CUE_PAGE_SOUND, 0x28: CUE_MUSIC_VOLUME}
+CUE_OF_CODE = {0x0d: CUE_SOUND, 0x0e: CUE_SOUND_STOP, 0x1c: CUE_MUSIC, 0x1d: CUE_MUSIC, 0x1e: CUE_MUSIC_STOP, 0x2b: CUE_PAGE_SOUND, 0x28: CUE_MUSIC_VOLUME}
 NUMBER_NAME_PREFIXES = ("SE_", "BGM_")
 ATTRIBUTE_PATTERN = re.compile(r"(\w+)\s*=\s*\"([^\"]*)\"")
 

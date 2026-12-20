@@ -303,6 +303,8 @@ MUTATIONS = [
     ("src/app/script_talk.c", "    machine->talk_close_at = NO_CLOSE_IS_DUE;\n    talk->phase = SCRIPT_TALK_OPENING;", "    talk->phase = SCRIPT_TALK_OPENING;"),
     ("src/app/script_talk.c", "    return machine->talk_is_open;\n", "    return machine->talk_is_open && machine->talk.phase != SCRIPT_TALK_WAITING;\n"),
     ("src/app/script_talk.c", "talk->message != NULL && !talk->close_was_asked_for && ", "talk->message != NULL && "),
+    ("src/app/script_talk.c", "page->pace == SCRIPT_TALK_IS_A_PICTURE && talk->glyphs_shown > 0", "page->pace == SCRIPT_TALK_IS_A_PICTURE"),
+    ("src/app/script_talk.c", "page->pace == SCRIPT_TALK_HAS_NO_DELAY ? page->glyph_count : ", ""),
     ("src/app/script_ops_view.c", "degrees = aim_degrees - own_degrees;", "degrees = aim_degrees;"),
     ("src/app/script_ops_view.c", "effect_turned(name, is_mirrored ? -degrees : degrees, is_mirrored);", "effect_turned(name, degrees, is_mirrored);"),
     ("src/app/script_ops_view.c", "anchored->is_mirrored != object->actor.is_flipped);", "anchored->is_mirrored);"),
@@ -1041,6 +1043,11 @@ PYTHON_MUTATIONS += [
     ("tools/mutation_check.py", "if file_name in AUDIO_TOOL_FILES:", "if False:"),
     ("tools/mutation_check.py", '",".join(reversed(test_files))', '",".join(test_files)'),
     ("tools/mutation_check.py", "for command in (ALL_PYTHON_TEST_COMMAND, python_tests_in_reverse_order_command(folder)))", "for command in (ALL_PYTHON_TEST_COMMAND,))"),
+    ("tools/assets/talk_assets.py", "    if color & LARGE_TEXT:\n        alignment = ALIGNED_CENTER\n", ""),
+    ("tools/assets/talk_assets.py", "COLOR_OF_TAG[verb] | color & LARGE_TEXT", "COLOR_OF_TAG[verb]"),
+    ("tools/assets/ds_shouts.py", "        place = place - 1\n", "        pass\n"),
+    ("tools/assets/ds_shouts.py", " + [{\"x\": end, \"pixels\": (), \"tint\": TINT_BLACK, \"advance\": 0}] * (letter_count - len(kept))", ""),
+    ("tools/assets/message_sounds.py", "0x2b: CUE_PAGE_SOUND", "0x26: CUE_PAGE_SOUND"),
 ]
 
 

@@ -7,6 +7,7 @@ import bake_record
 import chapter_assets
 import ds_one_screen
 import ds_rom
+import ds_shouts
 import ds_sprites
 import ds_talk_icons
 import ds_text
@@ -16,9 +17,10 @@ import message_sounds
 import narration
 import own_labels
 import talk_assets
+import texture_encoder
 
 TEXTURE_FOLDER = "textures"
-CODE_FILES = ["ds_set_text.py", "ds_text.py", "ds_talk_icons.py", "ds_one_screen.py", "ds_one_screen.json"]
+CODE_FILES = ["ds_set_text.py", "ds_text.py", "ds_talk_icons.py", "ds_shouts.py", "texture_encoder.py", "ds_one_screen.py", "ds_one_screen.json"]
 DS_STEP = 16
 SCREEN_STEP = 45
 CAMERA_LEFT_ON_SCREEN = 120
@@ -57,15 +59,19 @@ WINDOW_ON_CODE = 0x06
 WINDOW_OFF_CODE = 0x07
 WAIT_CODE = 0x0c
 SOUND_CODE = 0x0d
+DELAY_CODE = 0x04
+MARK_AS_READ_CODE = 0x2d
 LAYOUT_CODES = (talk_assets.FACE_CODE, talk_assets.POSE_CODE, talk_assets.HEAD_CODE)
 ALIGNMENT_OF_CODE = {CENTER_CODE: talk_assets.ALIGNED_CENTER, RIGHT_CODE: talk_assets.ALIGNED_RIGHT}
 WHITE_IN_CODE = 0x24
+CODES_READ_ELSEWHERE = LAYOUT_CODES + tuple(ALIGNMENT_OF_CODE) + (ds_text.NEW_LINE, ds_text.NEW_GROUP, ds_text.COLOR, ds_text.DOUBLE_WIDTH_TOGGLE, MARK_AS_READ_CODE)
 TINT_OF_DS_COLOR = {15: 0, 6: 1, 9: 2, 12: 3, 3: 0}
 SYSTEM_LINE_TINT = talk_assets.COLOR_SYSTEM_GREEN
 FULL_ALPHA = 255
 WHITE = b"\xff\xff\xff"
 CLEAR = b"\x00\x00\x00\x00"
-GLYPH_LIMIT = 512
+LETTER_LIMIT = 512
+GLYPH_LIMIT = 4096
 HEAD_TABLE_ADDRESS = 0x02099cb0
 HEAD_ROW_SIZE = 6
 HEAD_ICON_OFFSET = 2
@@ -335,8 +341,9 @@ def glyph_cell(pixels, phase_y, alphas):
 
 
 class TalkGlyphs:
-    def __init__(self, alphas, keeps_row_phase=True, icons=None):
+    def __init__(self, alphas, keeps_row_phase=True, icons=None, shouts=None):
         self.alphas = alphas
+        self.shouts = shouts or {}
         self.keeps_row_phase = keeps_row_phase
         self.icons = icons or {}
         self.keys = {}
@@ -344,7 +351,7 @@ class TalkGlyphs:
     def id_of(self, glyph, ds_x, ds_y):
         art = self.icons.get(glyph.get("icon"))
         phase_y = ds_y % DS_STEP if (glyph["pixels"] or art is not None) and self.keeps_row_phase else 0
-        shape = ("icon", glyph["icon"]) if art is not None else glyph["pixels"]
+        shape = ("icon", glyph["icon"]) if art is not None else ("shout", glyph["pixels"]) if glyph.get("is_a_shout") else glyph["pixels"]
         key = (shape, phase_y, screen_of(ds_x + glyph["advance"]) - screen_of(ds_x))
         if key not in self.keys:
             self.keys[key] = len(self.keys)
@@ -355,6 +362,8 @@ class TalkGlyphs:
         for pixels, phase_y, advance in self.keys:
             if pixels[:1] == ("icon",):
                 cell = ds_talk_icons.icon_cell(self.icons[pixels[1]], phase_y, screen_of)
+            elif pixels[:1] == ("shout",):
+                cell = glyph_cell(pixels[1], phase_y, ds_shouts.OWN_ALPHAS)
             else:
                 cell = glyph_cell(pixels, phase_y, self.alphas)
             cell["advance"] = advance
@@ -503,7 +512,7 @@ def is_visible_char(item):
 
 
 def talk_page_fields(page, window_is_off=False):
-    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
+    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pace": talk_assets.TEXT_TYPES, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
     glyph_count = 0
     has_text = False
     for item in page:
@@ -520,8 +529,9 @@ def talk_page_fields(page, window_is_off=False):
             talk_assets.pause_for_the_script(fields)
         elif item[1] == WAIT_CODE:
             talk_assets.add_wait(fields, glyph_count, item[2][0])
-        elif item[1] in (WINDOW_ON_CODE, WINDOW_OFF_CODE) and not has_text:
-            fields["window_is_off"] = item[1] == WINDOW_OFF_CODE
+        elif item[1] in (WINDOW_ON_CODE, WINDOW_OFF_CODE):
+            if not has_text:
+                fields["window_is_off"] = item[1] == WINDOW_OFF_CODE
         elif item[1] == ds_text.AUTO_PAGE:
             talk_assets.turn_page_by_itself(fields, glyph_count, item[2][0] if item[2] else 0)
         elif item[1] == AUTO_END_CODE:
@@ -537,6 +547,12 @@ def talk_page_fields(page, window_is_off=False):
             fields["white_to_black_frames"] = item[2][0]
         elif item[1] == WHITE_OUT_CODE:
             talk_assets.fade_the_text_away(fields, glyph_count, item[2][0])
+        elif item[1] == ds_shouts.PICTURE_CODE:
+            fields["pace"] = talk_assets.TEXT_IS_A_PICTURE
+        elif item[1] == DELAY_CODE and item[2] == (0,):
+            fields["pace"] = talk_assets.TEXT_HAS_NO_DELAY
+        elif item[1] not in CODES_READ_ELSEWHERE:
+            raise DsSetTextError("a talk page has a code this tool does not know: 0x%x %r" % (item[1], item[2]))
     return fields
 
 
@@ -582,6 +598,15 @@ def talk_line_rows(font, glyphs, lines, window, kind, color, center_x=None, tint
     return rows, color
 
 
+#* func_02018684 stands the picture's middle at (128, 170), or at (152, 26) under a head
+def shout_row(glyphs, value, letter_count, is_under_a_head):
+    if value not in glyphs.shouts:
+        raise DsSetTextError("a talk page shows shout %d, which has no picture" % value)
+    ds_x, ds_y = ds_shouts.CORNER_UNDER_A_HEAD if is_under_a_head else ds_shouts.CORNER
+    codes = [str(glyphs.id_of(piece, ds_x + piece["x"], ds_y) | (piece["tint"] << talk_assets.COLOR_SHIFT)) for piece in ds_shouts.as_many_as_letters(glyphs.shouts[value], letter_count)]
+    return "%s %d %d %d %s" % (talk_assets.ALIGNED_CENTER, screen_x_of(ds_x + glyphs.shouts[value][0]["x"]), screen_y_of(ds_y), len(codes), " ".join(codes))
+
+
 def layout_after(layout, items):
     own_layout = talk_layout(items)
     if own_layout is not None or layout is None:
@@ -604,9 +629,13 @@ def talk_message_rows(font, glyphs, windows, label, message, faces=None):
             page_rows, window_is_off = talk_page_rows(step, layout, 0, faces, window_is_off)
             rows.extend(page_rows)
         layout = layout_after(layout, steps[-1]["items"])
-        window = windows[TOP_ROW if layout is not None and layout["code"] == talk_assets.HEAD_CODE else BOTTOM_ROW]
+        is_under_a_head = layout is not None and layout["code"] == talk_assets.HEAD_CODE
+        window = windows[TOP_ROW if is_under_a_head else BOTTOM_ROW]
         lines = [line for paragraph in page for line in paragraph]
         line_rows, color = talk_line_rows(font, glyphs, lines, window, page_line_count(raw), color)
+        shout = first_parameter(raw, ds_shouts.PICTURE_CODE)
+        if shout is not None:
+            line_rows = [shout_row(glyphs, shout, sum(1 for item in raw if item[0] == "char"), is_under_a_head)]
         page_rows, window_is_off = talk_page_rows(steps[-1], layout, len(line_rows), faces, window_is_off)
         rows.extend(page_rows)
         rows.extend(line_rows)
@@ -630,23 +659,26 @@ def talk_rows_with(glyphs, font, windows, talk_messages, system_lines, system_me
     return rows
 
 
-def talk_rows(font, palette, windows, talk_messages, system_lines, system_messages, faces=None, icons=None):
+def talk_rows(font, palette, windows, talk_messages, system_lines, system_messages, faces=None, icons=None, shouts=None):
     for keeps_row_phase in (True, False):
-        glyphs = TalkGlyphs(ink_alphas(palette, TALK_COLOR), keeps_row_phase, icons)
+        glyphs = TalkGlyphs(ink_alphas(palette, TALK_COLOR), keeps_row_phase, icons, shouts)
         rows = talk_rows_with(glyphs, font, windows, talk_messages, system_lines, system_messages, faces)
-        if len(glyphs.keys) <= GLYPH_LIMIT:
+        letters = sum(1 for shape, _, _ in glyphs.keys if shape[:1] != ("shout",))
+        if letters <= LETTER_LIMIT and len(glyphs.keys) <= GLYPH_LIMIT:
             return glyphs, rows
-    raise DsSetTextError("the DS talk text needs %d glyph cells, more than the %d the talk book holds" % (len(glyphs.keys), GLYPH_LIMIT))
+    raise DsSetTextError("the DS talk text needs %d glyph cells, %d of them letters, more than the %d and %d the talk book has room for" % (len(glyphs.keys), letters, GLYPH_LIMIT, LETTER_LIMIT))
 
 
-def bake_talk_atlas(baker, glyphs):
+#* the shouts hold the atlas at four times its size, so it keeps its letters in DXT5 as the remaster's does
+def bake_talk_atlas(baker, glyphs, work_folder):
     cells = glyphs.cells()
     pixels, width, height, placed = talk_assets.build_atlas(cells)
     relative_path = TEXTURE_FOLDER + "/" + talk_assets.FONT_TEXTURE + ".gtex"
-    key = baker.record.key_for(baker.code, baker.settings, pixels)
+    key = baker.record.key_for(baker.code, dict(baker.settings, atlas="dxt5"), pixels)
     gtex_bytes = baker.record.read_if_current(relative_path, key)
     if gtex_bytes is None:
-        gtex_bytes = asset_writers.gtex_bytes(width, height, asset_writers.FORMAT_RGBA8888, pixels)
+        blocks = texture_encoder.encode_rgba(work_folder, talk_assets.FONT_TEXTURE, width, height, pixels, "dxt5")
+        gtex_bytes = asset_writers.gtex_bytes(width, height, asset_writers.FORMAT_DXT5, blocks)
         baker.record.store(relative_path, key, gtex_bytes)
     baker.keep(talk_assets.FONT_TEXTURE, relative_path, gtex_bytes)
     return ["glyph %d %d %d %d %d %d %d" % (cell_x, cell_y, cell["width"], cell["height"], cell["left"], cell["top"], cell["advance"]) for cell, (cell_x, cell_y) in zip(cells, placed)]
@@ -678,6 +710,9 @@ class MessageBook:
 
     def find(self, label, path):
         return self.by_script.get(path, {}).get(label, self.anywhere.get(label))
+
+    def every_message(self):
+        return [message for messages in self.by_script.values() for message in messages.values()]
 
 
 def cues_of_messages(book, scripts):
@@ -732,10 +767,11 @@ def bake_text(set_description, scripts, rom_path, record, work_folder):
         textures = ds_textures.TexturePack(rom.read_file(ds_textures.PACK_PATH))
     faces = Faces(read_face_rows(arm9), read_head_textures(arm9), read_head_sounds(arm9))
     icons = ds_talk_icons.read_icon_art(textures, ds_talk_icons.read_icon_rows(arm9), ds_textures.LANGUAGE_NUMBERS.get(language, 1))
-    return bake_from_messages(record, font, palette, read_window_rows(arm9), book, scripts, system_lines, system_messages, faces, textures, icons, set_description.get("talk", {}).get("ds_box_corner", 0))
+    shouts = ds_shouts.read_shouts(textures, ds_textures.LANGUAGE_NUMBERS.get(language, 1), book.every_message())
+    return bake_from_messages(record, font, palette, read_window_rows(arm9), book, scripts, system_lines, system_messages, faces, textures, icons, set_description.get("talk", {}).get("ds_box_corner", 0), shouts, work_folder)
 
 
-def bake_from_messages(record, font, palette, windows, book, scripts, system_lines=None, system_messages=None, faces=None, textures=None, icons=None, corner=0):
+def bake_from_messages(record, font, palette, windows, book, scripts, system_lines=None, system_messages=None, faces=None, textures=None, icons=None, corner=0, shouts=None, work_folder=None):
     faces = faces or Faces()
     baker = Baker(record, font, palette, windows)
     narration_labels, talk_labels = labels_of_scripts(scripts)
@@ -761,10 +797,10 @@ def bake_from_messages(record, font, palette, windows, book, scripts, system_lin
             talk_messages.setdefault(row_names.name_for(label, path, message), message)
     for rows, labels in ((narration_texts, narration_labels), (talk_messages, talk_labels)):
         own_labels.check_every_script_finds_its_text(rows, [(label, path, book.find(label, path)) for label, path in labels if label not in missing], operator.eq)
-    glyphs, message_rows = talk_rows(GlyphShapes(font), palette, windows, list(talk_messages.items()), system_lines or {}, system_messages or {}, faces, icons)
+    glyphs, message_rows = talk_rows(GlyphShapes(font), palette, windows, list(talk_messages.items()), system_lines or {}, system_messages or {}, faces, icons, shouts)
     talk_files = {}
     if message_rows:
-        glyph_rows = bake_talk_atlas(baker, glyphs)
+        glyph_rows = bake_talk_atlas(baker, glyphs, work_folder)
         all_rows, _ = talk_assets.even_left_margins(["font " + talk_assets.FONT_TEXTURE] + glyph_rows + message_sounds.balloon_sound_rows(balloon_sounds(book, scripts)) + message_rows, list(system_lines or {}), corner)
         outside = [item for item in talk_assets.lines_outside_their_box(all_rows) if item[0] not in narration_lines]
         if outside:

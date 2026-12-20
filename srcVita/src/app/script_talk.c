@@ -15,6 +15,7 @@
 #define PAGE_FIELDS_WITH_MORE_PAUSES 12
 #define PAGE_FIELDS_WITH_HIDDEN_CUES 13
 #define PAGE_FIELDS_WITH_WINDOW_EFFECTS 15
+#define PAGE_FIELDS_WITH_PACE 16
 #define CUE_FIELDS 3
 #define CUE_FIELDS_WITH_SOUND 6
 #define HIDDEN_THROUGHOUT (-1)
@@ -63,11 +64,12 @@ static int read_page_row(const char *line, struct script_talk_book *book)
     page->quake_frames = 0;
     page->quake_moves_the_window = 0;
     page->white_to_black_frames = 0;
+    page->pace = SCRIPT_TALK_TYPES;
     page->face_sound = SOUND_KIND_FACE;
     page->more_pauses_after = 0;
     page->hidden_cues = 0;
-    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->face_fade_ticks, &page->flashes, &page->quake_level, &page->quake_frames, &page->face_sound, &page->more_pauses_after, &page->hidden_cues, &page->quake_moves_the_window, &page->white_to_black_frames);
-    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES && fields != PAGE_FIELDS_WITH_HIDDEN_CUES && fields != PAGE_FIELDS_WITH_WINDOW_EFFECTS) {
+    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->face_fade_ticks, &page->flashes, &page->quake_level, &page->quake_frames, &page->face_sound, &page->more_pauses_after, &page->hidden_cues, &page->quake_moves_the_window, &page->white_to_black_frames, &page->pace);
+    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES && fields != PAGE_FIELDS_WITH_HIDDEN_CUES && fields != PAGE_FIELDS_WITH_WINDOW_EFFECTS && fields != PAGE_FIELDS_WITH_PACE) {
         return 0;
     }
     page->has_face = strcmp(page->face_texture, NO_FACE) != 0;
@@ -386,6 +388,15 @@ static float text_left_by_the_cues(const struct script_machine *machine, const s
     return 1.0f - (float)machine->talk.cue_ticks / (float)cue->wait_ticks;
 }
 
+//* func_02018684 shows a shout as one picture while its hidden letters still take their time
+static int glyphs_on_screen(const struct script_talk *talk, const struct script_talk_page *page)
+{
+    if (page != NULL && page->pace == SCRIPT_TALK_IS_A_PICTURE && talk->glyphs_shown > 0) {
+        return page->glyph_count;
+    }
+    return talk->glyphs_shown;
+}
+
 static void report(struct script_machine *machine)
 {
     const struct script_talk *talk;
@@ -402,7 +413,7 @@ static void report(struct script_machine *machine)
     view.page = talk->phase == SCRIPT_TALK_CLOSED ? NULL : page;
     view.slide = slide_of(talk);
     view.face_alpha = face_alpha_of(talk, page);
-    view.glyphs_shown = talk->glyphs_shown;
+    view.glyphs_shown = glyphs_on_screen(talk, page);
     view.cursor_is_on = talk->phase == SCRIPT_TALK_WAITING && page != NULL && a_press_turns_the_page(talk, page);
     view.box_is_hidden = page != NULL && (page->hidden_cues == HIDDEN_THROUGHOUT || talk->cue_index < page->hidden_cues);
     view.text_alpha = 1.0f;
@@ -730,7 +741,7 @@ static void step_revealing(struct script_machine *machine)
         return;
     }
     talk->reveal_halves = talk->reveal_halves + halves_per_tick(machine->text_speed);
-    talk->glyphs_shown = talk->glyphs_shown + talk->reveal_halves / 2;
+    talk->glyphs_shown = page->pace == SCRIPT_TALK_HAS_NO_DELAY ? page->glyph_count : talk->glyphs_shown + talk->reveal_halves / 2;
     talk->reveal_halves = talk->reveal_halves % 2;
     if (talk->glyphs_shown > glyphs_up_to_the_next_cue(machine, page)) {
         talk->glyphs_shown = glyphs_up_to_the_next_cue(machine, page);

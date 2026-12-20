@@ -15,7 +15,7 @@ static struct script_machine machine;
 static struct script_talk_book book;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
-static const char strings[] = "\0\0talk_flash\0talk_quake\0talk_plain\0talk_old_row\0talk_hidden\0talk_cues\0talk_bang\0";
+static const char strings[] = "\0\0talk_flash\0talk_quake\0talk_plain\0talk_old_row\0talk_hidden\0talk_cues\0talk_bang\0talk_shout\0talk_no_delay\0";
 
 static struct script_talk_view last_view;
 
@@ -113,7 +113,15 @@ static void white_out_then_talk(const char *label)
         "page - 0 0 0 4 1 0 0 1 40 0 0 0 1 120\n"
         "cue 1 120 0\n"
         "cue 1 30 2\n"
-        "line 0 0 1 0\n";
+        "line 0 0 1 0\n"
+        "talk talk_shout\n"
+        "page - 0 0 0 0 1 0 0 0 0 0 0 0 0 0 1\n"
+        "cue 4 0 1\n"
+        "line 0 0 8 0 0 0 0 0 0 0 0\n"
+        "talk talk_no_delay\n"
+        "page - 0 0 0 0 1 0 0 0 0 0 0 0 0 0 2\n"
+        "cue 4 9 0\n"
+        "line 0 0 8 0 0 0 0 0 0 0 0\n";
     unsigned int words[WORD_MAX];
     unsigned int count;
 
@@ -307,6 +315,36 @@ static void test_a_plain_quake_leaves_the_box_still(void)
     }
 }
 
+static void test_a_shout_shows_at_once_and_its_letters_still_take_their_time(void)
+{
+    white_out_then_talk("talk_shout");
+    run_until_the_page_reveals();
+    CHECK_INT(last_view.glyphs_shown, 0);
+    while (machine.talk.glyphs_shown == 0) {
+        script_machine_tick(&machine);
+    }
+    CHECK(machine.talk.glyphs_shown < 4);
+    CHECK_INT(last_view.glyphs_shown, 8);
+    CHECK_INT(machine.brightness, NATIVE_WHITE);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_REVEALING);
+    run_ticks(30);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_WAITING);
+    CHECK_INT(machine.brightness, 0);
+}
+
+static void test_text_with_no_delay_shows_up_to_the_next_wait_in_one_step(void)
+{
+    white_out_then_talk("talk_no_delay");
+    run_until_the_page_reveals();
+    while (machine.talk.glyphs_shown == 0) {
+        script_machine_tick(&machine);
+    }
+    CHECK_INT(last_view.glyphs_shown, 4);
+    run_ticks(12);
+    CHECK_INT(last_view.glyphs_shown, 8);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_WAITING);
+}
+
 static void test_a_script_with_its_own_words_opens_its_own_talk(void)
 {
     static const char book_text[] =
@@ -338,5 +376,7 @@ int main(void)
     test_the_text_fades_away_before_the_box_closes();
     test_text_skipped_by_a_press_stays_gone();
     test_a_plain_quake_leaves_the_box_still();
+    test_a_shout_shows_at_once_and_its_letters_still_take_their_time();
+    test_text_with_no_delay_shows_up_to_the_next_wait_in_one_step();
     return test_finish("unit/talk_page_effects");
 }

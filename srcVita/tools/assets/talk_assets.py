@@ -18,6 +18,8 @@ import texture_encoder
 TALK_FILE = "scripts/talk.txt"
 FONT_TEXTURE = "talk_font"
 PIXELS_PER_EM = 30
+LARGE_PIXELS_PER_EM = 49
+LARGE_MARK = "\x1f"
 LINE_PITCH = 36
 BOTTOM_BOX_TOP = 412
 BOTTOM_BOX_HEIGHT = 132
@@ -34,13 +36,19 @@ COLOR_SYSTEM_GREEN = 3
 COLOR_OF_TAG = {"c1": 1, "c2": 2, "c3": COLOR_SYSTEM_GREEN}
 COLOR_SHIFT = 13
 COLOR_AS_IS = 4
+LARGE_TEXT = 8
 SLIDING_FACE_VERB = "cutin"
 FADING_FACE_VERB = "cutin_fadein"
 FACE_VERBS = (SLIDING_FACE_VERB, FADING_FACE_VERB)
 PAUSE_ENDING_VERBS = ("auto_end", "auto_pf")
 MESSAGE_VERBS = ("TRCK", "TRCKEND")
 NARRATION_VERBS = ("mono_pos_set", "mono_type_set", "paragraph_end")
-OTHER_VERBS = ("s0", "double", "double_end", "double_panel") + NARRATION_VERBS
+SIZE_VERBS = ("double", "double_end")
+PICTURE_VERB = "double_panel"
+NO_DELAY_VERB = "s0"
+TEXT_TYPES = 0
+TEXT_IS_A_PICTURE = 1
+TEXT_HAS_NO_DELAY = 2
 QUAKE_LEVEL_OF_TYPE = {"iQuake::LEVEL_M": 1, "iQuake::LEVEL_L": 2}
 QUAKE_LEVEL_UNLESS_NAMED = 1
 QUAKE_FRAMES_UNLESS_NAMED = 40
@@ -107,7 +115,7 @@ SUPERSAMPLE = line_renderer.SUPERSAMPLE
 
 
 def new_section(window_is_off=False):
-    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "more_pauses_after": 0, "pauses_so_far": 0, "face": None, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
+    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pace": TEXT_TYPES, "more_pauses_after": 0, "pauses_so_far": 0, "face": None, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
 
 
 def has_text(section):
@@ -155,6 +163,8 @@ def add_sound(section, position, cue):
 
 
 def window_effect_fields(section):
+    if section["pace"] != TEXT_TYPES:
+        return " %d %d %d" % (section["quake_moves_the_window"], section["white_to_black_frames"], section["pace"])
     if not section["quake_moves_the_window"] and not section["white_to_black_frames"]:
         return ""
     return " %d %d" % (section["quake_moves_the_window"], section["white_to_black_frames"])
@@ -186,6 +196,8 @@ def cue_rows(section, numbers=None):
 
 
 def add_plain_text(section, text, color, alignment=ALIGNED_LEFT):
+    if color & LARGE_TEXT:
+        alignment = ALIGNED_CENTER
     for character in text.replace("\r", ""):
         if character != "\n" and not character.isspace():
             section["alignments"].setdefault(sum(1 for other, _ in section["characters"] if other == "\n"), alignment)
@@ -216,7 +228,9 @@ def apply_verb(sections, verb, color, attribute_text=""):
     section = sections[-1]
     position = len(section["characters"])
     if verb in COLOR_OF_TAG:
-        return COLOR_OF_TAG[verb]
+        return COLOR_OF_TAG[verb] | color & LARGE_TEXT
+    if verb in SIZE_VERBS + (PICTURE_VERB, NO_DELAY_VERB):
+        return set_the_words_apart(section, verb, color)
     if verb == "mes_white_in":
         section["reveal_is_fade"] = 1
     elif verb == "mes_pause":
@@ -248,9 +262,18 @@ def apply_verb(sections, verb, color, attribute_text=""):
         show_face(sections, verb, attribute_text)
     elif verb in message_sounds.CUE_OF_TAG:
         add_sound(section, position, message_sounds.cue_of_tag(verb, attribute_text))
-    elif verb not in OTHER_VERBS:
+    elif verb not in NARRATION_VERBS:
         raise message_file.UnreadTagError("a talk page has a tag this tool does not know: " + verb)
     return color
+
+
+#* func_0201721c doubles the letters, func_02018684 shows them at once as one centred picture, and func_020183d4 sets the delay after each letter
+def set_the_words_apart(section, verb, color):
+    if verb == PICTURE_VERB:
+        section["pace"] = TEXT_IS_A_PICTURE
+    elif verb == NO_DELAY_VERB:
+        section["pace"] = TEXT_HAS_NO_DELAY
+    return color | LARGE_TEXT if verb == "double" else color & ~LARGE_TEXT if verb == "double_end" else color
 
 
 def names_a_sound(raw_text, position=0):
@@ -289,7 +312,7 @@ def parse_page(raw_text):
             if verb in FACE_VERBS:
                 sections[-1]["face"]["sound_follows"] = names_a_sound(raw_text, position)
         elif verb in COLOR_OF_TAG:
-            color = COLOR_BLACK
+            color = COLOR_BLACK | color & LARGE_TEXT
     if raw_text[position:].strip():
         begin_again_after_a_pause(sections)
     add_plain_text(sections[-1], raw_text[position:], color, alignment)
@@ -369,11 +392,11 @@ def wrap_to_box(section, widest, width_of):
             cue[0] = wrapped_count
 
 
-def measure_advance(font_path, work_folder, character):
+def measure_advance(font_path, work_folder, character, pixels_per_em=PIXELS_PER_EM):
     path = os.path.join(work_folder, "advance.txt")
     with open(path, "w", encoding="utf-8") as output:
         output.write(character)
-    result = subprocess.run(["magick", "-size", "16x16", "xc:none", "-font", font_path, "-pointsize", "%g" % (PIXELS_PER_EM * SUPERSAMPLE), "-debug", "annotate", "-annotate", "+0+0", "@" + path, "null:"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    result = subprocess.run(["magick", "-size", "16x16", "xc:none", "-font", font_path, "-pointsize", "%g" % (pixels_per_em * SUPERSAMPLE), "-debug", "annotate", "-annotate", "+0+0", "@" + path, "null:"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     os.remove(path)
     origins = [float(value) for value in ORIGIN_PATTERN.findall(result.stderr.decode("utf-8", "replace"))]
     if result.returncode != 0 or not origins:
@@ -415,19 +438,21 @@ def render_icon_glyph(font_path, work_folder, character):
     return {"advance": width + ICON_GAP, "width": width, "height": ICON_SIZE, "left": 0, "top": baseline_row - ICON_TOP_ABOVE_BASELINE, "pixels": bytes(pixels)}
 
 
-def render_glyph(font_path, work_folder, character):
+def render_glyph(font_path, work_folder, glyph_name):
+    character = glyph_name.lstrip(LARGE_MARK)
+    pixels_per_em = LARGE_PIXELS_PER_EM if glyph_name != character else PIXELS_PER_EM
     if character in CHARACTER_OF_ICON.values():
         return render_icon_glyph(font_path, work_folder, character)
-    baseline_row, line_height = line_renderer.line_box(PIXELS_PER_EM)
-    canvas_width = PIXELS_PER_EM * 4 * SUPERSAMPLE
+    baseline_row, line_height = line_renderer.line_box(pixels_per_em)
+    canvas_width = pixels_per_em * 4 * SUPERSAMPLE
     canvas_height = line_height * 2 * SUPERSAMPLE
-    origin_x = PIXELS_PER_EM * SUPERSAMPLE
+    origin_x = pixels_per_em * SUPERSAMPLE
     path = os.path.join(work_folder, "glyph.txt")
     rgba_path = os.path.join(work_folder, "glyph.rgba")
     with open(path, "w", encoding="utf-8") as output:
         output.write(character)
-    arguments = ["magick", "-size", "%dx%d" % (canvas_width, canvas_height), "xc:none", "-font", font_path, "-pointsize", "%g" % (PIXELS_PER_EM * SUPERSAMPLE), "-fill", "white", "-annotate", "+%d+%d" % (origin_x, baseline_row * SUPERSAMPLE), "@" + path]
-    advance = measure_advance(font_path, work_folder, character)
+    arguments = ["magick", "-size", "%dx%d" % (canvas_width, canvas_height), "xc:none", "-font", font_path, "-pointsize", "%g" % (pixels_per_em * SUPERSAMPLE), "-fill", "white", "-annotate", "+%d+%d" % (origin_x, baseline_row * SUPERSAMPLE), "@" + path]
+    advance = measure_advance(font_path, work_folder, character, pixels_per_em)
     glyph = {"advance": int(round(advance)), "width": 0, "height": 0, "left": 0, "top": 0, "pixels": b""}
     if character.strip():
         left, top, width, height = line_renderer.read_ink_box(arguments)
@@ -484,7 +509,7 @@ def build_atlas(glyphs):
 
 
 def bake_font_atlas(fonts, work_folder, record, code, font_path, characters, font_texture=FONT_TEXTURE):
-    settings = {"font": bake_record.sha256_of_bytes(fonts.pack_bytes(font_path)), "pixels_per_em": PIXELS_PER_EM}
+    settings = {"font": bake_record.sha256_of_bytes(fonts.pack_bytes(font_path)), "pixels_per_em": PIXELS_PER_EM, "large_pixels_per_em": LARGE_PIXELS_PER_EM}
     if fonts.fallbacks.get(font_path):
         settings["fallbacks"] = [bake_record.sha256_of_bytes(fonts.pack_bytes(path)) for path in fonts.fallbacks[font_path]]
     relative_path = "textures/" + font_texture + ".gtex"
@@ -493,9 +518,9 @@ def bake_font_atlas(fonts, work_folder, record, code, font_path, characters, fon
     current = record.read_if_current(relative_path, key) if "glyph_rows" in details else None
     if current is not None:
         return bake_record.result_of_own_size(font_texture, current), details["glyph_rows"]
-    fonts.require(font_path, "".join(character for character in characters if character not in CHARACTER_OF_ICON.values()), may_fall_back=True)
+    fonts.require(font_path, "".join(character.lstrip(LARGE_MARK) for character in characters if character not in CHARACTER_OF_ICON.values()), may_fall_back=True)
     decoded_font = fonts.decoded_path(font_path)
-    glyphs = [render_glyph(decoded_font if character in CHARACTER_OF_ICON.values() else fonts.decoded_path(fonts.font_for(font_path, character)), work_folder, character) for character in characters]
+    glyphs = [render_glyph(decoded_font if character in CHARACTER_OF_ICON.values() else fonts.decoded_path(fonts.font_for(font_path, character.lstrip(LARGE_MARK))), work_folder, character) for character in characters]
     pixels, width, height, placed = build_atlas(glyphs)
     blocks = texture_encoder.encode_rgba(work_folder, font_texture, width, height, pixels, "dxt5")
     gtex_bytes = asset_writers.gtex_bytes(width, height, asset_writers.FORMAT_DXT5, blocks)
@@ -781,12 +806,27 @@ def lines_outside_their_box(rows):
     return outside
 
 
-def line_tops(line_count, box_top, box_height):
-    baseline_row, _ = line_renderer.line_box(PIXELS_PER_EM)
-    pitch = min(LINE_PITCH, (box_height - 2 * LEAST_MARGIN_ABOVE - PIXELS_PER_EM) / max(line_count - 1, 1))
-    block_height = (line_count - 1) * pitch + PIXELS_PER_EM
+def glyph_name(character, color):
+    return LARGE_MARK + character if color & LARGE_TEXT else character
+
+
+def glyph_names(line):
+    return [glyph_name(character, color) for character, color in line]
+
+
+def pixels_per_em_of(label, lines):
+    sizes = {LARGE_PIXELS_PER_EM if color & LARGE_TEXT else PIXELS_PER_EM for line in lines for character, color in line if not character.isspace()}
+    if len(sizes) > 1:
+        raise message_file.UnreadTagError(label + " has words of two sizes on one page, which this tool cannot place")
+    return sizes.pop() if sizes else PIXELS_PER_EM
+
+
+def line_tops(line_count, box_top, box_height, pixels_per_em=PIXELS_PER_EM):
+    baseline_row, _ = line_renderer.line_box(pixels_per_em)
+    pitch = min(LINE_PITCH * pixels_per_em / PIXELS_PER_EM, (box_height - 2 * LEAST_MARGIN_ABOVE - pixels_per_em) / max(line_count - 1, 1))
+    block_height = (line_count - 1) * pitch + pixels_per_em
     first_ink_top = box_top + (box_height - block_height) / 2
-    first_top = first_ink_top - (baseline_row - PIXELS_PER_EM * narration.TALLEST_INK_ABOVE_BASELINE_EM)
+    first_top = first_ink_top - (baseline_row - pixels_per_em * narration.TALLEST_INK_ABOVE_BASELINE_EM)
     return [int(round(first_top + index * pitch)) for index in range(line_count)]
 
 
@@ -841,7 +881,7 @@ def parse_all_pages(packs, section, text_key):
                 if layout["face"] is not None and layout["face"] not in used_faces:
                     used_faces.append(layout["face"])
                 for line in one_section["lines"]:
-                    characters.update(character for character, _ in line)
+                    characters.update(glyph_names(line))
     for label, ds_pauses in read_from_ds_messages(section, pauses_of_ds_message).items():
         add_the_pauses_the_script_waits_for(label, [one_section for page in parsed.get(label, []) for one_section in page[0]], ds_pauses)
     if skipped:
@@ -865,7 +905,7 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
     glyph_of = {character: index for index, character in enumerate(ordered_characters)}
 
     def width_of(line):
-        return sum(glyph_rows[glyph_of[character]][GLYPH_ROW_ADVANCE] for character, _ in line)
+        return sum(glyph_rows[glyph_of[name]][GLYPH_ROW_ADVANCE] for name in glyph_names(line))
 
     rows = ["font " + font_texture]
     rows.extend("glyph " + " ".join(str(value) for value in row) for row in glyph_rows)
@@ -882,9 +922,9 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
                 wrap_to_box(one_section, BOX_WIDTH_OF[box_kind] - LEAST_LEFT_MARGIN - LEAST_RIGHT_MARGIN, width_of)
                 rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, layout["flip"], box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), layout["fade_ticks"], one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], layout["sound"], one_section["more_pauses_after"], one_section["hidden_cues"]) + window_effect_fields(one_section))
                 rows.extend(cue_rows(one_section, section.get("sound_numbers")))
-                tops = line_tops(len(one_section["lines"]), box_top, box_height)
+                tops = line_tops(len(one_section["lines"]), box_top, box_height, pixels_per_em_of(label, one_section["lines"]))
                 for line, alignment, top in zip(one_section["lines"], one_section["alignments"], tops):
-                    codes = " ".join(str(glyph_of[character] | (color << COLOR_SHIFT)) for character, color in line)
+                    codes = " ".join(str(glyph_of[glyph_name(character, color)] | ((color & ~LARGE_TEXT) << COLOR_SHIFT)) for character, color in line)
                     line_left = centered_left(line, one_section["center_x"], glyph_rows, glyph_of) if "center_x" in one_section else text_left
                     rows.append("%s %d %d %d %s" % (alignment, line_left, top, len(line), codes))
     rows, _ = even_left_margins(rows, list(section.get("system_lines", {})), section.get("box_corner", 0))

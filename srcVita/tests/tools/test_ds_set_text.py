@@ -312,15 +312,26 @@ class PageControlTests(unittest.TestCase):
                         self.assertEqual(page["ending"], talk_assets.ENDING_BY_ITSELF, (first, second, third))
 
 
+    def test_a_code_nobody_handles_stops_the_bake(self):
+        for code in (control(0x2a), control(0x26), control(ds_set_text.DELAY_CODE, 3)):
+            with self.subTest(code), self.assertRaises(ds_set_text.DsSetTextError):
+                page_fields([code] + chars(1))
+
+    def test_a_delay_of_zero_shows_the_page_at_once(self):
+        items = [control(ds_set_text.DELAY_CODE, 0)] + chars(1)
+        rows = ds_set_text.talk_message_rows(font(), ds_set_text.TalkGlyphs({1: 0, 2: 127, 3: 255}), windows(), "a", {"items": items, "pages": ds_text.pages_of_items(items)})
+        self.assertEqual(rows[1].split()[-3:], ["0", "0", str(talk_assets.TEXT_HAS_NO_DELAY)])
+
+
 class GlyphLimitTests(unittest.TestCase):
     def test_too_many_glyph_cells_drop_the_row_phase(self):
-        limit = ds_set_text.GLYPH_LIMIT
-        ds_set_text.GLYPH_LIMIT = 4
+        limit = ds_set_text.LETTER_LIMIT
+        ds_set_text.LETTER_LIMIT = 4
         try:
             talk_messages = [("a", message(chars(1, 2), chars(1, 2), chars(1, 2)))]
             glyphs, _ = ds_set_text.talk_rows(font(), palette(), windows(), talk_messages, {}, {})
         finally:
-            ds_set_text.GLYPH_LIMIT = limit
+            ds_set_text.LETTER_LIMIT = limit
         self.assertFalse(glyphs.keeps_row_phase)
 
 
@@ -335,7 +346,7 @@ class BakeTests(unittest.TestCase):
         record = bake_record.BakeRecord(self.folder)
         scripts = {"st01/st01_game000.xml": FakeScript(["m01_0000"], ["m01_0090", "m01_9999"])}
         book = FakeBook({"m01_0000": message(chars(1, 2), chars(2)), "m01_0090": message(chars(1, 2))})
-        baked = ds_set_text.bake_from_messages(record, font(), palette(), windows(), book, scripts)
+        baked = ds_set_text.bake_from_messages(record, font(), palette(), windows(), book, scripts, work_folder=self.folder)
         record.save()
         return baked, record
 
@@ -356,7 +367,8 @@ class BakeTests(unittest.TestCase):
         for relative_path in baked["texture_paths"]:
             with open(bake_record.disk_path(self.folder, relative_path), "rb") as source:
                 data = gtex_pack.unpack_gtex(source.read())
-            self.assertEqual(asset_writers.read_gtex_header(data)[2], asset_writers.FORMAT_RGBA8888)
+            is_the_atlas = relative_path.endswith(talk_assets.FONT_TEXTURE + ".gtex")
+            self.assertEqual(asset_writers.read_gtex_header(data)[2], asset_writers.FORMAT_DXT5 if is_the_atlas else asset_writers.FORMAT_RGBA8888)
 
     def test_a_label_two_scripts_word_differently_is_baked_for_each(self):
         class BookByScript:
@@ -364,7 +376,7 @@ class BakeTests(unittest.TestCase):
                 return message(chars(1, 2) if "game001" in path else chars(2, 2, 2))
 
         scripts = {"st06/st06_game00%d_Expand.xml" % number: FakeScript(["monologue"], ["madam_mes"]) for number in (1, 2)}
-        baked = ds_set_text.bake_from_messages(bake_record.BakeRecord(self.folder), font(), palette(), windows(), BookByScript(), scripts)
+        baked = ds_set_text.bake_from_messages(bake_record.BakeRecord(self.folder), font(), palette(), windows(), BookByScript(), scripts, work_folder=self.folder)
         self.assertEqual(list(baked["narration_lines"]), ["monologue", "monologue-st06_game002"])
         talk = baked["talk_files"][talk_assets.TALK_FILE].decode("ascii").split("\n")
         self.assertIn("talk madam_mes", talk)
