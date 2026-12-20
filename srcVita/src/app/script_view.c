@@ -2050,8 +2050,23 @@ int script_view_staff_page_is_ready(int page, int screen_count)
 
 static void draw_staff_roll(void)
 {
-    if (staff_roll_is_drawn) {
-        script_view_draw_staff_page(staff_roll_page, staff_roll_screen_count, staff_roll_scroll);
+    struct renderer_color black;
+    struct renderer_rect area;
+
+    if (!staff_roll_is_drawn) {
+        return;
+    }
+    memset(&black, 0, sizeof(black));
+    black.alpha = 1.0f;
+    area.x = 0.0f;
+    area.y = 0.0f;
+    area.width = (float)RENDERER_WIDTH;
+    area.height = (float)RENDERER_HEIGHT;
+    renderer_draw_filled_rect(area, black);
+    script_view_draw_staff_page(staff_roll_page, staff_roll_screen_count, staff_roll_scroll);
+    black.alpha = scene_stage_view()->fade_amount;
+    if (black.alpha > 0.0f) {
+        renderer_draw_filled_rect(area, black);
     }
 }
 
@@ -2062,11 +2077,11 @@ void script_view_draw_on_covers(void)
         draw_film_belts();
     }
     soul_transition_draw(scene_stage_soul_ghost());
-    draw_staff_roll();
     script_ui_view_draw_under_talk();
     if (talk_is_showing && talk.page != NULL && talk.book != NULL) {
         draw_talk();
     }
     script_ui_view_draw();
+    draw_staff_roll();
     draw_movie();
 }

@@ -2697,6 +2697,22 @@ In a replay of the whole game, the 13 stretches where the PC footage shows only 
 
 Guard: `tests/unit/test_side_hourglass.c` checks the save, the leap, a new scene in the same rescue, the end of a rescue, level 0, and a level op that repeats the level. `tests/unit/test_script_ui_view.c` checks that only the label is drawn while the hourglass is away, and that the empty glass is drawn at level 0.
 
+### 337. The last talk and the room showed around the staff names in the credits
+
+In the full recording a speaker stood over the staff names on nine of the eleven pages before the closing scene (video 8:38:31.3, 8:39:43.5 and 8:41:21.9), and a strip of the last room showed on either side. The PC version shows a clear black card (9:11:17.4).
+
+Native: op 0xf8 starts the staff roll's own state (`func_0203dbf0`), which replaces the picture with a full-screen page. Each script then fades the page in over 25 frames (op 0xb) and out over 45 (op 0xc). Those ops use the display's master brightness, which dims the whole screen, so the page fades with it. On PC the names fade in and out.
+
+The port drew the page under the side label, the talk and the buttons, so whatever was still up covered it. The page is 720 px wide, as the credits under Options need, and nothing filled the 120 px on either side. The page was drawn after the fade as well, so the names appeared and left at full brightness, and the dark room showed beside them.
+
+There are two causes. This one is the layer. The other is the talk itself, which should have closed before the page: its last page ends by itself (message code 0x23), and the converter read that as a wait for the script. The root cause "Talks stopped on pages that end by themselves" covers it.
+
+The class: everything the port draws over the picture while a staff page is up, on every page and in both sets. Now the page is drawn above all of it, on a black screen of the full width, and the script's fade dims it.
+
+Root causes 213 and 297 still hold. The scenes between the pages fill the screen with no bars, because the black belongs to the page and leaves with it. The credits under Options keep their own frame and fade.
+
+Guard: `tests/unit/test_ending_credits_have_no_side_bars.c` opens a talk and the side label under a staff page. It checks that nothing but the page is drawn after the full black, that a half fade and a full fade cover the page, and that the talk is drawn again, with no black, once the page leaves.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
