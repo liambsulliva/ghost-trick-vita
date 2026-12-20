@@ -918,6 +918,9 @@ void script_machine_update_camera(struct script_machine *machine)
 
     step_the_ending_picture(machine);
     shake_moved = step_shake(machine);
+    if (shake_moved && machine->outputs->talk_window_shaken != NULL) {
+        machine->outputs->talk_window_shaken(machine->shake_moves_the_window ? machine->shake_offset_x : 0, machine->shake_moves_the_window ? machine->shake_offset_y : 0);
+    }
     if (!machine->pan_is_active || (machine->pause_bit && !machine->soul.is_on)) {
         if (shake_moved) {
             show_camera(machine);

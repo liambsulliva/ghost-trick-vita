@@ -27,6 +27,24 @@ class TalkPageEffectTests(unittest.TestCase):
         section = talk_assets.parse_page('<TRCK mesquake type="iQuake::LEVEL_M" frame="40" />word')[0]
         self.assertEqual((section["quake_level"], section["quake_frames"]), (1, 40))
 
+    def test_a_window_quake_shakes_the_box_and_the_picture(self):
+        section = talk_assets.parse_page("<TRCK mesquake_win />word")[0]
+        self.assertEqual((section["quake_level"], section["quake_frames"], section["quake_moves_the_window"]), (1, 40, 1))
+        self.assertEqual(talk_assets.window_effect_fields(section), " 1 0")
+
+    def test_a_plain_quake_leaves_the_box_still_and_the_row_short(self):
+        section = talk_assets.parse_page("<TRCK mesquake />word")[0]
+        self.assertEqual(talk_assets.window_effect_fields(section), "")
+
+    def test_the_bang_page_fades_from_white_and_fades_its_text_away(self):
+        section = talk_assets.parse_page('<TRCK mes_nakata_fade frame="120" />bang<TRCK mes_wait_set time="120" /><TRCK mes_white_out time="MES_FADE_FAST" /><TRCK auto_end />')[0]
+        self.assertEqual(talk_assets.window_effect_fields(section), " 0 120")
+        self.assertEqual(talk_assets.cue_rows(section), ["cue 4 120 0", "cue 4 30 2"])
+
+    def test_a_tag_the_tool_does_not_know_stops_the_page(self):
+        with self.assertRaises(message_file.MessageFileError):
+            talk_assets.parse_page("<TRCK mes_something_new />word")
+
     def test_a_quake_level_the_tool_does_not_know_stops_the_page(self):
         with self.assertRaises(message_file.MessageFileError):
             talk_assets.parse_page('<TRCK mesquake type="iQuake::LEVEL_X" frame="30"/>word')

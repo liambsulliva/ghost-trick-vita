@@ -45,6 +45,9 @@ POS_Y_CODE = 0x20
 MONO_TYPE_CODE = 0x22
 FLASH_CODE = 0x0f
 SHAKE_CODE = 0x10
+SHAKE_WITH_WINDOW_CODE = 0x27
+WHITE_OUT_CODE = 0x25
+WHITE_TO_BLACK_CODE = 0x2c
 PAUSE_CODE = 0x21
 AUTO_END_CODE = 0x23
 CENTER_CODE = 0x03
@@ -454,7 +457,7 @@ def is_visible_char(item):
 
 
 def talk_page_fields(page, window_is_off=False):
-    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
+    fields = {"reveal_is_fade": 0, "ending": talk_assets.ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pauses_before": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off}
     pauses = 0
     glyph_count = 0
     has_text = False
@@ -484,8 +487,13 @@ def talk_page_fields(page, window_is_off=False):
             talk_assets.end_message_by_itself(fields)
         elif item[1] == FLASH_CODE:
             talk_assets.add_flash(fields, glyph_count)
-        elif item[1] == SHAKE_CODE and len(item[2]) == 2:
+        elif item[1] in (SHAKE_CODE, SHAKE_WITH_WINDOW_CODE) and len(item[2]) == 2:
             fields["quake_level"], fields["quake_frames"] = item[2]
+            fields["quake_moves_the_window"] = int(item[1] == SHAKE_WITH_WINDOW_CODE)
+        elif item[1] == WHITE_TO_BLACK_CODE:
+            fields["white_to_black_frames"] = item[2][0]
+        elif item[1] == WHITE_OUT_CODE:
+            talk_assets.fade_the_text_away(fields, glyph_count, item[2][0])
     return fields
 
 
@@ -494,7 +502,7 @@ def talk_page_rows(page, layout, line_count, faces, changes_instantly, window_is
     fields = talk_page_fields(page, window_is_off)
     still_off = fields["window_is_off"]
     talk_assets.finish_window(fields)
-    row = "page %s %d %d %d %d %d %d %d %d %d %d 0 %d" % (face, flip, box_kind, fields["reveal_is_fade"], fields["ending"], line_count, changes_instantly, fields["flashes"], fields["quake_level"], fields["quake_frames"], fields["pauses_before"], fields["hidden_cues"])
+    row = "page %s %d %d %d %d %d %d %d %d %d %d 0 %d" % (face, flip, box_kind, fields["reveal_is_fade"], fields["ending"], line_count, changes_instantly, fields["flashes"], fields["quake_level"], fields["quake_frames"], fields["pauses_before"], fields["hidden_cues"]) + talk_assets.window_effect_fields(fields)
     return [row] + talk_assets.cue_rows(fields), still_off
 
 

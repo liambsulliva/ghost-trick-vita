@@ -681,6 +681,10 @@ struct script_machine {
     int shake_ticks_left;
     int shake_offset_x;
     int shake_offset_y;
+    int shake_moves_the_window;
+    int talk_plate_is_up;
+    int talk_plate_ticks_left;
+    int talk_plate_frames;
     unsigned int shake_random;
     int chapter_mark;
     unsigned char note_levels[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
@@ -809,6 +813,8 @@ void script_fades_end_a_movie(struct script_machine *machine, unsigned int class
 void script_fade_start(struct script_fade *fade, int kind, int frames, int scale);
 int script_fade_step(struct script_fade *fade);
 int script_fade_brightness(const struct script_fade *fade);
+void script_fades_raise_the_talk_plate(struct script_machine *machine, int frames);
+void script_fades_drop_the_talk_plate(struct script_machine *machine);
 void script_balloons_count_down(struct script_machine *machine);
 void script_balloons_report_changes(struct script_machine *machine);
 void script_balloons_tap(struct script_machine *machine, int tap_group);

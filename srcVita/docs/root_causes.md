@@ -3007,6 +3007,16 @@ The class: 19 pages in 14 talks of the remastered set, all in `st01` and `st13` 
 
 Guard: the converter gives these pages ending 5, and `script_talk.c` shows the arrow and waits for a press once the Forward comes. A press during the pause does nothing, as native ignores it. `tests/unit/test_talk_page_pauses.c`, `tests/tools/test_talk_page_pauses.py` and `tests/tools/test_ds_set_text.py` cover it, and the whole-game replay still reaches the end.
 
+### 371. Three message effects never reached the page
+
+On PC the "*bang!*" page flashes the picture white, fades it to black, shakes the box and then fades the word away before the box closes. The port kept the red vortex and a still box (4:53:11).
+
+The converter skipped three message codes. `mes_nakata_fade` (code 0x2c, `func_020185a0`) puts up a black plate at once and a white one over it that fades out over its frames. `mes_white_out` (code 0x25, `func_020182e4`) fades the text away over 30 frames. `mesquake_win` (code 0x27, `func_0201851c`) is a quake that also sets the byte at +0xd92, and `func_02054a6c` adds the camera's shake to the three parts of the message window while that byte is set.
+
+The class: nine pages shake the box, in `m03_8160`, `m03_8161`, `m03_6300` and `m09_2205`. On the first eight the port dropped the picture's shake too. The plate and the text fade are only on `m09_2205`.
+
+Guard: both converters carry the three codes, and a message tag the tool doesn't know now stops the bake. The plate stays until the script's own fade reaches black or the scene changes. `tests/unit/test_talk_page_effects.c`, `tests/tools/test_talk_page_effects.py` and `tests/tools/test_ds_set_text.py` cover it.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

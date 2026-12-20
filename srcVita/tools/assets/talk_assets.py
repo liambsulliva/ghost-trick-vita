@@ -33,10 +33,16 @@ COLOR_SYSTEM_GREEN = 3
 COLOR_OF_TAG = {"c1": 1, "c2": 2, "c3": COLOR_SYSTEM_GREEN}
 COLOR_SHIFT = 13
 COLOR_AS_IS = 4
-IGNORED_VERBS = ("s0", "mes_se_play", "mesquake_win")
+FACE_VERBS = ("cutin", "cutin_fadein", "double_panel")
+SOUND_VERBS = ("mes_se_play", "mes_se_stop", "pf_se_play", "mes_bgm_play", "mes_bgm_play_vol", "mes_bgm_change_vol", "mes_bgm_stop")
+NARRATION_VERBS = ("mono_pos_set", "mono_type_set", "paragraph_end")
+OTHER_VERBS = ("s0",) + FACE_VERBS + SOUND_VERBS + NARRATION_VERBS
 QUAKE_LEVEL_OF_TYPE = {"iQuake::LEVEL_M": 1, "iQuake::LEVEL_L": 2}
 QUAKE_LEVEL_UNLESS_NAMED = 1
 QUAKE_FRAMES_UNLESS_NAMED = 40
+FADE_TICKS_OF_NAME = {"MES_FADE_FAST": 30}
+CUE_FLASHES = 1
+CUE_FADES_THE_TEXT_AWAY = 2
 WAIT_TICKS_OF_NAME = {"MES_PF_WAIT_NORMAL": 140, "MES_PF_WAIT_SHORT": 100}
 ALIGNED_LEFT = "line"
 ALIGNED_CENTER = "center"
@@ -93,7 +99,7 @@ SUPERSAMPLE = line_renderer.SUPERSAMPLE
 
 
 def new_section(window_is_off=False):
-    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
+    return {"reveal_is_fade": 0, "ending": ENDING_PRESS, "flashes": 0, "quake_level": 0, "quake_frames": 0, "quake_moves_the_window": 0, "white_to_black_frames": 0, "pauses_before": 0, "more_pauses_after": 0, "pauses_so_far": 0, "cues": [], "hidden_cues": 0, "window_is_off": window_is_off, "characters": [], "alignments": {}}
 
 
 def has_text(section):
@@ -118,9 +124,19 @@ def add_flash(section, position):
     if position == 0 and not cues:
         section["flashes"] = 1
     elif cues and cues[-1][0] == position and not cues[-1][2]:
-        cues[-1][2] = 1
+        cues[-1][2] = CUE_FLASHES
     else:
-        cues.append([position, 0, 1])
+        cues.append([position, 0, CUE_FLASHES])
+
+
+def fade_the_text_away(section, position, ticks):
+    section["cues"].append([position, ticks, CUE_FADES_THE_TEXT_AWAY])
+
+
+def window_effect_fields(section):
+    if not section["quake_moves_the_window"] and not section["white_to_black_frames"]:
+        return ""
+    return " %d %d" % (section["quake_moves_the_window"], section["white_to_black_frames"])
 
 
 def pause_for_the_script(section):
@@ -157,10 +173,10 @@ def add_plain_text(section, text, color, alignment=ALIGNED_LEFT):
         section["characters"].append((character, color))
 
 
-def ticks_of_tag(verb, attribute_text):
+def ticks_of_tag(verb, attribute_text, names=WAIT_TICKS_OF_NAME):
     value = dict(ATTRIBUTE_PATTERN.findall(attribute_text)).get("time", "0")
-    if value in WAIT_TICKS_OF_NAME:
-        return WAIT_TICKS_OF_NAME[value]
+    if value in names:
+        return names[value]
     if not value.isdigit():
         raise message_file.MessageFileError("%s waits for a time this tool does not know: %s" % (verb, value))
     return int(value)
@@ -199,6 +215,16 @@ def apply_verb(sections, verb, color, attribute_text=""):
         add_flash(section, position)
     elif verb == "mesquake":
         set_quake(section, attribute_text)
+        section["quake_moves_the_window"] = 0
+    elif verb == "mesquake_win":
+        set_quake(section, attribute_text)
+        section["quake_moves_the_window"] = 1
+    elif verb == "mes_nakata_fade":
+        section["white_to_black_frames"] = int(dict(ATTRIBUTE_PATTERN.findall(attribute_text))["frame"])
+    elif verb == "mes_white_out":
+        fade_the_text_away(section, position, ticks_of_tag(verb, attribute_text, FADE_TICKS_OF_NAME))
+    elif verb not in OTHER_VERBS:
+        raise message_file.MessageFileError("a talk page has a tag this tool does not know: " + verb)
     return color
 
 
@@ -757,7 +783,7 @@ def bake_talk(packs, set_description, text_key, work_folder, record, code, font_
                 box_height = TOP_BOX_HEIGHT if box_kind != BOX_BOTTOM else BOTTOM_BOX_HEIGHT
                 text_left = {BOX_BOTTOM: BOTTOM_TEXT_LEFT, BOX_TOP_ALONE: TOP_TEXT_LEFT, BOX_TOP_WITH_HEAD: TOP_WITH_HEAD_TEXT_LEFT}[box_kind]
                 wrap_to_box(one_section, BOX_WIDTH_OF[box_kind] - LEAST_LEFT_MARGIN - LEAST_RIGHT_MARGIN, width_of)
-                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"], one_section["hidden_cues"]))
+                rows.append("page %s %d %d %d %d %d %d %d %d %d %d %d %d" % (face_name, flip, box_kind, one_section["reveal_is_fade"], one_section["ending"], len(one_section["lines"]), changes_instantly, one_section["flashes"], one_section["quake_level"], one_section["quake_frames"], one_section["pauses_before"], one_section["more_pauses_after"], one_section["hidden_cues"]) + window_effect_fields(one_section))
                 rows.extend(cue_rows(one_section))
                 tops = line_tops(len(one_section["lines"]), box_top, box_height)
                 for line, alignment, top in zip(one_section["lines"], one_section["alignments"], tops):

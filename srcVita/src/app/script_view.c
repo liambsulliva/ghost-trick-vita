@@ -236,6 +236,10 @@ static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
 
 static const struct script_tables *tables;
 static struct script_talk_view talk;
+static float talk_window_shake_x;
+static float talk_window_shake_y;
+static int talk_plate_is_up;
+static float talk_plate_white;
 static int talk_is_showing;
 static int soul_is_on;
 static struct soul_cloud ds_soul_cloud;
@@ -315,6 +319,8 @@ void script_view_start(const struct script_tables *new_tables)
     sparks_elapsed_ticks = 0;
     memset(&talk, 0, sizeof(talk));
     talk_is_showing = 0;
+    script_view_talk_window_shaken(0, 0);
+    script_view_talk_plate_changed(0, 0.0f);
     mark_object_is_shown = 0;
     chain_is_out = 0;
     flash_alpha = 0.0f;
@@ -344,6 +350,18 @@ void script_view_talk_changed(const struct script_talk_view *view)
     }
     talk = *view;
     talk_is_showing = 1;
+}
+
+void script_view_talk_window_shaken(int x, int y)
+{
+    talk_window_shake_x = (float)x * VITA_PIXELS_PER_DS_PIXEL;
+    talk_window_shake_y = (float)y * VITA_PIXELS_PER_DS_PIXEL;
+}
+
+void script_view_talk_plate_changed(int is_up, float white_amount)
+{
+    talk_plate_is_up = is_up;
+    talk_plate_white = white_amount;
 }
 
 void script_view_soul_changed(int is_on, int with_effect)
@@ -1499,12 +1517,12 @@ static void draw_glyph(const struct cached_texture *font, const struct script_ta
     renderer_draw_sprite(font->texture, screen_area, texture_area, tint);
 }
 
-static int draw_talk_line(const struct cached_texture *font, const struct script_talk_book *book, const struct script_talk_line *line, float slide_y, float text_alpha, int glyphs_left)
+static int draw_talk_line(const struct cached_texture *font, const struct script_talk_book *book, const struct script_talk_line *line, float shift_x, float slide_y, float text_alpha, int glyphs_left)
 {
     float x;
     int index;
 
-    x = (float)line->x;
+    x = (float)line->x + shift_x;
     for (index = 0; index < line->glyph_count && glyphs_left > 0; index++) {
         unsigned short code;
         const struct script_talk_glyph *glyph;
@@ -1521,7 +1539,7 @@ static int draw_talk_line(const struct cached_texture *font, const struct script
     return glyphs_left;
 }
 
-static void draw_talk_text(const struct script_talk_view *view, float slide_y)
+static void draw_talk_text(const struct script_talk_view *view, float shift_x, float slide_y)
 {
     const struct cached_texture *font;
     const struct script_talk_page *page;
@@ -1535,7 +1553,7 @@ static void draw_talk_text(const struct script_talk_view *view, float slide_y)
     page = view->page;
     glyphs_left = view->glyphs_shown;
     for (index = 0; index < page->line_count && glyphs_left > 0; index++) {
-        glyphs_left = draw_talk_line(font, view->book, &view->book->lines[page->first_line + index], slide_y, view->text_alpha, glyphs_left);
+        glyphs_left = draw_talk_line(font, view->book, &view->book->lines[page->first_line + index], shift_x, slide_y, view->text_alpha, glyphs_left);
     }
 }
 
@@ -1588,10 +1606,10 @@ static void draw_talk(void)
     if (page->is_top_box) {
         float box_x;
 
-        box_x = page->is_top_box == BOX_TOP_WITH_HEAD ? BOX_TOP_WITH_HEAD_X : BOX_TOP_ALONE_X;
+        box_x = (page->is_top_box == BOX_TOP_WITH_HEAD ? BOX_TOP_WITH_HEAD_X : BOX_TOP_ALONE_X) + talk_window_shake_x;
         box_right = box_x + BOX_TOP_WIDTH;
         slide_y = -(1.0f - talk.slide) * (BOX_TOP_HEIGHT + BOX_TOP_Y);
-        box_y = BOX_TOP_Y + slide_y;
+        box_y = BOX_TOP_Y + slide_y + talk_window_shake_y;
         if (page->is_top_box == BOX_TOP_WITH_HEAD && page->has_face) {
             draw_head(page, slide_y);
         }
@@ -1599,20 +1617,20 @@ static void draw_talk(void)
             draw_named_texture(BOX_TOP_TEXTURE, box_x, box_y, BOX_TOP_WIDTH, BOX_TOP_HEIGHT, white);
         }
     } else {
-        box_right = BOX_BOTTOM_WIDTH;
+        box_right = BOX_BOTTOM_WIDTH + talk_window_shake_x;
         slide_y = (1.0f - talk.slide) * (BOX_HEIGHT + BOX_TOP_Y);
-        box_y = BOX_BOTTOM_Y + slide_y;
+        box_y = BOX_BOTTOM_Y + slide_y + talk_window_shake_y;
         if (page->has_face) {
             draw_face(page);
         }
         if (!talk.box_is_hidden) {
-            draw_named_texture(BOX_BOTTOM_TEXTURE, BOX_BOTTOM_X, box_y, BOX_BOTTOM_WIDTH, BOX_HEIGHT, white);
+            draw_named_texture(BOX_BOTTOM_TEXTURE, BOX_BOTTOM_X + talk_window_shake_x, box_y, BOX_BOTTOM_WIDTH, BOX_HEIGHT, white);
         }
     }
     if (talk.box_is_hidden) {
         return;
     }
-    draw_talk_text(&talk, slide_y);
+    draw_talk_text(&talk, talk_window_shake_x, slide_y + talk_window_shake_y);
     if (talk.cursor_is_on) {
         draw_named_texture(CURSOR_TEXTURE, box_right - CURSOR_MARGIN_RIGHT + cursor_sway(), box_y + (page->is_top_box ? BOX_TOP_HEIGHT : BOX_HEIGHT) - CURSOR_HEIGHT - CURSOR_MARGIN_BOTTOM, CURSOR_WIDTH, CURSOR_HEIGHT, white);
     }
@@ -2538,6 +2556,25 @@ int script_view_staff_page_is_ready(int page, int screen_count)
     return is_ready;
 }
 
+static void draw_talk_plate(void)
+{
+    struct renderer_color plate;
+    struct renderer_rect area;
+
+    if (!talk_plate_is_up) {
+        return;
+    }
+    plate.red = talk_plate_white;
+    plate.green = talk_plate_white;
+    plate.blue = talk_plate_white;
+    plate.alpha = 1.0f;
+    area.x = 0.0f;
+    area.y = 0.0f;
+    area.width = (float)RENDERER_WIDTH;
+    area.height = (float)RENDERER_HEIGHT;
+    renderer_draw_filled_rect(area, plate);
+}
+
 static void draw_staff_roll(void)
 {
     struct renderer_color black;
@@ -2571,6 +2608,7 @@ void script_view_draw_on_covers(void)
     }
     soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     script_ui_view_draw_under_talk();
+    draw_talk_plate();
     if (talk_is_showing && talk.page != NULL && talk.book != NULL) {
         draw_talk();
     }

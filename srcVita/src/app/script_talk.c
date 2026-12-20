@@ -14,6 +14,7 @@
 #define PAGE_FIELDS_WITH_PAUSES 11
 #define PAGE_FIELDS_WITH_MORE_PAUSES 12
 #define PAGE_FIELDS_WITH_HIDDEN_CUES 13
+#define PAGE_FIELDS_WITH_WINDOW_EFFECTS 15
 #define HIDDEN_THROUGHOUT (-1)
 #define WHITE_IN_FADE_KIND 2
 #define FLASH_FRAMES 4
@@ -57,11 +58,13 @@ static int read_page_row(const char *line, struct script_talk_book *book)
     page->flashes = 0;
     page->quake_level = 0;
     page->quake_frames = 0;
+    page->quake_moves_the_window = 0;
+    page->white_to_black_frames = 0;
     page->pauses_before = 0;
     page->more_pauses_after = 0;
     page->hidden_cues = 0;
-    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->changes_face_instantly, &page->flashes, &page->quake_level, &page->quake_frames, &page->pauses_before, &page->more_pauses_after, &page->hidden_cues);
-    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES && fields != PAGE_FIELDS_WITH_HIDDEN_CUES) {
+    fields = sscanf(line, "page " ASSET_NAME_SCAN " %d %d %d %d %d %d %d %d %d %d %d %d %d %d", page->face_texture, &page->face_is_flipped, &page->is_top_box, &page->reveal_is_fade, &ending, &line_count, &page->changes_face_instantly, &page->flashes, &page->quake_level, &page->quake_frames, &page->pauses_before, &page->more_pauses_after, &page->hidden_cues, &page->quake_moves_the_window, &page->white_to_black_frames);
+    if (fields != PAGE_FIELDS_WITHOUT_EFFECTS && fields != PAGE_FIELDS_WITH_EFFECTS && fields != PAGE_FIELDS_WITH_PAUSES && fields != PAGE_FIELDS_WITH_MORE_PAUSES && fields != PAGE_FIELDS_WITH_HIDDEN_CUES && fields != PAGE_FIELDS_WITH_WINDOW_EFFECTS) {
         return 0;
     }
     page->has_face = strcmp(page->face_texture, NO_FACE) != 0;
@@ -85,7 +88,7 @@ static int read_cue_row(const char *line, struct script_talk_book *book)
         return 0;
     }
     cue = &book->cues[book->cue_count];
-    if (sscanf(line, "cue %d %d %d", &cue->glyph, &cue->wait_ticks, &cue->flashes) != 3) {
+    if (sscanf(line, "cue %d %d %d", &cue->glyph, &cue->wait_ticks, &cue->effect) != 3) {
         return 0;
     }
     page = &book->pages[book->page_count - 1];
@@ -319,6 +322,28 @@ static int a_press_turns_the_page(const struct script_talk *talk, const struct s
     return page->ending == SCRIPT_TALK_ENDS_ON_PRESS || (page->ending == SCRIPT_TALK_ENDS_ON_FORWARD_THEN_PRESS && talk->forward_came);
 }
 
+static const struct script_talk_cue *next_cue(const struct script_machine *machine, const struct script_talk_page *page)
+{
+    if (machine->talk.cue_index >= page->cue_count) {
+        return NULL;
+    }
+    return &machine->talk_book->cues[page->first_cue + machine->talk.cue_index];
+}
+
+static float text_left_by_the_cues(const struct script_machine *machine, const struct script_talk_page *page)
+{
+    const struct script_talk_cue *cue;
+
+    if (machine->talk.text_is_gone) {
+        return 0.0f;
+    }
+    cue = page != NULL && machine->talk.phase == SCRIPT_TALK_REVEALING ? next_cue(machine, page) : NULL;
+    if (cue == NULL || cue->effect != SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY || cue->wait_ticks <= 0) {
+        return 1.0f;
+    }
+    return 1.0f - (float)machine->talk.cue_ticks / (float)cue->wait_ticks;
+}
+
 static void report(struct script_machine *machine)
 {
     const struct script_talk *talk;
@@ -341,6 +366,7 @@ static void report(struct script_machine *machine)
     if (page != NULL && page->reveal_is_fade) {
         view.text_alpha = (float)talk->fade_ticks / (float)FADE_IN_TICKS;
     }
+    view.text_alpha = view.text_alpha * text_left_by_the_cues(machine, page);
     if (talk->phase == SCRIPT_TALK_OPENING || talk->phase == SCRIPT_TALK_CLOSING || talk->phase == SCRIPT_TALK_SWITCHING_OUT) {
         view.glyphs_shown = talk->phase == SCRIPT_TALK_OPENING ? 0 : (page != NULL ? page->glyph_count : 0);
         if (talk->phase == SCRIPT_TALK_OPENING) {
@@ -368,6 +394,7 @@ static void begin_reveal(struct script_machine *machine)
     talk->fade_ticks = 0;
     talk->cue_index = 0;
     talk->cue_ticks = 0;
+    talk->text_is_gone = 0;
     page = current_page(machine);
     if (page != NULL && page->flashes) {
         flash_white(machine);
@@ -375,6 +402,10 @@ static void begin_reveal(struct script_machine *machine)
     if (page != NULL && page->quake_frames > 0) {
         machine->shake_level = page->quake_level;
         machine->shake_ticks_left = page->quake_frames;
+        machine->shake_moves_the_window = page->quake_moves_the_window;
+    }
+    if (page != NULL && page->white_to_black_frames > 0) {
+        script_fades_raise_the_talk_plate(machine, page->white_to_black_frames);
     }
 }
 
@@ -525,14 +556,6 @@ static int halves_per_tick(enum script_text_speed speed)
     return NORMAL_HALVES_PER_TICK;
 }
 
-static const struct script_talk_cue *next_cue(const struct script_machine *machine, const struct script_talk_page *page)
-{
-    if (machine->talk.cue_index >= page->cue_count) {
-        return NULL;
-    }
-    return &machine->talk_book->cues[page->first_cue + machine->talk.cue_index];
-}
-
 static int a_cue_is_due(const struct script_machine *machine, const struct script_talk_page *page)
 {
     const struct script_talk_cue *cue;
@@ -557,8 +580,10 @@ static int a_cue_holds_the_text(struct script_machine *machine, const struct scr
             talk->cue_ticks = talk->cue_ticks + 1;
             return 1;
         }
-        if (cue->flashes) {
+        if (cue->effect == SCRIPT_TALK_CUE_FLASHES) {
             flash_white(machine);
+        } else if (cue->effect == SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY) {
+            talk->text_is_gone = 1;
         }
         talk->cue_index = talk->cue_index + 1;
         talk->cue_ticks = 0;
@@ -566,9 +591,25 @@ static int a_cue_holds_the_text(struct script_machine *machine, const struct scr
     return 0;
 }
 
-static void show_the_whole_page(struct script_talk *talk, const struct script_talk_page *page)
+static int a_cue_fades_the_text_away(const struct script_machine *machine, const struct script_talk_page *page)
 {
+    int index;
+
+    for (index = machine->talk.cue_index; index < page->cue_count; index++) {
+        if (machine->talk_book->cues[page->first_cue + index].effect == SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void show_the_whole_page(struct script_machine *machine, const struct script_talk_page *page)
+{
+    struct script_talk *talk;
+
+    talk = &machine->talk;
     if (talk->glyphs_shown >= page->glyph_count && (!page->reveal_is_fade || talk->fade_ticks >= FADE_IN_TICKS)) {
+        talk->text_is_gone = talk->text_is_gone || a_cue_fades_the_text_away(machine, page);
         talk->cue_index = page->cue_count;
         return;
     }
@@ -600,7 +641,7 @@ static void step_revealing(struct script_machine *machine)
     }
     if (talk->press_is_pending) {
         talk->press_is_pending = 0;
-        show_the_whole_page(talk, page);
+        show_the_whole_page(machine, page);
     }
     if (a_cue_holds_the_text(machine, page)) {
         return;

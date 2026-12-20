@@ -284,6 +284,13 @@ class PageControlTests(unittest.TestCase):
         fields = page_fields([control(ds_set_text.FLASH_CODE), control(ds_set_text.SHAKE_CODE, 1, 40)] + chars(1))
         self.assertEqual((fields[0]["flashes"], fields[0]["quake_level"], fields[0]["quake_frames"]), (1, 1, 40))
 
+    def test_the_window_shake_the_plate_and_the_text_fade_carry_their_parameters(self):
+        items = [control(ds_set_text.SHAKE_WITH_WINDOW_CODE, 1, 40), control(ds_set_text.WHITE_TO_BLACK_CODE, 120)] + chars(1) + [control(ds_set_text.WHITE_OUT_CODE, 30)]
+        rows = ds_set_text.talk_message_rows(font(), ds_set_text.TalkGlyphs({1: 0, 2: 127, 3: 255}), windows(), "a", {"items": items, "pages": ds_text.pages_of_items(items)})
+        page = next(row.split() for row in rows if row.startswith("page "))
+        self.assertEqual((page[9:11], page[-2:]), (["1", "40"], ["1", "120"]))
+        self.assertIn("cue 1 30 2", rows)
+
     def test_every_native_pause_makes_its_page_send_pause_in(self):
         codes = [ds_set_text.PAUSE_CODE, ds_set_text.AUTO_END_CODE, ds_set_text.WHITE_IN_CODE, ds_text.NEW_LINE]
         for first in codes + ["char"]:

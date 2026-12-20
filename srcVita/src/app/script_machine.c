@@ -1890,6 +1890,8 @@ static void tear_down_script(struct script_machine *machine)
         machine->countdown_interval = countdown_interval;
     }
     script_fades_end_mask(machine);
+    script_fades_drop_the_talk_plate(machine);
+    machine->shake_moves_the_window = 0;
     machine->soul_state_keeps_pause = 0;
     machine->soul_vision_message_at = NEVER;
     machine->film_frame_is_on = 0;

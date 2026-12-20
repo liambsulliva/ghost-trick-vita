@@ -207,6 +207,8 @@ struct script_outputs {
     void (*soul_sparks_changed)(int elapsed_ticks, float x, float y);
     void (*marked)(const char *what, const char *name);
     void (*talk_changed)(const struct script_talk_view *view);
+    void (*talk_window_shaken)(int x, int y);
+    void (*talk_plate_changed)(int is_up, float white);
     void (*effect_deleted)(const char *name);
     void (*effect_signalled)(const char *name);
     void (*effect_moved)(const char *name, float x, float y, float aim_degrees);

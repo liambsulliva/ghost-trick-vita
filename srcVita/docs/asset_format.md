@@ -285,12 +285,12 @@ page <limit> <options> <group_count> <hold of each group>
 
 ```
 talk <label>
-page <face or -> <flipped> <top_box> <fades_in> <ending> <line_count> <instant_face> <flash> <quake_level> <quake_frames> <pauses_before> <more_pauses_after> <hidden_cues>
-cue <glyph> <wait_ticks> <flash>
+page <face or -> <flipped> <top_box> <fades_in> <ending> <line_count> <instant_face> <flash> <quake_level> <quake_frames> <pauses_before> <more_pauses_after> <hidden_cues> [<window_shakes> <white_to_black_frames>]
+cue <glyph> <wait_ticks> <effect>
 line <x> <y> <glyph_count> <code of each glyph>
 ```
 
-`ending` is 0 for a press, 1 for a script Forward that turns the page, 2 for a Forward that closes the talk, 3 for a hold that closes it, 4 for a page that turns or closes by itself once its cues are done, and 5 for a script Forward and then a press. A `cue` waits, flashes or both when the text reaches that glyph. The box stays hidden until the first `hidden_cues` cues are done, or for the whole page when the number is -1.
+`ending` is 0 for a press, 1 for a script Forward that turns the page, 2 for a Forward that closes the talk, 3 for a hold that closes it, 4 for a page that turns or closes by itself once its cues are done, and 5 for a script Forward and then a press. A `cue` waits when the text reaches that glyph, and its effect is 0 for nothing more, 1 for a flash and 2 for text that fades away over the wait. `window_shakes` is 1 when a quake moves the box with the picture. `white_to_black_frames` covers the picture with white that fades to black over that many frames. A page with neither leaves both out. The box stays hidden until the first `hidden_cues` cues are done, or for the whole page when the number is -1.
 
 `chain.preload` lists what a run loads before its first tick, one `animation`, `texture`, `music` or `sound` line per name.
 

@@ -1171,7 +1171,9 @@ static const struct script_outputs bridge_outputs = {
     .soul_sparks_changed = script_view_soul_sparks_changed,
     .soul_object_styled = timed_soul_object_styled,
     .marked = on_marked,
-    .talk_changed = on_talk_changed
+    .talk_changed = on_talk_changed,
+    .talk_window_shaken = script_view_talk_window_shaken,
+    .talk_plate_changed = script_view_talk_plate_changed
 };
 
 const struct script_outputs *script_bridge_outputs(void)

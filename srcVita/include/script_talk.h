@@ -50,10 +50,16 @@ struct script_talk_line {
     int first_text;
 };
 
+enum script_talk_cue_effect {
+    SCRIPT_TALK_CUE_ONLY_WAITS,
+    SCRIPT_TALK_CUE_FLASHES,
+    SCRIPT_TALK_CUE_FADES_THE_TEXT_AWAY
+};
+
 struct script_talk_cue {
     int glyph;
     int wait_ticks;
-    int flashes;
+    int effect;
 };
 
 struct script_talk_page {
@@ -66,6 +72,8 @@ struct script_talk_page {
     int flashes;
     int quake_level;
     int quake_frames;
+    int quake_moves_the_window;
+    int white_to_black_frames;
     int pauses_before;
     int more_pauses_after;
     int hidden_cues;
@@ -122,6 +130,7 @@ struct script_talk {
     int forward_came;
     int cue_index;
     int cue_ticks;
+    int text_is_gone;
 };
 
 struct script_talk_view {
