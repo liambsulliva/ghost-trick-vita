@@ -3117,6 +3117,14 @@ The class: every movie a script starts with op 0xec.
 
 Guard: op 0xec asks for no sound, so the movie table is the only source. `tests/unit/test_ops_ported_for_the_beta.c` checks the op, and `tests/unit/test_movie_sound_guard.c` checks a silent movie and the final one. `tests/tools/test_native_sound_kinds.py` pins which movies have a sound and that the bake includes it. Both sets need a rebake for the final movie's sound.
 
+### 400. Two pictures with odd sizes stopped every remastered bake
+
+On `7912318e` a remastered bake stopped on `question_cloud` and `question_mark`, with the cartridge and without it. The set asked for 68 by 78 and 28 by 49 pixels. The Vita's compressed textures come in blocks of 4 by 4, and `expected_pixel_data_size` refuses any other size. `make test` doesn't bake, so nothing failed before a full bake ran. They are now 68 by 76 and 28 by 48.
+
+The class: any picture whose size is written in `game.json`.
+
+Guard: `tests/tools/test_set_texture_sizes.py` checks every size in the set without game data.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
