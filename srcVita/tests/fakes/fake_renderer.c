@@ -397,12 +397,29 @@ void renderer_draw_turned_snapshot(float center_x, float center_y, float half_wi
 
 void renderer_draw_triangles(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
 {
+    struct renderer_rect bounds;
     struct renderer_rect no_area;
+    float right;
+    float bottom;
+    int index;
 
-    (void)corners;
-    (void)triangle_count;
+    memset(&bounds, 0, sizeof(bounds));
     memset(&no_area, 0, sizeof(no_area));
-    (void)record_draw(texture, 0, no_area, no_area, tint);
+    if (triangle_count > 0) {
+        bounds.x = corners[0].x;
+        bounds.y = corners[0].y;
+        right = corners[0].x;
+        bottom = corners[0].y;
+        for (index = 1; index < triangle_count * 3; index++) {
+            bounds.x = corners[index].x < bounds.x ? corners[index].x : bounds.x;
+            bounds.y = corners[index].y < bounds.y ? corners[index].y : bounds.y;
+            right = corners[index].x > right ? corners[index].x : right;
+            bottom = corners[index].y > bottom ? corners[index].y : bottom;
+        }
+        bounds.width = right - bounds.x;
+        bounds.height = bottom - bounds.y;
+    }
+    (void)record_draw(texture, 0, bounds, no_area, tint);
 }
 
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)
