@@ -2526,6 +2526,39 @@ Guard: `renderer_end_frame` waits every vblank of a capped frame on the main thr
 
 Still open: fast forward runs under the cap too, so it covers about 143 ticks a second in DS art against about 340 in the remastered set.
 
+### 320. The camera moved for two ticks before a cut put it back
+
+At tick 56889 of the Vita recording, st01_game011 gives control back (op 0x67), loads room 13 (op 0xc1) and places the camera (op 0xc8) three ticks later. The port followed the core from the first tick, so the camera moved for two ticks and the cut pulled it back. The follow speed those ticks left behind then carried the camera on for about a second, although the core was inside the band where the camera stays still.
+
+Native waits. The normal mode's enter function `func_020368e4` sets a wait byte to 4 and the follow speed to 0, and its update `func_0203696c` counts the byte down and follows the core only at 0. The PC walkthrough keeps the camera still through the same scene.
+
+The class: every return to normal play, after a demo, a pause or the ghost view.
+
+Guard: `count_the_wait_before_following` restarts the wait and drops the speed whenever normal play is not running. `tests/unit/test_camera_waits_after_control_returns.c` covers a demo and a pause.
+
+### 321. The countdown's white flash covered the buttons
+
+"Time Till Death" flashes the screen white for one frame. The flash is part of the game: the countdown `func_02046ce8` starts its effects through `func_02046e30`, and the PC walkthrough has the same frame at 1257.2 seconds. There the Ghost and Trick buttons stay visible over the white. The port drew the whole clip after the buttons, so nothing was left on the screen for that frame.
+
+The class: every clip that opens with a screen-sized rectangle, which today is `DEATH_COUNT_3` to `DEATH_COUNT_0`. `CARD_BEFORE_DEATH` ends with its white, so it still covers everything.
+
+Guard: `draw_clip_backdrops` draws an opening backdrop before the side label, the side hourglass and the buttons. `tests/unit/test_script_ui_view.c` checks the order.
+
+### 322. The large hourglass was half its size
+
+The hourglass in "Time Till Death", "Time is Passing" and "Fate Changed" was about half the height of the screen. In the PC walkthrough it fills the screen in the first two, at 1257 and 1183 seconds. The glass is 1042 units tall and the clips scaled it by 0.25. The "Time is Passing" clips already started it 268 pixels above the screen's top edge, which fits a scale of 0.5.
+
+The class: all eight clips that use `HOURGLASS_LARGE_SCALE`. "Fate Changed" shares the constant, and its size has not been compared to footage.
+
+Guard: `tests/tools/test_ui_clip_hourglass.py` checks that every clip's hourglass ends between 0.9 and 1.0 of the screen's height. The size is baked into `ui_clips.txt`, so both sets need a new bake.
+
+### 323. Two short flickers that belong to the game
+
+A scan of the Vita recording for faults of one to three frames also marks these, and neither is a fault:
+
+- One clean frame inside every switch to the ghost view. `func_0205da10` draws the red spokes while their counter is below 0x1a, which is 12 updates, and `func_0205db54` first draws the spun picture on update 14. Update 13 shows the plain scene. The PC walkthrough has that frame at 609.893 and 666.482 seconds.
+- The street lamp's light going out for two frames. The baked movies `st01_streetlight` and `ef01_light_001` switch it off, and the PC walkthrough shows the same pattern at 1331.463 and 1358.741 seconds.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
