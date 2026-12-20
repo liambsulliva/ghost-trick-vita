@@ -423,6 +423,10 @@ void script_talk_open(struct script_machine *machine, const char *label)
     if (talk->message == NULL || talk->message->page_count == 0) {
         script_machine_note(machine, NULL, "no_talk_row", label);
         talk->message = NULL;
+        //* the package lacks some messages the cartridge has, and a talk left open here would hold the script for good
+        if (machine->talk_is_open) {
+            script_talk_close_now(machine);
+        }
         return;
     }
     machine->soul.a_trick_is_playing_out = 0;

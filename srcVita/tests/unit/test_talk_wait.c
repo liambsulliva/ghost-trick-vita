@@ -15,7 +15,7 @@ static struct script_machine machine;
 static struct script_talk_book book;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
-static const char strings[] = "\0\0talk_paused_end\0talk_press_end\0talk_long\0talk_held_end\0";
+static const char strings[] = "\0\0talk_paused_end\0talk_press_end\0talk_long\0talk_held_end\0*\0";
 
 static const struct script_outputs outputs = { 0 };
 
@@ -54,7 +54,7 @@ static unsigned int make_script(const unsigned int *words, unsigned int word_cou
     return SCRIPT_FILE_HEADER_SIZE + code_size + sizeof(strings) - 1;
 }
 
-static void start_talk_then_set_a_flag(const char *label)
+static void start_talks_then_set_a_flag(const char *label, const char *label_on_top)
 {
     static const char book_text[] =
         "glyph 0 0 8 8 0 0 8\n"
@@ -77,6 +77,11 @@ static void start_talk_then_set_a_flag(const char *label)
     words[count++] = 0x37;
     words[count++] = offset_of(label);
     words[count++] = 0;
+    if (label_on_top != NULL) {
+        words[count++] = 0x37;
+        words[count++] = offset_of(label_on_top);
+        words[count++] = 0;
+    }
     words[count++] = 0x39;
     words[count++] = 0x61;
     words[count++] = SHOWN_FLAG;
@@ -89,6 +94,11 @@ static void start_talk_then_set_a_flag(const char *label)
     machine.talk_book = &book;
     CHECK(script_machine_add_source(&machine, "a", scene, make_script(words, count), NULL));
     CHECK(script_machine_start(&machine, "a"));
+}
+
+static void start_talk_then_set_a_flag(const char *label)
+{
+    start_talks_then_set_a_flag(label, NULL);
 }
 
 static void run_ticks(int ticks)
@@ -200,8 +210,23 @@ static void test_holding_circle_finishes_and_closes_talk_as_fast_as_it_can(void)
     CHECK_INT(ticks_until_the_talk_closes(INPUT_CROSS), 600);
 }
 
+static void test_a_message_the_set_lacks_never_holds_the_script(void)
+{
+    static const char *const opened_first[] = { "*", "talk_paused_end", "talk_press_end", "talk_long", "talk_held_end" };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(opened_first) / sizeof(opened_first[0]); index++) {
+        start_talks_then_set_a_flag(opened_first[index], "*");
+        run_ticks(TICKS_TO_REVEAL);
+        CHECK(flag_is_set(SHOWN_FLAG));
+        CHECK_INT(machine.talk_is_open, 0);
+        CHECK_INT(machine.pause_bit, 0);
+    }
+}
+
 int main(void)
 {
+    test_a_message_the_set_lacks_never_holds_the_script();
     test_a_shown_page_that_ends_the_message_lets_the_script_and_world_go_on();
     test_a_page_that_ends_on_a_press_holds_the_script();
     test_text_speed_halves_or_doubles_the_glyphs_shown_each_tick();

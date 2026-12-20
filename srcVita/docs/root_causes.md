@@ -3285,6 +3285,14 @@ The class: every moment when loud effects overlap, in both sets.
 
 Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume, then `pcm_mix_finish` turns the whole mix down for a peak that does not fit and brings the level back over about a third of a second. This is the port's own choice, because the native code does not show how the DS mix sounds at these levels. `tests/unit/test_pcm_mix.c` checks cancelled peaks, balance, shape and recovery, and `tests/unit/test_sound_engine.c` checks that a loud mix at low volume matches the clip.
 
+### 407. A message the set lacks could hold a script for good
+
+Some calls in the package's scripts name a message the package doesn't have. If such a call came while a talk was still open, the port dropped that talk but still counted it as open. Op 0x39 then waited forever and the world stayed paused. No report of it exists yet.
+
+The class: every talk a script opens with ops 0x37, 0x5c and 0xdb, because all three go through `script_talk_open`. It now closes the open talk on the next tick.
+
+Guard: `tests/unit/test_talk_wait.c` calls a missing message with no talk open and on top of four kinds of talk.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
