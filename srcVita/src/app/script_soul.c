@@ -455,6 +455,8 @@ static void step_the_time_leap(struct script_machine *machine)
             set_soul_view_with_effect(machine, 0, 0);
             machine->pause_bit = 1;
             soul->leap_holds_the_world = 1;
+        } else if (machine->outputs->soul_vision_changed != NULL) {
+            machine->outputs->soul_vision_changed(0, 0);
         }
     }
     if (soul->leap_message_at == (long long)machine->tick) {
@@ -1717,6 +1719,14 @@ static void run_event_frame_command(struct script_machine *machine, const char *
     }
 }
 
+//* native leaves pGameMainSV for the talk, so its colours go too (func_0200ef60) and Finish brings them back (func_0203baac)
+static void show_the_ghost_view_colors(struct script_machine *machine, int is_on)
+{
+    if (machine->soul.is_on && machine->outputs->soul_vision_changed != NULL) {
+        machine->outputs->soul_vision_changed(is_on, 0);
+    }
+}
+
 static int put_up_the_dead_talk(struct script_machine *machine, int object_index, int with_effect)
 {
     if (object_index == NO_CORE) {
@@ -1727,6 +1737,7 @@ static int put_up_the_dead_talk(struct script_machine *machine, int object_index
     machine->soul.dead_core_holds_the_tip = 0;
     script_hints_player_did(machine, SCRIPT_ROUTE_DEAD_TALK, object_index >= 0 && object_index < machine->object_count ? machine->objects[object_index].name : NULL);
     script_machine_set_swirl_with_effect(machine, 1, with_effect);
+    show_the_ghost_view_colors(machine, 0);
     close_the_film_frame(machine);
     return object_index;
 }
@@ -1749,6 +1760,9 @@ static int the_scene_starts_its_dead_talk_on_arrival(const struct script_machine
 static void run_dead_talk_command(struct script_machine *machine, const char *arg)
 {
     if (strcmp(arg, "Finish") == 0) {
+        if (machine->soul.dead_talk_is_on) {
+            show_the_ghost_view_colors(machine, 1);
+        }
         machine->soul.dead_talk_is_on = 0;
         forget_the_reach(&machine->soul);
         script_machine_set_swirl(machine, 0);

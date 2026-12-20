@@ -15,6 +15,7 @@ sys.path.append(os.path.join(os.path.dirname(SRC_VITA_FOLDER), "tools"))
 import lmg_decode
 import lz
 import message_cues
+import own_labels
 
 SCRIPTS_FOLDER = "scripts"
 SCRIPT_EXTENSION = ".lmg"
@@ -471,7 +472,7 @@ def audio_text(section):
     return "\n".join(lines) + "\n"
 
 
-def check_group_counts(cues_text, narration_lines):
+def check_group_counts(cues_text, narration_lines, path):
     groups_by_label = {}
     label = None
     for line in cues_text.split("\n"):
@@ -482,8 +483,9 @@ def check_group_counts(cues_text, narration_lines):
         elif fields and fields[0] == "page":
             groups_by_label[label] = groups_by_label[label] + int(fields[3])
     for label, groups in groups_by_label.items():
-        if label in narration_lines and len(narration_lines[label]["paragraphs"]) != groups:
-            raise ScriptBakeError("%s has %d groups in the script's language file and %d paragraphs in the narration" % (label, groups, len(narration_lines[label]["paragraphs"])))
+        message = own_labels.found_row(narration_lines, label, path)
+        if message is not None and len(message["paragraphs"]) != groups:
+            raise ScriptBakeError("%s has %d groups in the script's language file and %d paragraphs in the narration" % (label, groups, len(message["paragraphs"])))
 
 
 def text_lines_text(narration_lines):
@@ -586,7 +588,7 @@ def table_files(set_description, output_folder, motion_lines, narration_lines, t
         for path in section["files"]:
             cues_text = read_baked_text(output_folder, SCRIPTS_FOLDER + "/" + script_name(path) + CUES_EXTENSION)
             if cues_text is not None:
-                check_group_counts(cues_text, narration_lines)
+                check_group_counts(cues_text, narration_lines, path)
     texts = dict(motion_lines)
     texts[CHAIN_FILE] = chain_text(section)
     soul_plates = soul_plate_names(set_description)

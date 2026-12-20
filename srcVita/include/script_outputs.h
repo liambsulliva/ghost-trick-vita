@@ -147,6 +147,7 @@ struct script_outputs {
     void (*camera_moved)(int x, int y);
     void (*world_origin_changed)(int x, int y);
     void (*ui_clip_started)(const char *name, int level_from, int level_to);
+    void (*death_card_line_changed)(int place, int clock);
     void (*hud_changed)(const struct script_hud_view *view);
     void (*screen_filter_changed)(int mode);
     void (*mask_fade_color_changed)(int is_white);

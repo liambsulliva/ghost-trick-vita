@@ -23,6 +23,7 @@ import lz
 import message_cues
 import message_file
 import nds_unpack
+import own_labels
 
 ROM_SUFFIX = ".lz"
 MOTION_LABEL_SUFFIX = ".mtbl.xml"
@@ -308,6 +309,14 @@ def discover_chain(source, entry, stages, follow=(), stop_before=()):
             if target.startswith(prefixes) or target in follow:
                 waiting.append(target)
     return scripts
+
+
+def talk_labels_of(script):
+    return script.strings_of_ops(TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((SOUL_BALLOON_TALK_OP, TAP_BALLOON_TALK_OP))
+
+
+def text_labels_of(script):
+    return list(dict.fromkeys(script.strings_of_ops((NARRATION_OP,)) + talk_labels_of(script) + [label for label, _ in script.worded_balloons()]))
 
 
 def stages_of(set_description):
@@ -726,10 +735,6 @@ def spawned_effect_movies(packs, scripts, tables, ids_with_rows):
     return [{"id": effect_id, "effect": name, "found_in_scripts": True} for effect_id, name in movies.items()]
 
 
-def message_files_of(packs, chapter):
-    return numbered_message_files(packs, MESSAGE_FOLDER % (chapter, chapter, 0)[:-len("0000.msg.22")] + "%04d.msg.22")
-
-
 def numbered_message_files(packs, pattern):
     paths = []
     for number in range(MESSAGE_FILE_NUMBER_LIMIT):
@@ -780,9 +785,9 @@ def message_files_of_the_set(packs, set_description, script_paths, cache):
     return files
 
 
-def entries_by_label(packs, chapter, text_key, paths=None):
+def files_by_label(packs, text_key, paths):
     pages_by_file = collections.defaultdict(lambda: collections.defaultdict(dict))
-    for path in (paths if paths is not None else message_files_of(packs, chapter)):
+    for path in paths:
         prefix = os.path.basename(path).split(".")[0] + "_"
         for name in message_file.read_entry_names(packs.read(path), text_key):
             if not name.startswith(prefix):
@@ -793,11 +798,33 @@ def entries_by_label(packs, chapter, text_key, paths=None):
                 pages_by_file[match.group(1)][path][int(match.group(2))] = name
             else:
                 pages_by_file[label][path][0] = name
+    return pages_by_file
+
+
+def entries_of_a_script(pages_by_file, script_labels=()):
+    labels_held = collections.Counter(path for label in script_labels for path in pages_by_file.get(label, ()))
     entries = {}
     for label, files in pages_by_file.items():
-        path = next((path for path, pages in files.items() if 0 in pages), next(iter(files)))
+        path = max([path for path, pages in files.items() if 0 in pages] or list(files)[:1], key=lambda path: labels_held[path])
         entries[label] = [(path, files[path][index]) for index in sorted(files[path])]
     return entries
+
+
+class RemasterTexts:
+    def __init__(self, packs, text_key):
+        self.packs = packs
+        self.text_key = text_key
+        self.files = {}
+
+    def of_page(self, path, name):
+        if path not in self.files:
+            data = self.packs.read(path)
+            self.files[path] = (message_file.read_every_language(data, self.text_key), message_file.read_attributes(data, self.text_key))
+        texts, attributes = self.files[path]
+        return texts[name], attributes.get(name)
+
+    def are_the_same(self, pages, other_pages):
+        return pages == other_pages or [self.of_page(*page) for page in pages] == [self.of_page(*page) for page in other_pages]
 
 
 def read_system_line_texts(rom, system_lines):
@@ -988,21 +1015,33 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     expanded["screen_textures"] = list(expanded.get("screen_textures", [])) + staff_textures
     expanded["effect_movies"] = list(set_description.get("effect_movies", [])) + spawned_effect_movies(packs, scripts, remaster["tables"] if remaster is not None else effect_rows, effect_ids_with_rows(expanded))
     file_cache = {}
+    files_cache = {}
     entries_cache = {}
-    first_source_of_label = {}
-    labels_meaning_two_things = set()
+    texts = RemasterTexts(packs, text_key)
+    row_names = own_labels.RowNames(texts.are_the_same)
+    rows_by_kind = collections.defaultdict(dict)
+    wanted_by_kind = collections.defaultdict(list)
     labels_with_no_text = set()
 
     def entries_of_the_set():
         if SET_WIDE_ENTRIES not in entries_cache:
-            entries_cache[SET_WIDE_ENTRIES] = entries_by_label(packs, chapter, text_key, message_files_of_the_set(packs, set_description, scripts, file_cache))
+            entries_cache[SET_WIDE_ENTRIES] = entries_of_a_script(files_by_label(packs, text_key, message_files_of_the_set(packs, set_description, scripts, file_cache)))
         return entries_cache[SET_WIDE_ENTRIES]
 
     def entries_for(path):
-        files = message_files_for_script(packs, set_description, path, file_cache)
-        if files not in entries_cache:
-            entries_cache[files] = collections.ChainMap(entries_by_label(packs, chapter, text_key, list(files)), entries_of_the_set())
-        return entries_cache[files]
+        if path not in entries_cache:
+            files = message_files_for_script(packs, set_description, path, file_cache)
+            if files not in files_cache:
+                files_cache[files] = files_by_label(packs, text_key, files)
+            entries_cache[path] = collections.ChainMap(entries_of_a_script(files_cache[files], text_labels_of(scripts[path])), entries_of_the_set())
+        return entries_cache[path]
+
+    def row_name(kind, label, path):
+        pages = entries_for(path)[label]
+        name = row_names.name_for(label, path, pages)
+        rows_by_kind[kind].setdefault(name, pages)
+        wanted_by_kind[kind].append((label, path, pages))
+        return name
 
     narration_rows = []
     talk_labels = collections.OrderedDict()
@@ -1011,15 +1050,15 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     balloon_style = set_description.get("balloon_kinds", {}).get("with_label")
     for path, script in scripts.items():
         entries = entries_for(path)
-        for label in script.strings_of_ops((NARRATION_OP, SOUL_BALLOON_TALK_OP, TAP_BALLOON_TALK_OP) + tuple(TALK_OPS) + tuple(BALLOON_LABEL_OPS)):
-            if label in entries and first_source_of_label.setdefault(label, entries[label][0][0]) != entries[label][0][0]:
-                labels_meaning_two_things.add(label)
         for label in script.strings_of_ops((NARRATION_OP,)):
-            if label in entries and all(row["name"] != label for row in narration_rows):
-                narration_rows.append({"name": label, "file": entries[label][0][0], "entry": entries[label][0][1], "later_entries": [entry for _, entry in entries[label][1:]]})
-        for label in script.strings_of_ops(TALK_OPS) + script.talk_labels_of_choice_panels() + script.strings_of_ops((SOUL_BALLOON_TALK_OP, TAP_BALLOON_TALK_OP)):
+            if label not in entries:
+                continue
+            name = row_name("narration", label, path)
+            if all(row["name"] != name for row in narration_rows):
+                narration_rows.append({"name": name, "file": entries[label][0][0], "entry": entries[label][0][1], "later_entries": [entry for _, entry in entries[label][1:]]})
+        for label in talk_labels_of(script):
             if label in entries:
-                talk_labels[label] = path
+                talk_labels[row_name("talk", label, path)] = path
             else:
                 labels_with_no_text.add(label)
         if balloon_style is not None:
@@ -1028,21 +1067,25 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
                     labels_with_no_text.add(label)
                     continue
                 is_thorn = kind in THORN_BALLOON_KINDS and "thorn_sizes" in balloon_style
-                bubble_name = ("thorn_" if is_thorn else "") + "bubble_" + label
+                name = row_name("balloon %d" % kind, label, path)
+                bubble_name = ("thorn_" if is_thorn else "") + "bubble_" + name
                 if all(row["name"] != bubble_name for row in bubble_rows):
                     text_style = dict(balloon_style["text"], pixels_per_em=balloon_style.get("thorn_pixels_per_em", balloon_style["text"]["pixels_per_em"])) if is_thorn else balloon_style["text"]
                     bubble_rows.append(dict(text_style, joins_lines=True, name=bubble_name, file=entries[label][0][0], entry=entries[label][0][1]))
-                if any(row.get("label") == label and row.get("kind") == kind for row in balloon_rows):
+                if any(row.get("label") == name and row.get("kind") == kind for row in balloon_rows):
                     continue
                 text_style = dict(balloon_style["text"], pixels_per_em=balloon_style.get("thorn_pixels_per_em", balloon_style["text"]["pixels_per_em"])) if is_thorn else balloon_style["text"]
                 art = dict(balloon_style["art"], fits=bubble_name, room_per_text=balloon_style.get("room_pixels_per_em", text_style["pixels_per_em"]) / text_style["pixels_per_em"])
                 if is_thorn:
                     art = dict(art, thorn_sizes=balloon_style["thorn_sizes"], texture=balloon_style["thorn_sizes"][0]["texture"], least_text_scale=balloon_style["text"]["pixels_per_em"] / text_style["pixels_per_em"], text_line_height=line_renderer.line_box(text_style["pixels_per_em"])[1])
-                balloon_rows.append({"kind": kind, "label": label, "delay": balloon_style["delay"], "parts": [art, dict(balloon_style["text_part"], texture=bubble_name)]})
+                balloon_rows.append({"kind": kind, "label": name, "delay": balloon_style["delay"], "parts": [art, dict(balloon_style["text_part"], texture=bubble_name)]})
     if labels_with_no_text:
         print("talk and balloon labels with no text: %d (%s)" % (len(labels_with_no_text), ", ".join(sorted(labels_with_no_text)[:12])))
-    if labels_meaning_two_things:
-        print("text labels found in two message files, first kept: %d (%s)" % (len(labels_meaning_two_things), ", ".join(sorted(labels_meaning_two_things)[:12])))
+    own_rows = {name for rows in rows_by_kind.values() for name in rows if own_labels.label_of(name) != name}
+    if own_rows:
+        print("labels whose text depends on the script: %d rows of their own (%s)" % (len(own_rows), ", ".join(sorted(own_rows)[:12])))
+    for kind, rows in rows_by_kind.items():
+        own_labels.check_every_script_finds_its_text(rows, wanted_by_kind[kind], texts.are_the_same)
     if "core_labels" in set_description:
         label_rows, label_requests = core_labels.message_labels(packs, text_key, set_description["core_labels"], core_infos_by_script(scripts), core_labels.load_table())
         expanded["core_labels"] = dict(set_description["core_labels"], rows=label_rows)
@@ -1052,7 +1095,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     expanded["script_balloons"] = balloon_rows
     face_rows = tables_of(arm9).face_rows(packs)
     talk = dict(set_description.get("talk", {}))
-    talk["entries"] = {label: entries_for(path)[label] for label, path in talk_labels.items()}
+    talk["entries"] = {name: entries_for(path)[own_labels.label_of(name)] for name, path in talk_labels.items()}
     talk["language_files"] = {label: languages.get(path) for label, path in talk_labels.items()}
     talk["language_paths"] = dict(talk_labels)
     talk["system_line_texts"] = system_line_texts

@@ -894,3 +894,31 @@ const struct script_balloon_row *script_tables_find_balloon(const struct script_
     }
     return NULL;
 }
+
+const struct script_balloon_row *script_tables_find_balloon_for(const struct script_tables *tables, const char *script, const char *label, int kind)
+{
+    const struct script_balloon_row *row;
+    char own_label[ASSET_NAME_MAX];
+
+    if (label != NULL) {
+        text_own_label(script, label, own_label, sizeof(own_label));
+        row = script_tables_find_balloon(tables, own_label, kind);
+        if (row != NULL) {
+            return row;
+        }
+    }
+    return script_tables_find_balloon(tables, label, kind);
+}
+
+void script_tables_text_label(const struct script_tables *tables, const char *script, const char *label, char *row_label, unsigned int size)
+{
+    int index;
+
+    text_own_label(script, label, row_label, size);
+    for (index = 0; index < tables->text_row_count; index++) {
+        if (strcmp(tables->text_rows[index].label, row_label) == 0) {
+            return;
+        }
+    }
+    snprintf(row_label, size, "%s", label);
+}

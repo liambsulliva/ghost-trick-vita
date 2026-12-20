@@ -361,7 +361,7 @@ void script_choice_fill_view(const struct script_machine *machine, struct script
         shown->is_shown[index] = 1;
         shown->was_chosen[index] = script_flags_read_known(&machine->flags, panel->flag, &was_chosen) && was_chosen;
         if (panel->caption != NULL && machine->talk_book != NULL) {
-            shown->captions[index] = script_talk_book_find(machine->talk_book, panel->caption);
+            shown->captions[index] = script_talk_book_find_for(machine->talk_book, machine->scene_name, panel->caption);
         }
     }
 }

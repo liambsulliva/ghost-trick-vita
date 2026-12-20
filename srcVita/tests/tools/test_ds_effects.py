@@ -74,13 +74,13 @@ class EffectTextureEntryTests(unittest.TestCase):
         checked = set()
         for clip in ui_clips.all_clips():
             for element in clip["elements"]:
-                entry = entries.get(element["texture"])
-                if element["kind"] != "sprite" or entry is None:
-                    continue
-                shape = abs(element["tracks"]["w"][0][1] / element["tracks"]["h"][0][1])
-                self.assertAlmostEqual(entry["width"] / entry["height"], shape, delta=shape * ASPECT_TOLERANCE, msg=entry["name"])
-                checked.add(entry["name"])
-        self.assertTrue({"banner_trick", "banner_star", "card_clock", "card_hand_minute", "card_top_text"} <= checked)
+                for entry in filter(None, map(entries.get, ui_clips.textures_of(element))):
+                    if element["kind"] not in ("sprite", "card_part"):
+                        continue
+                    shape = abs(element["tracks"]["w"][0][1] / element["tracks"]["h"][0][1])
+                    self.assertAlmostEqual(entry["width"] / entry["height"], shape, delta=shape * ASPECT_TOLERANCE, msg=entry["name"])
+                    checked.add(entry["name"])
+        self.assertTrue({"banner_trick", "banner_star", "card_clock", "card_hand_minute", "card_top_text", "card_am", "card_place_0"} <= checked)
 
 
 @unittest.skipUnless(os.path.isfile(ROM_PATH), "needs the cartridge")
