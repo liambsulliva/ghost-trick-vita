@@ -23,6 +23,7 @@ void script_view_screen_still_changed(int is_on);
 void script_view_screen_still_faded(float alpha);
 void script_view_swirl_changed(int is_on);
 void script_view_swirl_effect_played(int is_on);
+void script_view_swirl_blacked_out(void);
 void script_view_movie_started(const char *name);
 void script_view_movie_stopped(void);
 void script_view_soul_sparks_changed(int elapsed_ticks, float x, float y);
@@ -48,6 +49,8 @@ int script_view_soul_screen_position(float *x, float *y);
 void script_view_advance(void);
 void script_view_draw_on_world(void);
 void script_view_draw_on_covers(void);
+//* true from the word that asks for a still until a draw has taken it
+int script_view_screen_still_is_waiting(void);
 int script_view_wants_snapshot(void);
 int script_view_movie_covers_the_screen(void);
 int script_view_movie_is_waiting_for_frames(void);

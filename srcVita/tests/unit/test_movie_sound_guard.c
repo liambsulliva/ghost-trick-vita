@@ -7,6 +7,7 @@
 #include "script_bridge.h"
 #include "script_outputs.h"
 #include "script_tables.h"
+#include "script_view.h"
 #include "texture_cache.h"
 #include "test_support.h"
 
@@ -14,7 +15,7 @@
 
 static struct script_tables tables;
 
-static int sounds_in_log(void)
+static int count_in_log(const char *cue)
 {
     unsigned int size;
     const char *text;
@@ -24,20 +25,25 @@ static int sounds_in_log(void)
     run_log_flush();
     text = (const char *)fake_files_contents("run.log", &size);
     count = 0;
-    found = text != NULL ? strstr(text, "kind=sound name=movie_whoosh") : NULL;
+    found = text != NULL ? strstr(text, cue) : NULL;
     while (found != NULL) {
         count = count + 1;
-        found = strstr(found + 1, "kind=sound name=movie_whoosh");
+        found = strstr(found + 1, cue);
     }
     return count;
+}
+
+static int sounds_in_log(void)
+{
+    return count_in_log("kind=sound name=");
 }
 
 static const struct script_sound_start movie_sound = { MOVIE_SOUND, "", SCRIPT_SOUND_VOLUME_FULL, 0, 0 };
 
 static const struct script_outputs *start_with_a_class_movie(void)
 {
-    static const char effects[] = "movie short_jump 20 3 034157e8 82\n";
-    static const char audio[] = "sound 82 movie_whoosh\n";
+    static const char effects[] = "movie short_jump 20 3 034157e8 82\nmovie tell_move 20 3 00000011\nmovie final_jump 20 3 00000022 491\n";
+    static const char audio[] = "sound 82 movie_whoosh\nsound 491 final_whoosh\n";
 
     fake_files_reset();
     fake_renderer_reset();
@@ -73,8 +79,44 @@ static void test_a_later_sound_of_that_kind_still_plays(void)
     CHECK_INT(sounds_in_log(), 1);
 }
 
+static void finish_ticks_until_the_frames_are_ready(void)
+{
+    int tick;
+
+    for (tick = 0; tick < 5; tick++) {
+        script_bridge_finish_tick();
+    }
+    script_view_movie_stopped();
+    script_bridge_finish_tick();
+}
+
+static void test_a_movie_with_no_sound_of_its_own_stays_silent(void)
+{
+    const struct script_outputs *outputs;
+
+    outputs = start_with_a_class_movie();
+    CHECK(outputs->movie_of_class_started(0x11u) > 0);
+    finish_ticks_until_the_frames_are_ready();
+    CHECK_INT(sounds_in_log(), 0);
+    CHECK_INT(count_in_log("kind=music_volume"), 0);
+}
+
+static void test_the_final_movie_plays_its_own_sound_over_quieter_music(void)
+{
+    const struct script_outputs *outputs;
+
+    outputs = start_with_a_class_movie();
+    CHECK(outputs->movie_of_class_started(0x22u) > 0);
+    finish_ticks_until_the_frames_are_ready();
+    CHECK_INT(count_in_log("kind=sound name=final_whoosh"), 1);
+    CHECK_INT(sounds_in_log(), 1);
+    CHECK_INT(count_in_log("kind=music_volume name=final_jump"), 1);
+}
+
 int main(void)
 {
+    test_a_movie_with_no_sound_of_its_own_stays_silent();
+    test_the_final_movie_plays_its_own_sound_over_quieter_music();
     test_the_same_tick_duplicate_waits_for_the_frames();
     test_a_later_sound_of_that_kind_still_plays();
     fake_files_reset();

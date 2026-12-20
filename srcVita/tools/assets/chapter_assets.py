@@ -23,6 +23,7 @@ import lz
 import message_cues
 import message_file
 import nds_unpack
+import one_screen_scripts
 import own_labels
 
 ROM_SUFFIX = ".lz"
@@ -46,7 +47,7 @@ SOUND_GROUP_NAMES = {0: "sys", 1: "gim"}
 SOUND_SOURCE = "natives/android/streaming/sound/se_resource/%s/%s.asrc.31"
 MUSIC_SOURCE = "natives/android/streaming/sound/bgm_new/bgm%02d_new.asrc.31"
 MUSIC_NAME = "bgm%02d_new"
-NATIVE_SOUND_KINDS = (1, 4, 5, 6, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82)
+NATIVE_SOUND_KINDS = (1, 4, 5, 6, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
 NATIVE_MUSIC_IDS = (9,)
 FACE_TABLE_ADDRESS = 0x02085724
 CORE_INFO_TABLE_ADDRESS = 0x0209c448
@@ -293,7 +294,10 @@ def read_script(rom, path):
     plain = lz.try_decompress(rom.read_file(path + ROM_SUFFIX))
     if plain is None:
         raise ChapterBakeError(path + " could not be decompressed")
-    return Script(path, plain)
+    try:
+        return Script(path, one_screen_scripts.one_screen_script(path, plain))
+    except one_screen_scripts.OneScreenScriptError as error:
+        raise ChapterBakeError(str(error)) from None
 
 
 def discover_chain(source, entry, stages, follow=(), stop_before=()):
@@ -977,6 +981,7 @@ def room_rows(scripts, tables, soul_ramp, ghost_ramps, name_of_plate):
     plates = collections.OrderedDict()
     room_plates = {}
     room_sizes = {}
+    missing = []
     for room in rooms_used(scripts):
         width, height, rows = read_room(tables, room)
         room_sizes[str(room)] = [width, height]
@@ -984,6 +989,7 @@ def room_rows(scripts, tables, soul_ramp, ghost_ramps, name_of_plate):
         for plate_id, x, y in rows:
             plate = name_of_plate(plate_id)
             if plate is None:
+                missing.append("room %d plate %d" % (room, plate_id))
                 continue
             name = plate["name"]
             if name not in plates:
@@ -996,6 +1002,8 @@ def room_rows(scripts, tables, soul_ramp, ghost_ramps, name_of_plate):
             placed.append([name, x, y])
         if placed:
             room_plates[str(room)] = placed
+    if missing:
+        raise ChapterBakeError("the set has no art for " + ", ".join(missing))
     return list(plates.values()), room_plates, room_sizes
 
 

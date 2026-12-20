@@ -1,4 +1,5 @@
 import glob
+import json
 import os
 import re
 import sys
@@ -33,6 +34,12 @@ class NativeSoundKindsTest(unittest.TestCase):
     def test_every_sound_kind_the_app_plays_is_baked(self):
         missing = {name: kind for name, kind in sound_kinds_the_app_plays().items() if kind not in chapter_assets.NATIVE_SOUND_KINDS}
         self.assertEqual(missing, {})
+
+    def test_only_the_clock_movies_have_a_sound_and_each_one_is_baked(self):
+        with open(os.path.join(SRC_VITA_FOLDER, "tools", "assets", "game.json"), encoding="utf-8") as source:
+            kinds = {movie["name"]: movie["sound"] for movie in json.load(source)["movies"] if "sound" in movie}
+        self.assertEqual(kinds, {"time_jump": 82, "short_jump": 82, "long_jump": 82, "missile_jump": 82, "time_jump_b": 82, "final_jump": 491})
+        self.assertEqual(set(kinds.values()) - set(chapter_assets.NATIVE_SOUND_KINDS), set())
 
 
 if __name__ == "__main__":

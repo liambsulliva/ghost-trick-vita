@@ -428,11 +428,18 @@ static void test_a_playing_movie_is_skipped_once_and_its_time_jump_comes_at_once
 #define CUE_SOUND_KIND 21
 
 static int cue_sounds_played;
+static int sounds_the_movie_op_played;
 
 static int movie_of_class_started(unsigned int class_id)
 {
     (void)class_id;
     return MOVIE_TICKS;
+}
+
+static void sound_played(int kind)
+{
+    (void)kind;
+    sounds_the_movie_op_played = sounds_the_movie_op_played + 1;
 }
 
 static unsigned int sound_started(const struct script_sound_start *start)
@@ -454,6 +461,7 @@ static void test_skipping_a_movie_passes_the_waits_and_sounds_its_script_times_t
 
     movie_outputs.movie_of_class_started = movie_of_class_started;
     movie_outputs.sound_started = sound_started;
+    movie_outputs.sound_played = sound_played;
     movie_outputs.movie_skipped = movie_skipped;
     count = 0;
     for (index = 0; index < sizeof(movie_with_cues) / sizeof(movie_with_cues[0]); index++) {
@@ -472,6 +480,7 @@ static void test_skipping_a_movie_passes_the_waits_and_sounds_its_script_times_t
     }
     memcpy(&scene[SCRIPT_FILE_HEADER_SIZE + code_size], strings, sizeof(strings) - 1);
     cue_sounds_played = 0;
+    sounds_the_movie_op_played = 0;
     script_machine_init(&machine, &movie_outputs, SCRIPT_TIMING_DS, NULL);
     CHECK(script_machine_add_source(&machine, "a", scene, SCRIPT_FILE_HEADER_SIZE + code_size + sizeof(strings) - 1, NULL));
     CHECK(script_machine_start(&machine, "a"));
@@ -479,6 +488,7 @@ static void test_skipping_a_movie_passes_the_waits_and_sounds_its_script_times_t
     script_machine_tick(&machine);
     CHECK(machine.movie_ticks_left > 0);
     CHECK_INT(cue_sounds_played, 0);
+    CHECK_INT(sounds_the_movie_op_played, 0);
     CHECK(machine.runner.wait_ticks > 0 && machine.runner.wait_ticks <= 48);
     CHECK(script_machine_skip_movie(&machine));
     script_machine_tick(&machine);

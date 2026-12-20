@@ -91,6 +91,33 @@ static void test_the_switch_swaps_ghosts_in_the_ghost_view_and_each_keeps_its_co
     CHECK_INT(machine.soul.active_object, 1);
 }
 
+static void test_the_living_world_offers_the_switch_and_no_trick_for_missile(void)
+{
+    start_in_normal_play_with_two_cores();
+    script_soul_run_command(&machine, "Button", "All:On");
+    script_soul_run_command(&machine, "Button", "Missile:On");
+    script_soul_run_command(&machine, "Button", "Cicel:On");
+    script_soul_set_first_core(&machine, 0, 0);
+    script_soul_make_ghost_active(&machine, SCRIPT_GHOST_MISSILE);
+    script_soul_set_first_core(&machine, 1, 0);
+    script_soul_make_ghost_active(&machine, SCRIPT_GHOST_CICEL);
+    step_until_up(SCRIPT_PILL_MISSILE);
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_MISSILE));
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_GHOST));
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_TRICK));
+    CHECK(!machine.soul.pills[SCRIPT_PILL_GHOST].is_missiles);
+    press_the_character_button();
+    CHECK_INT(machine.soul.active_ghost, SCRIPT_GHOST_MISSILE);
+    CHECK_INT(machine.soul.active_object, 1);
+    CHECK(!machine.soul.is_on);
+    step_until_up(SCRIPT_PILL_CICEL);
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_CICEL));
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_GHOST));
+    CHECK(machine.soul.pills[SCRIPT_PILL_GHOST].is_missiles);
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_TRICK));
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_MISSILE));
+}
+
 static void test_the_switch_needs_both_character_buttons(void)
 {
     start_in_normal_play_with_two_cores();
@@ -134,6 +161,7 @@ int main(void)
     test_the_jowd_button_calls_jowd_to_every_object();
     test_the_jowd_button_is_gone_once_turned_off();
     test_the_switch_swaps_ghosts_in_the_ghost_view_and_each_keeps_its_core();
+    test_the_living_world_offers_the_switch_and_no_trick_for_missile();
     test_the_switch_needs_both_character_buttons();
     test_all_on_keeps_the_character_buttons_and_all_off_drops_them();
     test_exceptions_choose_the_active_ghost();

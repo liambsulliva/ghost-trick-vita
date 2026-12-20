@@ -1,0 +1,61 @@
+#include <math.h>
+#include "fakes/fake_platform.h"
+#include "fakes/fake_reader.h"
+#include "fakes/fake_renderer.h"
+#include "fakes/fake_texture_files.h"
+#include "scene_stage.h"
+#include "scene_view.h"
+#include "test_support.h"
+#include "texture_cache.h"
+
+#define PICTURE_LEFT 120.0f
+#define PICTURE_WIDTH 720.0f
+
+static void start_with_a_plate(float x, float width)
+{
+    int round;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/lab.gtex", 2, 2);
+    texture_cache_init("tex", 1u << 20);
+    scene_stage_reset();
+    scene_stage_add_plate("lab", x, 0.0f, width, 192.0f);
+    scene_stage_set_camera(0.0f, 0.0f);
+    texture_cache_use_or_start_loading("lab");
+    for (round = 0; round < 8; round++) {
+        fake_reader_release_reads(64);
+        texture_cache_upload_finished_reads(64);
+        texture_cache_begin_frame();
+    }
+    fake_renderer_clear_draws();
+    scene_view_draw_world(scene_stage_view());
+}
+
+static void check_the_lab_is_drawn_at(float x, float width)
+{
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (!fake_renderer_draw(index)->is_filled_rect) {
+            CHECK(fabsf(fake_renderer_draw(index)->screen_area.x - (x)) < 0.01f);
+            CHECK(fabsf(fake_renderer_draw(index)->screen_area.width - (width)) < 0.01f);
+            return;
+        }
+    }
+    CHECK(0);
+}
+
+int main(void)
+{
+    start_with_a_plate(128.0f, 128.0f);
+    check_the_lab_is_drawn_at(PICTURE_LEFT + PICTURE_WIDTH / 2.0f, PICTURE_WIDTH / 2.0f);
+    start_with_a_plate(0.0f, 128.0f);
+    check_the_lab_is_drawn_at(PICTURE_LEFT, PICTURE_WIDTH / 2.0f);
+    start_with_a_plate(0.0f, 256.0f);
+    check_the_lab_is_drawn_at(PICTURE_LEFT, PICTURE_WIDTH);
+    scene_stage_reset();
+    fake_files_reset();
+    return test_finish("unit/half_room_keeps_its_half");
+}

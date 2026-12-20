@@ -47,6 +47,10 @@ class ScriptModes(unittest.TestCase):
     def test_an_unknown_beam_or_light_mode_is_found(self):
         self.assertEqual(self.lacking([ramp(check_script_modes.BEAM_RAMP_OP, 16), ramp(check_script_modes.LIGHT_RAMP_OP, 32)]), [("yard", "beam mode", "16"), ("yard", "light mode", "32")])
 
+    def test_an_unknown_beam_place_is_found(self):
+        beams = [(0, "op", check_script_modes.BEAM_CREATE_OP, [0] * 15 + [place, 0]) for place in (0, 1, 2)]
+        self.assertEqual(self.lacking(beams), [("yard", "beam place", "2")])
+
     def test_an_unknown_motion_word_is_found(self):
         self.assertEqual(self.lacking([(0, "motion", [(0, -15, [])])]), [("yard", "motion word", "0xfff1")])
 
