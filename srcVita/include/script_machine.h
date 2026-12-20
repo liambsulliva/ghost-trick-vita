@@ -866,7 +866,7 @@ void script_soul_effect_signalled(struct script_machine *machine, const char *na
 int script_soul_waits_on_the_player(const struct script_machine *machine);
 int script_soul_world_is_playable(const struct script_machine *machine);
 int script_soul_ghost_view_offers_a_trick(const struct script_machine *machine);
-int script_soul_demo_mode_offers_the_ghost_view(const struct script_machine *machine);
+int script_soul_a_trick_plays_out_in_demo_mode(const struct script_machine *machine);
 int script_soul_player_has_control(const struct script_machine *machine);
 void script_machine_nearest_camera(const struct script_machine *machine, int *x, int *y);
 void script_hints_script_began(struct script_machine *machine, const char *script, int is_a_retry);

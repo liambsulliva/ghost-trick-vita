@@ -1883,14 +1883,9 @@ int script_soul_world_is_playable(const struct script_machine *machine)
     return !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && !machine->soul.input_is_off && !machine->soul.dead_talk_is_on && !machine->choice.is_open;
 }
 
-int script_soul_demo_mode_offers_the_ghost_view(const struct script_machine *machine)
+int script_soul_a_trick_plays_out_in_demo_mode(const struct script_machine *machine)
 {
     return machine->soul.a_trick_is_playing_out && !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_DEMO && machine->talk.phase == SCRIPT_TALK_CLOSED && !machine->soul.input_is_off && !machine->soul.dead_talk_is_on && !machine->choice.is_open && !machine->narration.is_running && machine->movie_ticks_left == 0;
-}
-
-static int ghost_view_may_open(const struct script_machine *machine)
-{
-    return script_soul_world_is_playable(machine) || script_soul_demo_mode_offers_the_ghost_view(machine);
 }
 
 static const char *pill_word(enum script_pill_id id)
@@ -2238,7 +2233,7 @@ static void take_ghost_button(struct script_machine *machine)
         }
         return;
     }
-    if (!soul->is_on && ghost_view_may_open(machine) && !soul->ghost_pill_is_held_out && pill_answers_a_press(machine, SCRIPT_PILL_GHOST)) {
+    if (!soul->is_on && script_soul_world_is_playable(machine) && !soul->ghost_pill_is_held_out && pill_answers_a_press(machine, SCRIPT_PILL_GHOST)) {
         script_pills_press(machine, SCRIPT_PILL_GHOST, PILL_HOLD_AFTER_VIEW_CHANGE);
         soul->player_opened_soul_view = 1;
         set_soul_view(machine, 1);

@@ -628,7 +628,9 @@ Guard: the pacing bake writes `route <crc32>` of the route_steps.txt it paced, a
 
 Op 0x68 asks for demo mode (request word `game+0xe58` = 2). `func_02011110` applies it: byte 2 of `game+8` becomes 2 (`func_02011080`) and the main state machine enters `pGameMainDemoMode` (type `data_020cd92c`); op 0x67 puts it back in `pGameMainNormalMode` (3). The port's mode byte matches, but it showed the Ghost pill and took the Ghost button only in mode 3. Native `pGameMainDemoMode`'s update (`func_02034260`) shows pill 1, the Ghost pill, when the Trick buttons are enabled (`game+8` bits 13 and 8) and nothing halts the world, and a press on it opens the ghost view through `pGameMainRBMforDemo` (code 0x13). Scripts run timed beats in demo mode that the player catches in the ghost view: Chapter 2's santa ornament swings (op 0x68 in `santa_act00`, op 0x67 only when the swing ends), and the footage opens the view mid-swing, about 1.5 s after the trick, to hop to the bowl. Chapter 2's cart rolls the same way. The route stalled there in every run.
 
-Guard: `script_soul_demo_mode_offers_the_ghost_view` holds in mode 2 while the world runs, no talk, dead talk, choice, narration or movie is up and input is on. The pill board then shows the Ghost pill (`GROUP_DEMO_MODE_PLAY`) and `take_ghost_button` opens the view, which leaves the mode byte at 2 until the script's own op 0x67. The Trick and notebook pills stay hidden, as native shows only pill 1 there. `tests/unit/test_route_pad.c` opens the view in demo mode and checks it stays shut while input is off. Chapter 2 now plays its whole block with no stall breaker.
+Corrected on 2026-12-20: pill 1 is the hourglass, not Ghost, so native has no Ghost button in demo mode. Root cause 334 takes it away again and corrects the route.
+
+Guard, until root cause 334: `script_soul_demo_mode_offers_the_ghost_view` held in mode 2 while the world runs, no talk, dead talk, choice, narration or movie is up and input is on. The pill board then shows the Ghost pill (`GROUP_DEMO_MODE_PLAY`) and `take_ghost_button` opens the view, which leaves the mode byte at 2 until the script's own op 0x67. The Trick and notebook pills stay hidden, as native shows only pill 1 there. `tests/unit/test_route_pad.c` opens the view in demo mode and checks it stays shut while input is off. Chapter 2 now plays its whole block with no stall breaker.
 
 ### 92. The dead talk a tutorial scene waits for never started
 
@@ -738,7 +740,7 @@ Guard: `talk_assets.py` bakes a flash flag and the shake's level and frames into
 
 Between chapters (the interlude scripts and the `chapter` card script run op 0x68, demo mode) the Ghost pill sat in the corner of the black screen and of the chapter card, in every chapter. Root cause 91 offers the Ghost pill in demo mode while the world runs; native also asks for `game+8` bits 13 and 8 (`func_02034260` through `func_020322d4` and `func_02013a14`), whose setters are still unread, and on the DS the master brightness (`func_020521d4` on `data_02084fc4`) darkens the pills with the rest of the screen. The port drew pills after the fade and the card.
 
-Guard: `the_picture_is_covered` in `script_ui_view.c` (a card is up, or the fade is full) stops pills from drawing and from answering a tap, as the side label already did. `tests/unit/test_script_ui_view.c` checks a half fade, a full fade and a card. Open: the setters of bits 13 and 8.
+Guard: `the_picture_is_covered` in `script_ui_view.c` (a card is up, or the fade is full) stops pills from drawing and from answering a tap, as the side label already did. `tests/unit/test_script_ui_view.c` checks a half fade, a full fade and a card. Corrected on 2026-12-20: those bits guard the hourglass, not Ghost. Bit 13 is story flag 0x1020 (`func_02011454`), and `func_02011cdc` sets bit 8 (root cause 334).
 
 ### 110. A scripted soul view left people in colour and props white
 
@@ -889,7 +891,9 @@ Guard: the pick sets `delete_is_due` and `script_choice_delete_picked_control` c
 
 Reported from the device: the Ghost and Trick pills and the tap balloons stayed up over the swirling backdrop, over narration, over a black screen, and the balloons over the four-minutes-before-death film strip. They also slid in between dialogue boxes during a dramatic pause, and in demo mode whenever the world was merely running. Native keeps the swirl as bit 15 of `game+8` (`func_0200f084`, ops 0xdf and 0xe0), and every world draw asks `func_0203435c` first. The HUD board (`func_0204f850`, `func_02010ef4`) is asked for a group by the mode update: normal play (`func_02036f5c`) only while its mode is not the talk modes, and demo mode (`func_02034260`) only while the Ghost button is enabled and the world is not halted. A player's trick is what puts the world in demo mode (`func_02011110` from op 0x68); a talk (`func_02010ef4` with 0xff) takes the buttons away. The port showed the Ghost pill for the whole of demo mode, so every scripted beat between presses put the pills back up.
 
-Guard: `script_machine_picture_is_hidden` is the swirl, the film strip, running narration or a fully black brightness. The pill group is none under it, a swirl hides the pills at once, balloon taps are dropped, and the HUD view carries the flag so the pills and balloons are neither drawn nor touchable. Demo mode offers the Ghost pill only while `a_trick_is_playing_out` is set, which a trick sets and a talk or the return to normal play clears. `tests/unit/test_ui_off_hidden_picture.c`. `tests/unit/test_route_pad.c` opens the view in demo mode only with a trick playing out.
+Guard: `script_machine_picture_is_hidden` is the swirl, the film strip, running narration or a fully black brightness. The pill group is none under it, a swirl hides the pills at once, balloon taps are dropped, and the HUD view carries the flag so the pills and balloons are neither drawn nor touchable. Demo mode offers the Ghost pill only while `a_trick_is_playing_out` is set, which a trick sets and a talk or the return to normal play clears. `tests/unit/test_ui_off_hidden_picture.c`.
+
+Corrected on 2026-12-20: the button demo mode keeps is the hourglass, so a trick that is playing out offers no Ghost pill either (root cause 334).
 
 ### 128. A ghost's core op moved whichever ghost was in play, and a script's own actor was looked up by the name "?"
 
@@ -954,7 +958,7 @@ Guard: the whole-game replay without the stall breaker: 1122 steps done, 0 faile
 
 Chapter 11 is Kamila's old house, `st07_game000_Expand`: the contraption and the talk with Kamila, route steps 1048 to 1171.
 
-- A step that follows a trick's cut scene waits on the act, not on `free` alone. The world is still playable for a tick after the press, and a demo that a trick plays out offers the ghost view (`script_soul_demo_mode_offers_the_ghost_view`), so a `ghost_on` gated on `free & no_talk` opened the view inside `toyAct030` and froze the toy at its op 0xa9 (wait for the motion table to end); the core stayed 92 pixels from the ball. The step waits on `act:toy:toyAct000`, the act the handler returns to (op 0x23).
+- A step that follows a trick's cut scene waits on the act, not on `free` alone. The world is still playable for a tick after the press, and at the time a demo that a trick plays out offered the ghost view (root cause 334 ended that), so a `ghost_on` gated on `free & no_talk` opened the view inside `toyAct030` and froze the toy at its op 0xa9 (wait for the motion table to end); the core stayed 92 pixels from the ball. The step waits on `act:toy:toyAct000`, the act the handler returns to (op 0x23).
 - A `ghost_on` that waits on a swinging core is pace instant. The fan decoration (`movestarSV`) follows the fan's motion tables, which `fan`'s `sync` and `sync2` handlers change with flags 0x11 and 0x1a; at pace normal the dwell let the swing pass and the step became ready again and again without acting.
 - The dead talk belongs to the object that holds the `SYSTEM DEADTALK` handler. Kamila's is `deadtalk`, a core-only object docked to her (op 0x85), not `book`: native `func_0203bd84` sends DEADTALK to the dead core the soul sits on (`func_02058b4c`) and nothing for a core that is neither dead nor a ghost's own. The hop waits on flag 0x8, which the `SV_START` demo sets when it ends.
 - Its panels are read from the replay's `choice_opened` marks: `m07_0310`, then `m07_0330` in the same place, `m07_0350`, and `panel_2_2` once flag 0x5 is set; flags 0x4 and 0x6 together end the talk (`select_loop`), and `deadtalkAct030` sets flag 0xa, which `game`'s `check` turns into `gameAct050` and the chapter's end.
@@ -2642,6 +2646,40 @@ In the full-game recording, `pose absent` fired 1,075 times (448 for 12 frames o
 The class: any texture drawn during play that is absent from the read-ahead plan or evicted while the picture is held for another texture.
 
 Guard: `tests/golden/art_timeline.c` records every texture the real app draws across the whole game into one `scripts/art_plan.txt` timeline, synced on scene starts, rare acts, and talk and narration pages (`read_ahead_use_timeline`, `read_ahead_note_mark`). `read_ahead_planned_tick` skips same-tick marks before clamping so simultaneous init acts cannot freeze the window. `texture_cache_hold_frame` advances retry timing without aging `current_frame`, and eviction checks `last_needed_frame` (the later of drawn and read-ahead frames). On the host card-timing model (`tests/tools/art_holds.sh`), whole-game holds dropped from 297.5 s (2,993 unplanned) to 7.3 s paced and 8.7 s under varied reading pace (`--pace-seed 1`), with zero unplanned textures. `tests/unit/test_read_ahead.c`, `tests/unit/test_read_ahead_every_script.c`, `tests/unit/test_read_ahead_room.c`, and `tests/tools/test_read_ahead.py` cover the timeline, clamping, held-frame sparing, and plan generation.
+
+### 333. A chained scene showed its room before the chapter title
+
+In the full recording, the next room showed for up to 1.7 s before the titles of Chapters 4, 5, 6 and 14 (video 1:15:27.0, 1:46:15.2 and 2:15:46.5 among them). The PC version stays black there.
+
+Native: `func_02031e30` starts every scene. When the brightness level at `data_020c9e88+0x12` is 0, it sets the level to -0x10, which is full black, and the scene's own ops fade it in. A level that is not 0 stays, so the white a rewind movie leaves (root cause 310) carries into the next scene. The port blackened only the first scene the player opened. A scene that followed another started at full brightness, so its room showed from op 0xc1 until the opening act put up the mask and the title. That is 4 ticks in the script, and waiting for art on the Vita stretched it.
+
+The class: every scene that follows another, in every chapter. `load_pending_script` now starts a scene black when the brightness is 0.
+
+In a replay of the whole game, all 18 titles start with the brightness at 0 or reach it one tick later, and no narration starts under a full black screen. The scenes that never fade in are the 271-tick interludes that stop the music between scenes. They draw nothing and were black in the recording too.
+
+Guard: `tests/unit/test_screen_brightness.c` chains two scenes, checks that the second starts black and that its fade shows it, and checks that white left by the first scene stays.
+
+### 334. The Ghost button stayed up while a trick played out
+
+In the full recording the Ghost button stayed lit at bottom left through the prison alarm and Bailey's scream (video 2:24:46.0) and after the chair sparks (3:47:13.0). The PC version hides it (2:35:35.0 and 4:06:39.5).
+
+Native: entering demo mode (`func_02034210`) hides every pill with `func_02010edc(game, 0xff)`. Its update (`func_02034260`) brings back only pill 1, the hourglass, which opens the rollback menu. Ghost is pill 0, and it returns when op 0x67 goes back to normal play. Root causes 91, 109 and 127 read pill 1 as Ghost, so the port offered Ghost while a player's trick ran in demo mode. The PC version agrees with native in Chapter 2. When the Santa ornament swings (3206 s and 3235 s) and the cart rolls (3656 to 3663 s), Ghost and Trick go away, and they return with control.
+
+The class: every trick whose handler runs op 0x68, in every chapter. The Ghost pill and the Ghost button now need normal play. The pause button stays, as on PC.
+
+The route had pressed Ghost in the middle of the Santa trick, which no player can do. It now leaves out that extra trick and waits for control before it opens the view. The baked route and the pacing depend on it, so both sets need a new bake.
+
+Guard: `tests/unit/test_ui_off_hidden_picture.c` checks that demo mode shows only the hourglass. `tests/unit/test_route_pad.c` checks that the Ghost button does nothing until a trick gives control back. The whole-game route check fails if a step needs Ghost in demo mode.
+
+### 335. The recording's card still had the old core label table
+
+In the full recording the white ring showed without words in Chapter 4 (video 1:33:23.5 and 1:33:39.0), where the PC version shows Telephone and Dial, then Desk Lamp.
+
+Root cause 311 already covers native (`func_02040570`, `func_020406e4`) and the code. The recording's card had the table from before it, 747 bytes keyed by object name. The app refused the table at the start and logged `script problem reason=script_table_invalid name=core_labels`, so no core in any chapter had a label.
+
+The class: any table whose format changes while the card keeps the old set. The sets baked on 2026-12-20 have 395 label rows in remastered art and 396 in DS art, and both have rows for the telephone and the desk lamp. The fix is to copy the new sets to the card.
+
+Guard: `tests/smoke/log_kinds.txt` fails the smoke test on any `script problem` line, so a set with a refused table does not pass on the Mac. After copying a set to the card, read `run.log` for that line before a long recording.
 
 ## Still open
 

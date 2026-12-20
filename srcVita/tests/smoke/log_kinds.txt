@@ -20,6 +20,7 @@ fail manifest invalid
 fail manifest missing
 fail manifest out_of_memory
 fail manifest path_too_long
+fail memory held_block_missed
 fail music bad_loop_file
 fail music decoder_failed
 fail music file_missing
@@ -31,6 +32,7 @@ fail music thread_failed
 fail music wrong_rate
 fail opening needs_scripts
 fail phone_book plate
+fail read_ahead timeline_is_cut
 fail reader thread_failed
 fail renderer drew_destroyed_texture
 fail renderer drew_unfilled_texture
@@ -140,6 +142,7 @@ ok language use
 ok log start_us
 ok loop ended
 ok manifest loaded
+ok memory held_blocks
 ok memory video_free
 ok music folder
 ok music loaded
@@ -183,6 +186,7 @@ ok scene started
 ok screen flips
 ok script act_begun
 ok script animations
+ok script art_plan
 ok script auto_play
 ok script balloon_tap_pans_first
 ok script chain

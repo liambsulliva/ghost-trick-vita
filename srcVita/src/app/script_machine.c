@@ -1919,6 +1919,14 @@ int script_machine_picture_is_hidden(const struct script_machine *machine)
     return machine->swirl_is_on || machine->film_frame_is_on || machine->narration.is_running || machine->reported_brightness <= -NATIVE_BRIGHTNESS_SCALE || machine->reported_brightness >= NATIVE_BRIGHTNESS_SCALE;
 }
 
+//* native func_02031e30 blackens every scene it starts at full brightness, the scene then fades itself in
+static void start_from_black_unless_a_fade_is_held(struct script_machine *machine)
+{
+    if (machine->brightness == 0) {
+        script_machine_start_from_black(machine);
+    }
+}
+
 static void load_pending_script(struct script_machine *machine)
 {
     char name[SCRIPT_SOURCE_NAME_MAX];
@@ -1934,6 +1942,7 @@ static void load_pending_script(struct script_machine *machine)
         }
         return;
     }
+    start_from_black_unless_a_fade_is_held(machine);
     begin_script(machine, source);
 }
 
