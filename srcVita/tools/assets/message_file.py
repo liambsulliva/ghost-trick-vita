@@ -19,6 +19,9 @@ ATTRIBUTE_STRING_TYPE = 2
 ENGLISH_SLOT = 1
 TEXT_KEY_FILE_NAME = "text_key.bin"
 TEXT_KEY_SIZE = 16
+FIRST_PAGE = (0, "")
+#* the file's order is the talk's order, the remaster marks a page added between two others with a letter or a number, as in m01_0730_09a and m13_1930_01_2
+ENTRY_PAGE_PATTERN = re.compile(r"^(.*)_(\d\d)([a-z]?|_\d)$")
 ENTRY_NAME_PATTERN = re.compile(r"[A-Za-z0-9_]+")
 
 AUTOMATIC_PAGE_PATTERN = re.compile(r"<TRCK\s+auto_pf\b[^>]*>")
@@ -31,6 +34,11 @@ PARAGRAPH_MARK = "\u2029"
 
 class MessageFileError(ValueError):
     pass
+
+
+def label_and_page(name):
+    match = ENTRY_PAGE_PATTERN.match(name)
+    return (name, FIRST_PAGE) if match is None else (match.group(1), (int(match.group(2)), match.group(3)))
 
 
 class LanguageKey(bytes):

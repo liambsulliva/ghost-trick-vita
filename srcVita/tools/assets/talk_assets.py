@@ -75,8 +75,9 @@ ICON_CROSS = "\ue000"
 ICON_L = "\ue001"
 ICON_R = "\ue002"
 ICON_SELECT = "\ue003"
-BUTTON_OF_ICON = {"TRICK": "CROSS", "GHOST": "L", "BACK": "L", "RESTART": "R", "SAVE": "SELECT"}
-CHARACTER_OF_BUTTON = {"CROSS": ICON_CROSS, "L": ICON_L, "R": ICON_R, "SELECT": ICON_SELECT}
+ICON_TRIANGLE = "\ue004"
+BUTTON_OF_ICON = {"TRICK": "CROSS", "GHOST": "L", "BACK": "L", "RESTART": "R", "SAVE": "SELECT", "COMEHERE": "TRIANGLE", "SWITCH1": "TRIANGLE", "SWITCH2": "TRIANGLE"}
+CHARACTER_OF_BUTTON = {"CROSS": ICON_CROSS, "L": ICON_L, "R": ICON_R, "SELECT": ICON_SELECT, "TRIANGLE": ICON_TRIANGLE}
 CHARACTER_OF_ICON = {icon: CHARACTER_OF_BUTTON[button] for icon, button in BUTTON_OF_ICON.items()}
 ICON_SIZE = 26
 ICON_WIDE_SIZE = 66
@@ -202,7 +203,9 @@ def parse_page(raw_text):
         add_plain_text(sections[-1], raw_text[position:match.start()], color, alignment)
         position = match.end()
         icon = ICON_TAG_PATTERN.fullmatch(match.group(0))
-        if icon is not None and icon.group(1) in CHARACTER_OF_ICON:
+        if icon is not None:
+            if icon.group(1) not in CHARACTER_OF_ICON:
+                raise line_renderer.LineRenderError("a talk shows an icon with no button: " + icon.group(1))
             note_text_after_pauses(sections[-1])
             sections[-1]["characters"].append((CHARACTER_OF_ICON[icon.group(1)], color))
             continue
@@ -310,6 +313,11 @@ def icon_shape_arguments(character, font_path, size):
     if character == ICON_CROSS:
         reach = size * 22 // 100
         return ["-fill", "white", "-stroke", "none", "-draw", "circle %d,%d %d,%d" % (middle, middle, middle, size - 2), "-fill", "none", "-stroke", "black", "-strokewidth", str(size // 9), "-draw", "line %d,%d %d,%d" % (middle - reach, middle - reach, middle + reach, middle + reach), "-draw", "line %d,%d %d,%d" % (middle - reach, middle + reach, middle + reach, middle - reach)]
+    if character == ICON_TRIANGLE:
+        half_width = size * 25 // 100
+        top = size * 22 // 100
+        bottom = size * 65 // 100
+        return ["-fill", "white", "-stroke", "none", "-draw", "circle %d,%d %d,%d" % (middle, middle, middle, size - 2), "-fill", "none", "-stroke", "black", "-strokewidth", str(size // 10), "-draw", "polygon %d,%d %d,%d %d,%d" % (middle, top, middle + half_width, bottom, middle - half_width, bottom)]
     word = {ICON_L: "L", ICON_R: "R", ICON_SELECT: "SELECT"}[character]
     wide = ICON_WIDE_SIZE * SUPERSAMPLE if character == ICON_SELECT else size
     return ["-fill", "white", "-stroke", "none", "-draw", "roundrectangle 0,%d %d,%d %d,%d" % (size // 10, wide - 1, size - size // 10, size // 5, size // 5), "-font", font_path, "-pointsize", str(size * 45 // 100 if character == ICON_SELECT else size * 7 // 10), "-gravity", "center", "-fill", "black", "-annotate", "+0+0", word]

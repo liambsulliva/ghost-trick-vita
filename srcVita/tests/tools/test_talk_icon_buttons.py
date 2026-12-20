@@ -6,6 +6,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools", "assets"))
 
+import line_renderer
 import talk_assets
 
 SCRIPT_INPUT_PATH = os.path.join(HERE, "..", "..", "src", "app", "script_input.c")
@@ -15,6 +16,9 @@ ACTION_OF_ICON = {
     "BACK": "script_soul_note_ghost(machine)",
     "RESTART": "SCRIPT_PILL_HOURGLASS",
     "SAVE": "SCRIPT_PILL_NOTEBOOK",
+    "COMEHERE": "script_soul_note_character_button(machine)",
+    "SWITCH1": "script_soul_note_character_button(machine)",
+    "SWITCH2": "script_soul_note_character_button(machine)",
 }
 BUTTON_BLOCK_PATTERN = re.compile(r"if \(pressed & INPUT_(\w+)\) \{(.*?)\n    \}", re.S)
 
@@ -47,6 +51,10 @@ class TalkIconButtonTests(unittest.TestCase):
         characters = [character for line in section["lines"] for character, _ in line]
         self.assertIn(talk_assets.ICON_SELECT, characters)
         self.assertIn("SELECT", talk_assets.icon_shape_arguments(talk_assets.ICON_SELECT, "font.ttf", talk_assets.ICON_SIZE))
+
+    def test_an_icon_with_no_button_stops_the_bake(self):
+        with self.assertRaises(line_renderer.LineRenderError):
+            talk_assets.parse_page("Just tap <ICON NEWONE>!")
 
 
 if __name__ == "__main__":

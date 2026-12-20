@@ -3678,8 +3678,16 @@ void script_soul_make_ghost_active(struct script_machine *machine, int ghost)
     }
 }
 
+static int a_tutorial_shows_a_switch_button(const struct script_machine *machine)
+{
+    return (machine->soul.pills_shown_by_effect & ((1u << SCRIPT_PILL_MISSILE) | (1u << SCRIPT_PILL_CICEL))) != 0;
+}
+
 static void take_character_button(struct script_machine *machine)
 {
+    if (a_tutorial_shows_a_switch_button(machine)) {
+        return;
+    }
     if (script_pills_is_up(machine, SCRIPT_PILL_JOWD) || script_pills_is_up(machine, SCRIPT_PILL_MISSILE) || script_pills_is_up(machine, SCRIPT_PILL_CICEL)) {
         machine->soul.character_presses_taken = machine->soul.character_presses_taken + 1;
         script_hints_player_did(machine, SCRIPT_ROUTE_CHARACTER, NULL);

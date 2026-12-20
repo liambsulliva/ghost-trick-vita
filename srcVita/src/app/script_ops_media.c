@@ -9,6 +9,8 @@
 #define SOUL_BALLOON_SLOT 1
 #define ANY_TAP_GROUP -1
 #define LABEL_THAT_CLOSES 0u
+//* a balloon with no words is a 40 frame movie that shows from frame 10, and native keeps it to its end whatever the timer says (func_020449cc)
+#define WORDLESS_BALLOON_TICKS 30
 
 static const char *const paragraph_args[PARAGRAPH_ARG_COUNT] = { "paragraph0", "paragraph1", "paragraph2", "paragraph3" };
 
@@ -45,6 +47,11 @@ void script_narration_report_to_outputs(void *listener, const char *label, enum 
     }
 }
 
+static int the_narration_stops_the_world(const struct script_machine *machine)
+{
+    return !machine->demo_soul_is_on && !machine->soul.is_on && !script_machine_handles(machine, "Monologue", "DirectStart");
+}
+
 static void start_narration(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     const struct script_cue_message *message;
@@ -59,8 +66,11 @@ static void start_narration(struct script_machine *machine, struct script_vm *vm
         script_machine_note(machine, vm, "missing_cue", label);
         return;
     }
-    machine->pause_bit = 1;
-    machine->mode_byte = SCRIPT_MODE_NARRATION;
+    machine->narration_stops_the_world = the_narration_stops_the_world(machine);
+    if (machine->narration_stops_the_world) {
+        machine->pause_bit = 1;
+        machine->mode_byte = SCRIPT_MODE_NARRATION;
+    }
     script_narration_start(&machine->narration, vm->source->cues, message, machine->timing);
     machine->narration_started_this_tick = 1;
 }
@@ -257,8 +267,8 @@ static void balloon_anchor(const struct script_machine *machine, const struct sc
         *x = balloon->offset_x;
         *y = balloon->offset_y;
     } else if (balloon->placement == SCRIPT_BALLOON_AT_SCREEN_POINT) {
-        *x = (float)machine->camera_x + balloon->offset_x;
-        *y = (float)machine->camera_y + balloon->offset_y;
+        *x = (float)(machine->camera_x - machine->world_origin_x) + balloon->offset_x;
+        *y = (float)(machine->camera_y - machine->world_origin_y) + balloon->offset_y;
     } else {
         *x = (float)(actor->x + actor->points[0][0]) + balloon->offset_x;
         *y = (float)(actor->y + actor->points[0][1]) + balloon->offset_y;
@@ -267,6 +277,9 @@ static void balloon_anchor(const struct script_machine *machine, const struct sc
 
 int script_balloons_are_live(const struct script_machine *machine)
 {
+    if (machine->talk_is_open || machine->soul.dead_talk_is_on || machine->phone_book_is_open || machine->choice.is_open) {
+        return 0;
+    }
     return machine->mode_byte == SCRIPT_MODE_NORMAL && !script_machine_picture_is_hidden(machine);
 }
 
@@ -688,7 +701,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         }
         break;
     case 0x52:
-        open_balloon(machine, vm, NULL, (int)words[0], (int)words[1], SCRIPT_NO_TAP_GROUP);
+        open_balloon(machine, vm, NULL, (int)words[0], WORDLESS_BALLOON_TICKS, SCRIPT_NO_TAP_GROUP);
         break;
     case 0x53:
         place_balloon(machine, vm, words, SCRIPT_BALLOON_ON_OWNER);

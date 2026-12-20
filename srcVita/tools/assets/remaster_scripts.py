@@ -28,7 +28,6 @@ MOTION_LABEL_SUFFIX = ".mtbl.xml"
 LOCAL_LABEL_FORMAT = "_L$%04x"
 TABLE_VARIANT_FORMAT = "%s_%02d"
 NUMBERED_TABLE = re.compile(r"^st\d\d_.+_\d{3}$")
-ENTRY_PAGE = re.compile(r"^(.*)_(\d\d)$")
 MOTION_TAG_LONG_FRAME = 0xfffb
 MOTION_TAG_CORE_VALUE = 0xfff6
 CORE_VALUE_FLAG_SHIFT = 12
@@ -151,9 +150,7 @@ def label_of_entry(path, name):
     prefix = os.path.basename(path).split(".")[0] + "_"
     if not name.startswith(prefix):
         return None
-    label = name[len(prefix):]
-    match = ENTRY_PAGE.match(label)
-    return match.group(1) if match else label
+    return message_file.label_and_page(name[len(prefix):])[0]
 
 
 def message_labels(packs, text_key, paths, log):
