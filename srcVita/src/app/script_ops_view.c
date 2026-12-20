@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
+#include "phone_split.h"
 #include "script_machine.h"
 #include "ds_units.h"
 
@@ -22,6 +23,7 @@
 #define IRIS_MODE_NODE 16u
 #define IRIS_CREATE_PLACE_WORD 9
 #define IRIS_CREATE_NODE_WORD 10
+#define IRIS_CREATE_GHOST_VIEW_WORD 12
 #define IRIS_PLACE_BYTE_MASK 0xffu
 #define IRIS_PLACE_MOST_AS_A_BYTE 0xffu
 #define IRIS_NODE_FIRST_FIXED_VALUE 0x1000u
@@ -153,6 +155,22 @@ void script_machine_spawn_table_effect(struct script_machine *machine, struct sc
     machine->outputs->effect_spawned(effect_id, name, x + offset_x, y + offset_y);
 }
 
+//* only uTelephoneChangeEffect reads these two words as the side it opens from and how it places the old room
+static void spawn_phone_split(struct script_machine *machine, const unsigned int *words, const char *name, float x, float y)
+{
+    struct phone_split_request request;
+
+    if (machine->outputs->phone_split_spawned == NULL) {
+        return;
+    }
+    request.x = x;
+    request.y = y;
+    request.opens_from_the_right = words[13] != 0;
+    request.places_the_picture = words[12] != 0;
+    request.keeps_the_picture = words[0] == PHONE_SPLIT_THAT_KEEPS_THE_OLD_ROOM;
+    machine->outputs->phone_split_spawned((int)words[0], name, &request);
+}
+
 static void spawn_effect(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     const struct script_object *object;
@@ -181,6 +199,9 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
         return;
     }
     machine->outputs->effect_spawned((int)words[0], name, x, y);
+    if (words[0] == PHONE_SPLIT_THAT_KEEPS_THE_OLD_ROOM || words[0] == PHONE_SPLIT_THAT_DROPS_THE_OLD_ROOM) {
+        spawn_phone_split(machine, words, name, x, y);
+    }
     if (machine->outputs->effect_level_set != NULL) {
         machine->outputs->effect_level_set(name, signed_word(words[14]), object != NULL && object->actor.exists ? object->actor.is_flipped : 0);
     }
@@ -368,7 +389,7 @@ static void create_iris(struct script_machine *machine, struct script_vm *vm, co
         return;
     }
     if (machine->outputs->iris_created != NULL) {
-        machine->outputs->iris_created(name, fixed_to_float(script_machine_u32(words, 1)), fixed_to_float(script_machine_u32(words, 3)), radius_to_pixels(script_machine_u32(words, 5)), light_alpha(script_machine_u32(words, 7)));
+        machine->outputs->iris_created(name, fixed_to_float(script_machine_u32(words, 1)), fixed_to_float(script_machine_u32(words, 3)), radius_to_pixels(script_machine_u32(words, 5)), light_alpha(script_machine_u32(words, 7)), words[IRIS_CREATE_GHOST_VIEW_WORD] != 0);
     }
     light = light_named(machine, name, 1);
     if (light == NULL) {

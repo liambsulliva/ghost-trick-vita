@@ -174,22 +174,26 @@ static int add_rect_if_visible(struct renderer_rect *rects, int count, float x, 
     return count + 1;
 }
 
-int spotlight_mask_rects_around_area(struct renderer_rect area, struct renderer_rect *rects)
+int spotlight_mask_rects_around_area(struct renderer_rect area, struct renderer_rect whole, struct renderer_rect *rects)
 {
+    float whole_right;
+    float whole_bottom;
     float left;
     float right;
     float top;
     float bottom;
     int count;
 
-    left = keep_between(area.x, 0.0f, RENDERER_WIDTH);
-    right = keep_between(area.x + area.width, 0.0f, RENDERER_WIDTH);
-    top = keep_between(area.y, 0.0f, RENDERER_HEIGHT);
-    bottom = keep_between(area.y + area.height, 0.0f, RENDERER_HEIGHT);
+    whole_right = whole.x + whole.width;
+    whole_bottom = whole.y + whole.height;
+    left = keep_between(area.x, whole.x, whole_right);
+    right = keep_between(area.x + area.width, whole.x, whole_right);
+    top = keep_between(area.y, whole.y, whole_bottom);
+    bottom = keep_between(area.y + area.height, whole.y, whole_bottom);
     count = 0;
-    count = add_rect_if_visible(rects, count, 0.0f, 0.0f, RENDERER_WIDTH, top);
-    count = add_rect_if_visible(rects, count, 0.0f, bottom, RENDERER_WIDTH, RENDERER_HEIGHT - bottom);
-    count = add_rect_if_visible(rects, count, 0.0f, top, left, bottom - top);
-    count = add_rect_if_visible(rects, count, right, top, RENDERER_WIDTH - right, bottom - top);
+    count = add_rect_if_visible(rects, count, whole.x, whole.y, whole.width, top - whole.y);
+    count = add_rect_if_visible(rects, count, whole.x, bottom, whole.width, whole_bottom - bottom);
+    count = add_rect_if_visible(rects, count, whole.x, top, left - whole.x, bottom - top);
+    count = add_rect_if_visible(rects, count, right, top, whole_right - right, bottom - top);
     return count;
 }

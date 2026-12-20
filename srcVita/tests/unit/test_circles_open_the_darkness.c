@@ -1,0 +1,134 @@
+#include <string.h>
+#include "class_effects.h"
+#include "dark_cover.h"
+#include "fake_platform.h"
+#include "fake_reader.h"
+#include "fake_renderer.h"
+#include "fake_texture_files.h"
+#include "scene_effects.h"
+#include "scene_stage.h"
+#include "scene_view.h"
+#include "script_tables.h"
+#include "script_view.h"
+#include "test_support.h"
+#include "texture_cache.h"
+
+#define BLACK_DARKNESS 151
+#define NIGHT_GOGGLES 57
+#define SOUL_GLOW "soul_glow"
+#define MIDDLE_X 128.0f
+#define MIDDLE_Y 96.0f
+#define RADIUS 20.0f
+#define FULL_ALPHA 255
+#define CIRCLE_TEXTURE_WIDTH 256
+#define GOGGLES_MARK_WIDTH 20.0f
+
+static struct script_tables tables;
+
+static void set_up_a_dark_room(void)
+{
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/" SOUL_GLOW ".gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    texture_cache_load_now(SOUL_GLOW);
+    scene_stage_reset();
+    scene_stage_set_camera(0.0f, 0.0f);
+    scene_view_start();
+    script_tables_clear(&tables);
+    script_view_start(&tables);
+    script_view_class_effect_spawned(class_effects_find(BLACK_DARKNESS), "dark", 0.0f, 0.0f);
+}
+
+static void add_a_circle(const char *name, float x, float radius)
+{
+    scene_effects_create_iris(scene_stage_effects(), name, x, MIDDLE_Y, radius, 1.0f, 0);
+}
+
+static int darkness_at(float world_x, float world_y)
+{
+    float x;
+    float y;
+
+    scene_view_world_to_screen(scene_stage_view(), world_x, world_y, &x, &y);
+    return fake_renderer_newest_texture_alpha((int)(x * DARK_COVER_WIDTH / RENDERER_WIDTH), (int)(y * DARK_COVER_HEIGHT / RENDERER_HEIGHT));
+}
+
+static void draw_the_room(void)
+{
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+}
+
+static int last_draw_of(int texture_width, float drawn_width)
+{
+    int found;
+    int index;
+
+    found = -1;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw;
+
+        draw = fake_renderer_draw(index);
+        if (!draw->is_filled_rect && !draw->is_rect_batch && (texture_width == 0 || fake_renderer_texture_width(draw->texture) == texture_width) && (drawn_width == 0.0f || draw->screen_area.width == drawn_width)) {
+            found = index;
+        }
+    }
+    return found;
+}
+
+static void test_every_circle_opens_the_darkness(void)
+{
+    set_up_a_dark_room();
+    draw_the_room();
+    CHECK_INT(darkness_at(MIDDLE_X, MIDDLE_Y), FULL_ALPHA);
+    add_a_circle("first", MIDDLE_X, RADIUS);
+    add_a_circle("second", MIDDLE_X + RADIUS * 4.0f, RADIUS);
+    add_a_circle("closed", MIDDLE_X - RADIUS * 4.0f, 0.0f);
+    draw_the_room();
+    CHECK_INT(darkness_at(MIDDLE_X, MIDDLE_Y), 0);
+    CHECK_INT(darkness_at(MIDDLE_X + RADIUS * 4.0f, MIDDLE_Y), 0);
+    CHECK_INT(darkness_at(MIDDLE_X + RADIUS * 2.0f, MIDDLE_Y), FULL_ALPHA);
+    CHECK_INT(darkness_at(MIDDLE_X - RADIUS * 4.0f, MIDDLE_Y), FULL_ALPHA);
+    CHECK_INT(darkness_at(MIDDLE_X, MIDDLE_Y + RADIUS * 1.2f), FULL_ALPHA);
+}
+
+static void test_the_goggles_show_over_the_circle_s_black(void)
+{
+    int circle;
+    int goggles;
+
+    set_up_a_dark_room();
+    add_a_circle("first", MIDDLE_X, RADIUS);
+    script_view_class_effect_spawned(class_effects_find(NIGHT_GOGGLES), "goggles", MIDDLE_X, MIDDLE_Y);
+    draw_the_room();
+    circle = last_draw_of(CIRCLE_TEXTURE_WIDTH, 0.0f);
+    goggles = last_draw_of(0, GOGGLES_MARK_WIDTH);
+    CHECK(circle >= 0);
+    CHECK(goggles > circle);
+}
+
+static void test_the_ghost_view_s_circles_go_over_its_marks(void)
+{
+    set_up_a_dark_room();
+    scene_effects_create_iris(scene_stage_effects(), "kept", MIDDLE_X, MIDDLE_Y, RADIUS, 1.0f, 1);
+    scene_stage_effects()->ghost_view_is_up = 1;
+    draw_the_room();
+    CHECK_INT(last_draw_of(CIRCLE_TEXTURE_WIDTH, 0.0f), -1);
+    fake_renderer_clear_draws();
+    scene_view_draw_covers(scene_stage_view());
+    CHECK(last_draw_of(CIRCLE_TEXTURE_WIDTH, 0.0f) >= 0);
+    scene_stage_effects()->ghost_view_is_up = 0;
+    fake_renderer_clear_draws();
+    scene_view_draw_covers(scene_stage_view());
+    CHECK_INT(last_draw_of(CIRCLE_TEXTURE_WIDTH, 0.0f), -1);
+}
+
+int main(void)
+{
+    test_every_circle_opens_the_darkness();
+    test_the_goggles_show_over_the_circle_s_black();
+    test_the_ghost_view_s_circles_go_over_its_marks();
+    return test_finish("unit/circles_open_the_darkness");
+}

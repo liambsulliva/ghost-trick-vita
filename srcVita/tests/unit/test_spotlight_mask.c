@@ -291,9 +291,11 @@ static void test_random_triangles_always_match_the_slow_answer(void)
     }
 }
 
+static const struct renderer_rect whole_screen = { 0.0f, 0.0f, RENDERER_WIDTH, RENDERER_HEIGHT };
+
 static void paint_rects_around(struct renderer_rect area)
 {
-    paint_rects(spotlight_mask_rects_around_area(area, rects));
+    paint_rects(spotlight_mask_rects_around_area(area, whole_screen, rects));
 }
 
 static struct renderer_rect area_of(float x, float y, float width, float height)
@@ -331,7 +333,7 @@ static void test_an_area_of_no_size_leaves_nothing_uncovered(void)
 {
     int count;
 
-    count = spotlight_mask_rects_around_area(area_of(200.0f, 100.0f, 0.0f, 0.0f), rects);
+    count = spotlight_mask_rects_around_area(area_of(200.0f, 100.0f, 0.0f, 0.0f), whole_screen, rects);
     CHECK_INT(count, 2);
     paint_rects(count);
     CHECK(is_black(200, 100));
@@ -341,13 +343,13 @@ static void test_an_area_of_no_size_leaves_nothing_uncovered(void)
 
 static void test_an_area_past_the_screen_is_cut_at_its_edges(void)
 {
-    CHECK_INT(spotlight_mask_rects_around_area(area_of(-100.0f, -100.0f, 2000.0f, 2000.0f), rects), 0);
+    CHECK_INT(spotlight_mask_rects_around_area(area_of(-100.0f, -100.0f, 2000.0f, 2000.0f), whole_screen, rects), 0);
     paint_rects_around(area_of(-100.0f, -100.0f, 200.0f, 200.0f));
     CHECK(!is_black(50, 50));
     CHECK(is_black(100, 50));
     CHECK(is_black(50, 100));
-    CHECK(rects_are_whole_pixels_inside_the_screen(spotlight_mask_rects_around_area(area_of(900.0f, 500.0f, 500.0f, 500.0f), rects)));
-    CHECK_INT(spotlight_mask_rects_around_area(area_of(2000.0f, 0.0f, 100.0f, 100.0f), rects), 2);
+    CHECK(rects_are_whole_pixels_inside_the_screen(spotlight_mask_rects_around_area(area_of(900.0f, 500.0f, 500.0f, 500.0f), whole_screen, rects)));
+    CHECK_INT(spotlight_mask_rects_around_area(area_of(2000.0f, 0.0f, 100.0f, 100.0f), whole_screen, rects), 2);
     paint_rects(2);
     CHECK(is_black(RENDERER_WIDTH - 1, 50));
 }

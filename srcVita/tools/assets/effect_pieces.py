@@ -12,10 +12,15 @@ GUTTER = 4
 PAGE_SIDE_MOST = 2048
 RUN_SQUARES_MOST = (PAGE_SIDE_MOST - 4 * GUTTER) // SQUARE_SIDE
 BLOCK_SIDE = 4
+FLAT_BLOCKS = 3
+FLAT_SHARE_LEAST = 0.8
+FLAT_ALPHA_NOISE_MOST = 40
+FLAT_COLOR_NOISE_MOST = 3
+COLOR_BYTES = 8
 PARALLELOGRAM_SLACK = 0.01
 NUMBER_DIGITS = 6
 MOVIE_MEMORY_MOST = 16 * 1024 * 1024
-LAYOUT_VERSION = 1
+LAYOUT_VERSION = 2
 
 
 def power_of_two_at_least(length):
@@ -38,12 +43,13 @@ def blocks_of(page_gtex):
     columns = (width + BLOCK_SIDE - 1) // BLOCK_SIDE
     rows = (height + BLOCK_SIDE - 1) // BLOCK_SIDE
     blocks = numpy.frombuffer(page_gtex[20:20 + columns * rows * unit_bytes], dtype=numpy.uint8).reshape(rows, columns, unit_bytes)
-    return {"width": width, "height": height, "format": texture_format, "blocks": blocks, "shows": blocks_that_show(blocks, texture_format)}
+    lowest, highest = alpha_ranges(blocks, texture_format)
+    return {"width": width, "height": height, "format": texture_format, "blocks": blocks, "shows": highest > 0, "alphas": (lowest, highest)}
 
 
-def blocks_that_show(blocks, texture_format):
+def alpha_ranges(blocks, texture_format):
     if texture_format != asset_writers.FORMAT_DXT5:
-        return numpy.ones(blocks.shape[:2], dtype=bool)
+        return numpy.full(blocks.shape[:2], 255), numpy.full(blocks.shape[:2], 255)
     first = blocks[..., 0].astype(numpy.int32)
     second = blocks[..., 1].astype(numpy.int32)
     indices = numpy.zeros(blocks.shape[:2], dtype=numpy.uint64)
@@ -52,12 +58,14 @@ def blocks_that_show(blocks, texture_format):
     eight_levels = [first, second] + [((7 - step) * first + step * second) // 7 for step in range(1, 7)]
     six_levels = [first, second] + [((5 - step) * first + step * second) // 5 for step in range(1, 5)] + [numpy.zeros_like(first), numpy.full_like(first, 255)]
     uses_eight = first > second
-    shows = numpy.zeros(blocks.shape[:2], dtype=bool)
+    lowest = numpy.full(blocks.shape[:2], 255)
+    highest = numpy.zeros(blocks.shape[:2], dtype=numpy.int32)
     for texel in range(16):
         index = ((indices >> numpy.uint64(3 * texel)) & numpy.uint64(7)).astype(numpy.int32)
         alpha = numpy.where(uses_eight, numpy.choose(index, eight_levels), numpy.choose(index, six_levels))
-        shows |= alpha > 0
-    return shows
+        lowest = numpy.minimum(lowest, alpha)
+        highest = numpy.maximum(highest, alpha)
+    return lowest, highest
 
 
 def is_parallelogram(corners):
@@ -108,10 +116,46 @@ def runs_of_squares(shows, left, top, right, bottom):
     return [(max(left, a * BLOCK_SIDE), max(top, b * BLOCK_SIDE), min(right, c * BLOCK_SIDE), min(bottom, d * BLOCK_SIDE)) for a, b, c, d in runs]
 
 
+def color_steps(blocks):
+    ends = blocks[..., -COLOR_BYTES:-COLOR_BYTES // 2].astype(numpy.int32)
+    packed = ends[..., 0::2] + ends[..., 1::2] * 256
+    return numpy.concatenate([packed >> 11, (packed >> 6) & 31, packed & 31], axis=-1)
+
+
+def flat_block_of(page, cell):
+    """The block to stretch over a cell of one colour, whose pages hold it with a little codec noise."""
+    if any(value % BLOCK_SIDE for value in cell):
+        return None
+    column, row, columns, rows = (value // BLOCK_SIDE for value in cell)
+    blocks = page["blocks"][row:row + rows, column:column + columns]
+    same = (blocks == blocks[rows // 2, columns // 2]).all(axis=-1)
+    if same.mean() < FLAT_SHARE_LEAST:
+        return None
+    around = sum(same[top:rows - 2 + top, left:columns - 2 + left].astype(int) for top in range(3) for left in range(3))
+    tops, lefts = numpy.nonzero(around == 9)
+    if len(tops) == 0:
+        return None
+    lowest, highest = (alphas[row:row + rows, column:column + columns] for alphas in page["alphas"])
+    middle = int(highest[rows // 2, columns // 2])
+    steps = color_steps(blocks)
+    if max(middle - int(lowest.min()), int(highest.max()) - middle) > FLAT_ALPHA_NOISE_MOST or numpy.abs(steps - steps[rows // 2, columns // 2]).max() > FLAT_COLOR_NOISE_MOST:
+        return None
+    return column + int(lefts[0]), row + int(tops[0])
+
+
 def pieces_of_cell(page, cell, keeps_whole_cell):
     x, y, width, height = cell
     right = x + width
     bottom = y + height
+    flat = flat_block_of(page, cell)
+    if flat is not None:
+        column, row = flat
+        if not page["shows"][row, column]:
+            return []
+        middle = (FLAT_BLOCKS // 2) * BLOCK_SIDE
+        left = column * BLOCK_SIDE + middle
+        top = row * BLOCK_SIDE + middle
+        return [{"inner": (left, top, left + BLOCK_SIDE, top + BLOCK_SIDE), "stored": (column, row, column + FLAT_BLOCKS, row + FLAT_BLOCKS), "fractions": (0.0, 0.0, 1.0, 1.0)}]
     if keeps_whole_cell:
         shown = page["shows"][y // BLOCK_SIDE:(bottom + BLOCK_SIDE - 1) // BLOCK_SIDE, x // BLOCK_SIDE:(right + BLOCK_SIDE - 1) // BLOCK_SIDE].any()
         inner_rects = [(x, y, right, bottom)] if shown else []
@@ -184,6 +228,9 @@ def frame_row(frame, spans):
     corners = []
     for corner in quad["corners"]:
         corners.extend(corner)
+    alpha = quad["rgba"][3]
+    if alpha != 1.0:
+        corners.append(alpha)
     return "fxframe %d %d %s" % (first, count, " ".join(asset_writers.format_number(round(value, 4)) for value in corners))
 
 
@@ -224,7 +271,7 @@ def movie_lines(header_lines, page_count, body_lines):
 
 
 def settings_of(effect):
-    return {"version": LAYOUT_VERSION, "page_paths": effect["page_paths"], "page_size": list(effect["page_size"]), "frames": [[[quad["page"], list(quad["source"]), [list(corner) for corner in quad["corners"]]] for quad in frame["quads"]] for frame in effect["frames"]]}
+    return {"version": LAYOUT_VERSION, "page_paths": effect["page_paths"], "page_size": list(effect["page_size"]), "frames": [[[quad["page"], list(quad["source"]), [list(corner) for corner in quad["corners"]], quad["rgba"][3]] for quad in frame["quads"]] for frame in effect["frames"]]}
 
 
 def page_path(name, page):

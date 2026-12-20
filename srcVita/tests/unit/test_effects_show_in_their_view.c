@@ -1,0 +1,75 @@
+#include <stdio.h>
+#include <string.h>
+#include "fakes/fake_platform.h"
+#include "fakes/fake_reader.h"
+#include "fakes/fake_renderer.h"
+#include "fakes/fake_texture_files.h"
+#include "scene_stage.h"
+#include "scene_view.h"
+#include "script_tables.h"
+#include "script_view.h"
+#include "texture_cache.h"
+#include "test_support.h"
+
+#define PAGE_SIDE 8
+#define LIVING_WORLD 1
+#define GHOST_VIEW 2
+#define BOTH_VIEWS 3
+
+static struct script_tables tables;
+
+static int the_page_is_drawn(int soul_is_on)
+{
+    int index;
+
+    script_view_soul_changed(soul_is_on, 0);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == PAGE_SIDE) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int views_that_draw(int effect_id)
+{
+    char text[256];
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/fx_light_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    texture_cache_load_now("fx_light_00");
+    scene_stage_reset();
+    scene_stage_set_camera(0.0f, 0.0f);
+    scene_view_start();
+    script_tables_clear(&tables);
+    snprintf(text, sizeof(text), "fxmovie light 1 1 0 -1 1\nfxjump 0 0 0 0\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -8 -8 8 -8 8 8 -8 8\neffect %d movie light 0 1 0 0\n", effect_id);
+    CHECK(script_tables_read_effects(&tables, text, (unsigned int)strlen(text)));
+    script_view_start(&tables);
+    script_view_effect_spawned(script_tables_find_effect(&tables, effect_id), "light", 120.0f, 112.0f);
+    return (the_page_is_drawn(0) ? LIVING_WORLD : 0) + (the_page_is_drawn(1) ? GHOST_VIEW : 0);
+}
+
+int main(void)
+{
+    static const int ghost_only[] = { 0x1e, 0x1f, 0x20, 0x101 };
+    static const int in_both[] = { 1, 6, 13, 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
+    static const int living_only[] = { 14, 0x1d, 0x21, 116, 0xf7, 0xff, 0x102 };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(ghost_only) / sizeof(ghost_only[0]); index++) {
+        CHECK_INT(views_that_draw(ghost_only[index]), GHOST_VIEW);
+    }
+    for (index = 0; index < sizeof(in_both) / sizeof(in_both[0]); index++) {
+        CHECK_INT(views_that_draw(in_both[index]), BOTH_VIEWS);
+    }
+    for (index = 0; index < sizeof(living_only) / sizeof(living_only[0]); index++) {
+        CHECK_INT(views_that_draw(living_only[index]), LIVING_WORLD);
+    }
+    fake_files_reset();
+    return test_finish("unit/effects_show_in_their_view");
+}

@@ -5,6 +5,7 @@
 #define FADE_IN_KIND SCRIPT_FADE_IN_KIND
 #define FADE_OUT_KIND SCRIPT_FADE_OUT_KIND
 #define WHITE_IN_KIND 2
+#define RETRY_FADE_IN_FRAMES 15
 #define WHITE_OUT_KIND 3
 #define LEVEL_FULL 0x100000
 #define LEVEL_FULL_WHOLE 256
@@ -30,7 +31,7 @@ struct movie_class_end {
 // end hooks of the native movie classes, vtable slot 12
 static const struct movie_class_end movie_class_ends[] = {
     { SCRIPT_MOVIE_CLASS_ROLLBACK, MOVIE_ENDS_WHITE }, // pGameMainMovieRollback
-    { 0x034157e8u, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackShort
+    { SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackShort
     { 0x763c72f1u, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackMissile
     { 0x17ab4d1au, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackFinal
     { 0x7b0ddf0fu, MOVIE_ENDS_WHITE }, // pGameMainMovieForward
@@ -172,6 +173,14 @@ void script_fades_end_a_movie(struct script_machine *machine, unsigned int class
             return;
         }
     }
+}
+
+//* native func_02032018 opens a scene that starts on full black with func_020521d4 over 15 frames
+void script_fades_open_a_retry(struct script_machine *machine)
+{
+    machine->fade_count = 0;
+    machine->brightness = -NATIVE_BRIGHTNESS_SCALE;
+    script_fades_add(machine, NULL, FADE_IN_KIND, RETRY_FADE_IN_FRAMES);
 }
 
 static void update_mask_fade(struct script_machine *machine)

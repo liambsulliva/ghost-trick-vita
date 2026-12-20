@@ -172,8 +172,6 @@ class CartridgeMovieTests(unittest.TestCase):
         rows = set(row["id"] for row in ds_effect_movies.movie_rows(description, scripts, arm9))
         hand = set(row["id"] for row in description.get("effects", []))
         self.assertEqual(sprite_kinds - hand, rows)
-        flower = next(row for row in ds_effect_movies.movie_rows(description, scripts, arm9) if row["id"] == SOUL_FLOWER_EFFECT)
-        self.assertEqual(flower.get("only_in_soul_view"), 1)
 
     def test_the_soul_flower_is_four_turned_copies_of_one_quarter(self):
         lines, pages = self.baked(SOUL_FLOWER_EFFECT)

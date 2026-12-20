@@ -2,13 +2,14 @@
 #include <string.h>
 #include "crc32.h"
 #include "script_tables.h"
+#include "text_lines.h"
 
+#define FIRST_EFFECT_IN_BOTH_VIEWS 1
+#define LAST_EFFECT_IN_BOTH_VIEWS 13
 #define SOUL_CORE_CLASS_ID 0x4080f0cdu
 #define SOUL_ACTIVE_STYLE_NAME "active"
 #define SOUL_DEAD_STYLE_NAME "dead"
 #define SOUL_PHONE_VIEW_STYLE_NAME "phone_view"
-#include "text_lines.h"
-
 #define TABLE_LINE_MAX 320
 #define NAME_SCAN ASSET_NAME_SCAN
 #define NO_LABEL "-"
@@ -242,6 +243,8 @@ static int read_fx_movie_line(struct script_tables *tables, const char *line)
     for (status = 0; status < SCRIPT_FX_STATUS_MAX; status++) {
         movie->status_frames[status] = SCRIPT_FX_NO_FRAME;
     }
+    movie->finish_frame = SCRIPT_FX_NO_FRAME;
+    movie->finish_last_frame = SCRIPT_FX_NO_FRAME;
     tables->fx_movie_count = tables->fx_movie_count + 1;
     return 1;
 }
@@ -304,6 +307,21 @@ static int read_fx_status_line(struct script_tables *tables, const char *line)
     return 1;
 }
 
+static int read_fx_finish_line(struct script_tables *tables, const char *line)
+{
+    struct script_fx_movie *movie;
+    int first;
+    int last;
+
+    if (tables->fx_movie_count == 0 || sscanf(line, "fxfinish %d %d", &first, &last) != 2 || first < 0 || last < first) {
+        return 0;
+    }
+    movie = &tables->fx_movies[tables->fx_movie_count - 1];
+    movie->finish_frame = first;
+    movie->finish_last_frame = last;
+    return 1;
+}
+
 static int read_fx_piece_line(struct script_tables *tables, const char *line)
 {
     struct script_fx_piece *piece;
@@ -329,6 +347,7 @@ static int read_fx_frame_line(struct script_tables *tables, const char *line)
     struct script_fx_movie *movie;
     struct script_fx_frame *frame;
     float *c;
+    int fields;
 
     if (tables->fx_movie_count == 0) {
         return 0;
@@ -340,7 +359,9 @@ static int read_fx_frame_line(struct script_tables *tables, const char *line)
     movie = &tables->fx_movies[tables->fx_movie_count - 1];
     frame = &tables->fx_frames[tables->fx_frame_count];
     c = frame->corners;
-    if (sscanf(line, "fxframe %d %d %f %f %f %f %f %f %f %f", &frame->first_piece, &frame->piece_count, &c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6], &c[7]) != 10) {
+    frame->alpha = 1.0f;
+    fields = sscanf(line, "fxframe %d %d %f %f %f %f %f %f %f %f %f", &frame->first_piece, &frame->piece_count, &c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6], &c[7], &frame->alpha);
+    if (fields != 10 && fields != 11) {
         return 0;
     }
     if (frame->first_piece < 0 || frame->piece_count < 0 || frame->first_piece + frame->piece_count > movie->piece_count) {
@@ -436,6 +457,9 @@ static int read_effect_line(struct script_tables *tables, const char *line)
     if (text_line_starts_with(line, "fxjump ")) {
         return read_fx_jump_line(tables, line);
     }
+    if (text_line_starts_with(line, "fxfinish ")) {
+        return read_fx_finish_line(tables, line);
+    }
     if (text_line_starts_with(line, "fxstatus ")) {
         return read_fx_status_line(tables, line);
     }
@@ -446,7 +470,7 @@ static int read_effect_line(struct script_tables *tables, const char *line)
     }
     row = &tables->effect_rows[tables->effect_row_count];
     memset(row, 0, sizeof(*row));
-    if (sscanf(line, "effect %d %15s " NAME_SCAN " %d %f %f %f %d", &row->id, kind, row->texture_name, &row->ticks, &row->end_zoom, &row->width, &row->height, &row->only_in_soul_view) < 7) {
+    if (sscanf(line, "effect %d %15s " NAME_SCAN " %d %f %f %f", &row->id, kind, row->texture_name, &row->ticks, &row->end_zoom, &row->width, &row->height) < 7) {
         return 0;
     }
     if (strcmp(kind, "card") == 0) {
@@ -684,6 +708,26 @@ const struct script_soul_style *script_tables_phone_view_style(const struct scri
         }
     }
     return NULL;
+}
+
+//* native func_02066b80 marks the light of the meteorite for the ghost view alone and these others for both views, and func_0206705c leaves the rest to the living world
+int script_effect_shows_in(int effect_id, int soul_is_on)
+{
+    switch (effect_id) {
+    case 0x1e:
+    case 0x1f:
+    case 0x20:
+    case 0x101:
+        return soul_is_on;
+    case 0xce:
+    case 0xf4:
+    case 0xf5:
+    case 0xf6:
+    case 0x100:
+        return 1;
+    default:
+        return !soul_is_on || (effect_id >= FIRST_EFFECT_IN_BOTH_VIEWS && effect_id <= LAST_EFFECT_IN_BOTH_VIEWS);
+    }
 }
 
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id)

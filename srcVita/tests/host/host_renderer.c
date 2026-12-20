@@ -524,13 +524,24 @@ void renderer_snapshot_end(void)
 
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)
 {
+    struct renderer_rect whole;
+
+    whole.x = 0.0f;
+    whole.y = 0.0f;
+    whole.width = 1.0f;
+    whole.height = 1.0f;
+    renderer_draw_snapshot_part(screen_area, whole, alpha);
+}
+
+void renderer_draw_snapshot_part(struct renderer_rect screen_area, struct renderer_rect part, float alpha)
+{
     struct renderer_rect bottom_row_first;
     struct renderer_color tint;
 
-    bottom_row_first.x = 0.0f;
-    bottom_row_first.y = 1.0f;
-    bottom_row_first.width = 1.0f;
-    bottom_row_first.height = -1.0f;
+    bottom_row_first.x = part.x;
+    bottom_row_first.y = 1.0f - part.y;
+    bottom_row_first.width = part.width;
+    bottom_row_first.height = -part.height;
     tint.red = tint.green = tint.blue = 1.0f;
     tint.alpha = alpha;
     fill_sprite(SNAPSHOT_TEXTURE, screen_area, bottom_row_first, tint, 0);

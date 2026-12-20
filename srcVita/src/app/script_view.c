@@ -263,7 +263,7 @@ static int phone_split_signal_age;
 static int phone_split_belts_were_on;
 static int phone_split_opened_the_belts;
 static int phone_split_capture_is_ready;
-static float phone_split_slide_px;
+static struct phone_split_spawn phone_split_spawn;
 static const struct script_movie *playing_movie;
 static const struct script_fx_movie *sparks_movie;
 static unsigned int movie_started_at_tick;
@@ -562,7 +562,7 @@ void script_view_effect_spawned(const struct script_effect_row *row, const char 
     }
 }
 
-void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, float slide_px)
+void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, const struct phone_split_spawn *spawn)
 {
     int index;
 
@@ -574,7 +574,7 @@ void script_view_phone_split_spawned(const struct script_effect_row *row, const 
             phone_split_belts_were_on = film_belts_will_stay_on(&film_belts);
             phone_split_opened_the_belts = 0;
             phone_split_capture_is_ready = 0;
-            phone_split_slide_px = slide_px;
+            phone_split_spawn = *spawn;
         }
     }
 }
@@ -631,7 +631,7 @@ static int phone_split_layout(struct phone_split_layout *layout)
         layout->panels_are_up = 0;
         return 0;
     }
-    phone_split_layout_at(effects[phone_split_index].age_ticks, phone_split_signal_age, phone_split_belts_were_on, phone_split_slide_px, layout);
+    phone_split_layout_at(effects[phone_split_index].age_ticks, phone_split_signal_age, phone_split_belts_were_on, &phone_split_spawn, layout);
     return 1;
 }
 
@@ -791,7 +791,7 @@ void script_view_effect_deleted(const char *name)
     int index;
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effect_is_named(&effects[index], name)) {
+        if (effect_is_named(&effects[index], name) && !fx_playhead_finish(&effects[index].playhead, effects[index].fx_movie)) {
             delete_effect_at(index);
         }
     }
@@ -912,6 +912,10 @@ void script_view_advance(void)
             effects[index].age_ticks = effects[index].age_ticks + 1;
             step_the_scale_ramp(&effects[index]);
             fx_playhead_advance(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps);
+            if (effects[index].playhead.is_over) {
+                delete_effect_at(index);
+                continue;
+            }
             if (effects[index].row->ticks > 0 && effects[index].age_ticks >= effects[index].row->ticks) {
                 effects[index].in_use = 0;
             }
@@ -1083,8 +1087,9 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
         screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * VITA_PIXELS_PER_DS_PIXEL;
     }
     tint = white;
+    tint.alpha = frame->alpha;
     if (effect->fade_ticks > 0) {
-        tint.alpha = (float)effect->fade_ticks_left / (float)effect->fade_ticks;
+        tint.alpha = frame->alpha * (float)effect->fade_ticks_left / (float)effect->fade_ticks;
     }
     batched = 0;
     texture = NULL;
@@ -1117,10 +1122,6 @@ static void draw_fx_movie_frame(const struct view_effect *effect, const struct s
 static void draw_fx_movie(struct view_effect *effect)
 {
     if (effect->fx_movie == NULL || effect->fx_movie->frame_count == 0 || effect->fx_movie->ticks_per_frame <= 0.0f) {
-        return;
-    }
-    if (effect->playhead.is_over) {
-        effect->in_use = 0;
         return;
     }
     draw_fx_movie_frame(effect, effect->fx_movie, effect->playhead.frame);
@@ -1176,6 +1177,28 @@ static void draw_rain(void)
     }
 }
 
+//* native draws script circles and lanterns as one class, so a circle opens any darkness behind it
+static void light_the_circles(struct dark_cover *cover, const struct scene_stage *stage)
+{
+    struct scene_view_circle circles[SCENE_IRIS_MAX];
+    int count;
+    int index;
+
+    count = scene_view_light_circles(stage, circles);
+    for (index = 0; index < count; index++) {
+        struct dark_shape *shape;
+
+        shape = dark_cover_add(cover, DARK_SHAPE_CIRCLE, 0.0f);
+        if (shape == NULL) {
+            return;
+        }
+        shape->x = circles[index].center_x * (float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH;
+        shape->y = circles[index].center_y * (float)DARK_COVER_HEIGHT / (float)RENDERER_HEIGHT;
+        shape->radius_x = circles[index].radius * (float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH;
+        shape->radius_y = circles[index].radius * (float)DARK_COVER_HEIGHT / (float)RENDERER_HEIGHT;
+    }
+}
+
 static void draw_dark_cover_effects(void)
 {
     const struct class_effect *active[VIEW_CLASS_EFFECT_MAX];
@@ -1203,6 +1226,7 @@ static void draw_dark_cover_effects(void)
     view.camera_y = stage->camera_y - stage->object_origin_y;
     view.pixels_per_unit = (float)DARK_COVER_HEIGHT / (float)DS_VIEW_HEIGHT;
     class_effects_darken(&dark_cover_state, active, count, &view);
+    light_the_circles(&dark_cover_state, stage);
     if (dark_cover_finish(&dark_cover_state) || dark_cover_texture == RENDERER_NO_TEXTURE) {
         int pixel;
 
@@ -1465,6 +1489,20 @@ static void draw_free_units(void)
     }
 }
 
+static void draw_class_effects(int are_goggles)
+{
+    int index;
+
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        const struct class_effect *effect;
+
+        effect = &class_effects[index].state;
+        if (class_effects[index].in_use && effect->spec != NULL && !class_effect_is_dark_or_light(effect) && (effect->spec->kind == CLASS_EFFECT_GOGGLES) == are_goggles) {
+            draw_class_effect(effect);
+        }
+    }
+}
+
 static void draw_effects(void)
 {
     int index;
@@ -1474,19 +1512,19 @@ static void draw_effects(void)
     }
     draw_dark_cover_effects();
     draw_free_units();
-    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
-        if (class_effects[index].in_use && !class_effect_is_dark_or_light(&class_effects[index].state)) {
-            draw_class_effect(&class_effects[index].state);
-        }
-    }
+    draw_class_effects(0);
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effects[index].in_use && effects[index].row->kind == SCRIPT_EFFECT_MOVIE && soul_is_on == effects[index].row->only_in_soul_view) {
-            draw_fx_movie(&effects[index]);
+        if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on)) {
+            continue;
         }
-        if (effects[index].in_use && effects[index].row->kind == SCRIPT_EFFECT_RING && (soul_is_on || !effects[index].row->only_in_soul_view)) {
+        if (effects[index].row->kind == SCRIPT_EFFECT_MOVIE) {
+            draw_fx_movie(&effects[index]);
+        } else if (effects[index].row->kind == SCRIPT_EFFECT_RING) {
             draw_effect(&effects[index]);
         }
     }
+    scene_view_draw_light_circles(scene_stage_view());
+    draw_class_effects(1);
 }
 
 static void draw_glyph(const struct cached_texture *font, const struct script_talk_glyph *glyph, float x, float y, struct renderer_color tint)
@@ -2339,6 +2377,29 @@ static void draw_movie(void)
     renderer_draw_sprite(texture->texture, movie_area_keeping_its_shape(texture), whole_texture(), white);
 }
 
+static void draw_the_old_room_in_its_panel(const struct phone_split_layout *split)
+{
+    struct renderer_rect area;
+    struct renderer_rect part;
+    float left;
+    float right;
+
+    left = fmaxf(split->capture_x, split->picture_left);
+    right = fminf(split->capture_x + (float)RENDERER_WIDTH, split->picture_right);
+    if (right <= left) {
+        return;
+    }
+    area.x = left;
+    area.y = split->capture_y;
+    area.width = right - left;
+    area.height = (float)RENDERER_HEIGHT;
+    part.x = (left - split->capture_x) / (float)RENDERER_WIDTH;
+    part.y = 0.0f;
+    part.width = area.width / (float)RENDERER_WIDTH;
+    part.height = 1.0f;
+    renderer_draw_snapshot_part(area, part, 1.0f);
+}
+
 static void draw_phone_split_under_the_film(const struct phone_split_layout *split)
 {
     static const struct renderer_color door_black = { 0.0f, 0.0f, 0.0f, 1.0f };
@@ -2348,17 +2409,13 @@ static void draw_phone_split_under_the_film(const struct phone_split_layout *spl
         return;
     }
     if (split->capture_is_shown && phone_split_capture_is_ready) {
-        area.x = split->capture_x;
-        area.y = 0.0f;
-        area.width = (float)RENDERER_WIDTH;
-        area.height = (float)RENDERER_HEIGHT;
-        renderer_draw_snapshot(area, 1.0f);
+        draw_the_old_room_in_its_panel(split);
     }
-    if (split->door_right <= 0.0f) {
+    if (split->door_right <= split->door_left) {
         return;
     }
-    area.x = 0.0f;
-    area.width = split->door_right;
+    area.x = split->door_left;
+    area.width = split->door_right - split->door_left;
     area.y = 0.0f;
     area.height = split->top_door_bottom;
     renderer_draw_filled_rect(area, door_black);

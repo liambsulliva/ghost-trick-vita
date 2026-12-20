@@ -154,6 +154,35 @@ static void test_each_frame_names_its_own_movie_s_pieces(void)
     CHECK(!script_tables_read_effects(&tables, "fxmovie puff 1 1 0 -1 1\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 1 1 0 0 8 0 8 8 0 8\n", 78u));
 }
 
+static void test_a_finish_stops_the_loop_and_ends_on_its_last_frame(void)
+{
+    const struct script_fx_movie *movie;
+    struct fx_playhead playhead;
+    int tick;
+
+    movie = movie_of("fxmovie plain 1 1 0 -1 0\n" FOUR_FRAMES "fxmovie lamp 1 1 0 -1 0\nfxjump 0 0 0 0\nfxfinish 1 2\n" FOUR_FRAMES, "lamp");
+    CHECK_INT(movie->finish_frame, 1);
+    CHECK_INT(movie->finish_last_frame, 2);
+    CHECK_INT(script_tables_find_fx_movie(&tables, "plain")->finish_frame, SCRIPT_FX_NO_FRAME);
+    fx_playhead_start(&playhead);
+    for (tick = 0; tick < TICKS_TO_RUN; tick++) {
+        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+    }
+    CHECK_INT(playhead.frame, 0);
+    CHECK(fx_playhead_finish(&playhead, movie));
+    CHECK_INT(playhead.frame, 1);
+    fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+    CHECK_INT(playhead.frame, 2);
+    CHECK_INT(playhead.is_over, 0);
+    fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+    CHECK_INT(playhead.is_over, 1);
+    CHECK(!fx_playhead_finish(&playhead, movie));
+    fx_playhead_start(&playhead);
+    CHECK(!fx_playhead_finish(&playhead, script_tables_find_fx_movie(&tables, "plain")));
+    movie = movie_of("fxmovie cut 1 1 0 -1 0\nfxfinish 2 4\n" FOUR_FRAMES, "cut");
+    CHECK(!fx_playhead_finish(&playhead, movie));
+}
+
 int main(void)
 {
     test_a_movie_with_no_jumps_plays_as_its_age_says();
@@ -162,5 +191,6 @@ int main(void)
     test_a_movie_with_status_labels_goes_to_the_label();
     test_a_rolled_jump_is_taken_about_one_time_in_its_sides();
     test_each_frame_names_its_own_movie_s_pieces();
+    test_a_finish_stops_the_loop_and_ends_on_its_last_frame();
     return test_finish("unit/fx_playhead");
 }

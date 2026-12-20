@@ -23,6 +23,7 @@
 
 static struct script_tables tables;
 static struct script_effect_row split_row;
+static const struct phone_split_spawn no_slide = { 0.0f, 0.0f, 0, 0 };
 static renderer_texture strip;
 static renderer_texture corner;
 
@@ -234,7 +235,7 @@ static void test_a_new_scene_drops_a_slide_and_a_waiting_command(void)
 static void test_the_phone_split_slides_the_same_belts_and_puts_them_away(void)
 {
     start();
-    script_view_phone_split_spawned(&split_row, PHONE_SPLIT_NAME, 0.0f);
+    script_view_phone_split_spawned(&split_row, PHONE_SPLIT_NAME, &no_slide);
     run_ticks(TICKS_BEFORE_THE_SPLIT_OPENS_THE_BELTS);
     CHECK_INT(offset_on_the_world(), HIDDEN);
     check_the_belts_slide_in();
@@ -247,7 +248,7 @@ static void test_the_phone_split_leaves_belts_it_did_not_open(void)
     start();
     script_view_film_frame_changed(1, 1);
     run_ticks(4);
-    script_view_phone_split_spawned(&split_row, PHONE_SPLIT_NAME, 0.0f);
+    script_view_phone_split_spawned(&split_row, PHONE_SPLIT_NAME, &no_slide);
     check_offset(11);
     run_ticks(TICKS_BEFORE_THE_SPLIT_OPENS_THE_BELTS);
     CHECK_INT(offset_on_the_world(), 0);

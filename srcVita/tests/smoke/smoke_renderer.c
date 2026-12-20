@@ -356,17 +356,23 @@ void renderer_draw_filled_rects(const struct renderer_rect *screen_areas, int co
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)
 {
     struct renderer_rect whole;
-    struct renderer_color tint;
 
     whole.x = 0.0f;
     whole.y = 0.0f;
     whole.width = 1.0f;
     whole.height = 1.0f;
+    renderer_draw_snapshot_part(screen_area, whole, alpha);
+}
+
+void renderer_draw_snapshot_part(struct renderer_rect screen_area, struct renderer_rect part, float alpha)
+{
+    struct renderer_color tint;
+
     tint.red = 1.0f;
     tint.green = 1.0f;
     tint.blue = 1.0f;
     tint.alpha = alpha;
-    add_sprite(SHAPE_SNAPSHOT_TRIANGLE, RENDERER_NO_TEXTURE, screen_area, whole, tint);
+    add_sprite(SHAPE_SNAPSHOT_TRIANGLE, RENDERER_NO_TEXTURE, screen_area, part, tint);
 }
 
 void renderer_draw_turned_snapshot(float center_x, float center_y, float half_width, float half_height, float degrees, float alpha)

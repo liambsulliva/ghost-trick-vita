@@ -17,6 +17,7 @@
 #define renderer_snapshot_begin real_renderer_snapshot_begin
 #define renderer_snapshot_end real_renderer_snapshot_end
 #define renderer_draw_snapshot real_renderer_draw_snapshot
+#define renderer_draw_snapshot_part real_renderer_draw_snapshot_part
 #define renderer_draw_turned_snapshot real_renderer_draw_turned_snapshot
 #define renderer_draw_triangles real_renderer_draw_triangles
 #define renderer_set_vblanks_per_frame real_renderer_set_vblanks_per_frame
@@ -615,6 +616,20 @@ static void test_the_snapshot_is_drawn_from_its_texture_with_the_rows_turned_ove
     CHECK(draw->vertices[0].alpha == 0.25f);
 }
 
+static void test_a_part_of_the_snapshot_is_cut_from_its_top_left(void)
+{
+    const struct draw_record *draw;
+
+    start_renderer();
+    real_renderer_begin_frame(white_at(1.0f));
+    real_renderer_draw_snapshot_part(rect_of(480.0f, 0.0f, 480.0f, 544.0f), rect_of(0.25f, 0.125f, 0.5f, 0.75f), 1.0f);
+    real_renderer_end_frame();
+    CHECK_INT(draw_count, 1);
+    draw = &draws[0];
+    CHECK(draw->vertices[0].u == 0.25f && draw->vertices[0].v == 0.875f);
+    CHECK(draw->vertices[4].u == 0.75f && draw->vertices[4].v == 0.125f);
+}
+
 static void test_with_no_texture_there_is_no_target_and_a_snapshot_is_refused(void)
 {
     unsigned int size;
@@ -746,6 +761,7 @@ int main(void)
     test_every_snapshot_starts_from_black();
     test_taking_snapshots_never_makes_another_texture_or_target();
     test_the_snapshot_is_drawn_from_its_texture_with_the_rows_turned_over();
+    test_a_part_of_the_snapshot_is_cut_from_its_top_left();
     test_with_no_texture_there_is_no_target_and_a_snapshot_is_refused();
     test_shutting_down_deletes_the_target_and_its_texture();
     test_shutting_down_with_no_target_deletes_only_the_white_texture();

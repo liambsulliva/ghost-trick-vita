@@ -4,6 +4,11 @@
 #include "run_log.h"
 #include "scene_effects.h"
 
+#define SCENE_FILE_IRIS_NAME ""
+//* native func_02062510 takes 0x200 of 0x1000 a tick off a circle that a larger one touches
+#define IRIS_MERGE_TICKS 8.0f
+#define FAINTEST_COVER_ALPHA (1.0f / 31.0f)
+
 static void ramp_begin(struct scene_ramp *ramp, float target, int ticks)
 {
     ramp->start = ramp->value;
@@ -59,6 +64,111 @@ static struct scene_beam *find_free_beam(struct scene_effects *effects)
     return NULL;
 }
 
+static struct scene_iris *find_iris(struct scene_effects *effects, const char *name)
+{
+    int index;
+
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        if (effects->irises[index].in_use && strcmp(effects->irises[index].name, name) == 0) {
+            return &effects->irises[index];
+        }
+    }
+    return NULL;
+}
+
+static struct scene_iris *add_iris(struct scene_effects *effects, const char *name)
+{
+    int index;
+
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        struct scene_iris *iris;
+
+        iris = &effects->irises[index];
+        if (!iris->in_use) {
+            memset(iris, 0, sizeof(*iris));
+            snprintf(iris->name, sizeof(iris->name), "%s", name);
+            iris->in_use = 1;
+            iris->share_of_radius = 1.0f;
+            return iris;
+        }
+    }
+    run_log_write("scene too_many_irises name=%s", name);
+    return NULL;
+}
+
+int scene_effects_any_iris(const struct scene_effects *effects)
+{
+    int index;
+
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        if (effects->irises[index].in_use) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* native func_02062510 draws a circle in the ghost view only when op 0xbe's last word set its keep byte
+int scene_effects_iris_is_drawn(const struct scene_effects *effects, const struct scene_iris *iris)
+{
+    return iris->in_use && (iris->shows_in_the_ghost_view || !effects->ghost_view_is_up);
+}
+
+float scene_effects_iris_radius(const struct scene_iris *iris)
+{
+    return iris->radius.value * iris->share_of_radius;
+}
+
+static int a_larger_iris_touches(const struct scene_effects *effects, const struct scene_iris *iris)
+{
+    int index;
+
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        const struct scene_iris *other;
+        float away_x;
+        float away_y;
+        float reach;
+
+        other = &effects->irises[index];
+        if (other == iris || !other->in_use || other->is_on_the_screen != iris->is_on_the_screen || other->alpha.value <= 0.0f || other->radius.value < iris->radius.value) {
+            continue;
+        }
+        away_x = other->x.value - iris->x.value;
+        away_y = other->y.value - iris->y.value;
+        reach = other->radius.value + iris->radius.value;
+        if (away_x * away_x + away_y * away_y < reach * reach) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void advance_irises(struct scene_effects *effects, unsigned long long elapsed_us)
+{
+    float step;
+    int index;
+
+    step = (float)elapsed_us / (float)MICROSECONDS_PER_TICK / IRIS_MERGE_TICKS;
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        if (effects->irises[index].in_use) {
+            ramp_advance(&effects->irises[index].x, elapsed_us);
+            ramp_advance(&effects->irises[index].y, elapsed_us);
+            ramp_advance(&effects->irises[index].radius, elapsed_us);
+            ramp_advance(&effects->irises[index].alpha, elapsed_us);
+        }
+    }
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        struct scene_iris *iris;
+
+        iris = &effects->irises[index];
+        if (!iris->in_use || iris->radius.value <= 0.0f || iris->alpha.value <= 0.0f) {
+            continue;
+        }
+        iris->share_of_radius = iris->share_of_radius + (a_larger_iris_touches(effects, iris) ? -step : step);
+        iris->share_of_radius = iris->share_of_radius < 0.0f ? 0.0f : iris->share_of_radius > 1.0f ? 1.0f : iris->share_of_radius;
+    }
+}
+
 void scene_effects_reset(struct scene_effects *effects)
 {
     memset(effects, 0, sizeof(*effects));
@@ -79,10 +189,7 @@ void scene_effects_advance(struct scene_effects *effects, unsigned long long ela
             ramp_advance(&effects->beams[index].cover_alpha, elapsed_us);
         }
     }
-    ramp_advance(&effects->iris_x, elapsed_us);
-    ramp_advance(&effects->iris_y, elapsed_us);
-    ramp_advance(&effects->iris_radius, elapsed_us);
-    ramp_advance(&effects->iris_alpha, elapsed_us);
+    advance_irises(effects, elapsed_us);
     ramp_advance(&effects->brightness, elapsed_us);
     ramp_advance(&effects->flash_level, elapsed_us);
     ramp_advance(&effects->grey_level, elapsed_us);
@@ -164,42 +271,67 @@ void scene_effects_ramp_beam_cover(struct scene_effects *effects, const char *na
     ramp_begin(&beam->cover_alpha, cover_alpha, ticks);
 }
 
-static int any_beam_is_in_use(const struct scene_effects *effects)
+int scene_effects_beam_is_open(const struct scene_beam *beam)
+{
+    return beam->in_use && beam->half_width.value > 0.0f && beam->cover_alpha.value >= FAINTEST_COVER_ALPHA;
+}
+
+static int any_beam_is_open(const struct scene_effects *effects)
 {
     int index;
 
     for (index = 0; index < SCENE_BEAM_MAX; index++) {
-        if (effects->beams[index].in_use) {
+        if (scene_effects_beam_is_open(&effects->beams[index])) {
             return 1;
         }
     }
     return 0;
 }
 
+static float iris_cover_amount(const struct scene_effects *effects)
+{
+    float strongest;
+    int index;
+
+    strongest = 0.0f;
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        if (!scene_effects_iris_is_drawn(effects, &effects->irises[index])) {
+            continue;
+        }
+        if (scene_effects_iris_radius(&effects->irises[index]) > 0.0f) {
+            return 0.0f;
+        }
+        strongest = effects->irises[index].alpha.value > strongest ? effects->irises[index].alpha.value : strongest;
+    }
+    return strongest;
+}
+
 static float mask_cover_amount(const struct scene_effects *effects)
 {
-    if (effects->iris_is_on && effects->iris_waits_for_the_living_view) {
-        return 0.0f;
+    if (scene_effects_any_iris(effects)) {
+        return iris_cover_amount(effects);
     }
-    if (effects->iris_is_on) {
-        return effects->iris_radius.value <= 0.0f ? effects->iris_alpha.value : 0.0f;
-    }
-    if (!effects->mask_is_on || any_beam_is_in_use(effects)) {
+    if (!effects->mask_is_on || any_beam_is_open(effects)) {
         return 0.0f;
     }
     if (!effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on)) {
         return 1.0f;
     }
-    return effects->mask_fade_alpha;
+    return scene_effects_strongest_beam_cover(effects);
 }
 
-//* how much of the whole picture one flat color hides, 0 while a beam or an open iris still shows some of it
+static float script_fade_amount(const struct scene_effects *effects)
+{
+    return effects->mask_is_on && effects->mask_uses_cover_alpha ? effects->mask_fade_alpha : 0.0f;
+}
+
+//* how much of the whole picture flat colors hide, where a beam or an open iris cuts the dark but not a script's own fade
 float scene_effects_cover_amount(const struct scene_effects *effects)
 {
     float wipe_cover;
 
     wipe_cover = effects->white_wipe_size >= SCENE_WHITE_WIPE_FULL_SIZE ? effects->white_wipe_alpha : 0.0f;
-    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - effects->flash_level.value) * (1.0f - wipe_cover);
+    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - script_fade_amount(effects)) * (1.0f - effects->flash_level.value) * (1.0f - wipe_cover);
 }
 
 void scene_effects_set_cover_mask(struct scene_effects *effects, int should_be_on, int is_opaque, float fade_alpha, int fade_is_white)
@@ -238,12 +370,17 @@ void scene_effects_delete_beam(struct scene_effects *effects, const char *name)
 void scene_effects_set_mask(struct scene_effects *effects, int should_be_on)
 {
     effects->mask_is_on = should_be_on;
-    effects->iris_is_on = 0;
+    memset(effects->irises, 0, sizeof(effects->irises));
 }
 
-void scene_effects_stop_iris(struct scene_effects *effects)
+void scene_effects_delete_iris(struct scene_effects *effects, const char *name)
 {
-    effects->iris_is_on = 0;
+    struct scene_iris *iris;
+
+    iris = find_iris(effects, name);
+    if (iris != NULL) {
+        iris->in_use = 0;
+    }
 }
 
 void scene_effects_set_flash(struct scene_effects *effects, float level)
@@ -281,52 +418,79 @@ const struct scene_beam *scene_effects_find_beam(const struct scene_effects *eff
 
 void scene_effects_start_iris(struct scene_effects *effects, float x, float y, float radius, int ticks)
 {
-    if (!effects->iris_is_on) {
-        ramp_set(&effects->iris_radius, 0.0f);
-        ramp_set(&effects->iris_alpha, 1.0f);
+    if (find_iris(effects, SCENE_FILE_IRIS_NAME) == NULL) {
+        scene_effects_create_iris(effects, SCENE_FILE_IRIS_NAME, x, y, 0.0f, 1.0f, 0);
     }
-    effects->iris_is_on = 1;
-    effects->iris_is_on_the_screen = 0;
-    ramp_set(&effects->iris_x, x);
-    ramp_set(&effects->iris_y, y);
-    ramp_begin(&effects->iris_radius, radius, ticks);
+    scene_effects_place_iris(effects, SCENE_FILE_IRIS_NAME, x, y);
+    scene_effects_ramp_iris_radius(effects, SCENE_FILE_IRIS_NAME, radius, ticks);
 }
 
-void scene_effects_create_iris(struct scene_effects *effects, float x, float y, float radius, float alpha)
+void scene_effects_create_iris(struct scene_effects *effects, const char *name, float x, float y, float radius, float alpha, int shows_in_the_ghost_view)
 {
-    effects->iris_is_on = 1;
-    effects->iris_is_on_the_screen = 0;
-    ramp_set(&effects->iris_x, x);
-    ramp_set(&effects->iris_y, y);
-    ramp_set(&effects->iris_radius, radius);
-    ramp_set(&effects->iris_alpha, alpha);
+    struct scene_iris *iris;
+
+    scene_effects_delete_iris(effects, name);
+    iris = add_iris(effects, name);
+    if (iris == NULL) {
+        return;
+    }
+    ramp_set(&iris->x, x);
+    ramp_set(&iris->y, y);
+    ramp_set(&iris->radius, radius);
+    ramp_set(&iris->alpha, alpha);
+    iris->shows_in_the_ghost_view = shows_in_the_ghost_view;
 }
 
-void scene_effects_ramp_iris_radius(struct scene_effects *effects, float radius, int ticks)
+void scene_effects_ramp_iris_radius(struct scene_effects *effects, const char *name, float radius, int ticks)
 {
-    ramp_begin(&effects->iris_radius, radius, ticks);
+    struct scene_iris *iris;
+
+    iris = find_iris(effects, name);
+    if (iris != NULL) {
+        ramp_begin(&iris->radius, radius, ticks);
+    }
 }
 
-void scene_effects_ramp_iris_alpha(struct scene_effects *effects, float alpha, int ticks)
+void scene_effects_ramp_iris_alpha(struct scene_effects *effects, const char *name, float alpha, int ticks)
 {
-    ramp_begin(&effects->iris_alpha, alpha, ticks);
+    struct scene_iris *iris;
+
+    iris = find_iris(effects, name);
+    if (iris != NULL) {
+        ramp_begin(&iris->alpha, alpha, ticks);
+    }
 }
 
-void scene_effects_place_iris(struct scene_effects *effects, float x, float y)
+void scene_effects_place_iris(struct scene_effects *effects, const char *name, float x, float y)
 {
-    ramp_set(&effects->iris_x, x);
-    ramp_set(&effects->iris_y, y);
+    struct scene_iris *iris;
+
+    iris = find_iris(effects, name);
+    if (iris != NULL) {
+        ramp_set(&iris->x, x);
+        ramp_set(&iris->y, y);
+    }
 }
 
-void scene_effects_pin_iris(struct scene_effects *effects, int is_on_the_screen)
+void scene_effects_pin_iris(struct scene_effects *effects, const char *name, int is_on_the_screen)
 {
-    effects->iris_is_on_the_screen = is_on_the_screen;
+    struct scene_iris *iris;
+
+    iris = find_iris(effects, name);
+    if (iris != NULL) {
+        iris->is_on_the_screen = is_on_the_screen;
+    }
 }
 
-void scene_effects_move_iris(struct scene_effects *effects, float x, float y, int ticks)
+void scene_effects_move_iris(struct scene_effects *effects, const char *name, float x, float y, int ticks)
 {
-    ramp_begin(&effects->iris_x, x, ticks);
-    ramp_begin(&effects->iris_y, y, ticks);
+    struct scene_iris *iris;
+
+    iris = find_iris(effects, name);
+    if (iris != NULL) {
+        ramp_begin(&iris->x, x, ticks);
+        ramp_begin(&iris->y, y, ticks);
+    }
 }
 
 void scene_effects_dim_to(struct scene_effects *effects, float brightness, int ticks)
