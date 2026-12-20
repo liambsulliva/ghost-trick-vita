@@ -2067,7 +2067,7 @@ The DS set listed no effect movies, so DS mode left out every effect a script sp
 
 The class: effect art the cartridge keeps as SWF-like movies, which the converter did not read; the remaster bakes the same movies into frame pages.
 
-Guard: `ds_effect_movies.py` reads the `bws.` movie, walks its timeline the way the remastered movies play (`effect_file.playback_of`, now shared by both sets), renders each frame from the cartridge textures and writes the same movie rows and pages for every spawned effect id of a sprite kind that has no row of its own; `only_in_soul_view` and sounds come from `game.json` by id. Movies over 16 MB of pages, or drawing nothing at bake time, are left out and named. `tests/tools/test_ds_effect_movies.py` checks matrix order, colour, `setVertex` corners and nested playback on synthetic movies, and on the cartridge that every block 3 movie reads, that every spawned sprite-kind id gets a row and that the flower is four turned copies of one quarter.
+Guard: `ds_effect_movies.py` reads the `bws.` movie, walks its timeline the way the remastered movies play (`effect_file.playback_of`, now shared by both sets), renders each frame from the cartridge textures and writes the same movie rows and pages for every spawned effect id of a sprite kind that has no row of its own; sounds come from `game.json` by id. Movies over 16 MB of pages, or drawing nothing at bake time, are left out and named. `tests/tools/test_ds_effect_movies.py` checks matrix order, colour, `setVertex` corners and nested playback on synthetic movies, and on the cartridge that every block 3 movie reads, that every spawned sprite-kind id gets a row and that the flower is four turned copies of one quarter.
 
 Not done: ids 42, 240, 248, 249 and 255 (full-screen, over the page limit) and 123, 141, 170 and 216 (driven by status labels the game sets). Branching frame scripts play as plain timelines. The built-in call ids are named from the remaster's records, not from the native interpreter. Not checked on the device; the pale band to a core in the capture may be `soul_beam` (root cause 265) rather than effect 84 or 91.
 
@@ -3154,6 +3154,16 @@ Native: effects 48 and 49 both build `uTelephoneChangeEffect` (`func_02049538`),
 The class: every split call. Twenty-seven start on the story route: six keep the old room, and eleven open from the right. `phone_split_plan` turns the script's words into the side, the slide and whether the picture stays. It also allows for the Vita's wider view, which a room's edge can hold back by up to 42 DS pixels.
 
 Guard: `tests/unit/test_phone_split_old_room.c` runs op 0xb0 with real words, then checks where the picture and the doors are drawn before and after the doors open. `tests/unit/test_phone_split.c` checks each way native measures the slide.
+
+### 381. The light of the meteorite showed in the living world and not in the ghost view
+
+Blue arcs crossed Missile and the ground by the owl in the living world, and went away in the ghost view just as Lynne points at the fragments (video 5:32:28.5 to 5:33:49.5, again at 7:28:02.0 to 7:28:23.5). The same arcs never showed around the cat in the last spotlight (8:36:46.3 to 8:36:50.2). The PC version does the opposite each time (5:59:25.0 to 6:00:21.0 and 9:08:48.0).
+
+Native: `func_02066b80` sets an effect's marks from its id. Ids 0x1e, 0x1f, 0x20 and 0x101 show only in the ghost view. Ids 1 to 13, 0xce, 0xf4 to 0xf6 and 0x100 show in both. `func_0206705c` draws every other one only in the living world. The port had the mark for id 0x1f alone, as a field in `game.json`, so every other id counted as living world.
+
+The class: every effect a script spawns. `script_effect_shows_in` now holds native's whole list, and the field is gone from the set. On the story route it changes the two fragment scenes, the cat's light and the effects marked for both views.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` spawns an effect of each kind of id and checks which views draw it.
 
 ### 500. Every full-screen movie played the rewind sound
 

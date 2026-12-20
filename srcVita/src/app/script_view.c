@@ -1514,10 +1514,12 @@ static void draw_effects(void)
     draw_free_units();
     draw_class_effects(0);
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effects[index].in_use && effects[index].row->kind == SCRIPT_EFFECT_MOVIE && soul_is_on == effects[index].row->only_in_soul_view) {
-            draw_fx_movie(&effects[index]);
+        if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on)) {
+            continue;
         }
-        if (effects[index].in_use && effects[index].row->kind == SCRIPT_EFFECT_RING && (soul_is_on || !effects[index].row->only_in_soul_view)) {
+        if (effects[index].row->kind == SCRIPT_EFFECT_MOVIE) {
+            draw_fx_movie(&effects[index]);
+        } else if (effects[index].row->kind == SCRIPT_EFFECT_RING) {
             draw_effect(&effects[index]);
         }
     }

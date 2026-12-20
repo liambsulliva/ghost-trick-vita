@@ -2,13 +2,14 @@
 #include <string.h>
 #include "crc32.h"
 #include "script_tables.h"
+#include "text_lines.h"
 
+#define FIRST_EFFECT_IN_BOTH_VIEWS 1
+#define LAST_EFFECT_IN_BOTH_VIEWS 13
 #define SOUL_CORE_CLASS_ID 0x4080f0cdu
 #define SOUL_ACTIVE_STYLE_NAME "active"
 #define SOUL_DEAD_STYLE_NAME "dead"
 #define SOUL_PHONE_VIEW_STYLE_NAME "phone_view"
-#include "text_lines.h"
-
 #define TABLE_LINE_MAX 320
 #define NAME_SCAN ASSET_NAME_SCAN
 #define NO_LABEL "-"
@@ -469,7 +470,7 @@ static int read_effect_line(struct script_tables *tables, const char *line)
     }
     row = &tables->effect_rows[tables->effect_row_count];
     memset(row, 0, sizeof(*row));
-    if (sscanf(line, "effect %d %15s " NAME_SCAN " %d %f %f %f %d", &row->id, kind, row->texture_name, &row->ticks, &row->end_zoom, &row->width, &row->height, &row->only_in_soul_view) < 7) {
+    if (sscanf(line, "effect %d %15s " NAME_SCAN " %d %f %f %f", &row->id, kind, row->texture_name, &row->ticks, &row->end_zoom, &row->width, &row->height) < 7) {
         return 0;
     }
     if (strcmp(kind, "card") == 0) {
@@ -707,6 +708,26 @@ const struct script_soul_style *script_tables_phone_view_style(const struct scri
         }
     }
     return NULL;
+}
+
+//* native func_02066b80 marks the light of the meteorite for the ghost view alone and these others for both views, and func_0206705c leaves the rest to the living world
+int script_effect_shows_in(int effect_id, int soul_is_on)
+{
+    switch (effect_id) {
+    case 0x1e:
+    case 0x1f:
+    case 0x20:
+    case 0x101:
+        return soul_is_on;
+    case 0xce:
+    case 0xf4:
+    case 0xf5:
+    case 0xf6:
+    case 0x100:
+        return 1;
+    default:
+        return !soul_is_on || (effect_id >= FIRST_EFFECT_IN_BOTH_VIEWS && effect_id <= LAST_EFFECT_IN_BOTH_VIEWS);
+    }
 }
 
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id)

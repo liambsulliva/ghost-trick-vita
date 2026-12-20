@@ -465,7 +465,7 @@ def core_labels_text(core_labels, texture_sizes):
 
 
 def effects_text(effects):
-    return "".join("effect %d %s %s %d %s %s %s %d\n" % (row["id"], row["kind"], row["texture"], row["ticks"], asset_writers.format_number(row["end_zoom"]), asset_writers.format_number(row["width"]), asset_writers.format_number(row["height"]), row.get("only_in_soul_view", 0)) for row in effects)
+    return "".join("effect %d %s %s %d %s %s %s\n" % (row["id"], row["kind"], row["texture"], row["ticks"], asset_writers.format_number(row["end_zoom"]), asset_writers.format_number(row["width"]), asset_writers.format_number(row["height"])) for row in effects)
 
 
 def chapter_preload_text(set_description, section, narration_lines, extra_textures):

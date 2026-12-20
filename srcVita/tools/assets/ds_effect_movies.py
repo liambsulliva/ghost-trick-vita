@@ -492,9 +492,8 @@ def movie_rows(set_description, scripts, arm9):
         if effect_id == 0 or kind >= chapter_assets.FIRST_CLASS_EFFECT_KIND:
             continue
         row = {"id": effect_id, "kind": kind, "effect": MOVIE_NAME % kind}
-        for field in ("only_in_soul_view", "sound"):
-            if field in movie_flags.get(effect_id, {}):
-                row[field] = movie_flags[effect_id][field]
+        if "sound" in movie_flags.get(effect_id, {}):
+            row["sound"] = movie_flags[effect_id]["sound"]
         rows.append(row)
     return rows
 
@@ -526,7 +525,7 @@ def bake(rows, effect_pack, language, record):
             texts.extend(kept[0])
             paths.extend(page_path(name, page) for page in range(kept[1]))
         if baked[name] is not None:
-            effects.append({"id": row["id"], "kind": "movie", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0, "only_in_soul_view": row.get("only_in_soul_view", 0)})
+            effects.append({"id": row["id"], "kind": "movie", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0})
     if refused:
         print("ds effect movies left out: %d (%s)" % (len(refused), ", ".join(refused[:12])))
     return effects, "\n".join(texts) + ("\n" if texts else ""), paths

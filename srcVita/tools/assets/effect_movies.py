@@ -37,7 +37,7 @@ def add_to_set(set_description, packs):
             movies_read.add(row["effect"])
             movies.append({"name": row["effect"], "effect": effect, "header": header_rows(row, effect)})
         if "id" in row:
-            effects.append({"id": row["id"], "kind": "movie", "texture": row["effect"], "ticks": 0, "end_zoom": 1, "width": 0, "height": 0, "only_in_soul_view": row.get("only_in_soul_view", 0)})
+            effects.append({"id": row["id"], "kind": "movie", "texture": row["effect"], "ticks": 0, "end_zoom": 1, "width": 0, "height": 0})
     expanded["effects"] = effects
     expanded["effect_movies_to_bake"] = movies
     return expanded
