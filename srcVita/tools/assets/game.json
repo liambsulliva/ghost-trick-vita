@@ -5118,19 +5118,11 @@
       },
       {
         "script": "st06-st06_game002_Expand",
-        "action": "trick",
-        "object": "santa",
-        "pace": "quick",
-        "footage_s": 3568.5,
-        "wait": "core:santa & playable & no_talk"
-      },
-      {
-        "script": "st06-st06_game002_Expand",
         "action": "ghost_on",
         "object": "santa",
         "pace": "instant",
         "footage_s": 3571.0,
-        "wait": "reach:caster & no_talk"
+        "wait": "reach:caster & free & no_talk"
       },
       {
         "script": "st06-st06_game002_Expand",
@@ -5193,7 +5185,7 @@
         "object": "caster",
         "pace": "instant",
         "footage_s": 3661.3,
-        "wait": "reach:phone & no_talk"
+        "wait": "reach:phone & free & no_talk"
       },
       {
         "script": "st06-st06_game002_Expand",

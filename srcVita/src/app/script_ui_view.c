@@ -847,7 +847,7 @@ static void draw_side_hud(void)
     if (label != NULL) {
         draw_turned_sprite(label->texture, SIDE_LABEL_X, SIDE_LABEL_Y, SIDE_LABEL_LENGTH, SIDE_LABEL_THICKNESS, SIDE_LABEL_ROTATION, tint);
     }
-    if (hud.fate_level > 0) {
+    if (hud.side_hourglass_is_out) {
         draw_hourglass(SIDE_HOURGLASS_X, SIDE_HOURGLASS_Y, SIDE_HOURGLASS_SCALE, hud.fate_level, hud.fate_level, 1.0f, stream_phase, tint);
     }
 }

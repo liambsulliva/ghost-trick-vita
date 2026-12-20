@@ -5,7 +5,9 @@
 #include "test_support.h"
 
 #define WORD_MAX 8
+#define FADE_IN_KIND 0
 #define FADE_OUT_KIND 1
+#define SCENE_CHANGE_TICKS 30
 #define FADE_FRAMES 30
 #define WHITE_WIPE_EFFECT 50
 
@@ -89,10 +91,35 @@ static void test_a_running_white_wipe_still_wins_over_black(void)
     CHECK_INT(last_brightness, NATIVE_BRIGHTNESS_SCALE);
 }
 
+static void test_a_chained_scene_starts_black_so_its_room_stays_unseen(void)
+{
+    start_a_waiting_scene(0);
+    run_ticks(1);
+    script_machine_reload_scene(&machine);
+    run_ticks(SCENE_CHANGE_TICKS);
+    CHECK_INT(last_brightness, -NATIVE_BRIGHTNESS_SCALE);
+    CHECK(script_machine_picture_is_hidden(&machine));
+    script_fades_add(&machine, NULL, FADE_IN_KIND, FADE_FRAMES);
+    run_ticks(FADE_FRAMES + 2);
+    CHECK_INT(last_brightness, 0);
+}
+
+static void test_a_chained_scene_keeps_the_white_it_was_handed(void)
+{
+    start_a_waiting_scene(0);
+    machine.brightness = NATIVE_BRIGHTNESS_SCALE;
+    run_ticks(1);
+    script_machine_reload_scene(&machine);
+    run_ticks(SCENE_CHANGE_TICKS);
+    CHECK_INT(last_brightness, NATIVE_BRIGHTNESS_SCALE);
+}
+
 int main(void)
 {
     test_a_fresh_start_shows_black_until_the_script_fades_in();
     test_a_fade_to_black_reaches_the_screen_when_no_white_wipe_runs();
     test_a_running_white_wipe_still_wins_over_black();
+    test_a_chained_scene_starts_black_so_its_room_stays_unseen();
+    test_a_chained_scene_keeps_the_white_it_was_handed();
     return test_finish("unit/screen_brightness");
 }

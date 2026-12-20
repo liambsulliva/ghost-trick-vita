@@ -108,12 +108,16 @@ static void test_the_pad_opens_the_ghost_view_only_once_its_pill_is_up(void)
     CHECK(machine.soul.is_on);
 }
 
-static void test_the_pad_offers_the_ghost_view_in_demo_mode(void)
+static void test_the_ghost_view_waits_for_a_trick_to_give_control_back(void)
 {
     start_with_one_step(SCRIPT_ROUTE_GHOST_ON, "body", "no_talk");
     machine.mode_byte = DEMO_MODE;
     machine.soul.a_trick_is_playing_out = 1;
     script_soul_run_command(&machine, "Button", "Trick:On");
+    run_ticks(TICKS_FOR_A_PILL_TO_SLIDE_IN * 2);
+    CHECK(!machine.soul.is_on);
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_GHOST));
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
     run_ticks(TICKS_FOR_A_PILL_TO_SLIDE_IN * 2);
     CHECK(machine.soul.is_on);
 }
@@ -219,6 +223,20 @@ static void test_a_dead_talk_from_a_dead_core_talks_to_the_dead(void)
     CHECK(gate_got("SYSTEM", "DEADTALK"));
     CHECK(!body_got("SYSTEM", "DEADTALK"));
     CHECK(!gate_got("SYSTEM", "CORETALK"));
+}
+
+static void test_a_dead_talk_that_restarts_sends_nothing_again(void)
+{
+    start_with_one_step(SCRIPT_ROUTE_WAIT, "-", "ticks:1");
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    CHECK_INT(machine.soul.dead_talk_is_on, 1);
+    CHECK_INT(machine.swirl_is_on, 1);
+    CHECK(!body_got("SYSTEM", "CORETALK"));
+    CHECK(!body_got("SYSTEM", "DEADTALK"));
+    machine.objects[1].is_dead = 1;
+    script_soul_set_first_core(&machine, 1, 0);
+    script_soul_run_command(&machine, "DeadTalk", "Restart");
+    CHECK(!gate_got("SYSTEM", "DEADTALK"));
 }
 
 static int swirl_effects_played;
@@ -754,6 +772,7 @@ int main(void)
     test_the_pad_presses_the_rewind_button_once_it_is_up();
     test_a_dead_talk_from_a_living_core_is_a_core_talk();
     test_a_dead_talk_from_a_dead_core_talks_to_the_dead();
+    test_a_dead_talk_that_restarts_sends_nothing_again();
     test_reaching_a_dead_talk_core_starts_its_talk_after_the_lightning_and_the_soul_stays();
     test_reaching_the_other_ghosts_core_starts_a_core_talk_and_the_soul_stays();
     test_reaching_the_other_ghosts_core_again_after_its_talk_moves_the_soul_onto_it();
@@ -763,7 +782,7 @@ int main(void)
     test_the_pad_does_a_dead_talk_step_by_reaching();
     test_a_move_onto_a_dead_talk_core_reaches_it_and_its_dead_talk_step_passes();
     test_the_pad_opens_the_view_for_a_dead_talk_and_closes_it_after();
-    test_the_pad_offers_the_ghost_view_in_demo_mode();
+    test_the_ghost_view_waits_for_a_trick_to_give_control_back();
     test_demo_mode_keeps_the_ghost_view_shut_while_input_is_off();
     return test_finish("unit/route_pad");
 }

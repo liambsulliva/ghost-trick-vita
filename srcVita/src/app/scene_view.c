@@ -354,6 +354,11 @@ static const char *art_under_the_screen_filter(const struct scene_stage *stage, 
     return grayscale_name;
 }
 
+static const char *object_art_name(const struct scene_stage *stage, const struct scene_object *object, const char *texture_name, char *grayscale_name)
+{
+    return object->keeps_its_colors ? texture_name : art_under_the_screen_filter(stage, texture_name, grayscale_name);
+}
+
 static const char *plate_art_name(const struct scene_stage *stage, const struct scene_plate *plate, char *grayscale_name)
 {
     if (stage->soul_mode_is_on && stage->soul_ghost == SCENE_GHOST_MISSILE && plate->missile_texture_name[0] != '\0') {
@@ -420,7 +425,7 @@ static void read_art_ahead(const struct scene_stage *stage, const struct scene_o
         ahead = &animation->frames[(object->player.frame_index + step) % animation->frame_count];
         ticks = ticks + ahead->ticks;
         if (!animation_frame_is_blank(ahead) && strcmp(last_name, ahead->texture_name) != 0) {
-            texture_cache_keep_or_start_reading_ahead(art_under_the_screen_filter(stage, ahead->texture_name, grayscale_name));
+            texture_cache_keep_or_start_reading_ahead(object_art_name(stage, object, ahead->texture_name, grayscale_name));
             last_name = ahead->texture_name;
         }
     }
@@ -464,7 +469,7 @@ static void draw_object(const struct scene_stage *stage, const struct screen_vie
         return;
     }
     read_art_ahead(stage, object);
-    wanted = art_under_the_screen_filter(stage, frame->texture_name, grayscale_name);
+    wanted = object_art_name(stage, object, frame->texture_name, grayscale_name);
     if (draw_when_ready(wanted, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint, paint_is_flat)) {
         if (object->flash_alpha > 0.0f && !stage->soul_mode_is_on && object->ghost_copy_level == SCENE_NO_GHOST_COPY) {
             paint = white;
@@ -701,7 +706,9 @@ static void draw_iris(const struct scene_effects *effects, const struct screen_v
 static void draw_mask_or_iris(const struct scene_effects *effects, const struct screen_view *view)
 {
     if (effects->iris_is_on) {
-        draw_iris(effects, view);
+        if (!effects->iris_waits_for_the_living_view) {
+            draw_iris(effects, view);
+        }
     } else if (effects->mask_is_on) {
         draw_mask(effects, view);
     }
@@ -910,7 +917,7 @@ int scene_view_visible_art_is_loading(const struct scene_stage *stage)
         if (object_is_hidden(stage, object)) {
             continue;
         }
-        if (area_is_on_screen(world_area_to_screen(&objects_view, object->is_flipped ? object->x - frame->x - frame->width : object->x + frame->x, object->y + frame->y, frame->width, frame->height)) && texture_is_still_loading(art_under_the_screen_filter(stage, frame->texture_name, grayscale_name))) {
+        if (area_is_on_screen(world_area_to_screen(&objects_view, object->is_flipped ? object->x - frame->x - frame->width : object->x + frame->x, object->y + frame->y, frame->width, frame->height)) && texture_is_still_loading(object_art_name(stage, object, frame->texture_name, grayscale_name))) {
             is_loading = 1;
         }
     }
@@ -957,10 +964,25 @@ void scene_view_draw_world(const struct scene_stage *stage)
     draw_world_layers(stage);
 }
 
-void scene_view_draw_covers(const struct scene_stage *stage)
+static void draw_black_fade(float fade_amount)
 {
     struct renderer_color fade_color;
 
+    if (fade_amount > 0.0f) {
+        fade_color = black;
+        fade_color.alpha = fade_amount;
+        renderer_draw_filled_rect(whole_screen_area(), fade_color);
+    }
+}
+
+void scene_view_draw_brightness(const struct scene_stage *stage)
+{
+    draw_flash(&stage->effects);
+    draw_black_fade(stage->fade_amount);
+}
+
+void scene_view_draw_covers(const struct scene_stage *stage)
+{
     draw_layers_over_the_world(stage);
     draw_dissolve(&stage->effects);
     draw_text_lines(stage);
@@ -968,9 +990,5 @@ void scene_view_draw_covers(const struct scene_stage *stage)
     if (stage->card_texture[0] != '\0') {
         draw_card(stage->card_texture);
     }
-    if (stage->fade_amount > 0.0f) {
-        fade_color = black;
-        fade_color.alpha = stage->fade_amount;
-        renderer_draw_filled_rect(whole_screen_area(), fade_color);
-    }
+    draw_black_fade(stage->fade_amount);
 }

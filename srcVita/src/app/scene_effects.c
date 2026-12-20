@@ -166,6 +166,9 @@ static int any_beam_is_in_use(const struct scene_effects *effects)
 
 static float mask_cover_amount(const struct scene_effects *effects)
 {
+    if (effects->iris_is_on && effects->iris_waits_for_the_living_view) {
+        return 0.0f;
+    }
     if (effects->iris_is_on) {
         return effects->iris_radius.value <= 0.0f ? effects->iris_alpha.value : 0.0f;
     }

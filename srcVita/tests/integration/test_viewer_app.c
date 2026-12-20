@@ -967,6 +967,13 @@ static void test_the_iris_draws_a_soft_circle_with_black_around_it(void)
         covered = covered + fake_renderer_batched_rects(around)[index].width * fake_renderer_batched_rects(around)[index].height;
     }
     CHECK(nearly_equal(covered + iris->screen_area.width * iris->screen_area.height, (float)RENDERER_WIDTH * RENDERER_HEIGHT));
+    scene_stage_set_soul_mode(1);
+    draw_frame();
+    CHECK(find_iris_draw() == NULL);
+    CHECK(find_mask_draw() == NULL);
+    scene_stage_set_soul_mode(0);
+    draw_frame();
+    CHECK(find_iris_draw() != NULL);
     viewer_app_stop();
 }
 

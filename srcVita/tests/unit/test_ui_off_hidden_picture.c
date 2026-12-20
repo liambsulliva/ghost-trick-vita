@@ -6,6 +6,7 @@
 #define STEPS_TO_SETTLE 120
 #define NORMAL_PLAY_MODE 3
 #define DEMO_MODE 2
+#define FATE_SECTION_FLAG 0x1020u
 
 static struct script_machine machine;
 static struct script_outputs outputs;
@@ -113,7 +114,7 @@ static void test_a_black_screen_takes_the_ui_away(void)
     check_the_ui_is_back();
 }
 
-static void test_demo_mode_offers_the_ghost_pill_only_while_a_trick_plays_out(void)
+static void test_demo_mode_hides_every_pill_but_the_hourglass(void)
 {
     start_play_with_pills_up();
     machine.mode_byte = DEMO_MODE;
@@ -121,11 +122,14 @@ static void test_demo_mode_offers_the_ghost_pill_only_while_a_trick_plays_out(vo
     CHECK(!script_pills_any_on_screen(&machine));
     machine.soul.a_trick_is_playing_out = 1;
     settle();
-    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_GHOST));
-    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_TRICK));
-    machine.soul.a_trick_is_playing_out = 0;
-    settle();
     CHECK(!script_pills_any_on_screen(&machine));
+    CHECK(script_pills_pause_is_offered(&machine));
+    machine.soul.rollback_is_on = 1;
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 1);
+    settle();
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_HOURGLASS));
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_GHOST));
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_TRICK));
 }
 
 static void test_the_end_of_demo_mode_ends_the_trick_playing_out(void)
@@ -149,7 +153,7 @@ int main(void)
     test_a_film_strip_takes_the_ui_away();
     test_narration_takes_the_ui_away();
     test_a_black_screen_takes_the_ui_away();
-    test_demo_mode_offers_the_ghost_pill_only_while_a_trick_plays_out();
+    test_demo_mode_hides_every_pill_but_the_hourglass();
     test_the_end_of_demo_mode_ends_the_trick_playing_out();
     return test_finish("unit/ui_off_hidden_picture");
 }

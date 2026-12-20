@@ -4,9 +4,12 @@
 #include "fakes/fake_renderer.h"
 #include "fakes/fake_texture_files.h"
 #include "renderer.h"
+#include "scene_stage.h"
 #include "script_file.h"
 #include "script_machine.h"
 #include "script_tables.h"
+#include "script_talk.h"
+#include "script_ui_view.h"
 #include "script_view.h"
 #include "texture_cache.h"
 #include "test_support.h"
@@ -20,6 +23,7 @@
 #define OP_STAFF_ROLL_END 0xfa
 #define FIRST_STRING 2
 #define PAGE 3
+#define TALK_FACE "face_test"
 #define SCENE_BETWEEN_PAGES_TICKS 40
 #define A_LONG_WAIT 6000
 #define TICK_LIMIT 5000
@@ -108,8 +112,90 @@ static void test_the_ending_credits_draw_no_bars_beside_the_pages_or_the_scenes_
     CHECK_INT(bars, 0);
 }
 
+static int is_a_black_screen(const struct fake_draw *draw, float alpha)
+{
+    return draw->is_filled_rect && draw->color.red == 0.0f && draw->color.green == 0.0f && draw->color.blue == 0.0f && draw->color.alpha == alpha && draw->screen_area.x == 0.0f && draw->screen_area.y == 0.0f && draw->screen_area.width == (float)RENDERER_WIDTH && draw->screen_area.height == (float)RENDERER_HEIGHT;
+}
+
+static int last_black_screen(float alpha)
+{
+    int index;
+
+    for (index = fake_renderer_draw_count() - 1; index >= 0; index--) {
+        if (is_a_black_screen(fake_renderer_draw(index), alpha)) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static void draw_the_covers_at(float fade)
+{
+    scene_stage_set_fade(fade);
+    fake_renderer_clear_draws();
+    script_view_draw_on_covers();
+}
+
+static void test_a_staff_page_hides_the_talk_and_the_room_and_fades_with_the_script(void)
+{
+    static struct script_tables tables;
+    static struct script_talk_book book;
+    struct script_talk_view talk;
+    struct script_hud_view hud;
+    renderer_texture page_texture;
+    int draws_without_the_page;
+    int black_screen;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/staff_03_01.gtex", 8, 8);
+    fake_files_add_rgba_texture("tex/side_label.gtex", 8, 8);
+    fake_files_add_rgba_texture("tex/" TALK_FACE ".gtex", 8, 8);
+    texture_cache_init("tex", 1u << 20);
+    CHECK(texture_cache_load_now("staff_03_01")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("side_label")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now(TALK_FACE)->state == CACHED_TEXTURE_READY);
+    page_texture = texture_cache_load_now("staff_03_01")->texture;
+    script_tables_clear(&tables);
+    script_view_start(&tables);
+    script_ui_view_start(&tables);
+    memset(&book, 0, sizeof(book));
+    book.pages[0].has_face = 1;
+    memcpy(book.pages[0].face_texture, TALK_FACE, sizeof(TALK_FACE));
+    memset(&talk, 0, sizeof(talk));
+    talk.book = &book;
+    talk.page = &book.pages[0];
+    talk.slide = 1.0f;
+    script_view_talk_changed(&talk);
+    memset(&hud, 0, sizeof(hud));
+    hud.side_is_on = 1;
+    script_ui_view_hud_changed(&hud);
+    draw_the_covers_at(0.0f);
+    draws_without_the_page = fake_renderer_draw_count();
+    CHECK(draws_without_the_page >= 2);
+    CHECK_INT(last_black_screen(1.0f), -1);
+
+    script_view_staff_roll_changed(1, PAGE, 1, 0.0f);
+    draw_the_covers_at(0.0f);
+    black_screen = last_black_screen(1.0f);
+    CHECK_INT(black_screen, draws_without_the_page);
+    CHECK_INT(fake_renderer_draw_count(), black_screen + 2);
+    CHECK(fake_renderer_draw(black_screen + 1)->texture == page_texture);
+    draw_the_covers_at(0.5f);
+    CHECK_INT(last_black_screen(0.5f), fake_renderer_draw_count() - 1);
+    draw_the_covers_at(1.0f);
+    CHECK_INT(last_black_screen(1.0f), fake_renderer_draw_count() - 1);
+
+    script_view_staff_roll_changed(0, PAGE, 1, 0.0f);
+    draw_the_covers_at(0.0f);
+    CHECK_INT(fake_renderer_draw_count(), draws_without_the_page);
+    CHECK_INT(last_black_screen(1.0f), -1);
+}
+
 int main(void)
 {
     test_the_ending_credits_draw_no_bars_beside_the_pages_or_the_scenes_between_them();
+    test_a_staff_page_hides_the_talk_and_the_room_and_fades_with_the_script();
     return test_finish("unit/ending_credits_have_no_side_bars");
 }

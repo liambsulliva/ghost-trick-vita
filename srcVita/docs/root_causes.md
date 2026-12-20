@@ -628,7 +628,9 @@ Guard: the pacing bake writes `route <crc32>` of the route_steps.txt it paced, a
 
 Op 0x68 asks for demo mode (request word `game+0xe58` = 2). `func_02011110` applies it: byte 2 of `game+8` becomes 2 (`func_02011080`) and the main state machine enters `pGameMainDemoMode` (type `data_020cd92c`); op 0x67 puts it back in `pGameMainNormalMode` (3). The port's mode byte matches, but it showed the Ghost pill and took the Ghost button only in mode 3. Native `pGameMainDemoMode`'s update (`func_02034260`) shows pill 1, the Ghost pill, when the Trick buttons are enabled (`game+8` bits 13 and 8) and nothing halts the world, and a press on it opens the ghost view through `pGameMainRBMforDemo` (code 0x13). Scripts run timed beats in demo mode that the player catches in the ghost view: Chapter 2's santa ornament swings (op 0x68 in `santa_act00`, op 0x67 only when the swing ends), and the footage opens the view mid-swing, about 1.5 s after the trick, to hop to the bowl. Chapter 2's cart rolls the same way. The route stalled there in every run.
 
-Guard: `script_soul_demo_mode_offers_the_ghost_view` holds in mode 2 while the world runs, no talk, dead talk, choice, narration or movie is up and input is on. The pill board then shows the Ghost pill (`GROUP_DEMO_MODE_PLAY`) and `take_ghost_button` opens the view, which leaves the mode byte at 2 until the script's own op 0x67. The Trick and notebook pills stay hidden, as native shows only pill 1 there. `tests/unit/test_route_pad.c` opens the view in demo mode and checks it stays shut while input is off. Chapter 2 now plays its whole block with no stall breaker.
+Corrected on 2026-12-20: pill 1 is the hourglass, not Ghost, so native has no Ghost button in demo mode. Root cause 343 takes it away again and corrects the route.
+
+Guard, until root cause 343: `script_soul_demo_mode_offers_the_ghost_view` held in mode 2 while the world runs, no talk, dead talk, choice, narration or movie is up and input is on. The pill board then shows the Ghost pill (`GROUP_DEMO_MODE_PLAY`) and `take_ghost_button` opens the view, which leaves the mode byte at 2 until the script's own op 0x67. The Trick and notebook pills stay hidden, as native shows only pill 1 there. `tests/unit/test_route_pad.c` opens the view in demo mode and checks it stays shut while input is off. Chapter 2 now plays its whole block with no stall breaker.
 
 ### 92. The dead talk a tutorial scene waits for never started
 
@@ -680,7 +682,7 @@ Guard: a panel in the turned list shows over the panel at its index (`panel_at` 
 
 ### 100. A finished message that stays on screen froze the scripts behind it
 
-Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. The message goes when the wait before its `auto_end` is over (root cause 321).
+Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. The message goes when the wait before its `auto_end` is over (root cause 338).
 
 Guard: `script_talk_holds_the_script` holds the script only until a page that ends the message on a forward is fully shown; op 0x39 and `script_machine_vm_is_paused` use it, and that page lets the world run while it stays on screen until the next talk or a Forward. `tests/unit/test_talk_wait.c` checks both endings. In the scene-skip replay Chapter 12 goes from 7 to 14 of 18 steps; the honest replay plays the same 387 steps.
 
@@ -738,7 +740,7 @@ Guard: `talk_assets.py` bakes a flash flag and the shake's level and frames into
 
 Between chapters (the interlude scripts and the `chapter` card script run op 0x68, demo mode) the Ghost pill sat in the corner of the black screen and of the chapter card, in every chapter. Root cause 91 offers the Ghost pill in demo mode while the world runs; native also asks for `game+8` bits 13 and 8 (`func_02034260` through `func_020322d4` and `func_02013a14`), whose setters are still unread, and on the DS the master brightness (`func_020521d4` on `data_02084fc4`) darkens the pills with the rest of the screen. The port drew pills after the fade and the card.
 
-Guard: `the_picture_is_covered` in `script_ui_view.c` (a card is up, or the fade is full) stops pills from drawing and from answering a tap, as the side label already did. `tests/unit/test_script_ui_view.c` checks a half fade, a full fade and a card. Open: the setters of bits 13 and 8.
+Guard: `the_picture_is_covered` in `script_ui_view.c` (a card is up, or the fade is full) stops pills from drawing and from answering a tap, as the side label already did. `tests/unit/test_script_ui_view.c` checks a half fade, a full fade and a card. Corrected on 2026-12-20: those bits guard the hourglass, not Ghost. Bit 13 is story flag 0x1020 (`func_02011454`), and `func_02011cdc` sets bit 8 (root cause 343).
 
 ### 110. A scripted soul view left people in colour and props white
 
@@ -889,7 +891,9 @@ Guard: the pick sets `delete_is_due` and `script_choice_delete_picked_control` c
 
 Reported from the device: the Ghost and Trick pills and the tap balloons stayed up over the swirling backdrop, over narration, over a black screen, and the balloons over the four-minutes-before-death film strip. They also slid in between dialogue boxes during a dramatic pause, and in demo mode whenever the world was merely running. Native keeps the swirl as bit 15 of `game+8` (`func_0200f084`, ops 0xdf and 0xe0), and every world draw asks `func_0203435c` first. The HUD board (`func_0204f850`, `func_02010ef4`) is asked for a group by the mode update: normal play (`func_02036f5c`) only while its mode is not the talk modes, and demo mode (`func_02034260`) only while the Ghost button is enabled and the world is not halted. A player's trick is what puts the world in demo mode (`func_02011110` from op 0x68); a talk (`func_02010ef4` with 0xff) takes the buttons away. The port showed the Ghost pill for the whole of demo mode, so every scripted beat between presses put the pills back up.
 
-Guard: `script_machine_picture_is_hidden` is the swirl, the film strip, running narration or a fully black brightness. The pill group is none under it, a swirl hides the pills at once, balloon taps are dropped, and the HUD view carries the flag so the pills and balloons are neither drawn nor touchable. Demo mode offers the Ghost pill only while `a_trick_is_playing_out` is set, which a trick sets and a talk or the return to normal play clears. `tests/unit/test_ui_off_hidden_picture.c`. `tests/unit/test_route_pad.c` opens the view in demo mode only with a trick playing out.
+Guard: `script_machine_picture_is_hidden` is the swirl, the film strip, running narration or a fully black brightness. The pill group is none under it, a swirl hides the pills at once, balloon taps are dropped, and the HUD view carries the flag so the pills and balloons are neither drawn nor touchable. Demo mode offers the Ghost pill only while `a_trick_is_playing_out` is set, which a trick sets and a talk or the return to normal play clears. `tests/unit/test_ui_off_hidden_picture.c`.
+
+Corrected on 2026-12-20: the button demo mode keeps is the hourglass, so a trick that is playing out offers no Ghost pill either (root cause 343).
 
 ### 128. A ghost's core op moved whichever ghost was in play, and a script's own actor was looked up by the name "?"
 
@@ -954,7 +958,7 @@ Guard: the whole-game replay without the stall breaker: 1122 steps done, 0 faile
 
 Chapter 11 is Kamila's old house, `st07_game000_Expand`: the contraption and the talk with Kamila, route steps 1048 to 1171.
 
-- A step that follows a trick's cut scene waits on the act, not on `free` alone. The world is still playable for a tick after the press, and a demo that a trick plays out offers the ghost view (`script_soul_demo_mode_offers_the_ghost_view`), so a `ghost_on` gated on `free & no_talk` opened the view inside `toyAct030` and froze the toy at its op 0xa9 (wait for the motion table to end); the core stayed 92 pixels from the ball. The step waits on `act:toy:toyAct000`, the act the handler returns to (op 0x23).
+- A step that follows a trick's cut scene waits on the act, not on `free` alone. The world is still playable for a tick after the press, and at the time a demo that a trick plays out offered the ghost view (root cause 343 ended that), so a `ghost_on` gated on `free & no_talk` opened the view inside `toyAct030` and froze the toy at its op 0xa9 (wait for the motion table to end); the core stayed 92 pixels from the ball. The step waits on `act:toy:toyAct000`, the act the handler returns to (op 0x23).
 - A `ghost_on` that waits on a swinging core is pace instant. The fan decoration (`movestarSV`) follows the fan's motion tables, which `fan`'s `sync` and `sync2` handlers change with flags 0x11 and 0x1a; at pace normal the dwell let the swing pass and the step became ready again and again without acting.
 - The dead talk belongs to the object that holds the `SYSTEM DEADTALK` handler. Kamila's is `deadtalk`, a core-only object docked to her (op 0x85), not `book`: native `func_0203bd84` sends DEADTALK to the dead core the soul sits on (`func_02058b4c`) and nothing for a core that is neither dead nor a ghost's own. The hop waits on flag 0x8, which the `SV_START` demo sets when it ends.
 - Its panels are read from the replay's `choice_opened` marks: `m07_0310`, then `m07_0330` in the same place, `m07_0350`, and `panel_2_2` once flag 0x5 is set; flags 0x4 and 0x6 together end the talk (`select_loop`), and `deadtalkAct030` sets flag 0xa, which `game`'s `check` turns into `gameAct050` and the chapter's end.
@@ -2346,7 +2350,7 @@ The whole-game run on the Vita logged `op_not_ported` for 20 ops. Each had a len
 - **0x48** sets how near the soul's core must be to a tap balloon (`func_020106ec`, balloon `+0x124`, read by `func_020451ec`: a far balloon is dimmed and its tap sends `* talk out of range`). The port keeps `reach_px` and does not enforce it. Measured from the balloon's anchor, the technician's balloon in st01_game020 is 161 pixels from the umbrella's core against a reach of 144, yet the footage route taps it from there and the scene goes on, so the port's point is not native's. Enforcing it stopped the route at step 251.
 - **0x49** keeps the camera where it is on a tap (`func_0201070c`, balloon `+0x11c`). Without it native's tap (`func_020453fc`) pans to the balloon's owner (`func_0200f718`, 0x10000) and delivers when the pan ends (`func_020450ec`). The port delivered at once and never panned, as if every balloon had 0x49. `script_balloons_tap` now pans first for a left-group balloon with an owner, and `script_balloons_count_down` delivers when the pan is over.
 - **0x14** sets an actor colour filter (`func_0205953c`, actor `+0xc3`): mode 9 is the red alarm filter `data_020cf828` (`func_0200d2c8`: saturation times 3/4, red times 5/4, green and blue times 3/4), any other mode none. The port keeps `color_filter` on the actor and multiplies green and blue by 0.6 outside the ghost view, which is close and not exact. st14, beside the `red_efec` effect.
-- **0x9a, 0xaf** set and lift a palette override on an actor (`func_0205902c`, actor `+0xc0`, applied by `func_0205964c` through `func_0200bb8c`; `func_02059020` and slot 15 restore it). The port keeps `palette_override` and draws nothing from it: the second palette is not baked. One guard in st03_game003 and four sites in st14_game050.
+- **0x9a, 0xaf** set and lift a palette override on an actor (`func_0205902c`, actor `+0xc0`, applied by `func_0205964c` through `func_0200bb8c`; `func_02059020` and slot 15 restore it). The port keeps `palette_override` and draws nothing from it: the second palette is not baked. Op 0xaf also gives an actor its colours back under the gray filter, which root cause 348 covers. One guard in st03_game003 and four sites in st14_game050.
 - **0x119** makes an actor share another's tile memory (`func_020598a4`, read by the tile streamer `func_0200857c`). It is VRAM saving for the prison's repeated props and changes nothing a player sees, so it is filed as stores-only. The earlier note that it links motion controllers was wrong.
 - **0xb4, 0xb5, 0xb6, 0xb7** move an effect (`func_020271c8`), seek its movie to a tick (`func_0202722c`, `func_0202d8f8`), set its scale (`func_02027274`) and ramp its scale over ticks (`func_020272d0`, stepped by `func_02066928`). `script_view` now keeps a scale and a ramp per effect and applies them to movie frames and flipbooks. Op 0xb0's own scale words were dropped too, so `pipe_efc2` (0.5) and the st14 steam drew at full size; `spawn_effect` now passes them. The effect visitor's `@part` name form (`func_02026d34`) is matched as well.
 - **0xeb** clears the trick hold on every core of the named actors (`func_02026ff0`), the bit ops 0xe9 and 0xea write.
@@ -2656,7 +2660,7 @@ Not done: the neon, the telephone lines, the smoke, the water, the goggles and t
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
-In Chapter 4 (`st02_game000`, video 1:19:25.0) and five other scenes (`st01_game001`, `st04_game000`, `st14_game030`, `st14_game060`, `st14_game061`), the script sends `GameApp | Timeleap | BREAK` before opening a topic choice menu or clearing the vortex itself with op 0xdf. `run_timeleap_command` in `script_soul.c` turned `swirl_is_on` off on `BREAK`, exposing the office behind "About me" and "Lynne's death". Native `cGameAppCmdTimeleap` (`func_0203e538`) calls `func_0203e508` -> `func_020110ec`, which only resets the state byte at `game+0xe58` to 2 and leaves the vortex active until op 0xdf or `DeadTalk | Finish`.
+In Chapter 4 (`st02_game000`, video 1:19:25.0) and five other scenes (`st01_game001`, `st04_game000`, `st14_game030`, `st14_game060`, `st14_game061`), the script sends `GameApp | Timeleap | BREAK` before opening a topic choice menu or clearing the vortex itself with op 0xdf. `run_timeleap_command` in `script_soul.c` turned `swirl_is_on` off on `BREAK`, exposing the office behind "About me" and "Lynne's death". Native `cGameAppCmdTimeleap` (`func_0203e538`) calls `func_0203e508` -> `func_020110ec`, which sets the mode byte at `game+0xe58` to 2 and leaves the vortex active until op 0xdf or `DeadTalk | Finish`. Root cause 351 covers the mode.
 
 Guard: `run_timeleap_command` leaves `swirl_is_on` unchanged on `BREAK`. `tests/unit/test_class_effects.c` checks that `Timeleap | BREAK` keeps `swirl_is_on` set.
 
@@ -2720,6 +2724,140 @@ The class: every balloon that opens while an older one closes.
 
 Guard: `scene_layers.c` keeps the overlay slots sorted by id, and a balloon's ids follow its parts. `tests/unit/test_scene_layers.c` opens a mark into a freed slot and checks the order.
 
+### 342. A chained scene showed its room before the chapter title
+
+In the full recording, the next room showed for up to 1.7 s before the titles of Chapters 4, 5, 6, 8, 11, 13, 14, 16 and 17 (video 1:15:27.0, 1:46:15.2 and 2:15:46.5 among them). Both failed rescues did the same on their retry (1:32:08.9 and 2:04:38.6). The PC version stays black there. The red spokes before Chapters 8 and 10 have their own cause, 349.
+
+Native: `func_02031e30` starts every scene. When the brightness level at `data_020c9e88+0x12` is 0, it sets the level to -0x10, which is full black, and the scene's own ops fade it in. A level that is not 0 stays, so the white a rewind movie leaves (root cause 310) carries into the next scene. The port blackened only the first scene the player opened. A scene that followed another started at full brightness, so its room showed from op 0xc1 until the opening act put up the mask and the title. That is 4 ticks in the script, and waiting for art on the Vita stretched it.
+
+The class: every scene that follows another, in every chapter, and every retry, which reloads its scene through the same step. `load_pending_script` now starts a scene black when the brightness is 0. In the replay both retries go black on the tick the room loads.
+
+In a replay of the whole game, all 18 titles start with the brightness at 0 or reach it one tick later, and no narration starts under a full black screen. The scenes that never fade in are the 271-tick interludes that stop the music between scenes. They draw nothing and were black in the recording too.
+
+Guard: `tests/unit/test_screen_brightness.c` chains two scenes, checks that the second starts black and that its fade shows it, and checks that white left by the first scene stays.
+
+### 343. The Ghost button stayed up while a trick played out
+
+In the full recording the Ghost button stayed lit at bottom left through the prison alarm and Bailey's scream (video 2:24:46.0) and after the chair sparks (3:47:13.0). The PC version hides it (2:35:35.0 and 4:06:39.5).
+
+Native: entering demo mode (`func_02034210`) hides every pill with `func_02010edc(game, 0xff)`. Its update (`func_02034260`) brings back only pill 1, the hourglass, which opens the rollback menu. Ghost is pill 0, and it returns when op 0x67 goes back to normal play. Root causes 91, 109 and 127 read pill 1 as Ghost, so the port offered Ghost while a player's trick ran in demo mode. The PC version agrees with native in Chapter 2. When the Santa ornament swings (3206 s and 3235 s) and the cart rolls (3656 to 3663 s), Ghost and Trick go away, and they return with control.
+
+The class: every trick whose handler runs op 0x68, in every chapter. The Ghost pill and the Ghost button now need normal play. The pause button stays, as on PC.
+
+The route had pressed Ghost in the middle of the Santa trick, which no player can do. It now leaves out that extra trick and waits for control before it opens the view. The baked route and the pacing depend on it, so both sets need a new bake.
+
+Guard: `tests/unit/test_ui_off_hidden_picture.c` checks that demo mode shows only the hourglass. `tests/unit/test_route_pad.c` checks that the Ghost button does nothing until a trick gives control back. The whole-game route check fails if a step needs Ghost in demo mode.
+
+### 344. The recording's card still had the old core label table
+
+In the full recording the white ring showed without words in Chapter 4 (video 1:33:23.5 and 1:33:39.0), where the PC version shows Telephone and Dial, then Desk Lamp.
+
+Root cause 311 already covers native (`func_02040570`, `func_020406e4`) and the code. The recording's card had the table from before it, 747 bytes keyed by object name. The app refused the table at the start and logged `script problem reason=script_table_invalid name=core_labels`, so no core in any chapter had a label.
+
+The class: any table whose format changes while the card keeps the old set. The sets baked on 2026-12-20 have 395 label rows in remastered art and 396 in DS art, and both have rows for the telephone and the desk lamp. The fix is to copy the new sets to the card.
+
+Guard: `tests/smoke/log_kinds.txt` fails the smoke test on any `script problem` line, so a set with a refused table does not pass on the Mac. After copying a set to the card, read `run.log` for that line before a long recording.
+
+### 345. The side hourglass stayed up through chapter cards and rewind films
+
+In the full recording the hourglass stood beside the Final Chapter title (video 7:56:17.0 to 7:56:20.0) and came back over the opening spotlight (7:56:23.0). The PC version shows only the side label there (8:28:48.0). The port also showed it during the films that open a rescue, at the level the rescue before had left, where the PC version again shows only the label.
+
+Root cause 320 hid the label and the hourglass together while a cover is full. It did not ask whether the hourglass was open at all. The port drew it whenever the label was on and the level was above 0.
+
+Native: the hourglass (`uSandGlass`, `func_02041220` and `func_02041340`) belongs to the status panel `pGameSubStatus`, not to the level. Op 0xef starts the chapter-end save (`func_0203d378`), which replaces the panel with a shutter. `func_02011598` closes the panel, and `func_0201135c` asks for it again when op 0x67 returns normal play (`func_02011110`). None of these changes the level, so a level of 5 carried over from Chapter 17 says nothing about whether the glass shows. At level 0 the native update hides only the falling sand and still draws the empty glass.
+
+Native closes the panel in more places than the PC version does: in every op 0x68, for example. The port follows the PC version there. Every keyframe of the PC footage was checked for the label and the hourglass. The hourglass leaves with the first scene after Rewind Time, or at the chapter-end save. It returns with the rescue's first level op (0x102 to 0x105), which comes up to 26 seconds before control. It stays up through talks and cutscenes in between, and stands empty at level 0.
+
+The class: every chapter card and every rewind film, in both sets. The machine now keeps `side_hourglass_is_out`. Op 0xef, the first scene after a leap and the end of a rescue clear it. Ops 0x67 and 0x102 to 0x105 set it while the label is on. A retry puts back the state its scene began with. A loaded save starts without the hourglass and gets it back with control, as native's panel does. The label and the level that scripts read are unchanged.
+
+In a replay of the whole game, the 13 stretches where the PC footage shows only the label are the same 13 in both sets. Beyond those, the hourglass is away only for stretches under two seconds, mostly as a rescue starts or restarts.
+
+Guard: `tests/unit/test_side_hourglass.c` checks the save, the leap, a new scene in the same rescue, the end of a rescue, level 0, and a level op that repeats the level. `tests/unit/test_script_ui_view.c` checks that only the label is drawn while the hourglass is away, and that the empty glass is drawn at level 0.
+
+### 346. The last talk and the room showed around the staff names in the credits
+
+In the full recording the dialogue stayed up over all eleven credit pages before the closing scene, and on nine of them a speaker stood over the staff names (video 8:38:31.3, 8:39:43.5 and 8:41:21.9), and a strip of the last room showed on either side. The PC version shows a clear black card (9:11:17.4).
+
+Native: op 0xf8 starts the staff roll's own state (`func_0203dbf0`), which replaces the picture with a full-screen page. Each script then fades the page in over 25 frames (op 0xb) and out over 45 (op 0xc). Those ops use the display's master brightness, which dims the whole screen, so the page fades with it. On PC the names fade in and out.
+
+The port drew the page under the side label, the talk and the buttons, so whatever was still up covered it. The page is 720 px wide, as the credits under Options need, and nothing filled the 120 px on either side. The page was drawn after the fade as well, so the names appeared and left at full brightness, and the dark room showed beside them.
+
+There are two causes. This one is the layer. The other is the talk itself, which should have closed before the page: its last page ends by itself (message code 0x23), and the converter read that as a wait for the script. Root cause 338 covers it.
+
+The class: everything the port draws over the picture while a staff page is up, on every page and in both sets. Now the page is drawn above all of it, on a black screen of the full width, and the script's fade dims it.
+
+Root causes 213 and 297 still hold. The scenes between the pages fill the screen with no bars, because the black belongs to the page and leaves with it. The credits under Options keep their own frame and fade.
+
+Guard: `tests/unit/test_ending_credits_have_no_side_bars.c` opens a talk and the side label under a staff page. It checks that nothing but the page is drawn after the full black, that a half fade and a full fade cover the page, and that the talk is drawn again, with no black, once the page leaves.
+
+### 347. The camera followed the soul during memory films
+
+In the full recording the junkyard memory opened too far right and then cut further right (video 0:11:15.0 to 0:11:21.5), so Sissel's body was out of the picture. The shot of Lynne and Sissel in Chapter 7 was framed wrong in the same way (2:52:09.0). The PC version keeps both people in the shot (0:13:12.0 and 3:02:48.0).
+
+Native: only normal play's update (`func_0203696c`) follows the soul's core with the camera. Entering normal play (`func_020368e4`) closes the film frame through `func_02010d18` and waits 4 frames before it follows, so a film never runs inside that state. A dead talk or a leap through time moves the main state to `pGameMainDeadTalk` (`func_0203bd18`, `func_0203b648`), so neither normal play nor the ghost view (`func_02032914`) follows.
+
+The port has no such states. It followed whenever the mode byte said normal play, and these scripts leave it there during their films. Both scripts put the camera at 0 and the port moved it towards the soul, 5.5 DS pixels a tick.
+
+The class: every film and every swirl in normal play, and every dead talk in the ghost view. A replay of the whole game found the follow running in two films (st01_game001 and st04_game000), under the swirl in the same two scenes, and in dead talks in seven others. `normal_play_is_running` is now false while a film frame or the swirl is up, and `follow_core_with_camera` stops during a dead talk. A film in the ghost view with no dead talk still follows, as native's ghost view does.
+
+In a replay of both sets the camera stays at 0 through both films. Pictures drawn on the Mac show the same framing as the PC version.
+
+Guard: `tests/unit/test_camera_waits_after_control_returns.c` holds the camera through a film and the swirl, and checks that it follows again after the 4 ticks. `tests/unit/test_ghost_view_camera_follow.c` does the same for a dead talk.
+
+### 348. Sissel's body stayed gray in the junkyard memory
+
+In the same film the PC version turns Sissel's body red while the rest stays gray (0:13:15.0). In the port the whole picture stayed gray.
+
+Native: op 0x13 (`func_0200e930`) filters the palettes of everything on screen and stores the mode in a table (`func_0202f3a4`), so palettes loaded later are filtered too (`func_0202f3b0`). `GameApp Exception ColorTest` (`func_02013b18`) clears the actors' entry in that table and reloads the palette of the actor named `cicel` (`func_02059020`, then slot 15). He gets his colours back and the others keep the gray. `ObjColorModeReset` clears the entry alone, and op 0xaf reloads the palette of the actor it names. The port ignored both commands, and op 0xaf changed nothing on screen.
+
+The class: every use of the two commands and op 0xaf. That is the film in st01_game001 and the memories in st14_game050. The machine now keeps `new_art_keeps_its_colors`, and each actor keeps `keeps_its_colors`. The stage draws such an actor from its normal art while the filter is on. Every op 0x13 clears both, as native's does.
+
+The coloured art has to load during the white flash, 8 ticks before it shows, so both sets need a new art plan.
+
+Guard: `tests/unit/test_colors_kept_under_the_gray_filter.c` checks the two commands, the reload and the filter's reset, and that the stage picks the normal art for the actor that keeps its colours.
+
+### 349. Red spokes showed over the black before a chapter title
+
+In the full recording red spokes spread over the black screen before the titles of Chapters 8 and 10, and over the title itself. The PC version goes from black straight to the title.
+
+Native: the scenes st03_game003 and st09_game001 open the ghost view while the display's master brightness is at full black. The brightness dims everything the display shows, so the transition runs unseen. The port draws the transition after the fade and the title card, so neither covered it.
+
+The screen still (op 0xf3) had the same fault. It was drawn over the fade, so the white at the end of the junkyard film stayed hidden until the still went away.
+
+The class: everything `script_view_draw_on_covers` draws before the talk. The transition now takes the light left by the fade, and draws nothing at full black or while a card is up. The fade and the white are drawn again over a still, unless the still was taken during a fade and already holds it.
+
+Guard: `tests/unit/test_light_above_the_covers.c` opens the ghost view behind black, behind a quarter fade and behind a card, and takes a still before white, before black and during a fade. `tests/unit/test_soul_transition.c` checks every tick of the transition at no light and at half light.
+
+### 350. A deleted object stayed in the picture
+
+In Chapter 17 (`st14_game033`, video 7:22:43.0 to 7:22:57.5, after route step 1650) a second Lynne stays on the ladder while Lynne rides in the clamp. She is `prio`, a separate object that shows Lynne on the ladder. The script deletes it with op 0x17 when the clamp takes her. In native, op 0x17 (`func_02023fdc`) queues the delete command `func_02026968`, which removes the object and its picture. The port's `delete_object` ended the actor without telling the scene view, so the last picture stayed until the next room.
+
+The class: every object a script deletes while it is on screen. Scripts with a hide before the delete looked right by luck.
+
+Guard: `delete_object` calls `script_motion_report_gone`, which sends the view one last report with the actor hidden. `tests/unit/test_object_delete.c` checks that each shown object reports once and that an object already hidden reports nothing.
+
+### 351. Timeleap BREAK left the game in its old mode
+
+The other half of root cause 334. `func_0203e508` calls `func_020110ec`, the function op 0x68 uses to ask for demo mode, and that sets mode 2 unless the mode is 0x19. The port only kept the vortex up, so the talk after a `BREAK` still ran in the mode before it, with balloons live. It shows at 1:19:25 (`st02_game000`, route step 279) and 2:48:50.0 (`st04_game000`), and the four other scenes in root cause 334 send the same command.
+
+Guard: `BREAK` and op 0x68 both call `script_machine_ask_for_demo_mode`. `tests/unit/test_class_effects.c` checks the mode and the balloons after a `BREAK` from normal play.
+
+### 352. A dead talk that restarted sent its opening message again
+
+In Chapter 15 (`st02_game036`, video 6:37:19.5, route steps 1445 to 1448) the vortex disappears behind the topic menu 9 to 30 ticks after a topic's flashback ends. The script ends each flashback with `GameApp | DeadTalk | Restart`, and the port sent `SYSTEM | CORETALK` again. That ran `sys_coretalk` unseen behind the menu, and its `DeadTalk | Finish` took the vortex down. In native, `Restart` (`func_0203c03c`) enters the talk's state machine `func_0203bd84` at state 3. The message goes out in state 0 (`func_0203bfc8`), so a restart sends nothing.
+
+The class: every `DeadTalk | Restart`, in 12 scripts. In the full replay, `st02_game036` is the only scene where the extra message reached a handler. The route finishes 3,152 ticks sooner without it, and the only script lines that stop running are the nine in that handler.
+
+Guard: `put_up_the_dead_talk` opens the talk, and only `start_dead_talk` sends the message. `tests/unit/test_route_pad.c` checks that a restart sends neither `CORETALK` nor `DEADTALK` and keeps the vortex.
+
+### 353. A room's light circle darkened the vortex
+
+In the prison (`st03_game012`, video 3:51:18.0, route step 879) the talk with the dead opens over black instead of the vortex. The room has a script light circle, which darkens everything outside it, and the port drew that darkness over the ghost view and the talk. Native's light circle (`uScriptPointLight`, draw `func_02062510`) returns at once while `func_0202c394` reports the ghost view's backdrop, which `func_0200ef08` puts up and `func_0200ef60` takes down. A light with its keep byte (`+0x9a`) set would still draw, but the constructors `func_020620b8` and `func_020621a0` clear it and op 0xbe never sets it.
+
+The class: every ghost view and every talk with the dead in a room with a light circle.
+
+Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
+
 ### 360. The red band on the Minutes Before Death card was blank
 
 PC shows "7:01 PM Zone D Waste Center" on the first card (0:14:41), and the port drew the band with nothing on it. Two ops carry the line, and the port filed both as stores-only. Op 0x7c keeps a time of exactly four characters (`func_0202663c`), and op 0x75 keeps the place number (`func_020265ec`). When the card starts, `func_02048188` reads the time as digits from 0 to 9. `func_02047bc8` turns it into a 12-hour clock, and `func_02047e88` draws cartridge textures 177 to 189 and one of ten place names chosen through `data_0209b7b4`. It leaves a leading zero out.
@@ -2741,6 +2879,20 @@ A talk with the dead had the same fault by another path. Native leaves `pGameMai
 The class: every time leap that starts outside the ghost view, and every talk that lowers the swirl (`st02_game035`, `st03_game012`, `st09_game010`, `st14_game030` and `st14_game060`).
 
 Guard: the leap reports the colours off when its swirl goes up, and a talk reports them off when it starts and on when it finishes. `tests/unit/test_dead_core_holds_the_tip.c` closes the view before a leap, and `tests/unit/test_dead_talk.c` follows a talk through Finish and Abort.
+
+### 390. The possessed object's marker pulsed over calls and talks with the dead
+
+In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
+
+Native: the ring belongs to the remaster, so the PC version decides when it shows. The DS draws its cores from pGameMainSV only. A talk with the dead leaves that state through `func_02033140`, which releases them (root cause 203). A call is `uTelephoneChangeEffect` (`func_02049538`), which shows another room beside this one.
+
+The port placed the marker by the possessed object's position and repeated it every 260 ticks, whatever picture was up. In the call the object was the cart in Kamila's room, so the marker landed in Lynne's half.
+
+The class: every picture that replaces the room the soul is in, which is the vortex, a talk with the dead, a memory film and a split-screen call. In a replay of the whole game the marker was up for about 43,000 ticks under a talk with the dead, 208 in a film, 115 under the vortex alone and 72 in one later call. `another_picture_hides_the_mark` now hides it in all four, and its cycle starts again when the room comes back.
+
+The replay's route does not bring the marker up in the recorded call, because the route changed with root cause 343. The unit test covers that case.
+
+Guard: `tests/unit/test_core_labels.c` puts each of the four pictures over a running marker, in the living world and in the ghost view. It checks that nothing shows for three cycles and that the marker returns on the next tick.
 
 ## Still open
 

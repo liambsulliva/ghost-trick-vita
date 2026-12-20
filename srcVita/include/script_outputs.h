@@ -37,6 +37,7 @@ struct script_actor_view {
     int core_y;
     int color_level;
     int color_filter;
+    int keeps_its_colors;
     int ghost_copy_level;
 };
 
@@ -85,6 +86,7 @@ enum script_question_option {
 
 struct script_hud_view {
     int side_is_on;
+    int side_hourglass_is_out;
     int fate_level;
     int world_is_running;
     int is_hidden_for_movie;
