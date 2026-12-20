@@ -34,6 +34,8 @@ struct world_rect {
 struct screen_view {
     float left;
     float top;
+    float moved_x;
+    float moved_y;
     struct world_rect art;
 };
 
@@ -193,15 +195,24 @@ static int only_beams_can_be_seen(const struct scene_effects *effects)
 static struct screen_view view_of_stage(const struct scene_stage *stage)
 {
     struct screen_view view;
+    float centred_left;
+    float centred_top;
+    float lowest_row;
 
     view.art = art_around_camera(stage);
+    centred_left = view_start_centred_on_camera(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS);
+    centred_top = view_start_centred_on_camera(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS);
+    //* a script may place the camera below the art, like room 223, and the rows there stay black
+    lowest_row = stage->camera_y + SCENE_VIEW_DS_SCREEN_HEIGHT > view.art.bottom ? centred_top + SCENE_VIEW_HEIGHT_IN_DS_PIXELS : view.art.bottom;
     if (only_beams_can_be_seen(&stage->effects)) {
-        view.left = view_start_centred_on_camera(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS);
-        view.top = view_start_centred_on_camera(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS);
+        view.left = centred_left;
+        view.top = centred_top;
     } else {
         view.left = view_start_along_axis(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS, view.art.left, view.art.right);
-        view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, view.art.bottom);
+        view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, lowest_row);
     }
+    view.moved_x = centred_left - view.left;
+    view.moved_y = centred_top - view.top;
     return view;
 }
 
@@ -638,24 +649,25 @@ static float world_y_to_screen(const struct screen_view *view, float y)
     return (y - view->top) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
-static float ds_x_to_screen(float x)
+//* a light pinned to the screen moves with the art when the wide view can't centre the camera
+static float ds_x_to_screen(const struct screen_view *view, float x)
 {
-    return (float)RENDERER_WIDTH / 2.0f + (x - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+    return (float)RENDERER_WIDTH / 2.0f + (x + view->moved_x - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
-static float ds_y_to_screen(float y)
+static float ds_y_to_screen(const struct screen_view *view, float y)
 {
-    return (float)RENDERER_HEIGHT / 2.0f + (y - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+    return (float)RENDERER_HEIGHT / 2.0f + (y + view->moved_y - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
 }
 
 static float beam_x_to_screen(const struct scene_beam *beam, const struct screen_view *view, float x)
 {
-    return beam->is_on_the_screen ? ds_x_to_screen(x) : world_x_to_screen(view, x);
+    return beam->is_on_the_screen ? ds_x_to_screen(view, x) : world_x_to_screen(view, x);
 }
 
 static float beam_y_to_screen(const struct scene_beam *beam, const struct screen_view *view, float y)
 {
-    return beam->is_on_the_screen ? ds_y_to_screen(y) : world_y_to_screen(view, y);
+    return beam->is_on_the_screen ? ds_y_to_screen(view, y) : world_y_to_screen(view, y);
 }
 
 static int find_beam_triangles_on_screen(const struct scene_effects *effects, const struct screen_view *view, struct spotlight_triangle *triangles)
@@ -761,8 +773,8 @@ static void draw_iris(const struct scene_effects *effects, const struct screen_v
     struct renderer_color cover;
 
     if (effects->iris_is_on_the_screen) {
-        center_x = ds_x_to_screen(effects->iris_x.value);
-        center_y = ds_y_to_screen(effects->iris_y.value);
+        center_x = ds_x_to_screen(view, effects->iris_x.value);
+        center_y = ds_y_to_screen(view, effects->iris_y.value);
     } else {
         center_x = world_x_to_screen(view, effects->iris_x.value);
         center_y = world_y_to_screen(view, effects->iris_y.value);

@@ -3165,6 +3165,26 @@ The class: all 30 pans that name `?`, in st07_game000, st07_game002, st07_game00
 
 Guard: `tests/unit/test_pan_to_the_soul_core.c` pans with `?` from a script object that is drawn and from one that isn't.
 
+### 405. A camera placed below the art was pulled back up
+
+In the finale the cat and the man in red stood 24 DS pixels too low, and the text box covered the cat (video 8:13:43.5). The PC version shows both above the box (8:44:27.0).
+
+The script loads room 223 with the camera at row 24. The room is 240 rows tall and its art is 192. Native op 0xc1 (`func_02023fdc`, `func_0200ecb0`) keeps that row. The port kept it too, but the drawing code moves the view until it holds only art, so the picture went back to row 0.
+
+The class: rooms taller than their art, which are 59, 92 and 223. Scripts place the camera below the art in rooms 59 and 223, four times in all. The width still follows the art, because the Vita shows more of a room than the DS does.
+
+Guard: `tests/unit/test_half_room_keeps_its_half.c` draws a room with the camera 24 rows below its art.
+
+### 406. A light pinned to the screen missed its target at the edge of a room
+
+The light on Jowd's watch fell left of the chain (video 6:50:45.5). The PC version centres it on the chain (7:21:14.5).
+
+Native op 0xbe can pin a light to the DS screen, and the script places it for the DS camera. Room 83 is 288 pixels wide and the camera rests at its right edge. The Vita's view is wider than the room, so the port centres the art, which moves it 16 pixels to the right. The light stayed where the DS had it.
+
+The class: every pinned light and beam whose view can't centre the camera. `view_of_stage` now records how far the art moved, and `ds_x_to_screen` and `ds_y_to_screen` move the light by the same amount.
+
+Guard: `tests/unit/test_pinned_light_draw.c` puts a pinned light at the edge of a narrow room and checks that it falls on the same art as a light placed in the world.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

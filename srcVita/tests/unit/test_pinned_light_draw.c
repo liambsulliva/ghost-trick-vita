@@ -1,3 +1,4 @@
+#include <math.h>
 #include "fakes/fake_renderer.h"
 #include "ds_units.h"
 #include "scene_effects.h"
@@ -11,6 +12,8 @@
 #define A_CAMERA_X 300.0f
 #define A_CAMERA_Y 150.0f
 #define BEAM_HALF_WIDTH 80.0f
+#define NARROW_ROOM_WIDTH 288.0f
+#define NARROW_ROOM_CAMERA_X 32.0f
 #define NOT_DRAWN (-10000.0f)
 
 static float light_centre_x;
@@ -55,6 +58,24 @@ static void test_a_pinned_light_stays_put_when_the_camera_moves(void)
     draw_and_find_the_light();
     CHECK(light_centre_x == (float)RENDERER_WIDTH / 2.0f);
     CHECK(light_centre_y == (float)RENDERER_HEIGHT / 2.0f);
+    scene_view_stop();
+}
+
+static void test_a_pinned_light_stays_on_its_art_at_the_edge_of_a_narrow_room(void)
+{
+    float in_the_world;
+
+    set_up_a_light_at_the_ds_screen_middle();
+    scene_stage_add_plate("room_83", 0.0f, 0.0f, NARROW_ROOM_WIDTH, 432.0f);
+    scene_stage_set_camera(NARROW_ROOM_CAMERA_X, 240.0f);
+    scene_effects_create_iris(scene_stage_effects(), NARROW_ROOM_CAMERA_X + DS_SCREEN_MIDDLE_X, DS_SCREEN_MIDDLE_Y, LIGHT_RADIUS, 1.0f);
+    draw_and_find_the_light();
+    in_the_world = light_centre_x;
+    scene_effects_create_iris(scene_stage_effects(), DS_SCREEN_MIDDLE_X, DS_SCREEN_MIDDLE_Y, LIGHT_RADIUS, 1.0f);
+    scene_effects_pin_iris(scene_stage_effects(), 1);
+    draw_and_find_the_light();
+    CHECK(light_centre_x != NOT_DRAWN);
+    CHECK(fabsf(light_centre_x - in_the_world) < 0.01f);
     scene_view_stop();
 }
 
@@ -130,6 +151,7 @@ int main(void)
 {
     test_a_pinned_beam_lights_the_screen_wherever_the_camera_is();
     test_a_pinned_light_stays_put_when_the_camera_moves();
+    test_a_pinned_light_stays_on_its_art_at_the_edge_of_a_narrow_room();
     test_a_light_in_the_world_moves_with_the_camera();
     return test_finish("unit/pinned_light_draw");
 }
