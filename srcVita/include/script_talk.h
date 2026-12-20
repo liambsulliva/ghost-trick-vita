@@ -142,6 +142,7 @@ struct script_talk {
     int press_is_pending;
     int forward_is_pending;
     int close_is_scheduled;
+    int close_was_asked_for;
     int more_pauses_after_done;
     int forward_came;
     int cue_index;

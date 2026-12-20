@@ -22,6 +22,10 @@ class TracedCallTests(unittest.TestCase):
         marks = [("route_step_done", "0:phone_call:tel:4")]
         self.assertEqual(route_check.route_problems(marks, self.route_path, 0), [])
 
+    def test_a_talk_that_closes_before_its_last_page_is_a_problem(self):
+        marks = [("route_step_done", "0:phone_call:tel:4"), ("talk_closed_early", "m01_0130")]
+        self.assertEqual(route_check.route_problems(marks, self.route_path, 0), ["talk_closed_early m01_0130"])
+
 
 if __name__ == "__main__":
     unittest.main()

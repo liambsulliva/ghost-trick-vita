@@ -21,6 +21,7 @@
 #define WHITE_IN_FADE_KIND 2
 #define FLASH_FRAMES 4
 #define LAST_PRESS_RELEASES_AFTER_TICKS 13
+#define NO_CLOSE_IS_DUE (-1)
 #define SOUND_KIND_PAGE_PRESS 5
 #define SOUND_KIND_FACE 6
 #define FACE_SOUND_AFTER_TICKS 12
@@ -466,6 +467,8 @@ void script_talk_open(struct script_machine *machine, const char *label)
     machine->soul.a_trick_is_playing_out = 0;
     machine->pause_bit = 1;
     machine->talk_is_open = 1;
+    //* native func_02014a8c puts the new message in the old one's place, so the old one's close goes with it
+    machine->talk_close_at = NO_CLOSE_IS_DUE;
     talk->phase = SCRIPT_TALK_OPENING;
 }
 
@@ -847,7 +850,10 @@ void script_talk_close_when_due(struct script_machine *machine)
     if (machine->talk_close_at != (long long)machine->tick) {
         return;
     }
-    machine->talk_close_at = -1;
+    if (talk->message != NULL && !talk->close_was_asked_for && talk->page_index + 1 < talk->message->page_count && machine->outputs->marked != NULL) {
+        machine->outputs->marked("talk_closed_early", talk->message->label);
+    }
+    machine->talk_close_at = NO_CLOSE_IS_DUE;
     talk->phase = SCRIPT_TALK_CLOSED;
     talk->message = NULL;
     machine->talk_is_open = 0;
@@ -865,19 +871,15 @@ int script_talk_wants_a_press(const struct script_machine *machine)
     return page == NULL || a_press_turns_the_page(&machine->talk, page) || page->ending == SCRIPT_TALK_ENDS_AFTER_HOLD || machine->talk.phase != SCRIPT_TALK_WAITING;
 }
 
+//* native op 0x39 waits for as long as the message object exists, func_02011254
 int script_talk_holds_the_script(const struct script_machine *machine)
 {
-    const struct script_talk_page *page;
-
-    if (!machine->talk_is_open) {
-        return 0;
-    }
-    page = current_page(machine);
-    return machine->talk.phase != SCRIPT_TALK_WAITING || page == NULL || page->ending != SCRIPT_TALK_ENDS_ON_FORWARD_THEN_CLOSE;
+    return machine->talk_is_open;
 }
 
 void script_talk_close_now(struct script_machine *machine)
 {
+    machine->talk.close_was_asked_for = 1;
     machine->talk_close_at = (long long)machine->tick + 1;
 }
 

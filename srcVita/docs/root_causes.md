@@ -684,7 +684,7 @@ Guard: a panel in the turned list shows over the panel at its index (`panel_at` 
 
 Native op 0x39 (`func_02023fdc`, case 0x39) waits while the message object at `game+0xf08` exists (`func_02011244`, made by `func_02014a8c`) or the select control does, and native's pause check (`func_02027db8`) uses the same test for classes 1 and 2. A message whose last page ends with the `auto_end` tag needs no Forward: in Chapter 12's talk with the dead (st09_game010 `deadtalkJodoAct021`, ACT_JUMP at 0x3f7c) the short line that closes the first topic stays on screen while op 0x39 lets the script go on to the flashback (footage 5:17:14). The port held op 0x39 and the class 1 and 2 scripts while any talk box was up, and kept the world halted, so the scene froze on that line until the replay's limit. The message goes when the wait before its `auto_end` is over (root cause 338).
 
-Guard: `script_talk_holds_the_script` holds the script only until a page that ends the message on a forward is fully shown; op 0x39 and `script_machine_vm_is_paused` use it, and that page lets the world run while it stays on screen until the next talk or a Forward. `tests/unit/test_talk_wait.c` checks both endings. In the scene-skip replay Chapter 12 goes from 7 to 14 of 18 steps; the honest replay plays the same 387 steps.
+Root cause 338 later gave that line its own ending, and root cause 425 put op 0x39 back to native's rule: it waits for as long as the message exists. `tests/unit/test_talk_wait.c` checks both endings.
 
 ### 101. Objects a script deleted lived on and answered later events
 
@@ -3188,6 +3188,16 @@ Each sheet has a scale field the converter read and ignored. At 0.5 a sheet hold
 The class: every remastered sheet. The converter now applies the scale, halves a sheet with no scale that is larger than its shapes, and moves one that never touches them. The thirteen now match the boxes of their DS movies.
 
 Guard: `tests/tools/test_effect_sheets.py`.
+
+### 425. The lesson at the crossing gate closed before its first page
+
+After the first move to the crossing gate, `m01_0130` in `st01_game000` has 12 pages, and none showed (video 0:02:38.7, PC 0:02:25.0 to 0:03:01.0).
+
+Native: op 0x39 waits while the message object exists (`func_02011254`), also while its last page waits for the script's Forward. Opening a message (`func_02014a8c`) puts the new object in the old one's place. The port let op 0x39 pass as soon as that last page was up (root cause 100). The script then opened the lesson 10 ticks after its Forward, while the old talk still had 3 ticks to live, and the old close shut the lesson.
+
+The class: every talk that opens while an earlier one is closing. A replay of the whole game finds only this one, and 24 talks end on a paused page. Their scripts send the Forward before op 0x39 or from a "pause in" handler, so the wait always ends.
+
+Guard: a new talk drops the old close, and op 0x39 waits until the talk has closed. `tests/unit/test_talk_wait.c` runs the two talks with and without op 0x39. A talk that closes before its last page without being asked to marks `talk_closed_early`, which fails `tools/route_check.py`.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
