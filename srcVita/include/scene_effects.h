@@ -5,6 +5,7 @@
 #include "spotlight_mask.h"
 
 #define SCENE_BEAM_MAX SPOTLIGHT_MASK_TRIANGLE_MAX
+#define SCENE_IRIS_MAX 16
 #define SCENE_WHITE_WIPE_FULL_SIZE 8.0f
 
 struct scene_ramp {
@@ -26,6 +27,18 @@ struct scene_beam {
     int in_use;
 };
 
+struct scene_iris {
+    char name[ASSET_NAME_MAX];
+    struct scene_ramp x;
+    struct scene_ramp y;
+    struct scene_ramp radius;
+    struct scene_ramp alpha;
+    float share_of_radius;
+    int is_on_the_screen;
+    int shows_in_the_ghost_view;
+    int in_use;
+};
+
 struct scene_effects {
     struct scene_beam beams[SCENE_BEAM_MAX];
     int mask_is_on;
@@ -33,13 +46,8 @@ struct scene_effects {
     int mask_is_opaque;
     float mask_fade_alpha;
     int mask_fade_is_white;
-    int iris_is_on;
-    int iris_is_on_the_screen;
-    int iris_waits_for_the_living_view;
-    struct scene_ramp iris_x;
-    struct scene_ramp iris_y;
-    struct scene_ramp iris_radius;
-    struct scene_ramp iris_alpha;
+    struct scene_iris irises[SCENE_IRIS_MAX];
+    int ghost_view_is_up;
     struct scene_ramp brightness;
     struct scene_ramp flash_level;
     struct scene_ramp grey_level;
@@ -61,19 +69,22 @@ void scene_effects_set_cover_mask(struct scene_effects *effects, int should_be_o
 float scene_effects_strongest_beam_cover(const struct scene_effects *effects);
 float scene_effects_cover_amount(const struct scene_effects *effects);
 void scene_effects_set_mask(struct scene_effects *effects, int should_be_on);
-void scene_effects_stop_iris(struct scene_effects *effects);
+void scene_effects_delete_iris(struct scene_effects *effects, const char *name);
+int scene_effects_any_iris(const struct scene_effects *effects);
+int scene_effects_iris_is_drawn(const struct scene_effects *effects, const struct scene_iris *iris);
+float scene_effects_iris_radius(const struct scene_iris *iris);
 void scene_effects_set_flash(struct scene_effects *effects, float level);
 void scene_effects_set_white_wipe(struct scene_effects *effects, float size, float alpha);
 void scene_effects_set_grey(struct scene_effects *effects, float level);
 void scene_effects_fade_to_grey(struct scene_effects *effects, int ticks);
 const struct scene_beam *scene_effects_find_beam(const struct scene_effects *effects, const char *name);
 void scene_effects_start_iris(struct scene_effects *effects, float x, float y, float radius, int ticks);
-void scene_effects_create_iris(struct scene_effects *effects, float x, float y, float radius, float alpha);
-void scene_effects_ramp_iris_radius(struct scene_effects *effects, float radius, int ticks);
-void scene_effects_ramp_iris_alpha(struct scene_effects *effects, float alpha, int ticks);
-void scene_effects_place_iris(struct scene_effects *effects, float x, float y);
-void scene_effects_pin_iris(struct scene_effects *effects, int is_on_the_screen);
-void scene_effects_move_iris(struct scene_effects *effects, float x, float y, int ticks);
+void scene_effects_create_iris(struct scene_effects *effects, const char *name, float x, float y, float radius, float alpha, int shows_in_the_ghost_view);
+void scene_effects_ramp_iris_radius(struct scene_effects *effects, const char *name, float radius, int ticks);
+void scene_effects_ramp_iris_alpha(struct scene_effects *effects, const char *name, float alpha, int ticks);
+void scene_effects_place_iris(struct scene_effects *effects, const char *name, float x, float y);
+void scene_effects_pin_iris(struct scene_effects *effects, const char *name, int is_on_the_screen);
+void scene_effects_move_iris(struct scene_effects *effects, const char *name, float x, float y, int ticks);
 void scene_effects_dim_to(struct scene_effects *effects, float brightness, int ticks);
 void scene_effects_flash(struct scene_effects *effects, float brightness, int ticks);
 void scene_effects_start_dissolve(struct scene_effects *effects, float end_zoom, int ticks);

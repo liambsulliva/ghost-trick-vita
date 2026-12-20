@@ -20,7 +20,7 @@ static void draw_and_find_the_light(void)
     int index;
 
     fake_renderer_clear_draws();
-    scene_view_draw_covers(scene_stage_view());
+    scene_view_draw_light_circles(scene_stage_view());
     light_centre_x = NOT_DRAWN;
     light_centre_y = NOT_DRAWN;
     for (index = 0; index < fake_renderer_draw_count(); index++) {
@@ -39,13 +39,13 @@ static void set_up_a_light_at_the_ds_screen_middle(void)
     fake_renderer_reset();
     scene_view_start();
     scene_stage_reset();
-    scene_effects_create_iris(scene_stage_effects(), DS_SCREEN_MIDDLE_X, DS_SCREEN_MIDDLE_Y, LIGHT_RADIUS, 1.0f);
+    scene_effects_create_iris(scene_stage_effects(), "light", DS_SCREEN_MIDDLE_X, DS_SCREEN_MIDDLE_Y, LIGHT_RADIUS, 1.0f, 0);
 }
 
 static void test_a_pinned_light_stays_put_when_the_camera_moves(void)
 {
     set_up_a_light_at_the_ds_screen_middle();
-    scene_effects_pin_iris(scene_stage_effects(), 1);
+    scene_effects_pin_iris(scene_stage_effects(), "light", 1);
     scene_stage_set_camera(0.0f, 0.0f);
     draw_and_find_the_light();
     CHECK(light_centre_x == (float)RENDERER_WIDTH / 2.0f);
@@ -73,8 +73,68 @@ static void test_a_light_in_the_world_moves_with_the_camera(void)
     scene_view_stop();
 }
 
+static int the_drawn_area_is_the_screen(void)
+{
+    float area;
+    int index;
+    int part;
+
+    area = 0.0f;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw;
+
+        draw = fake_renderer_draw(index);
+        if (draw->is_rect_batch) {
+            for (part = 0; part < draw->batched_rect_count; part++) {
+                area = area + fake_renderer_batched_rects(draw)[part].width * fake_renderer_batched_rects(draw)[part].height;
+            }
+        } else if (!draw->is_filled_rect) {
+            area = area + draw->screen_area.width * draw->screen_area.height;
+        }
+    }
+    return area > (float)RENDERER_WIDTH * RENDERER_HEIGHT - 2.0f && area < (float)RENDERER_WIDTH * RENDERER_HEIGHT + 2.0f;
+}
+
+static int sprites_drawn(void)
+{
+    int count;
+    int index;
+
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        count = count + (!fake_renderer_draw(index)->is_filled_rect && !fake_renderer_draw(index)->is_rect_batch);
+    }
+    return count;
+}
+
+static void draw_two_lights(float apart_x, float apart_y)
+{
+    set_up_a_light_at_the_ds_screen_middle();
+    scene_stage_set_camera(0.0f, 0.0f);
+    scene_effects_create_iris(scene_stage_effects(), "other", DS_SCREEN_MIDDLE_X + apart_x, DS_SCREEN_MIDDLE_Y + apart_y, LIGHT_RADIUS, 1.0f, 0);
+    draw_and_find_the_light();
+}
+
+static void test_two_lights_each_open_the_dark(void)
+{
+    draw_two_lights(LIGHT_RADIUS * 2.5f, 0.0f);
+    CHECK_INT(sprites_drawn(), 2);
+    CHECK(the_drawn_area_is_the_screen());
+    scene_view_stop();
+}
+
+static void test_lights_with_crossing_squares_cover_each_pixel_once(void)
+{
+    draw_two_lights(LIGHT_RADIUS * 1.5f, LIGHT_RADIUS * 1.5f);
+    CHECK(sprites_drawn() > 2);
+    CHECK(the_drawn_area_is_the_screen());
+    scene_view_stop();
+}
+
 int main(void)
 {
+    test_two_lights_each_open_the_dark();
+    test_lights_with_crossing_squares_cover_each_pixel_once();
     test_a_pinned_light_stays_put_when_the_camera_moves();
     test_a_light_in_the_world_moves_with_the_camera();
     return test_finish("unit/pinned_light_draw");

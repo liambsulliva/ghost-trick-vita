@@ -19,6 +19,7 @@
 #define IRIS_MODE_NODE 16u
 #define IRIS_CREATE_PLACE_WORD 9
 #define IRIS_CREATE_NODE_WORD 10
+#define IRIS_CREATE_GHOST_VIEW_WORD 12
 #define IRIS_PLACE_BYTE_MASK 0xffu
 #define IRIS_PLACE_MOST_AS_A_BYTE 0xffu
 #define IRIS_NODE_FIRST_FIXED_VALUE 0x1000u
@@ -362,7 +363,7 @@ static void create_iris(struct script_machine *machine, struct script_vm *vm, co
         return;
     }
     if (machine->outputs->iris_created != NULL) {
-        machine->outputs->iris_created(name, fixed_to_float(script_machine_u32(words, 1)), fixed_to_float(script_machine_u32(words, 3)), radius_to_pixels(script_machine_u32(words, 5)), light_alpha(script_machine_u32(words, 7)));
+        machine->outputs->iris_created(name, fixed_to_float(script_machine_u32(words, 1)), fixed_to_float(script_machine_u32(words, 3)), radius_to_pixels(script_machine_u32(words, 5)), light_alpha(script_machine_u32(words, 7)), words[IRIS_CREATE_GHOST_VIEW_WORD] != 0);
     }
     light = light_named(machine, name, 1);
     if (light == NULL) {

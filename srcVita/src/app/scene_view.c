@@ -1,3 +1,4 @@
+#include <math.h>
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -16,6 +17,8 @@
 #define READ_AHEAD_TICKS 120u
 #define LOWER_THAN_ANY_LAYER INT_MIN
 #define IRIS_TEXTURE_SIZE 256
+#define IRIS_TILE_PX 16.0f
+#define IRIS_COVER_RECT_MAX 1100
 #define WHITE_WIPE_TEXTURE_SIZE 128
 //* native's quarter is 64 DS pixels, and the port's view is 1.23 times as far from its middle to a corner as the DS screen
 #define WHITE_WIPE_DIAMETER_PX (128.0f * 1.23f * VITA_PIXELS_PER_DS_PIXEL)
@@ -169,7 +172,7 @@ static float view_start_along_axis(float camera_start, float camera_length, floa
 
 static int only_beams_can_be_seen(const struct scene_effects *effects)
 {
-    return effects->mask_is_on && !effects->iris_is_on && !effects->mask_uses_cover_alpha;
+    return effects->mask_is_on && !scene_effects_any_iris(effects) && !effects->mask_uses_cover_alpha;
 }
 
 static struct screen_view view_of_stage(const struct scene_stage *stage)
@@ -700,50 +703,256 @@ static int iris_clears_whole_screen(float center_x, float center_y, float radius
         && point_is_within_clear_part_of_iris(RENDERER_WIDTH, RENDERER_HEIGHT, center_x, center_y, clear_radius);
 }
 
-static void draw_iris(const struct scene_effects *effects, const struct screen_view *view)
-{
-    struct renderer_rect rects[SPOTLIGHT_MASK_RECTS_AROUND_AREA_MAX];
-    struct renderer_rect circle;
+struct iris_on_screen {
+    struct renderer_rect square;
     float center_x;
     float center_y;
     float radius;
-    struct renderer_color edge;
-    struct renderer_color cover;
+    float alpha;
+};
 
-    if (effects->iris_is_on_the_screen) {
-        center_x = (float)RENDERER_WIDTH / 2.0f + (effects->iris_x.value - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
-        center_y = (float)RENDERER_HEIGHT / 2.0f + (effects->iris_y.value - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
-    } else {
-        center_x = world_x_to_screen(view, effects->iris_x.value);
-        center_y = world_y_to_screen(view, effects->iris_y.value);
+static int irises_on_screen(const struct scene_effects *effects, const struct screen_view *view, struct iris_on_screen *circles)
+{
+    int count;
+    int index;
+
+    count = 0;
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        const struct scene_iris *iris;
+        struct iris_on_screen *circle;
+
+        iris = &effects->irises[index];
+        if (!scene_effects_iris_is_drawn(effects, iris) || iris->alpha.value <= 0.0f) {
+            continue;
+        }
+        circle = &circles[count];
+        if (iris->is_on_the_screen) {
+            circle->center_x = (float)RENDERER_WIDTH / 2.0f + (iris->x.value - SCENE_VIEW_DS_SCREEN_WIDTH / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+            circle->center_y = (float)RENDERER_HEIGHT / 2.0f + (iris->y.value - SCENE_VIEW_DS_SCREEN_HEIGHT / 2.0f) * VITA_PIXELS_PER_DS_PIXEL;
+        } else {
+            circle->center_x = world_x_to_screen(view, iris->x.value);
+            circle->center_y = world_y_to_screen(view, iris->y.value);
+        }
+        circle->radius = scene_effects_iris_radius(iris) * VITA_PIXELS_PER_DS_PIXEL;
+        circle->alpha = iris->alpha.value;
+        circle->square.x = circle->center_x - circle->radius;
+        circle->square.y = circle->center_y - circle->radius;
+        circle->square.width = circle->radius * 2.0f;
+        circle->square.height = circle->radius * 2.0f;
+        count = count + 1;
     }
-    radius = effects->iris_radius.value * VITA_PIXELS_PER_DS_PIXEL;
-    if (effects->iris_alpha.value <= 0.0f || iris_clears_whole_screen(center_x, center_y, radius)) {
-        return;
-    }
-    edge = white;
-    edge.alpha = effects->iris_alpha.value;
-    cover = black;
-    cover.alpha = effects->iris_alpha.value;
-    circle.x = center_x - radius;
-    circle.y = center_y - radius;
-    circle.width = radius * 2.0f;
-    circle.height = radius * 2.0f;
-    if (iris_texture != RENDERER_NO_TEXTURE) {
-        renderer_draw_sprite(iris_texture, circle, whole_texture_area(), edge);
-    }
-    renderer_draw_filled_rects(rects, spotlight_mask_rects_around_area(circle, rects), cover);
+    return count;
 }
 
-static void draw_mask_or_iris(const struct scene_effects *effects, const struct screen_view *view)
+static struct renderer_rect overlap_of(struct renderer_rect one, struct renderer_rect other)
 {
-    if (effects->iris_is_on) {
-        if (!effects->iris_waits_for_the_living_view) {
-            draw_iris(effects, view);
+    struct renderer_rect both;
+
+    both.x = fmaxf(one.x, other.x);
+    both.y = fmaxf(one.y, other.y);
+    both.width = fmaxf(fminf(one.x + one.width, other.x + other.width) - both.x, 0.0f);
+    both.height = fmaxf(fminf(one.y + one.height, other.y + other.height) - both.y, 0.0f);
+    return both;
+}
+
+static int has_area(struct renderer_rect rect)
+{
+    return rect.width > 0.0f && rect.height > 0.0f;
+}
+
+static int circle_shares_its_square(const struct iris_on_screen *circles, int count, int mine)
+{
+    int index;
+
+    for (index = 0; index < count; index++) {
+        if (index != mine && has_area(overlap_of(circles[index].square, circles[mine].square))) {
+            return 1;
         }
-    } else if (effects->mask_is_on) {
-        draw_mask(effects, view);
     }
+    return 0;
+}
+
+static int next_circle_edge(const struct iris_on_screen *circles, int count, int is_across, float after, float most, float *edge)
+{
+    float nearest;
+    int index;
+
+    nearest = fminf((floorf(after / IRIS_TILE_PX) + 1.0f) * IRIS_TILE_PX, most);
+    for (index = 0; index < count; index++) {
+        float first;
+        float last;
+
+        first = is_across ? circles[index].square.x : circles[index].square.y;
+        last = first + circles[index].radius * 2.0f;
+        nearest = first > after && first < nearest ? first : nearest;
+        nearest = last > after && last < nearest ? last : nearest;
+    }
+    *edge = nearest;
+    return nearest > after;
+}
+
+static int circle_that_owns(const struct iris_on_screen *circles, int count, float x, float y)
+{
+    float nearest;
+    int owner;
+    int index;
+
+    owner = -1;
+    nearest = 0.0f;
+    for (index = 0; index < count; index++) {
+        float away;
+
+        if (fabsf(x - circles[index].center_x) >= circles[index].radius || fabsf(y - circles[index].center_y) >= circles[index].radius) {
+            continue;
+        }
+        away = hypotf(x - circles[index].center_x, y - circles[index].center_y) / circles[index].radius;
+        if (owner < 0 || away < nearest) {
+            owner = index;
+            nearest = away;
+        }
+    }
+    return owner;
+}
+
+static void draw_circle_part(const struct iris_on_screen *circle, struct renderer_rect part)
+{
+    struct renderer_rect texture_area;
+    struct renderer_color edge;
+
+    edge = white;
+    edge.alpha = circle->alpha;
+    texture_area.x = (part.x - circle->square.x) / circle->square.width;
+    texture_area.y = (part.y - circle->square.y) / circle->square.height;
+    texture_area.width = part.width / circle->square.width;
+    texture_area.height = part.height / circle->square.height;
+    renderer_draw_sprite(iris_texture, part, texture_area, edge);
+}
+
+//* squares that share ground are cut into tiles, so one circle's black corner cannot cover another circle
+static void draw_circles_that_share_ground(const struct iris_on_screen *circles, int count)
+{
+    float top;
+    float bottom;
+
+    for (top = 0.0f; next_circle_edge(circles, count, 0, top, RENDERER_HEIGHT, &bottom); top = bottom) {
+        float left;
+        float right;
+
+        for (left = 0.0f; next_circle_edge(circles, count, 1, left, RENDERER_WIDTH, &right); left = right) {
+            struct renderer_rect tile;
+            int owner;
+
+            owner = circle_that_owns(circles, count, (left + right) / 2.0f, (top + bottom) / 2.0f);
+            if (owner < 0 || !circle_shares_its_square(circles, count, owner)) {
+                continue;
+            }
+            tile.x = left;
+            tile.y = top;
+            tile.width = right - left;
+            tile.height = bottom - top;
+            draw_circle_part(&circles[owner], tile);
+        }
+    }
+}
+
+static int cut_square_out(struct renderer_rect *rects, int count, struct renderer_rect square)
+{
+    int kept;
+    int index;
+
+    kept = count;
+    for (index = count - 1; index >= 0; index--) {
+        struct renderer_rect parts[SPOTLIGHT_MASK_RECTS_AROUND_AREA_MAX];
+        int part_count;
+        int part;
+
+        if (!has_area(overlap_of(rects[index], square))) {
+            continue;
+        }
+        part_count = spotlight_mask_rects_around_area(square, rects[index], parts);
+        kept = kept - 1;
+        rects[index] = rects[kept];
+        for (part = 0; part < part_count && kept < IRIS_COVER_RECT_MAX; part++) {
+            rects[kept] = parts[part];
+            kept = kept + 1;
+        }
+    }
+    return kept;
+}
+
+static void draw_irises(const struct scene_effects *effects, const struct screen_view *view)
+{
+    static struct renderer_rect rects[IRIS_COVER_RECT_MAX];
+    struct iris_on_screen circles[SCENE_IRIS_MAX];
+    struct renderer_color cover;
+    int circles_share_ground;
+    int rect_count;
+    int count;
+    int index;
+
+    count = irises_on_screen(effects, view, circles);
+    if (count == 0) {
+        return;
+    }
+    cover = black;
+    cover.alpha = 0.0f;
+    circles_share_ground = 0;
+    rects[0] = whole_screen_area();
+    rect_count = 1;
+    for (index = 0; index < count; index++) {
+        if (iris_clears_whole_screen(circles[index].center_x, circles[index].center_y, circles[index].radius)) {
+            return;
+        }
+        cover.alpha = fmaxf(cover.alpha, circles[index].alpha);
+        rect_count = cut_square_out(rects, rect_count, circles[index].square);
+    }
+    for (index = 0; index < count && iris_texture != RENDERER_NO_TEXTURE; index++) {
+        if (circle_shares_its_square(circles, count, index)) {
+            circles_share_ground = 1;
+        } else if (circles[index].radius > 0.0f) {
+            renderer_draw_sprite(iris_texture, circles[index].square, whole_texture_area(), (struct renderer_color){ white.red, white.green, white.blue, circles[index].alpha });
+        }
+    }
+    if (circles_share_ground) {
+        draw_circles_that_share_ground(circles, count);
+    }
+    renderer_draw_filled_rects(rects, rect_count, cover);
+}
+
+static struct screen_view view_of_world_objects(const struct scene_stage *stage)
+{
+    struct screen_view view;
+
+    view = view_of_stage(stage);
+    return view_for_objects(stage, &view);
+}
+
+//* the living view's marks and labels show over the circles' black, and the ghost view's marks go under it
+void scene_view_draw_light_circles(const struct scene_stage *stage)
+{
+    struct screen_view view;
+
+    if (!stage->effects.ghost_view_is_up) {
+        view = view_of_world_objects(stage);
+        draw_irises(&stage->effects, &view);
+    }
+}
+
+int scene_view_light_circles(const struct scene_stage *stage, struct scene_view_circle *circles)
+{
+    struct iris_on_screen on_screen[SCENE_IRIS_MAX];
+    struct screen_view view;
+    int count;
+    int index;
+
+    view = view_of_world_objects(stage);
+    count = irises_on_screen(&stage->effects, &view, on_screen);
+    for (index = 0; index < count; index++) {
+        circles[index].center_x = on_screen[index].center_x;
+        circles[index].center_y = on_screen[index].center_y;
+        circles[index].radius = on_screen[index].radius;
+    }
+    return count;
 }
 
 static void draw_dim(const struct scene_effects *effects)
@@ -900,9 +1109,13 @@ static void draw_layers_over_the_world(const struct scene_stage *stage)
 {
     struct screen_view view;
 
-    view = view_of_stage(stage);
-    view = view_for_objects(stage, &view);
-    draw_mask_or_iris(&stage->effects, &view);
+    view = view_of_world_objects(stage);
+    if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {
+        draw_mask(&stage->effects, &view);
+    }
+    if (stage->effects.ghost_view_is_up) {
+        draw_irises(&stage->effects, &view);
+    }
     if (!stage->soul_mode_is_on) {
         draw_overlays(stage, &view);
     }
@@ -934,6 +1147,7 @@ int scene_view_snapshot_stage(const struct scene_stage *stage)
         return 0;
     }
     draw_world_layers(stage);
+    scene_view_draw_light_circles(stage);
     draw_layers_over_the_world(stage);
     renderer_snapshot_end();
     return 1;

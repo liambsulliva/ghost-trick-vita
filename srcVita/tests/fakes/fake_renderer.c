@@ -3,6 +3,8 @@
 
 #define FAKE_TEXTURE_MAX 8192
 
+#define FAKE_KEPT_PIXELS (512 * 512)
+
 static struct fake_draw draws[FAKE_DRAW_MAX];
 static int draw_count;
 static struct fake_draw snapshot_draws[FAKE_DRAW_MAX];
@@ -19,6 +21,8 @@ static int texture_is_filled[FAKE_TEXTURE_MAX];
 static int texture_is_sharp[FAKE_TEXTURE_MAX];
 static int unfilled_draws;
 static int uploads_should_fail;
+static unsigned char newest_texture_alphas[FAKE_KEPT_PIXELS];
+static int newest_texture_width;
 static int vblanks_per_frame = 1;
 static int vsync_is_on = 1;
 
@@ -81,6 +85,11 @@ int fake_renderer_textures_alive(void)
         }
     }
     return count;
+}
+
+int fake_renderer_newest_texture_alpha(int x, int y)
+{
+    return newest_texture_width == 0 ? -1 : newest_texture_alphas[y * newest_texture_width + x];
 }
 
 int fake_renderer_texture_width(renderer_texture texture)
@@ -178,10 +187,17 @@ int fake_renderer_vblanks_per_frame(void)
 
 renderer_texture renderer_texture_create(const unsigned char *rgba_pixels, int width, int height)
 {
-    (void)rgba_pixels;
-    (void)height;
     if (uploads_should_fail) {
         return RENDERER_NO_TEXTURE;
+    }
+    newest_texture_width = 0;
+    if (rgba_pixels != NULL && width * height <= FAKE_KEPT_PIXELS) {
+        int index;
+
+        for (index = 0; index < width * height; index++) {
+            newest_texture_alphas[index] = rgba_pixels[index * 4 + 3];
+        }
+        newest_texture_width = width;
     }
     textures_created = textures_created + 1;
     texture_widths[textures_created] = width;
@@ -194,7 +210,8 @@ renderer_texture renderer_texture_create_compressed(const unsigned char *blocks,
 {
     (void)block_bytes;
     (void)format;
-    return renderer_texture_create(blocks, width, height);
+    (void)blocks;
+    return renderer_texture_create(NULL, width, height);
 }
 
 renderer_texture renderer_texture_create_compressed_empty(int width, int height, enum renderer_compressed_format format, void **blocks_out)

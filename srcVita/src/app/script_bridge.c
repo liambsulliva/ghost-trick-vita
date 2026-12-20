@@ -371,51 +371,44 @@ static void on_beam_deleted(const char *name)
     scene_effects_delete_beam(scene_stage_effects(), name);
 }
 
-static char drawn_iris_name[ASSET_NAME_MAX];
-
-static void on_iris_created(const char *name, float x, float y, float radius, float alpha)
+static void on_iris_created(const char *name, float x, float y, float radius, float alpha, int shows_in_the_ghost_view)
 {
     write_cue("iris_create", name);
-    snprintf(drawn_iris_name, sizeof(drawn_iris_name), "%s", name);
-    scene_effects_create_iris(scene_stage_effects(), x, y, radius, alpha);
+    scene_effects_create_iris(scene_stage_effects(), name, x, y, radius, alpha, shows_in_the_ghost_view);
 }
 
 static void on_iris_radius_ramped(const char *name, float radius, int ticks)
 {
     write_cue("iris", name);
-    scene_effects_ramp_iris_radius(scene_stage_effects(), radius, ticks);
+    scene_effects_ramp_iris_radius(scene_stage_effects(), name, radius, ticks);
 }
 
 static void on_iris_alpha_ramped(const char *name, float alpha, int ticks)
 {
     write_cue("iris_alpha", name);
-    scene_effects_ramp_iris_alpha(scene_stage_effects(), alpha, ticks);
+    scene_effects_ramp_iris_alpha(scene_stage_effects(), name, alpha, ticks);
 }
 
 static void on_iris_moved(const char *name, float x, float y, int ticks)
 {
     write_cue("iris_move", name);
-    scene_effects_move_iris(scene_stage_effects(), x, y, ticks);
+    scene_effects_move_iris(scene_stage_effects(), name, x, y, ticks);
 }
 
 static void on_iris_placed(const char *name, float x, float y)
 {
-    if (strcmp(name, drawn_iris_name) == 0) {
-        scene_effects_place_iris(scene_stage_effects(), x, y);
-    }
+    scene_effects_place_iris(scene_stage_effects(), name, x, y);
 }
 
 static void on_iris_pinned(const char *name, int is_on_the_screen)
 {
-    if (strcmp(name, drawn_iris_name) == 0) {
-        scene_effects_pin_iris(scene_stage_effects(), is_on_the_screen);
-    }
+    scene_effects_pin_iris(scene_stage_effects(), name, is_on_the_screen);
 }
 
 static void on_iris_deleted(const char *name)
 {
     write_cue("iris_delete", name);
-    scene_effects_stop_iris(scene_stage_effects());
+    scene_effects_delete_iris(scene_stage_effects(), name);
 }
 
 static void start_dissolve(const struct script_effect_row *row, const char *name)
@@ -1269,7 +1262,7 @@ static void apply_mask_rule(void)
     int should_be_on;
 
     effects = scene_stage_effects();
-    should_be_on = any_beam_exists(effects) || effects->iris_is_on || mask_fade_is_alive || zoom_ticks_left > 0;
+    should_be_on = any_beam_exists(effects) || scene_effects_any_iris(effects) || mask_fade_is_alive || zoom_ticks_left > 0;
     if (should_be_on != mask_is_on) {
         mask_is_on = should_be_on;
         write_cue("mask", should_be_on ? "on" : "off");

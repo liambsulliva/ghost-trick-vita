@@ -1167,6 +1167,28 @@ static void draw_rain(void)
     }
 }
 
+//* native draws script circles and lanterns as one class, so a circle opens any darkness behind it
+static void light_the_circles(struct dark_cover *cover, const struct scene_stage *stage)
+{
+    struct scene_view_circle circles[SCENE_IRIS_MAX];
+    int count;
+    int index;
+
+    count = scene_view_light_circles(stage, circles);
+    for (index = 0; index < count; index++) {
+        struct dark_shape *shape;
+
+        shape = dark_cover_add(cover, DARK_SHAPE_CIRCLE, 0.0f);
+        if (shape == NULL) {
+            return;
+        }
+        shape->x = circles[index].center_x * (float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH;
+        shape->y = circles[index].center_y * (float)DARK_COVER_HEIGHT / (float)RENDERER_HEIGHT;
+        shape->radius_x = circles[index].radius * (float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH;
+        shape->radius_y = circles[index].radius * (float)DARK_COVER_HEIGHT / (float)RENDERER_HEIGHT;
+    }
+}
+
 static void draw_dark_cover_effects(void)
 {
     const struct class_effect *active[VIEW_CLASS_EFFECT_MAX];
@@ -1194,6 +1216,7 @@ static void draw_dark_cover_effects(void)
     view.camera_y = stage->camera_y - stage->object_origin_y;
     view.pixels_per_unit = (float)DARK_COVER_HEIGHT / (float)DS_VIEW_HEIGHT;
     class_effects_darken(&dark_cover_state, active, count, &view);
+    light_the_circles(&dark_cover_state, stage);
     if (dark_cover_finish(&dark_cover_state) || dark_cover_texture == RENDERER_NO_TEXTURE) {
         int pixel;
 
@@ -1456,6 +1479,20 @@ static void draw_free_units(void)
     }
 }
 
+static void draw_class_effects(int are_goggles)
+{
+    int index;
+
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        const struct class_effect *effect;
+
+        effect = &class_effects[index].state;
+        if (class_effects[index].in_use && effect->spec != NULL && !class_effect_is_dark_or_light(effect) && (effect->spec->kind == CLASS_EFFECT_GOGGLES) == are_goggles) {
+            draw_class_effect(effect);
+        }
+    }
+}
+
 static void draw_effects(void)
 {
     int index;
@@ -1465,11 +1502,7 @@ static void draw_effects(void)
     }
     draw_dark_cover_effects();
     draw_free_units();
-    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
-        if (class_effects[index].in_use && !class_effect_is_dark_or_light(&class_effects[index].state)) {
-            draw_class_effect(&class_effects[index].state);
-        }
-    }
+    draw_class_effects(0);
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effects[index].in_use && effects[index].row->kind == SCRIPT_EFFECT_MOVIE && soul_is_on == effects[index].row->only_in_soul_view) {
             draw_fx_movie(&effects[index]);
@@ -1478,6 +1511,8 @@ static void draw_effects(void)
             draw_effect(&effects[index]);
         }
     }
+    scene_view_draw_light_circles(scene_stage_view());
+    draw_class_effects(1);
 }
 
 static void draw_glyph(const struct cached_texture *font, const struct script_talk_glyph *glyph, float x, float y, struct renderer_color tint)
