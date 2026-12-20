@@ -7,6 +7,9 @@
 #define FATE_LEVEL_FULL 5
 #define BEAM_MODE_COVER_ALPHA 8u
 #define BEAM_CREATE_COVER_ALPHA_WORD 13
+#define BEAM_CREATE_PLACE_WORD 15
+#define BEAM_PLACE_BYTE_MASK 0xffu
+#define BEAM_PLACE_IN_THE_WORLD 0u
 #define FIXED_POINT_BITS 12
 #define RADIUS_UNITS_TO_PIXELS (3.0f / 128.0f)
 #define BEAM_MODE_WIDTH 1
@@ -223,6 +226,9 @@ static void create_beam(struct script_machine *machine, struct script_vm *vm, co
     name = script_machine_string(machine, vm, words[0]);
     if (name != NULL && machine->outputs->beam_created != NULL) {
         machine->outputs->beam_created(name, fixed_to_float(script_machine_u32(words, 1)), fixed_to_float(script_machine_u32(words, 3)), fixed_to_float(script_machine_u32(words, 5)), fixed_to_float(script_machine_u32(words, 7)), radius_to_pixels(script_machine_u32(words, 9)), cover_alpha_of(script_machine_u32(words, BEAM_CREATE_COVER_ALPHA_WORD)));
+    }
+    if (name != NULL && machine->outputs->beam_pinned != NULL) {
+        machine->outputs->beam_pinned(name, (words[BEAM_CREATE_PLACE_WORD] & BEAM_PLACE_BYTE_MASK) != BEAM_PLACE_IN_THE_WORLD);
     }
 }
 
@@ -558,6 +564,9 @@ static void load_room(struct script_machine *machine, const unsigned int *words)
     }
     machine->camera_x = clamped_x(machine, machine->camera_x);
     machine->camera_y = clamped_y(machine, machine->camera_y);
+    if (machine->swirl_is_black) {
+        script_machine_set_swirl(machine, 0);
+    }
     if (machine->outputs->room_loaded != NULL) {
         machine->outputs->room_loaded((int)words[0], machine->camera_x, machine->camera_y);
     }
@@ -676,7 +685,7 @@ static int camera_top_for_the_core(const struct script_machine *machine, int cor
     return top < 0 ? 0 : top;
 }
 
-static void pan_to_the_soul_core(struct script_machine *machine, const unsigned int *words)
+void script_machine_pan_to_the_soul_core(struct script_machine *machine, int speed_fixed)
 {
     float core_x;
     float core_y;
@@ -688,7 +697,7 @@ static void pan_to_the_soul_core(struct script_machine *machine, const unsigned 
         return;
     }
     script_machine_node_position(&machine->objects[soul_object], SCRIPT_FIRST_CORE_NODE + soul_slot, &core_x, &core_y);
-    begin_pan(machine, machine->world_origin_x + (int)core_x - CORE_PAN_LEFT_OF_THE_CORE, machine->world_origin_y + camera_top_for_the_core(machine, (int)core_y), (int)script_machine_u32(words, 0), 1);
+    begin_pan(machine, machine->world_origin_x + (int)core_x - CORE_PAN_LEFT_OF_THE_CORE, machine->world_origin_y + camera_top_for_the_core(machine, (int)core_y), speed_fixed, 1);
 }
 
 static void follow_the_current_actor(struct script_machine *machine, const struct script_vm *vm)
@@ -1101,7 +1110,7 @@ enum script_step_result script_ops_view_run(struct script_machine *machine, stru
         pan_to_position(machine, words);
         break;
     case 0xcd:
-        pan_to_the_soul_core(machine, words);
+        script_machine_pan_to_the_soul_core(machine, (int)script_machine_u32(words, 0));
         break;
     case 0xce:
         pan_to_object(machine, vm, words);

@@ -27,6 +27,7 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
     int id;
 
     book = &machine->phone_book;
+    book->opened_at = machine->tick;
     book->is_traced = script_soul_fate_section_is_on(machine) != 0;
     book->stay_is_refused = script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG);
     machine->pause_bit = 1;
@@ -59,7 +60,7 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
 
 int script_phone_book_takes_input(const struct script_machine *machine)
 {
-    return machine->phone_book_is_open && machine->phone_book.count > 0 && !script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG) && machine->talk.phase == SCRIPT_TALK_CLOSED && !script_narration_wants_a_press(&machine->narration) && !machine->soul.dead_talk_is_on;
+    return machine->phone_book_is_open && machine->phone_book.count > 0 && machine->tick - machine->phone_book.opened_at >= SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS && !script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG) && machine->talk.phase == SCRIPT_TALK_CLOSED && !script_narration_wants_a_press(&machine->narration) && !machine->soul.dead_talk_is_on;
 }
 
 int script_phone_book_index_of(const struct script_machine *machine, int place)

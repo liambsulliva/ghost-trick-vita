@@ -16,6 +16,8 @@
 #define BEAM_MODE_APEX 2
 #define LIGHT_MODE_PLACE 8
 #define LIGHT_MODE_NODE 16
+#define BEAM_PLACE_OPERAND 15
+#define BEAM_WORDS 18
 #define NO_NODE 0xffffu
 #define FIXED_ONE 0x1000u
 #define OWNER_X 40
@@ -31,6 +33,7 @@ static float placed_x;
 static float placed_y;
 static int times_placed;
 static int pinned_told;
+static int beam_pinned_told;
 static int notes;
 static int ghost_view_told;
 
@@ -55,6 +58,12 @@ static void iris_created(const char *name, float x, float y, float radius, float
     ghost_view_told = shows_in_the_ghost_view;
 }
 
+static void beam_pinned(const char *name, int is_on_the_screen)
+{
+    CHECK_TEXT(name, "spot");
+    beam_pinned_told = is_on_the_screen;
+}
+
 static void iris_placed(const char *name, float x, float y)
 {
     CHECK_TEXT(name, "spot");
@@ -77,7 +86,7 @@ static void marked(const char *what, const char *name)
     }
 }
 
-static const struct script_outputs outputs = { .beam_apex_ramped = beam_apex_ramped, .iris_created = iris_created, .iris_placed = iris_placed, .iris_pinned = iris_pinned, .marked = marked };
+static const struct script_outputs outputs = { .beam_pinned = beam_pinned, .beam_apex_ramped = beam_apex_ramped, .iris_created = iris_created, .iris_placed = iris_placed, .iris_pinned = iris_pinned, .marked = marked };
 
 static void put_u16(unsigned char *at, unsigned int value)
 {
@@ -265,9 +274,30 @@ static void test_deleting_a_light_stops_it_following(void)
     CHECK(machine.lights[0].name == NULL);
 }
 
+static int pinned_for_a_beam_of_place(unsigned int place)
+{
+    unsigned int words[WORD_MAX];
+
+    memset(words, 0, sizeof(words));
+    words[0] = OP_CREATE_BEAM;
+    words[1] = name_offset();
+    words[1 + BEAM_PLACE_OPERAND] = place;
+    beam_pinned_told = -1;
+    run(words, BEAM_WORDS, 1);
+    return beam_pinned_told;
+}
+
+static void test_a_beam_made_for_the_screen_is_pinned_to_it(void)
+{
+    CHECK_INT(pinned_for_a_beam_of_place(1), 1);
+    CHECK_INT(pinned_for_a_beam_of_place(0), 0);
+    CHECK_INT(notes, 0);
+}
+
 int main(void)
 {
     test_the_last_word_of_a_light_keeps_it_in_the_ghost_view();
+    test_a_beam_made_for_the_screen_is_pinned_to_it();
     test_a_beam_ramp_of_mode_two_moves_the_apex();
     test_a_light_made_for_the_screen_is_pinned_to_it();
     test_a_plain_light_stays_in_the_world_where_it_was_made();

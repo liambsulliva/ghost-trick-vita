@@ -243,9 +243,16 @@ static void check_each_full_cover_hides_the_side_hud(void)
     scene_effects_set_cover_mask(effects, 1, 0, 0.25f, 0);
     CHECK(side_hud_draws() > 0);
     CHECK(fake_renderer_draw(0)->color.alpha == 0.75f);
-    scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
+    scene_effects_set_cover_mask(effects, 1, 1, 0.0f, 0);
+    CHECK_INT(side_hud_draws(), 0);
     scene_effects_create_beam(effects, "lamp", 0.0f, 0.0f, 10.0f, 10.0f, 5.0f);
     CHECK(side_hud_draws() > 0);
+    scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
+    CHECK_INT(side_hud_draws(), 0);
+    scene_effects_reset(effects);
+    scene_effects_create_iris(effects, "lamp", 128.0f, 96.0f, 40.0f, 1.0f, 0);
+    scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
+    CHECK_INT(side_hud_draws(), 0);
     scene_effects_reset(effects);
     CHECK(side_hud_draws() > 0);
     CHECK(fake_renderer_draw(0)->color.alpha == 1.0f);
@@ -308,6 +315,11 @@ static void test_the_side_label_and_hourglass_draw_under_the_talk(void)
     fake_renderer_clear_draws();
     script_ui_view_draw_under_talk();
     CHECK_INT(fake_renderer_draw_count(), 0);
+    view.a_call_splits_the_screen = 1;
+    script_ui_view_hud_changed(&view);
+    script_ui_view_draw_under_talk();
+    CHECK(fake_renderer_draw_count() > 0);
+    view.a_call_splits_the_screen = 0;
     view.is_hidden_for_movie = 0;
     view.swirl_is_on = 1;
     script_ui_view_hud_changed(&view);
@@ -604,13 +616,14 @@ static void test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet(vo
     for (id = 0; id < SCRIPT_PILL_COUNT; id++) {
         memset(&view, 0, sizeof(view));
         show_pill(&view, (enum script_pill_id)id, PILL_FULLY_SHOWN, id % 2);
+        view.pills[id].is_missiles = id / 2 % 2;
         script_ui_view_hud_changed(&view);
         CHECK(pill_draws_now() > 0);
         draw = the_only_draw_from(sheet->texture);
         CHECK(draw != NULL);
         if (draw != NULL) {
             CHECK(draw->texture_area.y == (float)id / (float)SCRIPT_PILL_COUNT);
-            CHECK(draw->texture_area.x == (id % 2 ? 0.5f : 0.0f));
+            CHECK(draw->texture_area.x == (float)(id % 4) / 4.0f);
             CHECK(draw->screen_area.x >= 0.0f);
             CHECK(draw->screen_area.x + draw->screen_area.width <= 960.0f);
             CHECK(draw->screen_area.y >= 0.0f);

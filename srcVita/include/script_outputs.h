@@ -70,6 +70,7 @@ struct script_pill_view {
     int is_on_screen;
     int slide_step;
     int is_pressed;
+    int is_missiles;
 };
 
 #define SCRIPT_PHONE_BOOK_MOST 24
@@ -90,6 +91,7 @@ struct script_hud_view {
     int fate_level;
     int world_is_running;
     int is_hidden_for_movie;
+    int a_call_splits_the_screen;
     int movie_can_be_skipped;
     int narration_arrow_is_on;
     int soul_view_is_on;
@@ -157,6 +159,7 @@ struct script_outputs {
     void (*background_color_level_changed)(int level);
     void (*mask_fade_changed)(int is_alive, int alpha);
     void (*beam_created)(const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width, float cover_alpha);
+    void (*beam_pinned)(const char *name, int is_on_the_screen);
     void (*beam_width_ramped)(const char *name, float half_width, int ticks);
     void (*beam_cover_ramped)(const char *name, float cover_alpha, int ticks);
     void (*beam_base_ramped)(const char *name, float base_x, float base_y, int ticks);
@@ -201,6 +204,7 @@ struct script_outputs {
     void (*screen_still_faded)(float alpha);
     void (*swirl_changed)(int is_on);
     void (*swirl_effect_played)(int is_on);
+    void (*swirl_blacked_out)(void);
     void (*movie_started)(const char *name);
     void (*movie_skipped)(void);
     int (*movie_of_class_started)(unsigned int class_id);

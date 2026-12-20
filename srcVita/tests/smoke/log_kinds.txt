@@ -95,7 +95,7 @@ known script movie_of_class_not_baked | Still open: effect classes with no port 
 known script no_balloon_row | Still open: talks and balloons the remaster's text lacks
 known script no_motion_row | Still open: tables of objects that are only a core or part of the room plate
 known script no_music_row | a script names music the tables have no row for
-known script no_room_row | a script names a room the tables have no row for
+fail script no_room_row
 known script no_sound_row | a script names a sound the tables have no row for
 known script no_talk_row | Still open: talks the remaster's text lacks
 known script no_text_lines | Still open: talks the remaster's text lacks

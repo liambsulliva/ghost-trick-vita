@@ -24,6 +24,7 @@ struct scene_beam {
     struct scene_ramp base_y;
     struct scene_ramp half_width;
     struct scene_ramp cover_alpha;
+    int is_on_the_screen;
     int in_use;
 };
 
@@ -61,6 +62,7 @@ struct scene_effects {
 void scene_effects_reset(struct scene_effects *effects);
 void scene_effects_advance(struct scene_effects *effects, unsigned long long elapsed_us);
 void scene_effects_create_beam(struct scene_effects *effects, const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width);
+void scene_effects_pin_beam(struct scene_effects *effects, const char *name, int is_on_the_screen);
 void scene_effects_animate_beam(struct scene_effects *effects, const char *name, float base_x, float base_y, float half_width, int ticks);
 void scene_effects_move_beam_apex(struct scene_effects *effects, const char *name, float apex_x, float apex_y, int ticks);
 void scene_effects_ramp_beam_cover(struct scene_effects *effects, const char *name, float cover_alpha, int ticks);

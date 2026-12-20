@@ -222,6 +222,7 @@ static int still_is_wanted;
 static int still_is_ready;
 static float still_alpha = 1.0f;
 static int still_holds_a_fade;
+static int still_holds_a_cover;
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
 static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
     { 0.0f, 0.0f, 0.0f, 1.0f },
@@ -254,6 +255,7 @@ static float mark_y;
 static float flash_alpha;
 static struct film_belts film_belts;
 static int swirl_is_on;
+static int swirl_is_black;
 static unsigned int swirl_started_at_tick;
 static struct rain_field rain;
 static int phone_split_index = -1;
@@ -319,6 +321,7 @@ void script_view_start(const struct script_tables *new_tables)
     chain_is_out = 0;
     flash_alpha = 0.0f;
     swirl_is_on = 0;
+    swirl_is_black = 0;
     memset(core_marks, 0, sizeof(core_marks));
     soul_transition_stop();
     soul_is_on = 0;
@@ -433,6 +436,12 @@ void script_view_swirl_changed(int is_on)
         swirl_started_at_tick = age_ticks;
     }
     swirl_is_on = is_on;
+    swirl_is_black = 0;
+}
+
+void script_view_swirl_blacked_out(void)
+{
+    swirl_is_black = 1;
 }
 
 void script_view_swirl_effect_played(int is_on)
@@ -2178,6 +2187,12 @@ static void draw_swirl(void)
     if (!swirl_is_on) {
         return;
     }
+    if (swirl_is_black) {
+        struct renderer_rect screen = { 0.0f, 0.0f, (float)RENDERER_WIDTH, (float)RENDERER_HEIGHT };
+
+        renderer_draw_filled_rect(screen, movie_black);
+        return;
+    }
     glow = white;
     if (tables != NULL && swirl_waves_draw(script_tables_find_flipbook(tables, SWIRL_WAVES_FLIPBOOK), age_ticks - swirl_started_at_tick)) {
         glow.alpha = (float)SWIRL_GLOW_ALPHA_OVER_WAVES / (float)NATIVE_ALPHA_FULL;
@@ -2456,9 +2471,14 @@ static int phone_split_wants_capture(void)
     return phone_split_index >= 0 && !phone_split_capture_is_ready && effects[phone_split_index].age_ticks >= PHONE_SPLIT_CAPTURE_AGE;
 }
 
+int script_view_screen_still_is_waiting(void)
+{
+    return still_is_wanted && !still_is_ready;
+}
+
 int script_view_wants_snapshot(void)
 {
-    return soul_transition_wants_snapshot() || (still_is_wanted && !still_is_ready) || phone_split_wants_capture();
+    return soul_transition_wants_snapshot() || script_view_screen_still_is_waiting() || phone_split_wants_capture();
 }
 
 static int the_screen_is_at_full_light(void)
@@ -2478,6 +2498,7 @@ void script_view_snapshot_taken(void)
     if (still_is_wanted) {
         still_is_ready = 1;
         still_holds_a_fade = !the_screen_is_at_full_light();
+        still_holds_a_cover = scene_stage_effects()->mask_fade_alpha > 0.0f;
     }
 }
 
@@ -2599,6 +2620,9 @@ static void draw_staff_roll(void)
 void script_view_draw_on_covers(void)
 {
     draw_screen_still();
+    if (still_is_ready && !still_holds_a_cover) {
+        scene_view_draw_scripted_cover(&scene_stage_view()->effects);
+    }
     if (film_belts_are_drawn(&film_belts) && still_is_ready) {
         draw_film_belts();
     }

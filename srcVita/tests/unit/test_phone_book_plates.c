@@ -112,6 +112,7 @@ static void test_the_view_carries_each_listed_place_s_note_level(void)
     machine.note_levels[0][22] = (unsigned char)stored(10);
     machine.note_levels[LEVEL_LIST][22] = (unsigned char)stored(30);
     script_phone_book_open(&machine, 0, 1);
+    machine.tick = machine.tick + SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS;
     script_phone_book_fill_view(&machine, &view);
     CHECK_INT(view.phone_book_count, 2);
     CHECK_INT(view.phone_book_places[0], 1);
@@ -161,6 +162,7 @@ static void test_the_view_of_a_traced_call_lists_no_places(void)
     machine.note_levels[0][22] = (unsigned char)stored(10);
     script_flags_write(&machine.flags, FATE_SECTION_FLAG, 1);
     script_phone_book_open(&machine, 0, 22);
+    machine.tick = machine.tick + SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS;
     script_phone_book_fill_view(&machine, &view);
     CHECK(view.phone_book_is_up);
     CHECK(view.phone_book_is_traced);

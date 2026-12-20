@@ -8,6 +8,9 @@ sys.path.insert(0, os.path.join(REPO, "tools"))
 import lmg_decode
 
 SEND_OP = 0x1D
+BEAM_CREATE_OP = 0xBB
+BEAM_PLACES = (0, 1)
+BEAM_PLACE_OPERAND = 15
 BEAM_RAMP_OP = 0xBC
 LIGHT_RAMP_OP = 0xBF
 MODE_OPERAND = 7
@@ -52,6 +55,8 @@ def modes_the_engine_lacks(script_name, strings, items, engine):
                 lacking.append((script_name, "GameApp", verb))
             elif verb == "EyeCatch" and strings.get(operands[2]) not in engine["eyecatch"]:
                 lacking.append((script_name, "EyeCatch", strings.get(operands[2])))
+        elif opcode == BEAM_CREATE_OP and operands[BEAM_PLACE_OPERAND] not in BEAM_PLACES:
+            lacking.append((script_name, "beam place", str(operands[BEAM_PLACE_OPERAND])))
         elif opcode in (BEAM_RAMP_OP, LIGHT_RAMP_OP) and len(operands) > MODE_OPERAND + 1:
             mode = operands[MODE_OPERAND] | (operands[MODE_OPERAND + 1] << 16)
             kind = "beam" if opcode == BEAM_RAMP_OP else "light"

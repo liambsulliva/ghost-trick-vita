@@ -217,7 +217,18 @@ void scene_effects_create_beam(struct scene_effects *effects, const char *name, 
     ramp_set(&beam->base_y, base_y);
     ramp_set(&beam->cover_alpha, 1.0f);
     ramp_set(&beam->half_width, half_width);
+    beam->is_on_the_screen = 0;
     beam->in_use = 1;
+}
+
+void scene_effects_pin_beam(struct scene_effects *effects, const char *name, int is_on_the_screen)
+{
+    struct scene_beam *beam;
+
+    beam = find_beam(effects, name);
+    if (beam != NULL) {
+        beam->is_on_the_screen = is_on_the_screen;
+    }
 }
 
 void scene_effects_animate_beam(struct scene_effects *effects, const char *name, float base_x, float base_y, float half_width, int ticks)
@@ -297,19 +308,21 @@ static float mask_cover_amount(const struct scene_effects *effects)
     if (!effects->mask_is_on || any_beam_is_in_use(effects)) {
         return 0.0f;
     }
-    if (!effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on)) {
-        return 1.0f;
-    }
-    return effects->mask_fade_alpha;
+    return !effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on) ? 1.0f : 0.0f;
 }
 
-//* how much of the whole picture one flat color hides, 0 while a beam or an open iris still shows some of it
+static float script_fade_amount(const struct scene_effects *effects)
+{
+    return effects->mask_is_on && effects->mask_uses_cover_alpha ? effects->mask_fade_alpha : 0.0f;
+}
+
+//* how much of the whole picture flat colors hide, where a beam or an open iris cuts the dark but not a script's own fade
 float scene_effects_cover_amount(const struct scene_effects *effects)
 {
     float wipe_cover;
 
     wipe_cover = effects->white_wipe_size >= SCENE_WHITE_WIPE_FULL_SIZE ? effects->white_wipe_alpha : 0.0f;
-    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - effects->flash_level.value) * (1.0f - wipe_cover);
+    return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - script_fade_amount(effects)) * (1.0f - effects->flash_level.value) * (1.0f - wipe_cover);
 }
 
 void scene_effects_set_cover_mask(struct scene_effects *effects, int should_be_on, int is_opaque, float fade_alpha, int fade_is_white)
