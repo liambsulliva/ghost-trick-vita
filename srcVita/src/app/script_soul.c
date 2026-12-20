@@ -1902,10 +1902,30 @@ static void run_dead_talk_command(struct script_machine *machine, const char *ar
     }
 }
 
+static int start_the_final_rewind_movie(struct script_machine *machine)
+{
+    int ticks;
+
+    if (!machine->soul.rewind_is_the_final_one || machine->auto_press == SCRIPT_AUTO_FAST || machine->outputs->movie_of_class_started == NULL) {
+        return 0;
+    }
+    ticks = machine->outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK_FINAL);
+    if (ticks > 0) {
+        machine->movie_ticks_left = ticks;
+        machine->movie_class_id = SCRIPT_MOVIE_CLASS_ROLLBACK_FINAL;
+        machine->movie_vm = NULL;
+    }
+    return ticks;
+}
+
 static void start_the_time_jump(struct script_machine *machine)
 {
+    int ticks;
+
     script_machine_black_out_the_swirl(machine);
-    if (machine->outputs->movie_started != NULL && machine->time_jump_movie_ticks > 0) {
+    ticks = start_the_final_rewind_movie(machine);
+    if (ticks <= 0 && machine->outputs->movie_started != NULL && machine->time_jump_movie_ticks > 0) {
+        ticks = machine->time_jump_movie_ticks;
         machine->movie_ticks_left = machine->auto_press == SCRIPT_AUTO_FAST ? 0 : machine->time_jump_movie_ticks;
         machine->movie_class_id = SCRIPT_MOVIE_CLASS_ROLLBACK;
         machine->movie_vm = NULL;
@@ -1915,7 +1935,7 @@ static void start_the_time_jump(struct script_machine *machine)
         }
     }
     machine->side_hourglass_leaves_with_the_scene = 1;
-    schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);
+    schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", ticks > 0 ? ticks : TIME_JUMP_AFTER_TICKS);
 }
 
 static void step_the_rewind_select(struct script_machine *machine)
@@ -1960,6 +1980,9 @@ static void run_timeleap_command(struct script_machine *machine, const char *arg
         //* native func_0203e508 only asks for demo mode, as op 0x68 does, and leaves the vortex up until op 0xdf
         script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "SELECT") == 0 || ((strcmp(arg, "RESTART") == 0 || strcmp(arg, "RESTART FINAL") == 0) && !timeleap_is_up(machine))) {
+        if (!timeleap_is_up(machine)) {
+            machine->soul.rewind_is_the_final_one = strcmp(arg, "RESTART FINAL") == 0;
+        }
         if (machine->auto_press == SCRIPT_AUTO_FAST) {
             start_the_time_jump(machine);
         } else {

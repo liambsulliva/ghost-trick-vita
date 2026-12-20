@@ -3267,6 +3267,14 @@ The class: every op 0xa6 that names a core past the reach, in st02_game034 and 0
 
 Guard: `tests/unit/test_soul_placed_on_core.c` checks a send past the reach, the hold, and the return.
 
+### 451. The ten-year rewind played the short clock
+
+At the end (video 7:55:39), "RESTART FINAL" played the same four-second clock as every four-minute rewind. Native `func_0203e538` builds the rewind with argument 1 for RESTART FINAL, and `func_0203ea70` then starts `pGameMainMovieRollbackFinal` (class 0x17ab4d1a), with its long spin and its light.
+
+`run_timeleap_command` now marks a RESTART FINAL, and `start_the_time_jump` starts that class's movie with its own sound. The jump waits for that movie's ticks. A set with no such movie keeps the short clock.
+
+Guard: `tests/unit/test_movie_ends.c` checks that only RESTART FINAL starts the long movie and that the jump waits for it.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

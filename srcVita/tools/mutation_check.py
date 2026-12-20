@@ -305,6 +305,8 @@ MUTATIONS = [
     ("src/app/script_soul.c", "    if (the_chain_can_touch(machine, object_index, slot)) {\n        drag_soul_to", "    if (1) {\n        drag_soul_to"),
     ("src/app/script_soul.c", "    if (soul->chain_is_sent) {\n        hold_the_chain_where_it_was_sent(machine);\n        return;\n    }\n", "\n"),
     ("src/app/script_soul.c", "    soul->chain_is_sent = 0;\n    if (soul->active_object == object_index && soul->active_slot == slot) {", "    if (soul->active_object == object_index && soul->active_slot == slot) {"),
+    ("src/app/script_soul.c", "            machine->soul.rewind_is_the_final_one = strcmp(arg, \"RESTART FINAL\") == 0;", "            machine->soul.rewind_is_the_final_one = 0;"),
+    ("src/app/script_soul.c", "\"timeleap\", \"jump\", ticks > 0 ? ticks : TIME_JUMP_AFTER_TICKS);", "\"timeleap\", \"jump\", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);"),
     ("src/app/script_tables.c", "    case 0x5:\n    case 0xa:", "    case 0xa:"),
     ("src/app/script_view.c", "        *screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * VITA_PIXELS_PER_DS_PIXEL;", "        *screen_x = effect->x * VITA_PIXELS_PER_DS_PIXEL;"),
     ("src/app/script_view.c", "return (float)RENDERER_WIDTH / ((float)DS_VIEW_WIDTH * VITA_PIXELS_PER_DS_PIXEL);", "return 1.0f;"),

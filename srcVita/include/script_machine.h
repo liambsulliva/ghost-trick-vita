@@ -5,6 +5,7 @@
 #define SCRIPT_GAME_TITLE_SCENE "GOTO GAMETITLE"
 #define SCRIPT_MOVIE_CLASS_ROLLBACK 0x5d6fc538u
 #define SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT 0x034157e8u
+#define SCRIPT_MOVIE_CLASS_ROLLBACK_FINAL 0x17ab4d1au
 
 #include "script_choice.h"
 #include "script_file.h"
@@ -481,6 +482,7 @@ struct script_soul {
     int mark_age_ticks;
     int rewind_select_ticks;
     int rewind_press_ticks;
+    int rewind_is_the_final_one;
     int flash_ticks_left;
     int sparks_elapsed_ticks;
     int dead_light_ticks_left;

@@ -28,6 +28,7 @@
 #define WORD_MOST 16
 #define TICKS_BEFORE_A_SKIP 4
 #define TIME_JUMP_CLASS 0x5d6fc538u
+#define FINAL_REWIND_CLASS 0x17ab4d1au
 #define LAST_REWIND_PRESS_TICK 63
 
 enum end_color {
@@ -294,6 +295,32 @@ static void test_the_rewind_the_player_picks_ends_white(void)
     check_the_end_is_held(&rewind);
 }
 
+static void run_a_rewind_after(const char *arg)
+{
+    static const unsigned int script[] = { OP_WAIT, A_LONG_WAIT, 0 };
+
+    start_a_scene(script, sizeof(script) / sizeof(script[0]), FINAL_REWIND_CLASS);
+    run_a_tick();
+    machine.time_jump_movie_ticks = MOVIE_TICKS / 2;
+    script_soul_run_command(&machine, "Timeleap", arg);
+    CHECK(machine.soul.rewind_select_ticks > 0);
+    script_soul_run_command(&machine, "Timeleap", "SELECT");
+    machine.soul.rewind_press_ticks = LAST_REWIND_PRESS_TICK;
+    CHECK(run_until_the_movie_plays());
+}
+
+static void test_only_the_last_rewind_plays_the_final_movie(void)
+{
+    run_a_rewind_after("RESTART FINAL");
+    CHECK(machine.movie_class_id == FINAL_REWIND_CLASS);
+    CHECK(machine.movie_ticks_left > MOVIE_TICKS / 2);
+    CHECK(machine.soul.time_jump_event.at > (long long)machine.tick + MOVIE_TICKS / 2);
+    run_a_rewind_after("RESTART");
+    CHECK(machine.movie_class_id == TIME_JUMP_CLASS);
+    CHECK(machine.movie_ticks_left <= MOVIE_TICKS / 2);
+    CHECK(machine.soul.time_jump_event.at <= (long long)machine.tick + MOVIE_TICKS / 2);
+}
+
 static int draws_besides_black(void)
 {
     int count;
@@ -352,6 +379,7 @@ int main(void)
     test_a_fast_run_leaves_the_same_color_without_the_movie();
     test_either_fade_in_starts_from_white();
     test_the_rewind_the_player_picks_ends_white();
+    test_only_the_last_rewind_plays_the_final_movie();
     test_the_rewind_fades_out_over_black();
     test_the_pills_stay_hidden_while_the_screen_is_white();
     fake_files_reset();
