@@ -73,6 +73,7 @@ struct script_fx_frame {
     int first_piece;
     int piece_count;
     float corners[8];
+    float alpha;
 };
 
 struct script_fx_jump {
@@ -96,6 +97,8 @@ struct script_fx_movie {
     int first_jump;
     int jump_count;
     int status_frames[SCRIPT_FX_STATUS_MAX];
+    int finish_frame;
+    int finish_last_frame;
 };
 
 struct script_effect_row {
@@ -106,7 +109,6 @@ struct script_effect_row {
     float end_zoom;
     float width;
     float height;
-    int only_in_soul_view;
 };
 
 struct script_flipbook {
@@ -299,6 +301,7 @@ int script_tables_read_core_labels(struct script_tables *tables, const char *tex
 const struct script_core_label *script_tables_find_core_label(const struct script_tables *tables, int core_info);
 const struct script_soul_style *script_tables_soul_style(const struct script_tables *tables, unsigned int class_id, int is_human, int has_core, int is_active, int is_dead);
 const struct script_soul_style *script_tables_phone_view_style(const struct script_tables *tables);
+int script_effect_shows_in(int effect_id, int soul_is_on);
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id);
 const char *script_tables_music_name(const struct script_tables *tables, int id);
 const char *script_tables_sound_name(const struct script_tables *tables, int kind);

@@ -53,6 +53,8 @@ void renderer_draw_filled_rects(const struct renderer_rect *screen_areas, int co
 int renderer_snapshot_begin(void);
 void renderer_snapshot_end(void);
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha);
+//* the part is in fractions of the picture, from its top left
+void renderer_draw_snapshot_part(struct renderer_rect screen_area, struct renderer_rect part, float alpha);
 void renderer_set_vblanks_per_frame(int vblanks);
 void renderer_set_vsync(int is_on);
 void renderer_raise_contrast(void);

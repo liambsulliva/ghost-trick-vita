@@ -386,7 +386,7 @@ def nested_playback(movie, root, vertices):
     nested = [sprite for sprite in movie["sprites"] if sprite["sprite_id"] != ROOT_SPRITE and sprite["frames"]]
     length = max(len(sprite["frames"]) for sprite in nested)
     removals = [frame for sprite in nested for frame in calls_of(sprite, "removeMovieClip")]
-    playback = {"labels": {}, "statuses": {}, "jumps": [], "sounds": [], "vertices": vertices, "loop_start": None, "after_last": "loop", "frame_count": length}
+    playback = {"labels": {}, "statuses": {}, "jumps": [], "sounds": [], "vertices": vertices, "loop_start": None, "after_last": "loop", "frame_count": length, "finish": None}
     if removals:
         playback["frame_count"] = min(length, min(removals) + 1)
         playback["after_last"] = "end"
@@ -438,13 +438,14 @@ def number(value):
 
 
 def movie_lines(row, playback, ticks, cells, places, pages, frames):
-    effect = {"ticks_per_frame": ticks, "after_last": playback["after_last"], "loop_start": playback["loop_start"], "page_paths": pages, "jumps": playback["jumps"], "statuses": playback["statuses"]}
+    kept_frames = len(frames) if playback["finish"] is not None else playback["frame_count"]
+    effect = {"ticks_per_frame": ticks, "after_last": playback["after_last"], "loop_start": playback["loop_start"], "page_paths": pages, "jumps": effect_file.loop_jump_rows(playback, kept_frames), "statuses": playback["statuses"], "finish": playback["finish"]}
     lines = effect_movies.header_rows(row, effect)
     for cell, (page, x, y) in zip(cells, places):
         height, width = cell.shape[:2]
         page_height, page_width = pages[page].shape[:2]
         lines.append("fxpiece %d %s 0 0 1 1" % (page, " ".join(number(value) for value in (x / page_width, y / page_height, (x + width) / page_width, (y + height) / page_height))))
-    for frame in frames[:playback["frame_count"]]:
+    for frame in frames[:kept_frames]:
         if frame is None:
             lines.append("fxframe 0 0 0 0 0 0 0 0 0 0")
         else:
@@ -491,9 +492,8 @@ def movie_rows(set_description, scripts, arm9):
         if effect_id == 0 or kind >= chapter_assets.FIRST_CLASS_EFFECT_KIND:
             continue
         row = {"id": effect_id, "kind": kind, "effect": MOVIE_NAME % kind}
-        for field in ("only_in_soul_view", "sound"):
-            if field in movie_flags.get(effect_id, {}):
-                row[field] = movie_flags[effect_id][field]
+        if "sound" in movie_flags.get(effect_id, {}):
+            row["sound"] = movie_flags[effect_id]["sound"]
         rows.append(row)
     return rows
 
@@ -525,7 +525,7 @@ def bake(rows, effect_pack, language, record):
             texts.extend(kept[0])
             paths.extend(page_path(name, page) for page in range(kept[1]))
         if baked[name] is not None:
-            effects.append({"id": row["id"], "kind": "movie", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0, "only_in_soul_view": row.get("only_in_soul_view", 0)})
+            effects.append({"id": row["id"], "kind": "movie", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0})
     if refused:
         print("ds effect movies left out: %d (%s)" % (len(refused), ", ".join(refused[:12])))
     return effects, "\n".join(texts) + ("\n" if texts else ""), paths

@@ -27,6 +27,7 @@ const struct renderer_rect *fake_renderer_batched_rects(const struct fake_draw *
 int fake_renderer_textures_alive(void);
 int fake_renderer_textures_created(void);
 int fake_renderer_texture_width(renderer_texture texture);
+int fake_renderer_newest_texture_alpha(int x, int y);
 void fake_renderer_fail_uploads(int should_fail);
 int fake_renderer_texture_is_filled(renderer_texture texture);
 int fake_renderer_unfilled_draws(void);

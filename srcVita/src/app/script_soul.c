@@ -2059,6 +2059,39 @@ static void keep_the_core_the_soul_failed_on(struct script_machine *machine)
     machine->soul_slot_kept_for_the_retry = machine->soul.active_slot;
 }
 
+static void reload_the_scene_for_the_retry(struct script_machine *machine)
+{
+    machine->route_step_after_retry = machine->soul.route_step;
+    keep_the_core_the_soul_failed_on(machine);
+    machine->scene_is_being_retried = 1;
+    machine->retry_fades_in_from_black = 1;
+    if (script_machine_go_back_to_the_checkpoint(machine)) {
+        forget_the_core_kept_for_the_retry(machine);
+        if (machine->outputs->marked != NULL) {
+            machine->outputs->marked("retry_from_checkpoint", machine->checkpoint_scene);
+        }
+        return;
+    }
+    script_machine_reload_scene(machine);
+}
+
+//* native pGameRestartShort (func_0203e998) plays the short rewind before it starts the scene again
+static int start_the_rewind_of_a_retry(struct script_machine *machine)
+{
+    if (machine->auto_press == SCRIPT_AUTO_FAST || machine->outputs->movie_of_class_started == NULL) {
+        return 0;
+    }
+    machine->movie_ticks_left = machine->outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT);
+    if (machine->movie_ticks_left <= 0) {
+        return 0;
+    }
+    machine->movie_class_id = SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT;
+    machine->movie_vm = NULL;
+    machine->skipped_movie_vm = NULL;
+    machine->retry_waits_for_the_rewind = 1;
+    return 1;
+}
+
 static void retry_the_fate_attempt(struct script_machine *machine, const char *what)
 {
     int restarts_in_place;
@@ -2075,17 +2108,31 @@ static void retry_the_fate_attempt(struct script_machine *machine, const char *w
         script_hints_scene_retried(machine);
         return;
     }
-    machine->route_step_after_retry = machine->soul.route_step;
-    keep_the_core_the_soul_failed_on(machine);
-    machine->scene_is_being_retried = 1;
-    if (script_machine_go_back_to_the_checkpoint(machine)) {
-        forget_the_core_kept_for_the_retry(machine);
-        if (machine->outputs->marked != NULL) {
-            machine->outputs->marked("retry_from_checkpoint", machine->checkpoint_scene);
-        }
+    if (start_the_rewind_of_a_retry(machine)) {
         return;
     }
-    script_machine_reload_scene(machine);
+    reload_the_scene_for_the_retry(machine);
+}
+
+//* the world stands still under the film, as pGameRestartShort has left the scene by then
+int script_soul_step_the_rewind_of_a_retry(struct script_machine *machine)
+{
+    if (!machine->retry_waits_for_the_rewind) {
+        return 0;
+    }
+    if (machine->movie_ticks_left > 0) {
+        machine->movie_ticks_left = machine->movie_ticks_left - 1;
+        if (machine->movie_ticks_left == 0) {
+            script_fades_end_a_movie(machine, machine->movie_class_id);
+        }
+    }
+    if (machine->movie_ticks_left == 0) {
+        machine->retry_waits_for_the_rewind = 0;
+        reload_the_scene_for_the_retry(machine);
+    }
+    script_fades_update(machine);
+    report_hud(machine);
+    return 1;
 }
 
 static void retry_after_the_game_over(struct script_machine *machine)

@@ -45,6 +45,11 @@ static void step_one_frame(struct fx_playhead *playhead, const struct script_fx_
 {
     int index;
 
+    if (playhead->is_finishing && playhead->frame >= movie->finish_last_frame) {
+        playhead->is_over = 1;
+        return;
+    }
+
     for (index = 0; index < movie->jump_count; index++) {
         const struct script_fx_jump *jump;
 
@@ -97,6 +102,16 @@ void fx_playhead_set_status(struct fx_playhead *playhead, const struct script_fx
         playhead->frame = movie->status_frames[status];
         playhead->is_over = 0;
     }
+}
+
+int fx_playhead_finish(struct fx_playhead *playhead, const struct script_fx_movie *movie)
+{
+    if (movie == NULL || playhead->is_over || movie->finish_frame == SCRIPT_FX_NO_FRAME || movie->finish_last_frame >= movie->frame_count) {
+        return 0;
+    }
+    playhead->frame = movie->finish_frame;
+    playhead->is_finishing = 1;
+    return 1;
 }
 
 int fx_playhead_frame_at_age(const struct script_fx_movie *movie, const struct script_fx_jump *jumps, int age_ticks, int *is_over)

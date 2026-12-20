@@ -546,13 +546,24 @@ void renderer_draw_turned_snapshot(float center_x, float center_y, float half_wi
 
 void renderer_draw_snapshot(struct renderer_rect screen_area, float alpha)
 {
+    struct renderer_rect whole;
+
+    whole.x = 0.0f;
+    whole.y = 0.0f;
+    whole.width = 1.0f;
+    whole.height = 1.0f;
+    renderer_draw_snapshot_part(screen_area, whole, alpha);
+}
+
+void renderer_draw_snapshot_part(struct renderer_rect screen_area, struct renderer_rect part, float alpha)
+{
     struct renderer_rect texture_stored_bottom_row_first;
     struct renderer_color tint;
 
-    texture_stored_bottom_row_first.x = 0.0f;
-    texture_stored_bottom_row_first.y = 1.0f;
-    texture_stored_bottom_row_first.width = 1.0f;
-    texture_stored_bottom_row_first.height = -1.0f;
+    texture_stored_bottom_row_first.x = part.x;
+    texture_stored_bottom_row_first.y = 1.0f - part.y;
+    texture_stored_bottom_row_first.width = part.width;
+    texture_stored_bottom_row_first.height = -part.height;
     tint.red = 1.0f;
     tint.green = 1.0f;
     tint.blue = 1.0f;

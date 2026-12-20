@@ -40,7 +40,7 @@ static void test_a_fresh_set_of_effects_shows_nothing(void)
 {
     set_up();
     CHECK(!effects.mask_is_on);
-    CHECK(!effects.iris_is_on);
+    CHECK(!effects.irises[0].in_use);
     CHECK(effects.brightness.value == 1.0f);
     CHECK(effects.flash_level.value == 0.0f);
     CHECK(!effects.beams[0].in_use);
@@ -229,16 +229,16 @@ static void test_the_iris_opens_from_nothing(void)
     set_up();
     scene_effects_set_mask(&effects, 1);
     scene_effects_start_iris(&effects, 144.0f, 359.0f, 384.0f, 120);
-    CHECK(effects.iris_is_on);
-    CHECK(effects.iris_x.value == 144.0f);
-    CHECK(effects.iris_y.value == 359.0f);
-    CHECK(effects.iris_radius.value == 0.0f);
+    CHECK(effects.irises[0].in_use);
+    CHECK(effects.irises[0].x.value == 144.0f);
+    CHECK(effects.irises[0].y.value == 359.0f);
+    CHECK(effects.irises[0].radius.value == 0.0f);
     advance_ticks(60);
-    CHECK(nearly(effects.iris_radius.value, 192.0f));
+    CHECK(nearly(effects.irises[0].radius.value, 192.0f));
     scene_effects_start_iris(&effects, 144.0f, 359.0f, 0.0f, 60);
-    CHECK(nearly(effects.iris_radius.value, 192.0f));
+    CHECK(nearly(effects.irises[0].radius.value, 192.0f));
     advance_ticks(60);
-    CHECK(effects.iris_radius.value == 0.0f);
+    CHECK(effects.irises[0].radius.value == 0.0f);
 }
 
 static void test_a_dissolve_runs_from_nothing_to_all_and_then_turns_itself_off(void)
@@ -288,12 +288,12 @@ static void test_turning_the_mask_on_or_off_ends_the_iris(void)
     scene_effects_start_iris(&effects, 0.0f, 0.0f, 100.0f, 10);
     advance_ticks(10);
     scene_effects_set_mask(&effects, 0);
-    CHECK(!effects.iris_is_on);
+    CHECK(!effects.irises[0].in_use);
     CHECK(!effects.mask_is_on);
     scene_effects_start_iris(&effects, 0.0f, 0.0f, 100.0f, 10);
-    CHECK(effects.iris_radius.value == 0.0f);
+    CHECK(effects.irises[0].radius.value == 0.0f);
     scene_effects_set_mask(&effects, 1);
-    CHECK(!effects.iris_is_on);
+    CHECK(!effects.irises[0].in_use);
     CHECK(effects.mask_is_on);
 }
 
@@ -309,7 +309,7 @@ static void test_effects_run_side_by_side(void)
     CHECK(nearly(effects.beams[0].half_width.value, 15.0f));
     CHECK(nearly(effects.brightness.value, 0.5f));
     CHECK(nearly(effects.flash_level.value, 0.5f));
-    CHECK(nearly(effects.iris_radius.value, 50.0f));
+    CHECK(nearly(effects.irises[0].radius.value, 50.0f));
 }
 
 static void test_an_iris_mask_fades_out_by_its_alpha_ramp(void)
@@ -317,16 +317,16 @@ static void test_an_iris_mask_fades_out_by_its_alpha_ramp(void)
     struct scene_effects effects;
 
     scene_effects_reset(&effects);
-    scene_effects_create_iris(&effects, 128.0f, 72.0f, 0.0f, 0.0f);
-    scene_effects_ramp_iris_alpha(&effects, 0.58f, 90);
+    scene_effects_create_iris(&effects, "light", 128.0f, 72.0f, 0.0f, 0.0f, 0);
+    scene_effects_ramp_iris_alpha(&effects, "light", 0.58f, 90);
     scene_effects_advance(&effects, 90ull * 16667ull);
-    CHECK(effects.iris_alpha.value > 0.57f);
-    scene_effects_ramp_iris_alpha(&effects, 0.0f, 90);
-    scene_effects_move_iris(&effects, 10.0f, 20.0f, 90);
+    CHECK(effects.irises[0].alpha.value > 0.57f);
+    scene_effects_ramp_iris_alpha(&effects, "light", 0.0f, 90);
+    scene_effects_move_iris(&effects, "light", 10.0f, 20.0f, 90);
     scene_effects_advance(&effects, 91ull * 16667ull);
-    CHECK(effects.iris_alpha.value == 0.0f);
-    CHECK(effects.iris_x.value == 10.0f);
-    CHECK(effects.iris_y.value == 20.0f);
+    CHECK(effects.irises[0].alpha.value == 0.0f);
+    CHECK(effects.irises[0].x.value == 10.0f);
+    CHECK(effects.irises[0].y.value == 20.0f);
 }
 
 static void test_a_beam_apex_moves_in_a_straight_line_and_leaves_the_base(void)
@@ -348,20 +348,64 @@ static void test_a_beam_apex_moves_in_a_straight_line_and_leaves_the_base(void)
 static void test_a_placed_iris_jumps_there_and_a_new_iris_is_not_pinned(void)
 {
     set_up();
-    scene_effects_create_iris(&effects, 10.0f, 20.0f, 30.0f, 1.0f);
-    scene_effects_pin_iris(&effects, 1);
-    scene_effects_move_iris(&effects, 100.0f, 100.0f, 50);
-    scene_effects_place_iris(&effects, 40.0f, 70.0f);
+    scene_effects_create_iris(&effects, "light", 10.0f, 20.0f, 30.0f, 1.0f, 0);
+    scene_effects_pin_iris(&effects, "light", 1);
+    scene_effects_move_iris(&effects, "light", 100.0f, 100.0f, 50);
+    scene_effects_place_iris(&effects, "light", 40.0f, 70.0f);
     advance_ticks(10);
-    CHECK(effects.iris_x.value == 40.0f);
-    CHECK(effects.iris_y.value == 70.0f);
-    CHECK(effects.iris_is_on_the_screen);
-    scene_effects_create_iris(&effects, 10.0f, 20.0f, 30.0f, 1.0f);
-    CHECK(!effects.iris_is_on_the_screen);
+    CHECK(effects.irises[0].x.value == 40.0f);
+    CHECK(effects.irises[0].y.value == 70.0f);
+    CHECK(effects.irises[0].is_on_the_screen);
+    scene_effects_create_iris(&effects, "light", 10.0f, 20.0f, 30.0f, 1.0f, 0);
+    CHECK(!effects.irises[0].is_on_the_screen);
+}
+
+static void test_lights_keep_their_own_shape_and_one_delete_leaves_the_others(void)
+{
+    set_up();
+    scene_effects_create_iris(&effects, "jowd", 50.0f, 60.0f, 20.0f, 1.0f, 0);
+    scene_effects_create_iris(&effects, "core", 200.0f, 60.0f, 0.0f, 1.0f, 0);
+    scene_effects_ramp_iris_radius(&effects, "core", 10.0f, 5);
+    advance_ticks(5);
+    CHECK(effects.irises[0].radius.value == 20.0f);
+    CHECK(effects.irises[1].radius.value == 10.0f);
+    CHECK(scene_effects_cover_amount(&effects) == 0.0f);
+    scene_effects_delete_iris(&effects, "core");
+    CHECK(effects.irises[0].in_use);
+    CHECK(!effects.irises[1].in_use);
+}
+
+static void test_a_light_shrinks_away_while_a_larger_one_touches_it(void)
+{
+    set_up();
+    scene_effects_create_iris(&effects, "large", 100.0f, 60.0f, 40.0f, 1.0f, 0);
+    scene_effects_create_iris(&effects, "small", 150.0f, 60.0f, 20.0f, 1.0f, 0);
+    advance_ticks(4);
+    CHECK(nearly(scene_effects_iris_radius(&effects.irises[1]), 10.0f));
+    CHECK(scene_effects_iris_radius(&effects.irises[0]) == 40.0f);
+    advance_ticks(4);
+    CHECK(nearly(scene_effects_iris_radius(&effects.irises[1]), 0.0f));
+    scene_effects_place_iris(&effects, "small", 170.0f, 60.0f);
+    advance_ticks(8);
+    CHECK(nearly(scene_effects_iris_radius(&effects.irises[1]), 20.0f));
+}
+
+static void test_only_a_light_marked_for_it_shows_in_the_ghost_view(void)
+{
+    set_up();
+    scene_effects_create_iris(&effects, "prison", 50.0f, 60.0f, 20.0f, 1.0f, 0);
+    scene_effects_create_iris(&effects, "trunk", 200.0f, 60.0f, 20.0f, 1.0f, 1);
+    CHECK(scene_effects_iris_is_drawn(&effects, &effects.irises[0]));
+    effects.ghost_view_is_up = 1;
+    CHECK(!scene_effects_iris_is_drawn(&effects, &effects.irises[0]));
+    CHECK(scene_effects_iris_is_drawn(&effects, &effects.irises[1]));
 }
 
 int main(void)
 {
+    test_lights_keep_their_own_shape_and_one_delete_leaves_the_others();
+    test_a_light_shrinks_away_while_a_larger_one_touches_it();
+    test_only_a_light_marked_for_it_shows_in_the_ghost_view();
     test_a_beam_apex_moves_in_a_straight_line_and_leaves_the_base();
     test_a_placed_iris_jumps_there_and_a_new_iris_is_not_pinned();
     test_a_fresh_set_of_effects_shows_nothing();

@@ -146,9 +146,9 @@ static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)
     CHECK(light == 0.75f);
     scene_stage_set_fade(0.0f);
     scene_effects_set_flash(effects, 0.0f);
-    effects->iris_is_on = 1;
+    effects->irises[0].in_use = 1;
     CHECK(film_draws_above_the_covers(&light) > 0);
-    effects->iris_is_on = 0;
+    effects->irises[0].in_use = 0;
     effects->mask_is_on = 1;
     CHECK(film_draws_above_the_covers(&light) > 0);
     effects->mask_is_on = 0;

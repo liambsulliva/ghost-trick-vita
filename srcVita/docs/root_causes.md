@@ -2067,7 +2067,7 @@ The DS set listed no effect movies, so DS mode left out every effect a script sp
 
 The class: effect art the cartridge keeps as SWF-like movies, which the converter did not read; the remaster bakes the same movies into frame pages.
 
-Guard: `ds_effect_movies.py` reads the `bws.` movie, walks its timeline the way the remastered movies play (`effect_file.playback_of`, now shared by both sets), renders each frame from the cartridge textures and writes the same movie rows and pages for every spawned effect id of a sprite kind that has no row of its own; `only_in_soul_view` and sounds come from `game.json` by id. Movies over 16 MB of pages, or drawing nothing at bake time, are left out and named. `tests/tools/test_ds_effect_movies.py` checks matrix order, colour, `setVertex` corners and nested playback on synthetic movies, and on the cartridge that every block 3 movie reads, that every spawned sprite-kind id gets a row and that the flower is four turned copies of one quarter.
+Guard: `ds_effect_movies.py` reads the `bws.` movie, walks its timeline the way the remastered movies play (`effect_file.playback_of`, now shared by both sets), renders each frame from the cartridge textures and writes the same movie rows and pages for every spawned effect id of a sprite kind that has no row of its own; sounds come from `game.json` by id. Movies over 16 MB of pages, or drawing nothing at bake time, are left out and named. `tests/tools/test_ds_effect_movies.py` checks matrix order, colour, `setVertex` corners and nested playback on synthetic movies, and on the cartridge that every block 3 movie reads, that every spawned sprite-kind id gets a row and that the flower is four turned copies of one quarter.
 
 Not done: ids 42, 240, 248, 249 and 255 (full-screen, over the page limit) and 123, 141, 170 and 216 (driven by status labels the game sets). Branching frame scripts play as plain timelines. The built-in call ids are named from the remaster's records, not from the native interpreter. Not checked on the device; the pale band to a core in the capture may be `soul_beam` (root cause 265) rather than effect 84 or 91.
 
@@ -2852,11 +2852,11 @@ Guard: `put_up_the_dead_talk` opens the talk, and only `start_dead_talk` sends t
 
 ### 353. A room's light circle darkened the vortex
 
-In the prison (`st03_game012`, video 3:51:18.0, route step 879) the talk with the dead opens over black instead of the vortex. The room has a script light circle, which darkens everything outside it, and the port drew that darkness over the ghost view and the talk. Native's light circle (`uScriptPointLight`, draw `func_02062510`) returns at once while `func_0202c394` reports the ghost view's backdrop, which `func_0200ef08` puts up and `func_0200ef60` takes down. A light with its keep byte (`+0x9a`) set would still draw, but the constructors `func_020620b8` and `func_020621a0` clear it and op 0xbe never sets it.
+In the prison (`st03_game012`, video 3:51:18.0, route step 879) the talk with the dead opens over black instead of the vortex. The room has a script light circle, which darkens everything outside it, and the port drew that darkness over the ghost view and the talk. Native's light circle (`uScriptPointLight`, draw `func_02062510`) returns at once while `func_0202c394` reports the ghost view's backdrop, which `func_0200ef08` puts up and `func_0200ef60` takes down. A light with its keep byte (`+0x9a`) set still draws. Op 0xbe's last word sets it, and root cause 357 covers the four lights that do.
 
 The class: every ghost view and every talk with the dead in a room with a light circle.
 
-Guard: `scene_stage_set_soul_mode` sets `iris_waits_for_the_living_view`. While it is set, the circle is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
+Guard: `scene_stage_set_soul_mode` sets `ghost_view_is_up`. While it is set, a circle without the keep byte is not drawn and does not count as cover over the room. `tests/integration/test_viewer_app.c` checks that the circle goes when the ghost view opens and returns when it closes.
 
 ### 354. Scripted ghost views turned objects blue
 
@@ -2997,6 +2997,50 @@ The class: both prompt slots, over every talk, choice, phone book and talk with 
 
 Guard: `script_balloons_are_live` answers no while any of the four is open, and it decides both the drawing and the press. `tests/unit/test_balloon_slots.c` opens and closes each one.
 
+### 357. A second light circle put out the first, and darkness covered them both
+
+After the escape talk in the prison (`st03_game012`, route step 883) the living world was completely black behind the buttons. On PC one circle lights Jowd and another follows Sissel's core, and the hunters' goggles and the core's name show over the black. In Chapter 11 (`st07_game000`, PC 4:54:15) "I can't reach my destination" must light the melon box and the trunk in the ghost view, and the port lit neither.
+
+There were four faults.
+
+- Native gives every script light its own object, up to 16 of them, and `func_02062510` draws each one. The port kept one circle, so `core_light`, made right after `joedo_light` with no size yet, replaced it. Deleting any light removed whichever circle was showing.
+- Op 0xbe (`func_02027998`) hands its last word to `func_02062d8c`, which sets the keep byte (`+0x9a`) and picks a mask that also draws in the ghost view. The port ignored the word. `plight_melon`, `plight_trank` and one light each in `st07_game000` and `st13_game022` set it. The prison's lights do not, so the ghost view there stays clear.
+- Lanterns and script circles are one native class (`data_020cfc4c`), and every sheet of darkness is another (`data_020cfc30`). A circle therefore opens any darkness behind it. The port drew effect 151, the prison's full darkness, without the circles' openings.
+- The circles' black covered the goggles' red marks and the core's name. In the living view both belong over it. In the ghost view the core marks go under it.
+
+Where two circles touch, native shrinks the smaller one by an eighth a tick until it is gone, and grows it back when they part.
+
+The class: every room with more than one script light, every script light in a room with a darkness effect, and every light that stays in the ghost view.
+
+Guard: `scene_effects.c` keeps the circles by name and `scene_view.c` draws their union. `script_view.c` opens each circle in the darkness and draws the goggles after the circles. `tests/unit/test_scene_effects.c` checks names, the ghost view rule and the shrinking. `tests/unit/test_pinned_light_draw.c` checks two circles on screen, apart and touching. `tests/unit/test_light_ops.c` checks the last word of op 0xbe. `tests/unit/test_circles_open_the_darkness.c` checks the darkness and the order of circles, goggles and marks. Not done: a lantern does not open a script circle's own black, and no scene in the route has both.
+
+### 358. Four effect movies baked no pages, and a deleted effect skipped its finish
+
+In the first morgue scene (`st02_game036`, video 6:37:49.0) the slab is empty before the examiner says the body vanished. On PC the man in red lies there and fades out over a second. The body is effect 116, the movie `st02_shitai_00`, which a script spawns and deletes.
+
+There were three faults.
+
+- A sheet lists an offset for each cell, and the converter reads a (0, 0) offset as a blank cell. Five sheets have (0, 0) for every cell, because they carry no offsets at all, so every frame was dropped. They are `st02_shitai_00`, `cmn_ef_noise` (the static on calls and tapes), `cmn_ef_noise_wide`, `st03_alert_00` (the prison's red alert) and `st14_haikei_00`.
+- Op 0xb1 does not remove an effect at once. It calls slot 51 (`func_02027100`), which sets the close bit in `func_02066564`. The movie's update (`func_0202dfc8`) then goes to frame label 4, `finish`, and plays it out. Only a movie without that label ends there. The port removed them all at once. Ten movies have the label, among them both fires, the fountain, Santa and the television.
+- A movie that reached its end gave its slot back only when it was drawn. During a fast forward the 16 slots filled up, and later effects never appeared.
+
+The class: every sheet without offsets, every effect a script deletes that has a `finish`, and every effect that ends off screen.
+
+Guard: `read_effect` treats a cell as blank only when the sheet has offsets. Without them it centres the art on the shapes the timeline places (`rect_on_placed_shapes`). A cell of one colour keeps one small square, so the red alert takes 2 MB instead of 36. The converter writes `fxfinish` and a frame's alpha, and `fx_playhead_finish` plays it. `tests/tools/test_effect_loops.py` and `test_effect_pieces.py` check the placement, the finish and the flat cells. `tests/tools/check_effect_scripts.py` fails when every frame of a movie is blank. `tests/unit/test_effects_play_their_finish.c` checks the fade and the slots.
+
+### 359. Old light beams cut holes in the black between scenes
+
+In Chapters 17 and 18 the last scene shows through a beam behind lines that PC plays on plain black. There are ten places, such as 7:32:58.5 (the junkyard), 8:13:16.5 (Jowd and Lynne) and 8:26:58.5 (the apartment). At 8:15:07.9 the beam on Jowd and Lynne also opens again beside the cat's.
+
+The scripts leave these beams alive, and native hides them in two ways.
+
+- Each native beam owns a sheet of darkness (`func_0206338c`) and cuts only such sheets. The script's fade (ops 0xf to 0x12) is a plain sheet of its own (`func_02056964`), which nothing cuts. The port drew the fade with the beams' openings left out, and it skipped the fade while a light circle was open.
+- `func_0206348c` draws a beam's opening only while its darkness is at least 1 of 31. Jowd's beam had faded to 0, so it opens nothing. The port let every living beam open the dark of the others.
+
+The class: every script fade over a beam or a light circle that still exists, 45 stretches in the route, and every faded beam beside a new one.
+
+Guard: `scene_view_draw_scripted_cover` covers the whole screen after the beams and circles. `scene_effects_beam_is_open` decides both the drawing and the side label's fade. `tests/unit/test_pinned_light_draw.c` checks the fade over a beam and over a circle, and a faded beam beside a full one. `tests/unit/test_script_ui_view.c` checks the side label.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
@@ -3106,6 +3150,38 @@ Op 0x77 opens the menu and the ghost view in the same step. The flash takes its 
 The class: every phone menu, because op 0x77 opens them all. `script_phone_book_takes_input` waits 15 ticks, which is when the PC menu comes in, and the menu is drawn only once it takes input.
 
 Guard: `tests/unit/test_phone_book.c` presses a button on every tick of the flash and checks that the menu stays shut.
+
+### 380. The minister left his desk while he was on the telephone
+
+When Lynne's panel opened, the minister, his telephone, his papers and the fan vanished from the other panel (video 5:23:25.7 to 5:23:41.5). Cabanela's call opened from the wrong side, covered the minister and kept Jowd and Lynne instead (5:59:44.9 to 6:00:23.7). The PC version keeps the minister at his desk for both calls and opens the second from the right (5:49:38.0 and 6:27:34.0).
+
+Native: effects 48 and 49 both build `uTelephoneChangeEffect` (`func_02049538`), as classes 0x801b and 0x801c. The update (`func_02049754`) takes a picture of the old room and slides it into its panel. When the doors are told to open, `func_02049b04` hides that picture only for class 0x801c. With effect 48 it stays in its half until the script deletes the effect, and the new room's script hides everyone in the old one. Word 13 of op 0xb0 is the side the call opens from, and word 12 chooses whether x and y place the picture. The port dropped the picture for both effects and read neither word.
+
+The class: every split call. Twenty-seven start on the story route: six keep the old room, and eleven open from the right. `phone_split_plan` turns the script's words into the side, the slide and whether the picture stays. It also allows for the Vita's wider view, which a room's edge can hold back by up to 42 DS pixels.
+
+Guard: `tests/unit/test_phone_split_old_room.c` runs op 0xb0 with real words, then checks where the picture and the doors are drawn before and after the doors open. `tests/unit/test_phone_split.c` checks each way native measures the slide.
+
+### 381. The light of the meteorite showed in the living world and not in the ghost view
+
+Blue arcs crossed Missile and the ground by the owl in the living world, and went away in the ghost view just as Lynne points at the fragments (video 5:32:28.5 to 5:33:49.5, again at 7:28:02.0 to 7:28:23.5). The same arcs never showed around the cat in the last spotlight (8:36:46.3 to 8:36:50.2). The PC version does the opposite each time (5:59:25.0 to 6:00:21.0 and 9:08:48.0).
+
+Native: `func_02066b80` sets an effect's marks from its id. Ids 0x1e, 0x1f, 0x20 and 0x101 show only in the ghost view. Ids 1 to 13, 0xce, 0xf4 to 0xf6 and 0x100 show in both. `func_0206705c` draws every other one only in the living world. The port had the mark for id 0x1f alone, as a field in `game.json`, so every other id counted as living world.
+
+The class: every effect a script spawns. `script_effect_shows_in` now holds native's whole list, and the field is gone from the set. On the story route it changes the two fragment scenes, the cat's light and the effects marked for both views.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` spawns an effect of each kind of id and checks which views draw it.
+
+### 382. A retry started the scene again with no rewind film
+
+After a game over the port cut straight to the start of the scene. The PC video shows the short rewind film at all nine retries (1:48:44 to 7:39:08), then white, one or two black frames and a 15-frame fade in.
+
+Native: the retry choice sends `SYSTEM|RESTART` when a script handles it. Otherwise `func_0203b72c` goes to `pGameRestartShort`, whose `func_0203e998` sets `game+8` bit 14 and plays `pGameMainMovieRollbackShort`. `func_02032018` sees that bit, puts back the saved game flags and the countdown (`func_02011478`), keeps the 0x8000 flags, and fades in over 15 frames because the screen is black. The port already handled the flags and the countdown, but left out the film and the fade.
+
+The class: every retry that loads the scene again, after a game over or an hourglass press, with or without a checkpoint. `script_soul_step_the_rewind_of_a_retry` holds the world while the film plays, then loads the scene. A scene with its own `RESTART` handler still plays whatever its script asks for.
+
+In the video the cuts into the rewind are edits, because the film starts at a different frame each time. They are the player's own retries. Native's Fate Changed card never starts a rewind (`func_02031924` only returns to play).
+
+Guard: `tests/unit/test_scene_retry.c` checks the film's class, the held world, the flags, the countdown, the fade, a skipped film and a set without the film.
 
 ### 500. Every full-screen movie played the rewind sound
 
@@ -3221,7 +3297,6 @@ Guard: `pcm_mix.c` adds voices in 32-bit samples. The engine applies the volume,
 - Telephone lines and neon (root cause 78): free units are tracked but not drawn. The line art comes from `func_0205693c` on the sprite set at `data_020cf724`, with `uTelephoneCore`'s icon at `data_020cfe2c`; neither set is mapped to a remaster texture yet.
 - Op 0x9f (case at `0x020253bc`): on a `uGimmick`, writes `words[2]` into the top half of core `words[1]`'s `+0x14` word (`func_02026700`); the enable bit 0 of that word is ops 0x9d and 0x9e. What reads the top half is not found, so it is not ported (state nothing reads).
 - Op 0x5b (14 scripts, always after op 0x4d) is native `func_02010874`: it clears the eight balloon slot words at `game+0xe1c` and closes the balloons with the force bit set (`func_020109c8`); the port closes every balloon, as op 0x57 does. Whether a closing animation plays is not traced.
-- The port draws one light circle at a time, the last one created. Native keeps up to 16 and shrinks a circle that sits inside a larger one (`func_02062510`); st03_game012 creates three names (`demo_light`, `core_light` and `joedo_light`). Root cause 240 places the drawn one only.
 - `no_motion_row` for `sofa`, `table`, `ftendoor`, `souldead` and `carcass` is expected: their tables (`st06_sofa`, `table_wait`, `st05_tendoor_wait`, `onlycore_000`) belong to objects that are only a core or whose art is in the room plate, so nothing is drawn natively either.
 - Soul reach (root cause 68): the st05 hop from the dictionary to the lamp (route step 218) is 182 units in the port but one hop in the footage, far past Sissel's native 48, so one of those cores sits in the wrong place or a core between them is missing. The route still places the soul there.
 - When op 0x77's phone book appears. The port opens it as the op runs; native op 0x77 (case `0x020246fa`) calls `func_020123a0`, which only records a pending state on the sequencer (`func_02022f34` writes `+0x28` and `+0x2c`), and `func_02023094` applies it only while the current state's byte `+0xc` is set. In st02_game004, telephone_004_act030 runs `op_077 0 0` and then a wait and a talk (ops 0x2f, 0x37, 0x39) before it jumps to act060, and the footage shows that talk before the book. The route waits for act060 before Go There; what sets the state's `+0xc` byte is not traced.

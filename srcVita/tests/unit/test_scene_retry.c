@@ -41,7 +41,33 @@ static void on_marked(const char *what, const char *name)
     }
 }
 
-static const struct script_outputs outputs = { .marked = on_marked };
+#define REWIND_TICKS 40
+#define RETRY_FADE_TICKS 15
+#define SCENE_CHANGE_TICKS 10
+#define SHOWN_WHITE 16
+#define SOME_GAME_FLAG_BYTE 4
+#define SOME_CHAPTER_FLAG_BYTE 2
+
+static const struct script_outputs outputs_without_movies = { .marked = on_marked };
+static const struct script_outputs *outputs = &outputs_without_movies;
+static int movie_length;
+static int movies_started;
+static unsigned int movie_class_started;
+static int shown_brightness;
+
+static int on_movie_of_class_started(unsigned int class_id)
+{
+    movies_started = movies_started + 1;
+    movie_class_started = class_id;
+    return movie_length;
+}
+
+static void on_brightness_changed(int brightness)
+{
+    shown_brightness = brightness;
+}
+
+static const struct script_outputs outputs_with_movies = { .marked = on_marked, .movie_of_class_started = on_movie_of_class_started, .brightness_changed = on_brightness_changed };
 
 static int was_marked(const char *text)
 {
@@ -105,7 +131,7 @@ static void start_in(const char *first_scene, int auto_press)
 
     mark_count = 0;
     memset(&route, 0, sizeof(route));
-    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_machine_init(&machine, outputs, SCRIPT_TIMING_REMASTER, NULL);
     machine.route = &route;
     machine.route_is_driving = auto_press != SCRIPT_AUTO_OFF;
     script_route_pad_reset(&route_pad);
@@ -174,7 +200,7 @@ static void start_a_scene_that_fails(void)
     route.steps[1].action = SCRIPT_ROUTE_WAIT;
     snprintf(route.steps[1].wait, sizeof(route.steps[1].wait), "ticks:100000");
     route.step_count = 2;
-    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_machine_init(&machine, outputs, SCRIPT_TIMING_REMASTER, NULL);
     machine.route = &route;
     machine.route_is_driving = SCRIPT_AUTO_PACED != SCRIPT_AUTO_OFF;
     script_route_pad_reset(&route_pad);
@@ -280,8 +306,108 @@ static void test_another_scene_forgets_the_core_kept_for_the_retry(void)
     CHECK_INT(machine.soul.active_object, 0);
 }
 
+static void fail_with_a_rewind_that_lasts(int ticks)
+{
+    outputs = &outputs_with_movies;
+    movie_length = ticks;
+    movies_started = 0;
+    movie_class_started = 0;
+    shown_brightness = 0;
+    start_a_scene_that_fails();
+    outputs = &outputs_without_movies;
+    run_ticks(1);
+    machine.flags.game[SOME_GAME_FLAG_BYTE] ^= 1;
+    machine.flags.chapter[SOME_CHAPTER_FLAG_BYTE] ^= 1;
+    script_soul_set_fate_level(&machine, machine.fate_level_at_the_scene_start + 1);
+    while (!was_marked("game_over_retry reload") && machine.tick < 1000) {
+        run_ticks(1);
+    }
+    CHECK(was_marked("game_over_retry reload"));
+}
+
+static void check_the_story_is_back_where_the_scene_started(void)
+{
+    CHECK_INT(machine.flags.game[SOME_GAME_FLAG_BYTE], 0);
+    CHECK_INT(machine.flags.chapter[SOME_CHAPTER_FLAG_BYTE], 1);
+    CHECK_INT(machine.fate_level, machine.fate_level_at_the_scene_start);
+}
+
+static void run_until_the_scene_starts_again(void)
+{
+    int tick;
+
+    for (tick = 0; tick < SCENE_CHANGE_TICKS && count_marks("script_begun fail") < 2; tick++) {
+        run_ticks(1);
+    }
+    CHECK_INT(count_marks("script_begun fail"), 2);
+}
+
+static void check_the_scene_fades_in_from_black(void)
+{
+    int tick;
+    int earlier;
+
+    CHECK_INT(machine.fade_count, 1);
+    CHECK(shown_brightness < -10);
+    earlier = shown_brightness;
+    for (tick = 0; tick < RETRY_FADE_TICKS - 3; tick++) {
+        run_ticks(1);
+        CHECK(shown_brightness >= earlier);
+        CHECK(shown_brightness < 0);
+        earlier = shown_brightness;
+    }
+    run_ticks(4);
+    CHECK_INT(shown_brightness, 0);
+}
+
+static void test_a_retry_plays_the_short_rewind_then_fades_the_scene_in(void)
+{
+    unsigned int tick_of_the_retry;
+    int ticks;
+
+    fail_with_a_rewind_that_lasts(REWIND_TICKS);
+    CHECK_INT(movies_started, 1);
+    CHECK_INT(movie_class_started, SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT);
+    CHECK_INT(count_marks("script_begun fail"), 1);
+    run_ticks(1);
+    tick_of_the_retry = machine.tick;
+    ticks = 1;
+    while (shown_brightness != SHOWN_WHITE && ticks < 1000) {
+        CHECK_INT(count_marks("script_begun fail"), 1);
+        run_ticks(1);
+        ticks = ticks + 1;
+    }
+    CHECK(ticks >= REWIND_TICKS - 1 && ticks <= REWIND_TICKS + 1);
+    CHECK_INT(machine.tick, tick_of_the_retry);
+    run_until_the_scene_starts_again();
+    CHECK_INT(movies_started, 1);
+    check_the_story_is_back_where_the_scene_started();
+    check_the_scene_fades_in_from_black();
+}
+
+static void test_a_skipped_rewind_starts_the_scene_at_once(void)
+{
+    fail_with_a_rewind_that_lasts(REWIND_TICKS);
+    run_ticks(5);
+    CHECK(script_machine_skip_movie(&machine));
+    CHECK_INT(count_marks("script_begun fail"), 1);
+    run_until_the_scene_starts_again();
+    check_the_story_is_back_where_the_scene_started();
+    check_the_scene_fades_in_from_black();
+}
+
+static void test_a_set_without_the_rewind_still_starts_the_scene_again(void)
+{
+    fail_with_a_rewind_that_lasts(0);
+    run_until_the_scene_starts_again();
+    check_the_story_is_back_where_the_scene_started();
+}
+
 int main(void)
 {
+    test_a_retry_plays_the_short_rewind_then_fades_the_scene_in();
+    test_a_skipped_rewind_starts_the_scene_at_once();
+    test_a_set_without_the_rewind_still_starts_the_scene_again();
     test_a_retry_after_a_game_over_resumes_the_route_at_its_step();
     test_a_step_waiting_for_the_retry_holds_through_the_failed_attempt();
     test_a_fresh_start_or_another_scene_forgets_the_retries();
