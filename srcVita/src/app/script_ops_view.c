@@ -1186,15 +1186,19 @@ enum script_step_result script_ops_view_run(struct script_machine *machine, stru
         break;
     case 0x102:
         script_soul_set_fate_level(machine, FATE_LEVEL_FULL);
+        script_soul_bring_out_the_side_hourglass(machine);
         break;
     case 0x103:
         script_soul_set_fate_level(machine, (int)words[0]);
+        script_soul_bring_out_the_side_hourglass(machine);
         break;
     case 0x104:
         script_soul_set_fate_level(machine, machine->fate_level + 1);
+        script_soul_bring_out_the_side_hourglass(machine);
         break;
     case 0x105:
         script_soul_set_fate_level(machine, machine->fate_level - 1);
+        script_soul_bring_out_the_side_hourglass(machine);
         break;
     case 0xbb:
         create_beam(machine, vm, words);

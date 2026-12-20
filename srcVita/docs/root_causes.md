@@ -2681,6 +2681,22 @@ The class: any table whose format changes while the card keeps the old set. The 
 
 Guard: `tests/smoke/log_kinds.txt` fails the smoke test on any `script problem` line, so a set with a refused table does not pass on the Mac. After copying a set to the card, read `run.log` for that line before a long recording.
 
+### 336. The side hourglass stayed up through chapter cards and rewind films
+
+In the full recording the hourglass stood beside the Final Chapter title (video 7:56:17.0 to 7:56:20.0) and came back over the opening spotlight (7:56:23.0). The PC version shows only the side label there (8:28:48.0). The port also showed it during the films that open a rescue, at the level the rescue before had left, where the PC version again shows only the label.
+
+Root cause 320 hid the label and the hourglass together while a cover is full. It did not ask whether the hourglass was open at all. The port drew it whenever the label was on and the level was above 0.
+
+Native: the hourglass (`uSandGlass`, `func_02041220` and `func_02041340`) belongs to the status panel `pGameSubStatus`, not to the level. Op 0xef starts the chapter-end save (`func_0203d378`), which replaces the panel with a shutter. `func_02011598` closes the panel, and `func_0201135c` asks for it again when op 0x67 returns normal play (`func_02011110`). None of these changes the level, so a level of 5 carried over from Chapter 17 says nothing about whether the glass shows. At level 0 the native update hides only the falling sand and still draws the empty glass.
+
+Native closes the panel in more places than the PC version does: in every op 0x68, for example. The port follows the PC version there. Every keyframe of the PC footage was checked for the label and the hourglass. The hourglass leaves with the first scene after Rewind Time, or at the chapter-end save. It returns with the rescue's first level op (0x102 to 0x105), which comes up to 26 seconds before control. It stays up through talks and cutscenes in between, and stands empty at level 0.
+
+The class: every chapter card and every rewind film, in both sets. The machine now keeps `side_hourglass_is_out`. Op 0xef, the first scene after a leap and the end of a rescue clear it. Ops 0x67 and 0x102 to 0x105 set it while the label is on. A retry puts back the state its scene began with. A loaded save starts without the hourglass and gets it back with control, as native's panel does. The label and the level that scripts read are unchanged.
+
+In a replay of the whole game, the 13 stretches where the PC footage shows only the label are the same 13 in both sets. Beyond those, the hourglass is away only for stretches under two seconds, mostly as a rescue starts or restarts.
+
+Guard: `tests/unit/test_side_hourglass.c` checks the save, the leap, a new scene in the same rescue, the end of a rescue, level 0, and a level op that repeats the level. `tests/unit/test_script_ui_view.c` checks that only the label is drawn while the hourglass is away, and that the empty glass is drawn at level 0.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

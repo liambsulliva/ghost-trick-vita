@@ -1039,6 +1039,20 @@ void script_soul_set_fate_level(struct script_machine *machine, int level)
     }
 }
 
+void script_soul_bring_out_the_side_hourglass(struct script_machine *machine)
+{
+    if (script_soul_fate_section_is_on(machine)) {
+        machine->side_hourglass_is_out = 1;
+    }
+}
+
+static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *machine)
+{
+    if (!script_soul_fate_section_is_on(machine)) {
+        machine->side_hourglass_is_out = 0;
+    }
+}
+
 static void run_countdown(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1090,6 +1104,7 @@ static void report_hud(struct script_machine *machine)
         return;
     }
     view.side_is_on = script_soul_fate_section_is_on(machine);
+    view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
     view.is_hidden_for_movie = machine->movie_ticks_left > 0 || machine->soul.phone_split_name[0] != '\0';
@@ -1742,6 +1757,7 @@ static void start_the_time_jump(struct script_machine *machine)
             script_fades_end_a_movie(machine, machine->movie_class_id);
         }
     }
+    machine->side_hourglass_leaves_with_the_scene = 1;
     schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);
 }
 
@@ -3519,6 +3535,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     report_possession_effects(machine);
     send_trick_action_when_due(machine);
     run_countdown(machine);
+    put_the_side_hourglass_away_outside_a_rescue(machine);
     script_pills_step(machine);
     script_hints_step(machine);
     report_hud(machine);

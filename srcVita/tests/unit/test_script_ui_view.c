@@ -267,6 +267,7 @@ static void test_the_side_label_and_hourglass_draw_under_the_talk(void)
     script_ui_view_start(&tables);
     memset(&view, 0, sizeof(view));
     view.side_is_on = 1;
+    view.side_hourglass_is_out = 1;
     view.fate_level = 3;
     view.world_is_running = 1;
     script_ui_view_hud_changed(&view);
@@ -280,6 +281,20 @@ static void test_the_side_label_and_hourglass_draw_under_the_talk(void)
     script_ui_view_draw_under_talk();
     CHECK_INT(main_draws, 0);
     CHECK(fake_renderer_draw_count() > 0);
+    view.fate_level = 0;
+    script_ui_view_hud_changed(&view);
+    fake_renderer_clear_draws();
+    script_ui_view_draw_under_talk();
+    CHECK(fake_renderer_draw_count() > 1);
+    view.side_hourglass_is_out = 0;
+    view.fate_level = 5;
+    script_ui_view_hud_changed(&view);
+    fake_renderer_clear_draws();
+    script_ui_view_draw_under_talk();
+    CHECK_INT(fake_renderer_draw_count(), 1);
+    view.side_hourglass_is_out = 1;
+    view.fate_level = 3;
+    script_ui_view_hud_changed(&view);
     fake_renderer_clear_draws();
     scene_stage_set_fade(1.0f);
     script_ui_view_draw_under_talk();

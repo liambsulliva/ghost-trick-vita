@@ -85,6 +85,7 @@ enum script_question_option {
 
 struct script_hud_view {
     int side_is_on;
+    int side_hourglass_is_out;
     int fate_level;
     int world_is_running;
     int is_hidden_for_movie;

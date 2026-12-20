@@ -83,6 +83,7 @@ static void show_one_of_everything(const struct script_talk_book *book)
     outputs->ui_clip_started("banner", 0, 0);
     memset(&hud, 0, sizeof(hud));
     hud.side_is_on = 1;
+    hud.side_hourglass_is_out = 1;
     hud.fate_level = 3;
     script_ui_view_hud_changed(&hud);
     memset(&talk, 0, sizeof(talk));

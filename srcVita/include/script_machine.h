@@ -702,6 +702,8 @@ struct script_machine {
     int route_is_driving;
     int fate_level;
     int fate_previous_level;
+    int side_hourglass_is_out;
+    int side_hourglass_leaves_with_the_scene;
     int eyecatch_ticks_left;
     int mode_before_eyecatch;
     int countdown_interval;
@@ -724,6 +726,7 @@ struct script_machine {
     unsigned char game_flags_at_the_scene_start[SCRIPT_GAME_FLAG_BANK_BYTES];
     int fate_level_at_the_scene_start;
     int fate_previous_level_at_the_scene_start;
+    int side_hourglass_was_out_at_the_scene_start;
     int scene_is_the_checkpoint;
     int soul_slot_kept_for_the_retry;
     int demo_soul_is_on;
@@ -859,6 +862,7 @@ void script_soul_set_ghost_core(struct script_machine *machine, int ghost, int o
 void script_soul_set_countdown(struct script_machine *machine, int first_tick_count);
 void script_soul_set_countdown_interval(struct script_machine *machine, int interval);
 void script_soul_set_fate_level(struct script_machine *machine, int level);
+void script_soul_bring_out_the_side_hourglass(struct script_machine *machine);
 int script_soul_step_eyecatch(struct script_machine *machine);
 void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name);
 void script_soul_effect_deleted(struct script_machine *machine, const char *name);
