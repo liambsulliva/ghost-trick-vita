@@ -21,6 +21,9 @@
       "chapter.xml",
       "phone.xml"
     ],
+    "stop_before": [
+      "st01/tgs_root.xml"
+    ],
     "language": "en",
     "timing": "remaster",
     "card_texture": "chapter_card_00"

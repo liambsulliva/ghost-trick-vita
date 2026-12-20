@@ -238,7 +238,7 @@ class RemasterScripts:
     def script(self, path):
         data = self.packs.read(remaster_scripts.script_pack_path(path))
         plain = remaster_scripts.compile_script(path, data, self.classes, self.by_type, self.symbols, self.messages, remaster_scripts.table_names(self.packs, path, self.shared_tables), self.log)
-        return Script(path, plain)
+        return script_on_one_screen(path, plain)
 
 
 class Script:
@@ -294,10 +294,19 @@ def read_script(rom, path):
     plain = lz.try_decompress(rom.read_file(path + ROM_SUFFIX))
     if plain is None:
         raise ChapterBakeError(path + " could not be decompressed")
+    return script_on_one_screen(path, plain)
+
+
+def script_on_one_screen(path, plain):
     try:
         return Script(path, one_screen_scripts.one_screen_script(path, plain))
     except one_screen_scripts.OneScreenScriptError as error:
         raise ChapterBakeError(str(error)) from None
+
+
+def refuse_the_second_screen(script):
+    if any(op in one_screen_scripts.SECOND_SCREEN_OPS for _, _, op, _ in script.operations):
+        raise ChapterBakeError(script.path + " reached the set without its one-screen version")
 
 
 def discover_chain(source, entry, stages, follow=(), stop_before=()):
@@ -310,6 +319,7 @@ def discover_chain(source, entry, stages, follow=(), stop_before=()):
         if path in scripts or path in stop_before or not source.has(path):
             continue
         scripts[path] = source.script(path)
+        refuse_the_second_screen(scripts[path])
         for target in scripts[path].strings_of_ops((SCRIPT_CHANGE_OP,)):
             if target.startswith(prefixes) or target in follow:
                 waiting.append(target)

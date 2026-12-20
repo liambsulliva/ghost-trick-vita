@@ -3031,6 +3031,12 @@ The class: a script that needs the second screen. `one_screen_scripts.py` writes
 
 Guard: `tests/tools/test_one_screen_scripts.py` rewrites a small script, refuses one that still uses the second screen, and checks the ending's room order. `room_rows` stops the bake when a room's art is missing, and the smoke test fails on `no_room_row`.
 
+Follow-up: a remastered bake with no cartridge stopped with "the set has no art for room 4 plate 190, room 5 plate 191". The package has six scripts the cartridge lacks, a trade show demo that starts at `st01/tgs_root.xml`. Its last pages are rooms 4 and 5, and the package has no art for them. `route.xml` goes there only while flag 0x101e is set, and no script sets it, so the demo can never play. `stop_before` in `game.json` now keeps it out of the set. The older bakes carried it and left the two rooms empty.
+
+The package's own st15_demo110 already plays on one screen, so it needs no rewrite. But nothing checked that, because the rewrite ran on the two cartridge paths and not on the package's. `discover_chain` finds the scripts for every path, so it now refuses a second-screen op from any of them, and the package's scripts go through the same rewrite. No other rewrite or check skips the package: `check_script_changes` runs only for a set that lists its scripts by hand, and the package builds none of those.
+
+Guard: `EveryScriptPathTest` in the same file takes a compiled package script through `discover_chain`, with a rewrite, without one, and already on one screen.
+
 ### 393. A still picture larger than its room was cropped
 
 The ending's family picture lost the bottom of its frame and the cat fell past the group (8:43:01.0 to 8:43:26.8). Both still shots of the submarine lost the hull (6:49:11.5 and 6:58:59.5).

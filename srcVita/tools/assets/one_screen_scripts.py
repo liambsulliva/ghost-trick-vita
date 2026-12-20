@@ -86,6 +86,8 @@ def uses_the_second_screen(plain):
 
 
 def one_screen_script(path, plain, table=None):
+    if not uses_the_second_screen(plain):
+        return plain
     row = (load_table() if table is None else table).get(path)
     if row is not None:
         plain = rewritten(path, plain, row)
