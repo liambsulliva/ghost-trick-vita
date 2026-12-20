@@ -1,0 +1,79 @@
+#include <string.h>
+#include "script_machine.h"
+#include "test_support.h"
+
+#define ROOM_WIDTH 1024
+#define ROOM_HEIGHT 192
+#define CORE_FAR_RIGHT_X 800
+#define CORE_Y 96
+#define TICKS_HELD_STILL 3
+#define TICKS_TO_GATHER_SPEED 20
+
+static struct script_machine machine;
+static const struct script_outputs no_outputs;
+
+static void run_ticks(int ticks)
+{
+    int tick;
+
+    for (tick = 0; tick < ticks; tick++) {
+        script_soul_step_before_tasks(&machine);
+    }
+}
+
+static void start_a_demo_with_a_far_core(void)
+{
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.room = 0;
+    machine.room_bounds[0].width = ROOM_WIDTH;
+    machine.room_bounds[0].height = ROOM_HEIGHT;
+    machine.object_count = 1;
+    machine.objects[0].name = "body";
+    machine.objects[0].actor.exists = 1;
+    machine.objects[0].actor.has_core = 1;
+    machine.objects[0].actor.x = CORE_FAR_RIGHT_X;
+    machine.objects[0].actor.y = CORE_Y;
+    script_soul_set_first_core(&machine, 0, 0);
+    machine.mode_byte = SCRIPT_MODE_DEMO;
+    machine.mode_a_script_asked_for = SCRIPT_MODE_DEMO;
+    run_ticks(1);
+}
+
+static void check_the_camera_stays_then_follows(void)
+{
+    int start_x;
+
+    start_x = machine.camera_x;
+    run_ticks(TICKS_HELD_STILL);
+    CHECK_INT(machine.camera_x, start_x);
+    run_ticks(1);
+    CHECK(machine.camera_x > start_x);
+}
+
+static void test_the_camera_waits_when_a_demo_gives_control_back(void)
+{
+    start_a_demo_with_a_far_core();
+    CHECK_INT(machine.camera_x, 0);
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    check_the_camera_stays_then_follows();
+}
+
+static void test_the_camera_waits_again_after_every_pause_and_drops_its_speed(void)
+{
+    start_a_demo_with_a_far_core();
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    run_ticks(TICKS_TO_GATHER_SPEED);
+    CHECK(machine.soul.camera_follow_x > 0.0f);
+    machine.pause_bit = 1;
+    run_ticks(1);
+    CHECK(machine.soul.camera_follow_x == 0.0f);
+    machine.pause_bit = 0;
+    check_the_camera_stays_then_follows();
+}
+
+int main(void)
+{
+    test_the_camera_waits_when_a_demo_gives_control_back();
+    test_the_camera_waits_again_after_every_pause_and_drops_its_speed();
+    return test_finish("unit/camera_waits_after_control_returns");
+}
