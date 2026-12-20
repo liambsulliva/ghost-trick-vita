@@ -104,6 +104,12 @@ COMMON_EFFECT_LIST = "cmn"
 EFFECT_MOVIE_FOLDER_PATTERN = re.compile(r"05_effect/([^/]+)/23_[^/]+\.user$")
 ROOM_OP = 0xc1
 MOTION_OP = 0x117
+FREE_UNIT_OP = 0x82
+# class id: animation name, DS sprite resource and remaster folder, from func_020559a8 and func_020559f8
+PASSING_LIGHTS = {
+    0x18a69a8c: ("neon_a", 7006, "st13_objeffect_neona_000"),
+    0x64b0a457: ("neon_b", 7007, "st13_objeffect_neonb_000"),
+}
 SCRIPT_CHANGE_OP = 0x24
 SOUND_OPS = (0x10b, 0x10c, 0x10d)
 MUSIC_OPS = (0x106, 0x107, 0x10a)
@@ -519,6 +525,25 @@ def resolve_tables(packs, scripts):
             continue
         animations.append({"name": folder, "timeline": resource_list.pack_path_of(path), "ds_frames": frame_layout.WholeFrames(sorted(frames_by_folder[folder])), "table_only": True})
     return animations, motion_tables, sorted(set(unresolved))
+
+
+def passing_lights_used(script):
+    classes = set(operands[0] | operands[1] << 16 for _, _, op, operands in script.operations if op == FREE_UNIT_OP)
+    return [PASSING_LIGHTS[class_id] for class_id in sorted(classes) if class_id in PASSING_LIGHTS]
+
+
+def passing_light_rows(packs, scripts):
+    rows = {}
+    for script in scripts.values():
+        lights = passing_lights_used(script)
+        if not lights:
+            continue
+        folders = {os.path.basename(path)[:-len(".user")].lower(): path for _, path in read_list_or_nothing(packs, "chara", script.list_name())}
+        for name, _, folder in lights:
+            if folder not in folders:
+                raise ChapterBakeError("the set has no art for %s" % folder)
+            rows[name] = {"name": name, "timeline": resource_list.pack_path_of(folders[folder])}
+    return [rows[name] for name in sorted(rows)]
 
 
 def sound_kinds_used(scripts):
@@ -1026,7 +1051,7 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     if "soul_view" in set_description:
         expanded["soul_view"] = dict(set_description["soul_view"], trickless_core_infos=trickless_core_infos(arm9, scripts))
     animations, motion_tables, unresolved = resolve_tables(packs, scripts)
-    expanded["animations"] = animations
+    expanded["animations"] = animations + passing_light_rows(packs, scripts)
     section["motion_tables"] = motion_tables
     if unresolved:
         print("tables with no art: %d (%s)" % (len(unresolved), ", ".join(unresolved[:12])))

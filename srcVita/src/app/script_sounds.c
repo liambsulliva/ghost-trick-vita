@@ -193,11 +193,6 @@ void script_sounds_let_go_of_actors(struct script_machine *machine)
     }
 }
 
-static int world_is_halted(const struct script_machine *machine)
-{
-    return machine->pause_bit && machine->mode_byte != SCRIPT_MODE_NARRATION && machine->movie_ticks_left == 0;
-}
-
 static void place_again(struct script_machine *machine, struct script_sound *sound)
 {
     int volume;
@@ -237,7 +232,7 @@ void script_sounds_step(struct script_machine *machine)
             sound->id = 0;
             continue;
         }
-        should_be_muted = !sound->stays_in_a_halted_world && world_is_halted(machine);
+        should_be_muted = !sound->stays_in_a_halted_world && script_machine_world_is_halted(machine);
         if (should_be_muted != sound->is_muted) {
             sound->is_muted = should_be_muted;
             if (machine->outputs->sound_muted != NULL) {

@@ -2656,7 +2656,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the neon, the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. The neon is known to be wrong. `func_020559a8` and `func_020559f8` load cell resources 7006 and 7007, whose remaster art is `st13_objeffect_neona_000` and `st13_objeffect_neonb_000`, and the walkthrough shows soft ellipses passing behind the van at 3:23:40. The walkthrough also shows a 4:3 clock loop behind the talk at 8:59:20, which is probably `timeloop_1440x1080` and the art for ids 42 and 43.
+Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. The walkthrough also shows a 4:3 clock loop behind the talk at 8:59:20, which is probably `timeloop_1440x1080` and the art for ids 42 and 43.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -3196,6 +3196,20 @@ Native: `uHumPastDead` draws through `uPastDeadSprite` (`func_0202966c`), which 
 The class: every body of `uHumPastDead` and its Missile form. `script_class_layer` in `script_classes.c` puts them over level 0.
 
 Guard: `tests/unit/test_ghost_copy.c` checks the body against objects at every level.
+
+### 385. The city stood still behind the van, under two coloured bars
+
+On the van drive (video 3:07:40, again at 3:15:20 and in st13_game001) the port drew two tall pink and blue bars over the van. They stayed on screen in the restaurant that follows. The city behind the van did not move at all.
+
+- **City.** `GameApp|Exception|BgLoopOn` sets bit 10 of `game+0xc` (`func_0201420c`). While it is set, `func_0200f1e0` moves the picture 5 pixels a tick and starts over after 256. It stops in the ghost view and while the world is halted (`func_0200f330`). The port ignored the command.
+- **Lights.** `uObjEffectNeonA` and `uObjEffectNeonB` (`func_020559a8`, `func_020559f8`) are sprites 7006 and 7007 at levels 11 and 10, behind the van. `func_02055948` moves them 7 and 9 pixels a tick under the same conditions. The PC video matches those speeds and a starting point at the left edge.
+- **Restaurant.** Ops 0x96 to 0x99 with `*` reach every object. What is not a scripted object gets the base hide and show (`func_0200840c`, `func_0200ac28`), so the lights go before the crash. The port applied these ops to scripted objects only.
+
+The DS shows 256 pixels and the port shows 341. A looping picture has no edge, so the port centres its view on the DS screen instead of stopping at the left edge of the art. Things the DS parks just off screen, like the driver's headset in finding V68, stay out of sight.
+
+The class: every room whose script turns the loop on, and every light a script makes with op 0x82. The converter bakes a light's art from the script that makes it, for both sets, so the fix needs a rebake. Until then the lights are missing and the city still moves.
+
+Guard: `tests/unit/test_background_loop.c` checks the speeds, the pauses, the hiding ops and that both pictures cover the screen at every position. `tests/tools/test_passing_lights.py` checks that both sets bake the art under the names the game asks for.
 
 ### 500. Every full-screen movie played the rewind sound
 

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "clock.h"
+#include "script_background_loop.h"
 #include "script_machine.h"
 #include "script_opcodes.h"
 #include "ds_units.h"
@@ -176,6 +177,7 @@ static void begin_script(struct script_machine *machine, const struct script_sou
     machine->object_count = 0;
     script_sounds_let_go_of_actors(machine);
     memset(machine->free_units, 0, sizeof(machine->free_units));
+    script_background_loop_set(machine, 0);
     machine->actor_count = 0;
     machine->gameapp_count = 0;
     machine->mode_byte = SCRIPT_MODE_LOADING;
@@ -1552,6 +1554,11 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
     }
 }
 
+int script_machine_world_is_halted(const struct script_machine *machine)
+{
+    return machine->pause_bit && machine->mode_byte != SCRIPT_MODE_NARRATION && machine->movie_ticks_left == 0;
+}
+
 int script_machine_vm_is_paused(const struct script_machine *machine, const struct script_vm *vm)
 {
     int pause_class;
@@ -2183,6 +2190,7 @@ void script_machine_tick(struct script_machine *machine)
     script_choice_delete_picked_control(machine);
     script_ghost_copies_update(machine);
     script_motion_update_all(machine);
+    script_background_loop_step(machine);
     now_us = clock_now_us();
     machine->phase_us[SCRIPT_TICK_PHASE_MOTION] = now_us - phase_started_us;
     phase_started_us = now_us;

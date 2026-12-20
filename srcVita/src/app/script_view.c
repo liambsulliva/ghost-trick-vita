@@ -29,8 +29,6 @@
 #define FREE_UNIT_TELEPHONE_LINE_LEFT 0x30176a2bu
 #define FREE_UNIT_TELEPHONE_LINE_VERT 0x03a43754u
 #define FREE_UNIT_TELEPHONE_LINE_VERT_LEFT 0x39fde920u
-#define FREE_UNIT_NEON_A 0x18a69a8cu
-#define FREE_UNIT_NEON_B 0x64b0a457u
 #define FX_PIECES_PER_DRAW 64
 #define VIEW_EFFECT_NAME_MAX 32
 #define BOX_BOTTOM_TEXTURE "talk_box_bottom"
@@ -199,7 +197,6 @@ struct view_free_unit {
     float x;
     float y;
     int age_ticks;
-    float scroll_x;
 };
 
 struct view_core_mark {
@@ -938,11 +935,6 @@ void script_view_advance(void)
     for (index = 0; index < VIEW_FREE_UNIT_MAX; index++) {
         if (free_units[index].in_use) {
             free_units[index].age_ticks = free_units[index].age_ticks + 1;
-            if (free_units[index].class_id == FREE_UNIT_NEON_A) {
-                free_units[index].scroll_x = fmodf(free_units[index].scroll_x + 7.0f, 256.0f);
-            } else if (free_units[index].class_id == FREE_UNIT_NEON_B) {
-                free_units[index].scroll_x = fmodf(free_units[index].scroll_x + 9.0f, 256.0f);
-            }
         }
     }
     let_the_phone_split_open_the_belts();
@@ -1472,19 +1464,6 @@ static void draw_free_units(void)
             if (area.width > 0.0f) {
                 renderer_draw_filled_rect(area, color);
             }
-        } else if (unit->class_id == FREE_UNIT_NEON_A || unit->class_id == FREE_UNIT_NEON_B) {
-            if (soul_is_on) {
-                continue;
-            }
-            color.red = unit->class_id == FREE_UNIT_NEON_A ? 1.0f : 0.35f;
-            color.green = unit->class_id == FREE_UNIT_NEON_A ? 0.4f : 0.85f;
-            color.blue = 1.0f;
-            color.alpha = 0.35f;
-            area.x = unit->scroll_x * ((float)RENDERER_WIDTH / 256.0f);
-            area.y = 0.0f;
-            area.width = 48.0f;
-            area.height = (float)RENDERER_HEIGHT;
-            renderer_draw_filled_rect(area, color);
         }
     }
 }
