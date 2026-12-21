@@ -19,6 +19,11 @@ struct script_phone_book {
     int is_traced;
     int stay_is_refused;
     int shows_new_number;
+    unsigned int update_places;
+    int update_place;
+    int update_ticks;
+    int demo_pending;
+    int update_is_rename;
 };
 
 struct script_machine;
@@ -26,6 +31,8 @@ struct script_machine;
 void script_phone_book_open(struct script_machine *machine, unsigned int mode, unsigned int place);
 //* returns 1 when a new number waits for its Trace Complete banner
 int script_phone_book_takes_the_trace(struct script_machine *machine);
+void script_phone_book_start_demo(struct script_machine *machine);
+int script_phone_book_step_update(struct script_machine *machine);
 int script_phone_book_takes_input(const struct script_machine *machine);
 int script_phone_book_index_of(const struct script_machine *machine, int place);
 void script_phone_book_move_cursor(struct script_machine *machine, int steps);

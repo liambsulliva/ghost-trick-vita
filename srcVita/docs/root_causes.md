@@ -4179,6 +4179,14 @@ The Remastered list draws the current row and its neighbours from the same local
 
 `test_pause_people` checks the name and number crops and the number-only row. `test_phone_book_plates` checks the notice across the hold, release, cursor move and reopening. The Mac render at step 89 shows both numbers with only the Junkyard name.
 
+### 512. Trace Complete skipped the automatic phone book
+
+Native `func_02031924` opens the book after the banner unless flag 0x1022 holds the entries for a later visit. The port acknowledged the entries and resumed the script. It now keeps the list on screen without accepting input. Each new entry gets 82 ticks, following `func_02037408` and `func_020385b4`. The list takes 45 ticks to open, waits 30 ticks for the first reveal and closes over 20 ticks.
+
+The UpdatePhoneDemo exception in `func_02013b18` arms one forced rename. Native `func_02037ac8` selects slot 0x16. The book shows its previous name and then the new one for 120 ticks, following `func_02039500` and `func_0203952c`. The cartridge changes the name at level 30. The Remastered cards jump from level 20 to 40. Phone rows use the first card at or above the requested level. The notebook still uses the saved level.
+
+`test_banners_wait_for_play` checks two numbers in one visit, the forced rename, the held book and the return to play. `test_pause_people` covers a missing intermediate card. The full Mac replay showed 13 entries in 12 visits and reached the title at tick 1943094. Check all 12 against V47 on the Vita.
+
 ## Still open
 
 A player can see or hear these:

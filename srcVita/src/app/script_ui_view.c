@@ -1794,6 +1794,9 @@ static void draw_phone_book(void)
     if (!is_wheel && hud.phone_book_shows_new_number) {
         pause_draw_text("bar.new_number", centre_x, PHONE_BOOK_NOTICE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
     }
+    if (hud.phone_book_is_update) {
+        return;
+    }
     hint_y = is_wheel ? PHONE_BOOK_WHEEL_HINT_Y : PHONE_BOOK_HINT_Y;
     draw_phone_book_hint("cross", "bar.go_there", centre_x - PHONE_BOOK_HINT_FROM_CENTRE, hint_y);
     if (!hud.phone_book_offers_stay) {

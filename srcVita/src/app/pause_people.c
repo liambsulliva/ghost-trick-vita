@@ -692,16 +692,18 @@ int pause_people_level(int which, int index)
     return (which == 0 || which == 1) && index >= 0 && index < counts[which] ? levels[which][index] : -1;
 }
 
-static const char *card_for(int side, int id, int level)
+static const char *select_card(int side, int id, int level, int phone)
 {
     const struct note_card *best;
     const struct note_card *lowest;
+    const struct note_card *next;
     int list;
     int index;
 
     list = side == PAUSE_PEOPLE_TAB_PEOPLE ? PEOPLE_LIST : PLACES_LIST;
     best = NULL;
     lowest = NULL;
+    next = NULL;
     for (index = 0; index < card_count; index++) {
         const struct note_card *card = &cards[index];
 
@@ -711,12 +713,23 @@ static const char *card_for(int side, int id, int level)
         if (lowest == NULL || card->level < lowest->level) {
             lowest = card;
         }
+        if (phone && card->level >= level && (next == NULL || card->level < next->level)) {
+            next = card;
+        }
         if (card->level <= level && (best == NULL || card->level > best->level)) {
             best = card;
         }
     }
+    if (next != NULL) {
+        return next->texture;
+    }
     best = best != NULL ? best : lowest;
     return best != NULL ? best->texture : NULL;
+}
+
+static const char *card_for(int side, int id, int level)
+{
+    return select_card(side, id, level, 0);
 }
 
 static const char *revealed_face(int id)
@@ -845,7 +858,7 @@ void pause_people_draw_phone_row(int place, int stored_level, float centre_x, fl
     if (selected) {
         draw_thumb("frame", thumb_left - FRAME_SPILL, thumb_top - FRAME_SPILL, THUMB_WIDTH + FRAME_SPILL * 2.0f, THUMB_HEIGHT + FRAME_SPILL * 2.0f);
     }
-    card = card_for(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1);
+    card = select_card(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1, 1);
     if (card == NULL) {
         return;
     }

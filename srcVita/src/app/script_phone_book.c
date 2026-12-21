@@ -8,6 +8,12 @@
 #define LEVEL_LIST 2
 #define FIRST_PLACE 1
 #define BOOK_IS_HELD_FLAG 0x1022u
+#define BOOK_ENTER_TICKS 45
+#define BOOK_REVEAL_TICKS 30
+#define BOOK_NUMBER_TICKS 82
+#define BOOK_LEAVE_TICKS 20
+#define BOOK_RENAME_TICKS 120
+#define BOOK_DEMO_PLACE 0x16
 
 static void note_place(struct script_machine *machine, unsigned int place)
 {
@@ -27,9 +33,59 @@ int script_phone_book_takes_the_trace(struct script_machine *machine)
     }
     //* native func_02031924 shows the new places after the banner, a held book keeps them for its own opening
     if (!script_flags_read(&machine->flags, BOOK_IS_HELD_FLAG)) {
+        if (machine->auto_press != SCRIPT_AUTO_FAST) {
+            machine->phone_book.update_places = machine->new_places;
+        }
         machine->new_places = 0;
     }
     return 1;
+}
+
+void script_phone_book_start_demo(struct script_machine *machine)
+{
+    struct script_phone_book *book;
+
+    book = &machine->phone_book;
+    if (!book->demo_pending) {
+        return;
+    }
+    book->demo_pending = 0;
+    if (machine->auto_press != SCRIPT_AUTO_FAST) {
+        book->update_places = 1u << BOOK_DEMO_PLACE;
+        book->update_is_rename = 1;
+    }
+}
+
+int script_phone_book_step_update(struct script_machine *machine)
+{
+    struct script_phone_book *book;
+    int place;
+
+    book = &machine->phone_book;
+    if (book->update_ticks > 0) {
+        book->update_ticks--;
+        if (book->update_ticks > 0) {
+            return 1;
+        }
+    }
+    for (place = 1; book->update_places != 0 && place < SCRIPT_PHONE_BOOK_MOST; place++) {
+        if ((book->update_places & (1u << place)) == 0) {
+            continue;
+        }
+        book->update_places &= ~(1u << place);
+        book->update_ticks = book->update_is_rename ? BOOK_RENAME_TICKS : BOOK_NUMBER_TICKS;
+        if (book->update_place == 0) {
+            book->update_ticks += BOOK_ENTER_TICKS + BOOK_REVEAL_TICKS;
+        }
+        if (book->update_places == 0) {
+            book->update_ticks += BOOK_LEAVE_TICKS;
+        }
+        book->update_place = place;
+        return 1;
+    }
+    book->update_place = 0;
+    book->update_is_rename = 0;
+    return 0;
 }
 
 void script_phone_book_open(struct script_machine *machine, unsigned int mode, unsigned int place)
@@ -172,6 +228,33 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
 {
     int index;
 
+    view->phone_book_is_update = machine->phone_book.update_place != 0;
+    if (view->phone_book_is_update) {
+        int remaining;
+
+        remaining = machine->phone_book.update_ticks - (machine->phone_book.update_places == 0 ? BOOK_LEAVE_TICKS : 0);
+        view->phone_book_is_up = 1;
+        view->phone_book_is_traced = 0;
+        view->phone_book_offers_stay = 0;
+        view->phone_book_shows_new_number = !machine->phone_book.update_is_rename && remaining > 0 && remaining <= BOOK_NUMBER_TICKS;
+        view->phone_book_count = 0;
+        view->phone_book_cursor = 0;
+        for (index = 1; index < SCRIPT_PHONE_BOOK_MOST; index++) {
+            if (!machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][index]) {
+                continue;
+            }
+            if (index == machine->phone_book.update_place) {
+                view->phone_book_cursor = view->phone_book_count;
+            }
+            view->phone_book_places[view->phone_book_count] = index;
+            view->phone_book_note_levels[view->phone_book_count] = machine->note_levels[LEVEL_LIST][index];
+            if (machine->phone_book.update_is_rename && index == BOOK_DEMO_PLACE && remaining > BOOK_RENAME_TICKS) {
+                view->phone_book_note_levels[view->phone_book_count] = 21;
+            }
+            view->phone_book_count++;
+        }
+        return;
+    }
     view->phone_book_is_up = script_phone_book_takes_input(machine);
     view->phone_book_is_traced = view->phone_book_is_up && machine->phone_book.is_traced;
     view->phone_book_offers_stay = script_phone_book_offers_stay(machine);

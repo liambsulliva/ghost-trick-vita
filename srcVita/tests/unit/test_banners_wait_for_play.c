@@ -14,7 +14,7 @@
 #define LONG_WAIT_TICKS 60000
 #define GAME_START_TICKS 60
 #define SETTLE_TICKS 100
-#define BANNER_TICKS 200
+#define BANNER_TICKS 400
 #define SCENE_WORD_MAX 32
 #define PLACE 12
 #define OTHER_PLACE 4
@@ -181,6 +181,72 @@ static void test_the_trace_shows_once_for_a_new_place(void)
     CHECK_INT(trace_banners, 2);
 }
 
+static void test_trace_complete_shows_each_new_place_without_taking_input(void)
+{
+    static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_NOTE, 0, PLACE, 0, OP_NOTE, 0, OTHER_PLACE, 0, OP_WAIT, LONG_WAIT_TICKS, 0 };
+    struct script_hud_view view;
+    unsigned int before;
+
+    play(words, 14);
+    before = machine.tick;
+    script_soul_run_command(&machine, "EyeCatch", "NumberGet");
+    run_ticks(116);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_is_up);
+    run_ticks(1);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_is_up && view.phone_book_is_update);
+    CHECK(!view.phone_book_is_traced && !view.phone_book_offers_stay);
+    CHECK(!view.phone_book_shows_new_number);
+    CHECK(!script_phone_book_takes_input(&machine));
+    CHECK_INT(view.phone_book_places[view.phone_book_cursor], OTHER_PLACE);
+    run_ticks(75);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_shows_new_number);
+    run_ticks(82);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_book_places[view.phone_book_cursor], PLACE);
+    CHECK(view.phone_book_shows_new_number);
+    run_ticks(82);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_shows_new_number);
+    CHECK(view.phone_book_is_update);
+    run_ticks(20);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_is_up && !view.phone_book_is_update);
+    CHECK_INT(machine.tick, before);
+    CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
+    run_ticks(1);
+    CHECK_INT(machine.tick, before + 1);
+}
+
+static void test_the_forced_trace_renames_the_entry_once(void)
+{
+    static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_NOTE, 0, 22, 0, OP_NOTE, 2, 22, 30, OP_WAIT, LONG_WAIT_TICKS, 0 };
+    struct script_hud_view view;
+
+    play(words, 14);
+    script_soul_run_command(&machine, "Exception", "UpdatePhoneDemo");
+    script_soul_run_command(&machine, "EyeCatch", "NumberGetForce");
+    run_ticks(117);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_is_update);
+    CHECK_INT(view.phone_book_places[view.phone_book_cursor], 22);
+    CHECK_INT(view.phone_book_note_levels[view.phone_book_cursor], 21);
+    run_ticks(75);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_book_note_levels[view.phone_book_cursor], 31);
+    CHECK_INT(machine.note_levels[2][22], 31);
+    run_ticks(100);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_is_update && !view.phone_book_shows_new_number);
+    run_ticks(40);
+    CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
+    script_soul_run_command(&machine, "EyeCatch", "NumberGetForce");
+    run_ticks(117);
+    CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
+}
+
 static void test_a_place_already_listed_is_not_new(void)
 {
     static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_NOTE, 0, PLACE, 0, OP_WAIT, LONG_WAIT_TICKS, 0 };
@@ -216,6 +282,8 @@ int main(void)
     test_a_level_dropped_while_play_is_paused_shows_afterwards();
     test_a_title_takes_the_place_of_the_time_banner();
     test_the_trace_shows_once_for_a_new_place();
+    test_trace_complete_shows_each_new_place_without_taking_input();
+    test_the_forced_trace_renames_the_entry_once();
     test_a_place_already_listed_is_not_new();
     test_a_held_book_keeps_the_place_new_until_it_opens();
     return test_finish("unit/banners_wait_for_play");

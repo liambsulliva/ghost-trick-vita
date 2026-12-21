@@ -1363,6 +1363,9 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
         script_machine_note(machine, NULL, "eyecatch_kind_not_ported", kind);
         return;
     }
+    if (strcmp(kind, "NumberGetForce") == 0) {
+        script_phone_book_start_demo(machine);
+    }
     if (strcmp(kind, "NumberGet") == 0 && !script_phone_book_takes_the_trace(machine)) {
         machine->pause_bit = 0;
         script_machine_send(machine, "*", "number_get", "cancel");
@@ -1385,6 +1388,10 @@ int script_soul_step_eyecatch(struct script_machine *machine)
 {
     if (machine->eyecatch_ticks_left <= 0) {
         return 0;
+    }
+    if (machine->eyecatch_ticks_left == 1 && script_phone_book_step_update(machine)) {
+        report_hud(machine);
+        return 1;
     }
     machine->eyecatch_ticks_left = machine->eyecatch_ticks_left - 1;
     if (machine->eyecatch_ticks_left == 0 && machine->mode_byte == SCRIPT_MODE_DEMO) {
@@ -1895,7 +1902,9 @@ static void run_exception_command(struct script_machine *machine, const char *ar
     if (set_long_hand(machine, arg) || set_flames(&machine->ghost_rules, arg)) {
         return;
     }
-    if (strcmp(arg, "BgLoopOn") == 0) {
+    if (strcmp(arg, "UpdatePhoneDemo") == 0) {
+        machine->phone_book.demo_pending = 1;
+    } else if (strcmp(arg, "BgLoopOn") == 0) {
         script_background_loop_set(machine, 1);
     } else if (strcmp(arg, "BgLoopOff") == 0) {
         script_background_loop_set(machine, 0);

@@ -1900,6 +1900,11 @@ static void tear_down_script(struct script_machine *machine)
 
     machine->phone_view_is_on = 0;
     machine->phone_book_is_open = 0;
+    machine->phone_book.update_places = 0;
+    machine->phone_book.update_place = 0;
+    machine->phone_book.update_ticks = 0;
+    machine->phone_book.update_is_rename = 0;
+    machine->phone_book.demo_pending = 0;
     memset(machine->anchored_effects, 0, sizeof(machine->anchored_effects));
     memset(machine->lights, 0, sizeof(machine->lights));
     machine->has_runner = 0;

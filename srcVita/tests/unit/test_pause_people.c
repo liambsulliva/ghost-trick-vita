@@ -28,6 +28,7 @@ static const char table[] =
     "note 1 3 40 pause_note_1_03_040\n"
     "note 1 1 20 pause_note_1_01_020\n"
     "note 2 1 10 pause_note_2_01_010\n"
+    "note 2 1 30 pause_note_2_01_030\n"
     "note 2 4 30 pause_note_2_04_030\n";
 
 static unsigned char notes[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
@@ -41,7 +42,7 @@ static void know(int list, int id, int level)
 static void start_people(void)
 {
     memset(notes, 0, sizeof(notes));
-    CHECK_INT(pause_people_read_text(table, (unsigned int)strlen(table)), 5);
+    CHECK_INT(pause_people_read_text(table, (unsigned int)strlen(table)), 6);
     pause_people_use_notes(&notes[0][0]);
 }
 
@@ -191,7 +192,7 @@ static void test_illustrations_add_a_third_tab_that_opens_full_screen(void)
     CHECK_INT(pause_people_tab(), PAUSE_PEOPLE_TAB_PEOPLE);
     strcpy(with_art, table);
     strcat(with_art, "art pause_art_000 0 0 104 58 1\nart pause_art_001 106 0 104 58 3\nart pause_art_002 212 0 104 58 9\n");
-    CHECK_INT(pause_people_read_text(with_art, (unsigned int)strlen(with_art)), 5);
+    CHECK_INT(pause_people_read_text(with_art, (unsigned int)strlen(with_art)), 6);
     CHECK_INT(pause_people_art_unlocked_by(1), 1);
     CHECK_INT(pause_people_art_unlocked_by(8), 2);
     CHECK_INT(pause_people_art_unlocked_by(18), 3);
@@ -257,6 +258,8 @@ static void test_the_phone_book_uses_only_the_name_and_number_of_the_selected_pl
     pause_people_draw_phone_row(1, 0, 480.0f, 240.0f, 0);
     CHECK_INT(fake_renderer_draw_count(), 2);
     fake_renderer_clear_draws();
+    pause_people_draw_phone_row(1, 21, 480.0f, 240.0f, 0);
+    CHECK_INT(fake_renderer_draw_count(), 0);
     pause_people_draw_phone_row(7, 0, 480.0f, 240.0f, 0);
     CHECK_INT(fake_renderer_draw_count(), 0);
     texture_cache_clear();
@@ -280,7 +283,7 @@ static void test_pictures_around_the_selection_are_read_ahead(void)
     start_people();
     strcpy(with_art, table);
     strcat(with_art, "art pause_art_000 0 0 104 58 1\nart pause_art_001 106 0 104 58 1\nart pause_art_002 212 0 104 58 1\nart pause_art_003 318 0 104 58 1\n");
-    CHECK_INT(pause_people_read_text(with_art, (unsigned int)strlen(with_art)), 5);
+    CHECK_INT(pause_people_read_text(with_art, (unsigned int)strlen(with_art)), 6);
     pause_people_use_reached_chapter(1);
     pause_people_enter();
     pause_people_step(INPUT_L);
