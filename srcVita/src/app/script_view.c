@@ -2989,7 +2989,7 @@ static void draw_staff_roll(void)
 }
 
 //* the PC version keeps the strips and their white holes above every light and flash, and black dims them
-static void draw_film_belts_over_the_light(void)
+static void draw_film_belts_over_the_light(int clip_backdrop_is_seen)
 {
     const struct scene_stage *stage;
     struct phone_split_layout split;
@@ -2997,7 +2997,7 @@ static void draw_film_belts_over_the_light(void)
 
     stage = scene_stage_view();
     phone_split_layout(&split);
-    if (!film_belts_are_drawn(&film_belts) || split.side_column_width > 0.0f || script_view_screen_still_is_waiting() || !(still_is_ready || scene_view_light_reaches_the_film(&stage->effects))) {
+    if (!film_belts_are_drawn(&film_belts) || split.side_column_width > 0.0f || script_view_screen_still_is_waiting() || !(still_is_ready || clip_backdrop_is_seen || scene_view_light_reaches_the_film(&stage->effects))) {
         return;
     }
     light = still_is_ready && still_holds_a_fade ? 1.0f : 1.0f - stage->fade_amount;
@@ -3016,7 +3016,7 @@ void script_view_draw_on_covers(void)
     if (still_is_ready && !still_holds_a_fade) {
         scene_view_draw_brightness(scene_stage_view());
     }
-    draw_film_belts_over_the_light();
+    draw_film_belts_over_the_light(script_ui_view_draw_clip_backdrops());
     soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     script_ui_view_draw_under_talk();
     draw_talk_plate();

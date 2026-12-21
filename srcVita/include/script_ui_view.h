@@ -22,6 +22,7 @@ int script_ui_view_start_button_is_at(float x, float y);
 int script_ui_view_start_button_is_shown(void);
 void script_ui_view_press_start_button(void);
 void script_ui_view_advance(void);
+int script_ui_view_draw_clip_backdrops(void);
 void script_ui_view_draw_under_talk(void);
 void script_ui_view_draw(void);
 
