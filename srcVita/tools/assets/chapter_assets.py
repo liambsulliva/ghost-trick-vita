@@ -621,7 +621,7 @@ def path_exists(packs, path):
     return pack_files.path_hash_key(path) in packs.entries
 
 
-def audio_rows(packs, scripts, tables, message_cues_of_set=()):
+def audio_rows(packs, scripts, tables, message_cues_of_set=(), arranged_sources=None):
     message_kinds, message_tracks = message_sounds.sounds_and_tracks(message_cues_of_set)
     sounds = {}
     sound_kinds = {}
@@ -639,12 +639,15 @@ def audio_rows(packs, scripts, tables, message_cues_of_set=()):
             sound_kinds[str(kind)] = name
     music = {}
     music_ids = {}
+    arranged_sources = arranged_sources or {}
     for music_id in sorted(set(music_ids_used(scripts)) | message_tracks):
-        source = MUSIC_SOURCE % music_id
+        source = MUSIC_SOURCE % arranged_sources.get(str(music_id), music_id)
         if path_exists(packs, source):
             name = MUSIC_NAME % music_id
             music[name] = {"name": name, "source": source}
             music_ids[str(music_id)] = name
+        elif str(music_id) in arranged_sources:
+            raise ValueError("missing Arranged source for track %d: %s" % (music_id, source))
     message_sounds.check_every_sound_has_a_row(message_cues_of_set, sound_kinds, music_ids)
     return list(music.values()), music_ids, list(sounds.values()), sound_kinds
 
@@ -1221,7 +1224,8 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     balloon_sounds = {name: message_sounds.balloon_sound([cue for page in pages for cue in cues_of_page[page]]) for name, pages in balloon_pages.items()}
     balloon_sounds = {name: kind for name, kind in balloon_sounds.items() if kind is not None}
     cues_of_the_set = [cue for page in sorted(talk_pages) for cue in cues_of_page[page]] + [[message_sounds.CUE_SOUND, kind, 0, 0] for kind in balloon_sounds.values()]
-    expanded["music"], section["music_ids"], expanded["sounds"], section["sound_kinds"] = audio_rows(packs, scripts, arm9, cues_of_the_set)
+    expanded["music"], section["music_ids"], expanded["sounds"], section["sound_kinds"] = audio_rows(
+        packs, scripts, arm9, cues_of_the_set, section.get("arranged_music_sources"))
     face_rows = tables_of(arm9).face_rows(packs)
     talk = dict(set_description.get("talk", {}))
     talk["entries"] = {name: entries_for(paths[-1])[own_labels.label_of(name)] for name, paths in talk_labels.items()}

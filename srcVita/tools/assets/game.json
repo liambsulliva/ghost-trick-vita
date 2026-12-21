@@ -26,6 +26,9 @@
     ],
     "language": "en",
     "timing": "remaster",
+    "arranged_music_sources": {
+      "36": 28
+    },
     "card_texture": "chapter_card_00"
   },
   "languages": "languages.json",

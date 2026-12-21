@@ -4251,6 +4251,14 @@ Native `func_020118a8` opens the monologue on the DS screen. At a room edge the 
 
 `test_scene_player_layers` checks both edges, a centred camera, a bare screen, the swirl and an opaque mask. The Mac render at tick 844222 puts both lines to the left of the coat. Repeat the Chapter 15 reveal on the Vita.
 
+### 521. The music box went silent in three memories
+
+Native `func_0202a034` passes the song to `func_0202a044`, which starts it through `func_0202a450` and sets the volume and fade separately. Three scripts request cartridge sequence 36, the B version of the music box. The Android archive has only version A at 28. Filtering the song table by Android filenames lost 36 even when Original was selected.
+
+The converter now reads Arranged sources from the set description. Both 28 and 36 use Android track 28 with its loop points. They keep distinct names so Original can select the two cartridge sequences. A missing configured source stops the bake.
+
+`test_native_sound_kinds` checks all three music opcodes, both sequence numbers and a missing source. After baking the remastered set, check the starts in `st04_game010` and `st13_game014`, the volume rise after the meteor and the 90-tick fade in `st09_game021` on Vita with both soundtracks.
+
 ## Still open
 
 A player can see or hear these:
