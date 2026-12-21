@@ -638,16 +638,23 @@ void script_motion_reload_the_colors(struct script_machine *machine, const char 
     }
 }
 
-void script_motion_set_screen_filter(struct script_machine *machine, int mode)
+static void give_up_the_kept_colors(struct script_machine *machine)
 {
     int index;
 
-    machine->new_art_keeps_its_colors = 0;
     for (index = 0; index < machine->object_count; index++) {
         machine->objects[index].actor.keeps_its_colors = 0;
     }
     for (index = 0; index < SCRIPT_FREE_UNIT_MAX; index++) {
         machine->free_units[index].actor.keeps_its_colors = 0;
+    }
+}
+
+void script_motion_set_screen_filter(struct script_machine *machine, int mode)
+{
+    machine->new_art_keeps_its_colors = mode == 0;
+    if (mode != 0) {
+        give_up_the_kept_colors(machine);
     }
     if (machine->outputs->screen_filter_changed != NULL) {
         machine->outputs->screen_filter_changed(mode);

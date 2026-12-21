@@ -95,6 +95,24 @@ static void test_a_mark_over_an_actor_turns_grey_with_the_room(void)
     CHECK(is_drawn(MARK TEXTURE_CACHE_GRAYSCALE_SUFFIX));
 }
 
+static void check_a_spared_portrait(int is_top_box)
+{
+    set_up();
+    scene_stage_set_mono_mode(1);
+    scene_stage_spare_new_art_from_grey();
+    draw_the_talk(is_top_box);
+    CHECK(is_drawn(PORTRAIT));
+    CHECK(!is_drawn(PORTRAIT TEXTURE_CACHE_GRAYSCALE_SUFFIX));
+    set_up();
+    scene_stage_fade_to_mono(0);
+    CHECK(scene_stage_is_all_grey());
+    draw_the_talk(is_top_box);
+    CHECK(is_drawn(PORTRAIT));
+    scene_stage_set_mono_mode(1);
+    draw_the_talk(is_top_box);
+    CHECK(!is_drawn(PORTRAIT));
+}
+
 static const struct fake_draw *draw_of(const char *name)
 {
     renderer_texture wanted;
@@ -143,6 +161,8 @@ int main(void)
     test_a_security_camera_shows_its_room_in_blue();
     check_the_portrait(0);
     check_the_portrait(BOX_TOP_WITH_HEAD);
+    check_a_spared_portrait(0);
+    check_a_spared_portrait(BOX_TOP_WITH_HEAD);
     test_a_mark_over_an_actor_turns_grey_with_the_room();
     fake_files_reset();
     return test_finish("unit/portraits_and_marks_turn_grey");

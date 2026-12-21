@@ -53,6 +53,7 @@ static int mask_fade_is_white;
 static float mask_fade_alpha;
 static int zoom_ticks_left;
 #define NO_SOUL_TEXTURE "-"
+#define SCREEN_FILTER_NONE 0
 #define SCREEN_FILTER_GRAYSCALE 1
 #define SCREEN_FILTER_CAMERA 6
 #define ALL_SOUND_LOOPS "*"
@@ -182,6 +183,10 @@ static void on_screen_filter_changed(int mode)
         scene_stage_set_camera_tone();
         return;
     }
+    if (mode == SCREEN_FILTER_NONE) {
+        scene_stage_spare_new_art_from_grey();
+        return;
+    }
     scene_stage_set_mono_mode(mode == SCREEN_FILTER_GRAYSCALE);
 }
 
@@ -228,6 +233,7 @@ static void on_room_loaded(int room, int camera_x, int camera_y)
 
     snprintf(name, sizeof(name), "%d", room);
     write_cue("room", name);
+    scene_stage_end_the_spared_grey();
     scene_stage_clear_plates();
     found = 0;
     for (index = 0; index < tables->room_plate_count; index++) {

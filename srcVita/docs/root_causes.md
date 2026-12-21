@@ -3319,6 +3319,30 @@ After the change the replay has the mark up for 1,350 ticks under open pages: 84
 
 Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks that the ring is off, that a new cycle starts at the release, that a tutorial page with control shows it and that a script can still start it. `tests/unit/test_talk_wait.c` opens talks from acts that do and don't ask to run free. Six mutations cover the rule.
 
+### 467. The room got its colours back as soon as a script turned the grey filter off
+
+Many grey memories end with op 0x13 and the value 0 while the picture stays up. The port turned the whole room back to colour on that tick, so the last lines of those scenes played in full colour.
+
+Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one. Its picture was compared in these places:
+
+| PC time | Scene | What the frame shows |
+| --- | --- | --- |
+| 0:13:11 | "Come to think of it" | grey room |
+| 0:13:17 | "When I came to" | grey room, Sissel's body in red |
+| 3:25:12 | "ladybug" | grey room |
+| 6:19:35 | the birthday, "If you remove the picture" | grey room, portraits in colour |
+| 7:21:00 | "The bullet" | grey room |
+| 8:49:46 | the junkyard | grey room |
+| 8:50:30 | "It was the only corpse" | colour, because the ghost view came between |
+
+Effects 50, 53 and 54 grey the world the same way, and portraits that load over them keep their colours at 3:24:38 and 8:26:12.
+
+So op 0x13 with 0 only marks new art as spared. The room, its actors and any effect already playing stay grey. Portraits, effects and actors made later have colours. A room load and a change of the ghost view load the room's colours again, and either one ends the grey. A later op 0x13 with 1 greys everything as before.
+
+The class is every script that ends a filter this way, 96 places in the game. They all pass through `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter`.
+
+Guard: `test_wipe_grey_and_scripted_view.c` runs the filter through the bridge and checks what ends it. `test_portraits_and_marks_turn_grey.c`, `test_effects_show_in_their_view.c` and `test_colors_kept_under_the_gray_filter.c` check portraits, effects and actors on both sides of the op. Ten mutations cover the rule.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

@@ -163,6 +163,41 @@ static void test_the_grey_world_drains_the_color_over_time(void)
     stop_the_room();
 }
 
+static void start_a_grey_room_that_lets_go(const struct script_outputs *outputs)
+{
+    outputs->screen_filter_changed(1);
+    outputs->screen_filter_changed(0);
+}
+
+static void test_the_room_stays_grey_until_its_colors_load_again(void)
+{
+    const struct script_outputs *outputs;
+
+    outputs = start_in_a_room();
+    start_a_grey_room_that_lets_go(outputs);
+    CHECK(scene_stage_is_all_grey());
+    CHECK(scene_stage_grey_new_art_is_spared());
+    outputs->room_loaded(1, 0, 0);
+    CHECK(!scene_stage_is_all_grey());
+    start_a_grey_room_that_lets_go(outputs);
+    scene_stage_set_soul_mode(0);
+    CHECK(scene_stage_is_all_grey());
+    scene_stage_set_soul_mode(1);
+    CHECK(!scene_stage_is_all_grey());
+    start_a_grey_room_that_lets_go(outputs);
+    scene_stage_set_soul_mode(0);
+    CHECK(!scene_stage_is_all_grey());
+    outputs->screen_filter_changed(1);
+    outputs->room_loaded(1, 0, 0);
+    CHECK(scene_stage_is_all_grey());
+    outputs->screen_filter_changed(0);
+    CHECK(scene_stage_is_all_grey());
+    scene_stage_set_mono_mode(0);
+    outputs->screen_filter_changed(0);
+    CHECK_INT(scene_stage_grey_new_art_is_spared(), 0);
+    stop_the_room();
+}
+
 static void test_a_script_sets_how_long_the_color_takes_to_drain(void)
 {
     const struct script_outputs *outputs;
@@ -236,6 +271,7 @@ static void test_only_the_dead_stay_blue_in_a_scripted_view(void)
 int main(void)
 {
     test_the_grey_world_drains_the_color_over_time();
+    test_the_room_stays_grey_until_its_colors_load_again();
     test_a_script_sets_how_long_the_color_takes_to_drain();
     test_the_wipe_grows_from_the_middle_of_the_screen();
     test_only_the_dead_stay_blue_in_a_scripted_view();

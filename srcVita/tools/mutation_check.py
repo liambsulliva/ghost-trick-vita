@@ -696,6 +696,16 @@ MUTATIONS = [
     ("src/app/scene_view.c", "    if (!stage->effects.ghost_view_is_up) {\n", "    if (1) {\n"),
     ("src/app/scene_view.c", "    if (stage->effects.ghost_view_is_up) {\n        draw_irises", "    if (1) {\n        draw_irises"),
     ("src/app/viewer_app.c", "        scene_view_draw_light_circles(scene_stage_view());\n", ""),
+    ("src/app/script_motion.c", "machine->new_art_keeps_its_colors = mode == 0;", "machine->new_art_keeps_its_colors = 0;"),
+    ("src/app/script_motion.c", "    if (mode != 0) {\n        give_up_the_kept_colors(machine);", "    if (1) {\n        give_up_the_kept_colors(machine);"),
+    ("src/app/script_bridge.c", "    if (mode == SCREEN_FILTER_NONE) {\n", "    if (0) {\n"),
+    ("src/app/script_bridge.c", "    scene_stage_end_the_spared_grey();\n", ""),
+    ("src/app/scene_stage.c", "    if (stage.soul_mode_is_on != is_on) {\n", "    if (0) {\n"),
+    ("src/app/scene_stage.c", "    if (stage.soul_mode_is_on != is_on) {\n", "    if (1) {\n"),
+    ("src/app/scene_stage.c", "    stage.new_art_keeps_its_colors = 1;\n", ""),
+    ("src/app/scene_stage.c", "    if (scene_stage_grey_new_art_is_spared()) {\n", "    if (1) {\n"),
+    ("src/app/script_view.c", "    effect->spared_from_grey = scene_stage_grey_new_art_is_spared();\n", ""),
+    ("src/app/script_view.c", "(spared_from_grey == 0 || spared_from_grey != spared_now)", "(spared_from_grey == 0 || spared_now == 0)"),
 ]
 
 PYTHON_MUTATIONS = [

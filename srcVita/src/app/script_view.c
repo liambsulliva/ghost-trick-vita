@@ -197,6 +197,7 @@ struct view_effect {
     int age_ticks;
     struct fx_playhead playhead;
     int is_stopped;
+    int spared_from_grey;
     int fade_ticks;
     int fade_ticks_left;
     float scale_x;
@@ -621,6 +622,7 @@ static void start_effect_at(struct view_effect *effect, const struct script_effe
     effect->row = row;
     effect->x = x;
     effect->y = y;
+    effect->spared_from_grey = scene_stage_grey_new_art_is_spared();
     effect->scale_x = 1.0f;
     effect->scale_y = 1.0f;
     fx_playhead_start(&effect->playhead);
@@ -1116,21 +1118,24 @@ static void fx_point_at(const float *screen_corners, float s, float t, struct re
     vertex->y = top_y + (bottom_y - top_y) * t;
 }
 
-static void turn_grey_with_the_room(char *name)
+static void turn_grey_with_the_room(char *name, int spared_from_grey)
 {
-    if (scene_stage_is_all_grey() && !soul_is_on) {
+    int spared_now;
+
+    spared_now = scene_stage_grey_new_art_is_spared();
+    if (scene_stage_is_all_grey() && !soul_is_on && (spared_from_grey == 0 || spared_from_grey != spared_now)) {
         strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
     }
 }
 
-static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page)
+static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page, int spared_from_grey)
 {
     char name[ASSET_NAME_MAX];
     const struct cached_texture *texture;
 
     fx_page_name(movie, page, name);
     if (!scene_stage_view()->camera_tone_is_on) {
-        turn_grey_with_the_room(name);
+        turn_grey_with_the_room(name, spared_from_grey);
     }
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
@@ -1220,7 +1225,7 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
             batched = 0;
         }
         if (batched == 0) {
-            texture = fx_page_texture(movie, piece->page);
+            texture = fx_page_texture(movie, piece->page, effect->spared_from_grey);
         }
         add_fx_piece(piece, screen_corners, &corners[batched * 6]);
         batched = batched + 1;
@@ -1712,7 +1717,7 @@ static void draw_face(const struct script_talk_page *page)
     char name[ASSET_NAME_MAX];
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
-    turn_grey_with_the_room(name);
+    turn_grey_with_the_room(name, scene_stage_grey_new_art_is_spared());
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
         return;
@@ -1736,7 +1741,7 @@ static void draw_head(const struct script_talk_page *page, float slide_y)
     char name[ASSET_NAME_MAX];
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
-    turn_grey_with_the_room(name);
+    turn_grey_with_the_room(name, scene_stage_grey_new_art_is_spared());
     draw_named_texture(name, HEAD_X, HEAD_Y + slide_y, HEAD_SIZE, HEAD_SIZE, scene_view_color_of_art(name, white));
 }
 
