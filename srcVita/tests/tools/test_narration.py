@@ -179,6 +179,11 @@ class ConversionTests(unittest.TestCase):
         message = narration.read_bubble_message({"name": "bubble"}, 'words<TRCK mesquake />')
         self.assertEqual(message["lines"], ["words"])
 
+    def test_joined_bubble_lines_skip_the_blank_ones(self):
+        raw = "one\r\n\r\ntwo<TRCK paragraph_end />\r\n \r\nthree"
+        message = narration.read_bubble_message({"name": "bubble", "joins_lines": True}, raw)
+        self.assertEqual(message["paragraphs"], [["one two three"]])
+
     def test_a_tag_this_reader_does_not_know_is_reported_by_the_message_name(self):
         packs = self.packs_with([("entry", 'private words<TRCK made_up_verb />')])
         with self.assertRaisesRegex(narration.NarrationError, "^m: ") as caught:
