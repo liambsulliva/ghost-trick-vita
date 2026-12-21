@@ -38,7 +38,7 @@ def packs():
                                           ("st01_id_st01a_acn_03_0", ""), ("st01_id_st01a_acn_03_1", "Unfold"), ("st01_id_st01a_acn_03_2", "Fold"),
                                           ("st01_id_st01a_acn_04_0", "Open"), ("st01_id_st01a_acn_05_0", "open")]),
         id_path("st02", "st02"): entries([("st02_id_st02a_gn_00", "Cot"), ("st02_id_st02a_acn_00_0", "Unfold")]),
-        id_path("android", "cmn"): entries([("cmn_id_spirit", "Soul")]),
+        id_path("cmn", "cmn"): entries([("cmn_id_spirit", "Soul")]),
     })
 
 
@@ -85,6 +85,7 @@ class CoreLabelTests(unittest.TestCase):
     def test_shared_and_unknown_names(self):
         rows, requests, _ = labels({"st01/a.xml": [6]})
         self.assertEqual(rows[6], ("core_cmn_id_spirit", None))
+        self.assertEqual(requests["core_cmn_id_spirit"]["file"], id_path("cmn", "cmn"))
         self.assertEqual(rows[core_labels.NEW_CORE_INFO], (core_labels.UNKNOWN_TEXTURE, None))
         self.assertEqual(requests[core_labels.UNKNOWN_TEXTURE]["literal"], "???")
 

@@ -413,7 +413,7 @@ static int the_mark_waits_for_control(const struct script_machine *machine)
     return a_scripted_event_holds_the_soul(machine);
 }
 
-static void report_the_start_core(struct script_machine *machine)
+void script_soul_report_start_core(struct script_machine *machine)
 {
     float x;
     float y;
@@ -492,7 +492,6 @@ static void report_soul_view(struct script_machine *machine)
     is_joined = script_soul_is_joined_to_a_corpse(machine);
     is_swapping = script_exchange_draws_the_strands(machine);
     lit_object = is_joined ? script_soul_core_the_scripts_see(machine, &slot) : soul->active_object;
-    report_the_start_core(machine);
     if (machine->outputs->soul_cursor_moved != NULL) {
         if (soul->is_on && soul->drag_ticks_left > 0) {
             float target_x;

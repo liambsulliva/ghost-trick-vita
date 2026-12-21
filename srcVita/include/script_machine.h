@@ -885,6 +885,7 @@ int script_machine_camera_can_scroll(const struct script_machine *machine, int d
 void script_machine_set_world_origin(struct script_machine *machine, int x, int y);
 void script_soul_run_command(struct script_machine *machine, const char *verb, const char *arg);
 int script_soul_knows_command(const char *verb);
+void script_soul_report_start_core(struct script_machine *machine);
 void script_soul_step_before_tasks(struct script_machine *machine);
 void script_pills_reset(struct script_machine *machine);
 void script_pills_step(struct script_machine *machine);

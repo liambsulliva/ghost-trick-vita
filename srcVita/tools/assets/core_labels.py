@@ -8,7 +8,7 @@ import pack_files
 
 TABLE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "core_labels.json")
 ID_FILE = "natives/android/gamedesign/text/%s/%s_id.msg.22"
-SHARED_ID_FILES = (("android", "cmn"), ("android", "rb"))
+SHARED_ID_FILES = (("cmn", "cmn"), ("rb", "rb"))
 NAME_MARK = "_gn_"
 ACTION_MARK = "_acn_"
 SHARED_PREFIXES = tuple(prefix for _, prefix in SHARED_ID_FILES)

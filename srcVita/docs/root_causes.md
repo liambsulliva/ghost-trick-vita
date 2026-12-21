@@ -4008,6 +4008,24 @@ The same count shows that the window's sounds always fit: at most 34 of 128 clip
 
 Guard: sounds are asked for every 15 frames, and at once when the scene changes. `test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene` in `test_read_ahead.c` checks both.
 
+### 491. The first portrait slid past its place and showed an empty box
+
+Before "What's this?" in Chapter 1, the flame crossed the screen and snapped back. The opening lasted 30 ticks for the fade, but the slide kept moving for the whole fade. The page had no glyphs and its window flag still allowed the box.
+
+Native `func_020542c0` changes only the portrait's alpha during a fade. A fading portrait now opens in place and stands alone if its page has no glyphs. Both sets use this rule. `test_talk_portraits.c` checks the position and the box during a long fade and the box after it.
+
+### 492. The rescue core appeared after the body
+
+Native `func_02053dd4` makes the copy when the body is visible and has a frame. The port reported the core before the scripts ran and the body afterwards. The pulse test ran them in the opposite order, so it missed the delay.
+
+The machine now reports the pulse after it updates the copies and their positions. `test_start_core_pulse.c` runs the real tick for both start classes. In the Chapter 1 replay the body changes and the pulse starts on tick 56258. Whether both should appear earlier in the pan still needs a device check.
+
+### 493. The remastered set skipped the shared core name
+
+Native `func_02040570` reads the possessed core's row through `func_02058ab8`. The DS set had row 1, but the remastered converter looked for the shared message files under an extra directory. Its test put the file in the same wrong place. With no row, the ring had neither a line nor a name.
+
+The converter now looks in each shared file's own folder. `test_core_labels.py` checks the source path. All 526 rows resolve against the package, including "Soul". The remastered set needs a new bake.
+
 ## Still open
 
 A player can see or hear these:

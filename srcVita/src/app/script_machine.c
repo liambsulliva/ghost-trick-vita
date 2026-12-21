@@ -2207,6 +2207,7 @@ void script_machine_tick(struct script_machine *machine)
     script_choice_delete_picked_control(machine);
     script_ghost_copies_update(machine);
     script_motion_update_all(machine);
+    script_soul_report_start_core(machine);
     script_background_loop_step(machine);
     now_us = clock_now_us();
     machine->phase_us[SCRIPT_TICK_PHASE_MOTION] = now_us - phase_started_us;

@@ -54,7 +54,7 @@ static void open_talk(const char *label)
         "page cat 0 0 0 0 1 0 0 0 0 0 0 0\n"
         "line 0 0 1 0\n"
         "talk slow\n"
-        "page ray 0 0 0 2 0 80 0 0 0 0 0 -1\n"
+        "page ray 0 0 0 2 0 80 0 0 0 0 0 0\n"
         "talk music_back\n"
         "page cat 0 0 0 0 1 0 0 0 0 6 0 0\n"
         "line 0 0 1 0\n"
@@ -135,13 +135,20 @@ static void test_a_portrait_with_no_sound_slides_in_silence(void)
 
 static void test_a_long_fade_holds_the_page_until_it_ends(void)
 {
+    int tick;
+
     open_talk("slow");
-    step(45);
+    for (tick = 0; tick < 45; tick++) {
+        step(1);
+        CHECK(last_view.slide == 1.0f);
+        CHECK_INT(last_view.box_is_hidden, 1);
+    }
     CHECK(last_view.face_alpha > 0.45f && last_view.face_alpha < 0.55f);
     CHECK_INT(machine.talk.phase, SCRIPT_TALK_OPENING);
     step(45);
     CHECK(last_view.face_alpha == 1.0f);
     CHECK(machine.talk.phase != SCRIPT_TALK_OPENING);
+    CHECK_INT(last_view.box_is_hidden, 1);
 }
 
 static void test_a_page_that_only_orders_music_sends_it_once_and_closes(void)

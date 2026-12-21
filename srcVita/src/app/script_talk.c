@@ -411,11 +411,11 @@ static void report(struct script_machine *machine)
     memset(&view, 0, sizeof(view));
     view.book = machine->talk_book;
     view.page = talk->phase == SCRIPT_TALK_CLOSED ? NULL : page;
-    view.slide = slide_of(talk);
+    view.slide = talk->phase == SCRIPT_TALK_OPENING && page != NULL && page->face_fade_ticks > 0 ? 1.0f : slide_of(talk);
     view.face_alpha = face_alpha_of(talk, page);
     view.glyphs_shown = glyphs_on_screen(talk, page);
     view.cursor_is_on = talk->phase == SCRIPT_TALK_WAITING && page != NULL && a_press_turns_the_page(talk, page);
-    view.box_is_hidden = page != NULL && (page->hidden_cues == HIDDEN_THROUGHOUT || talk->cue_index < page->hidden_cues);
+    view.box_is_hidden = page != NULL && ((page->has_face && page->face_fade_ticks > 0 && page->glyph_count == 0) || page->hidden_cues == HIDDEN_THROUGHOUT || talk->cue_index < page->hidden_cues);
     view.text_alpha = 1.0f;
     if (page != NULL && page->reveal_is_fade) {
         view.text_alpha = (float)talk->fade_ticks / (float)FADE_IN_TICKS;

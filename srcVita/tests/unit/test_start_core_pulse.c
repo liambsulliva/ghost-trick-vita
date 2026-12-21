@@ -33,6 +33,7 @@ static const struct script_outputs outputs = { .soul_start_pulsed = on_pulse };
 static void place(int index, const char *name, unsigned int class_id)
 {
     machine.objects[index].name = name;
+    machine.objects[index].main_vm.has_ended = 1;
     machine.objects[index].actor.exists = 1;
     machine.objects[index].actor.is_visible = 1;
     machine.objects[index].actor.has_core = 1;
@@ -41,8 +42,7 @@ static void place(int index, const char *name, unsigned int class_id)
 
 static void tick(void)
 {
-    script_ghost_copies_update(&machine);
-    script_soul_step_before_tasks(&machine);
+    script_machine_tick(&machine);
 }
 
 static void start_a_rescue(unsigned int class_id)
