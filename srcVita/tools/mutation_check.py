@@ -10,7 +10,9 @@ import time
 SRC_VITA_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEST_TIME_LIMIT_SECONDS = 60
 BUILD_ARGUMENTS = ["-j8", "test-binaries"]
-TEST_ARGUMENTS = ["-j8", "test-parallel"]
+TEST_ARGUMENTS = ["-j8", "TEST_SECONDS_MOST=30", "test-parallel"]
+OUTCOMES_THAT_FAIL_THE_RUN = ("survived", "invalid", "timed out")
+TEST_PROGRAM_WAS_STOPPED = b": still running after "
 PYTHON_TOOL_BUILD_ARGUMENTS = ["-C", "tools/assets", "-j8", "../../build/tools/texture_tool", "../../build/tools/texture_tool_checked", "../../build/tools/music_reference", "../../build/tools/music_log_writer"]
 AUDIO_PYTHON_TEST_COMMAND = [sys.executable, "-I", "-B", "tests/tools/run_tests.py", "--failfast", "test_audio_*.py"]
 ALL_PYTHON_TEST_COMMAND = [sys.executable, "-I", "-B", "tests/tools/run_tests.py", "--failfast"]
@@ -980,8 +982,8 @@ class CommandTimedOut(Exception):
     pass
 
 
-def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS):
-    process = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS, output=subprocess.DEVNULL):
+    process = subprocess.Popen(command, cwd=folder, stdout=output, stderr=output, start_new_session=True)
     try:
         return process.wait(timeout=time_limit_seconds) == 0
     except subprocess.TimeoutExpired:
@@ -990,8 +992,8 @@ def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS
         raise CommandTimedOut(" ".join(command)) from None
 
 
-def make_succeeds(folder, make_arguments):
-    return command_succeeds(folder, ["make"] + make_arguments)
+def make_succeeds(folder, make_arguments, output=subprocess.DEVNULL):
+    return command_succeeds(folder, ["make"] + make_arguments, output=output)
 
 
 def remove_werror_from_makefile(folder):
@@ -1005,9 +1007,11 @@ def remove_werror_from_makefile(folder):
 def mutation_outcome(folder):
     if not make_succeeds(folder, BUILD_ARGUMENTS):
         return "invalid"
-    if make_succeeds(folder, TEST_ARGUMENTS):
-        return "survived"
-    return "caught"
+    with tempfile.TemporaryFile() as output:
+        if make_succeeds(folder, TEST_ARGUMENTS, output):
+            return "survived"
+        output.seek(0)
+        return "caught by a hang" if TEST_PROGRAM_WAS_STOPPED in output.read() else "caught"
 
 
 def python_test_command_for(path):
@@ -1057,13 +1061,13 @@ def forget_test_object_of(folder, relative_path):
     shutil.rmtree(os.path.join(folder, "build", "tests"), ignore_errors=True)
 
 
-def run_mutations(folder, mutations, outcome_of, survivors, invalid, timed_out, source_changed=lambda relative_path: None):
+def run_mutations(folder, mutations, outcome_of, listed, source_changed=lambda relative_path: None):
     for relative_path, old_text, new_text in mutations:
         path = os.path.join(folder, relative_path)
         with open(path, encoding="utf-8") as source:
             original = source.read()
         if old_text not in original:
-            invalid.append((relative_path, old_text))
+            listed["invalid"].append((relative_path, old_text))
             continue
         with open(path, "w", encoding="utf-8") as output:
             output.write(original.replace(old_text, new_text, 1))
@@ -1073,12 +1077,9 @@ def run_mutations(folder, mutations, outcome_of, survivors, invalid, timed_out, 
             outcome = outcome_of(path)
         except CommandTimedOut:
             outcome = "timed out"
-            timed_out.append((relative_path, old_text))
         print(outcome, "%.0fs" % (time.monotonic() - started), relative_path, "|", old_text[:60].replace("\n", " "), flush=True)
-        if outcome == "survived":
-            survivors.append((relative_path, old_text))
-        if outcome == "invalid":
-            invalid.append((relative_path, old_text))
+        if outcome in listed:
+            listed[outcome].append((relative_path, old_text))
         with open(path, "w", encoding="utf-8") as output:
             output.write(original)
         source_changed(relative_path)
@@ -1099,7 +1100,10 @@ PYTHON_MUTATIONS += [
     ("tools/mutation_check.py", '",".join(reversed(test_files))', '",".join(test_files)'),
     ("tools/mutation_check.py", "for command in (ALL_PYTHON_TEST_COMMAND, python_tests_in_reverse_order_command(folder)))", "for command in (ALL_PYTHON_TEST_COMMAND,))"),
     ("tools/mutation_check.py", 'raise CommandTimedOut(" ".join(command)) from None', "return False"),
-    ("tools/mutation_check.py", "            timed_out.append((relative_path, old_text))\n", ""),
+    ("tools/mutation_check.py", "            listed[outcome].append((relative_path, old_text))\n", "            pass\n"),
+    ("tools/mutation_check.py", '"TEST_SECONDS_MOST=30", ', ""),
+    ("tools/mutation_check.py", "        output.seek(0)\n", ""),
+    ("tools/mutation_check.py", "stdout=output, stderr=output", "stdout=output, stderr=subprocess.DEVNULL"),
     ("tools/assets/talk_assets.py", "    if color & LARGE_TEXT:\n        alignment = ALIGNED_CENTER\n", ""),
     ("tools/assets/talk_assets.py", "COLOR_OF_TAG[verb] | color & LARGE_TEXT", "COLOR_OF_TAG[verb]"),
     ("tools/assets/ds_shouts.py", "        place = place - 1\n", "        pass\n"),
@@ -1116,9 +1120,7 @@ def copy_repository_tools(temporary_root):
 
 
 def check_every_mutation():
-    survivors = []
-    invalid = []
-    timed_out = []
+    listed = {outcome: [] for outcome in OUTCOMES_THAT_FAIL_THE_RUN + ("caught by a hang",)}
     with tempfile.TemporaryDirectory() as temporary_root:
         use_private_temp_folder(temporary_root)
         folder = os.path.join(temporary_root, "srcVita")
@@ -1128,16 +1130,16 @@ def check_every_mutation():
         if not make_succeeds(folder, BUILD_ARGUMENTS) or not make_succeeds(folder, TEST_ARGUMENTS):
             print("baseline tests fail; stopping")
             return 1
-        run_mutations(folder, MUTATIONS, lambda path: mutation_outcome(folder), survivors, invalid, timed_out, lambda relative_path: forget_test_object_of(folder, relative_path))
+        run_mutations(folder, MUTATIONS, lambda path: mutation_outcome(folder), listed, lambda relative_path: forget_test_object_of(folder, relative_path))
         if not python_baseline_passes(folder):
             print("baseline python tests fail; stopping")
             return 1
-        run_mutations(folder, PYTHON_MUTATIONS, lambda path: python_mutation_outcome(folder, path), survivors, invalid, timed_out)
-    print("mutations:", len(MUTATIONS) + len(PYTHON_MUTATIONS), "survivors:", len(survivors), "invalid:", len(invalid), "timed out:", len(timed_out))
-    for outcome, entries in (("survived", survivors), ("invalid", invalid), ("timed out", timed_out)):
+        run_mutations(folder, PYTHON_MUTATIONS, lambda path: python_mutation_outcome(folder, path), listed)
+    print("mutations:", len(MUTATIONS) + len(PYTHON_MUTATIONS), ", ".join("%s: %d" % (outcome, len(entries)) for outcome, entries in listed.items()))
+    for outcome, entries in listed.items():
         for relative_path, old_text in entries:
             print(outcome, relative_path, "|", old_text.replace("\n", " "))
-    return 1 if survivors or invalid or timed_out else 0
+    return 1 if any(listed[outcome] for outcome in OUTCOMES_THAT_FAIL_THE_RUN) else 0
 
 
 def main():

@@ -3583,13 +3583,13 @@ Guard: `tests/tools/test_mutation_check.py` works out which root tools `srcVita`
 
 ### 471. The mutation run counted timeouts as caught
 
-`command_succeeds` in `mutation_check.py` returned the same value for a failing test and for a test that ran past its time limit. An entry that ran out of time on a busy Mac was reported as caught, although no test had failed.
+`command_succeeds` in `mutation_check.py` returned the same value for a failing test and for a test that ran past its time limit. An entry that ran out of time was reported as caught, although no test had failed. Six C entries timed out in the full run. Two were slow failures in `test_music_engine` on a busy Mac, and four leave a test program in an endless loop. The Makefile stops a stuck program after 300 seconds and names it, but the tool gave up on all the tests after 60.
 
 The Python half also had 2 survivors. An entry changes the first place where its text is found, and newer code in `convert_assets.py` and `narration.py` had the same text above the old place. Entry 470 describes the same fault in the C half and fixed only the entries that survived.
 
 The class: every timed-out entry, and every entry whose text is found more than once. There were 22 of those outside `mutation_check.py`, and each now has enough text around it to name one place. This is a fault in the tests, so there is no native function to follow.
 
-Guard: a timeout is now its own outcome. The summary names each one, and the run fails while any remain. `tests/tools/test_mutation_check.py` checks this and fails when an entry's text is found in more than one place. `tests/tools/test_narration.py` checks that joined bubble lines skip blank ones, which no test had covered.
+Guard: the tool now has the Makefile stop a stuck program after 30 seconds. That entry counts as "caught by a hang", and the summary names it. A timeout is its own outcome, and the run fails while any remain. `tests/tools/test_mutation_check.py` checks this and fails when an entry's text is found in more than one place. `tests/tools/test_narration.py` checks that joined bubble lines skip blank ones, which no test had covered.
 
 ## Still open
 

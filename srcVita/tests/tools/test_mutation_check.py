@@ -57,6 +57,23 @@ class MutationOutcomeTests(unittest.TestCase):
     def test_a_mutation_that_passes_the_tests_survives(self):
         self.assertEqual(self.outcome_when_make_gives([True, True]), "survived")
 
+    def test_a_test_program_stopped_at_its_own_limit_is_caught_by_a_hang(self):
+        def make(folder, arguments, output=None):
+            if arguments == mutation_check.BUILD_ARGUMENTS:
+                return True
+            return mutation_check.command_succeeds(folder, [sys.executable, "-I", "-c", "import sys; sys.exit('FAIL thing: still running after 30 seconds')"], output=output)
+        with mock.patch.object(mutation_check, "make_succeeds", side_effect=make):
+            self.assertEqual(mutation_check.mutation_outcome("."), "caught by a hang")
+
+    def test_the_makefile_stops_a_stuck_test_program_before_the_tool_gives_up(self):
+        limits = [int(argument.split("=")[1]) for argument in mutation_check.TEST_ARGUMENTS if argument.startswith("TEST_SECONDS_MOST=")]
+        self.assertEqual(len(limits), 1)
+        self.assertLess(limits[0], mutation_check.TEST_TIME_LIMIT_SECONDS)
+        with open(os.path.join(mutation_check.SRC_VITA_FOLDER, "Makefile"), encoding="utf-8") as makefile:
+            text = makefile.read()
+        self.assertIn("TEST_SECONDS_MOST ?=", text)
+        self.assertIn(mutation_check.TEST_PROGRAM_WAS_STOPPED.decode("ascii"), text)
+
 
 class TimeoutTests(unittest.TestCase):
     def test_a_command_past_its_limit_is_a_timeout_and_a_failing_one_is_not(self):
@@ -65,15 +82,15 @@ class TimeoutTests(unittest.TestCase):
         self.assertFalse(mutation_check.command_succeeds(".", [sys.executable, "-I", "-c", "raise SystemExit(1)"]))
 
     def test_a_timeout_is_listed_apart_and_the_source_is_put_back(self):
-        lists = ([], [], [])
+        listed = {"timed out": []}
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as output:
             path = os.path.join(folder, "thing.c")
             with open(path, "w", encoding="utf-8") as source:
                 source.write("int a = 1;\n")
-            mutation_check.run_mutations(folder, [("thing.c", "a = 1", "a = 2")], mock.Mock(side_effect=mutation_check.CommandTimedOut), *lists)
+            mutation_check.run_mutations(folder, [("thing.c", "a = 1", "a = 2")], mock.Mock(side_effect=mutation_check.CommandTimedOut), listed)
             with open(path, encoding="utf-8") as source:
                 self.assertEqual(source.read(), "int a = 1;\n")
-        self.assertEqual(lists, ([], [], [("thing.c", "a = 1")]))
+        self.assertEqual(listed, {"timed out": [("thing.c", "a = 1")]})
         self.assertTrue(output.getvalue().startswith("timed out "))
 
     def main_when(self, make_succeeds, run_mutations):
@@ -85,10 +102,18 @@ class TimeoutTests(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()) as output:
             return mutation_check.main(), output.getvalue()
 
+    def main_when_every_entry_is(self, outcome):
+        return self.main_when(lambda *arguments: True, lambda folder, mutations, outcome_of, listed, *rest: listed[outcome].append(("thing.c", "a = 1")))
+
     def test_a_timeout_fails_the_run_and_is_named_at_the_end(self):
-        result, output = self.main_when(lambda *arguments: True, lambda folder, mutations, outcome_of, survivors, invalid, timed_out, *rest: timed_out.append(("thing.c", "a = 1")))
+        result, output = self.main_when_every_entry_is("timed out")
         self.assertEqual(result, 1)
         self.assertIn("timed out thing.c | a = 1", output)
+
+    def test_a_hang_passes_the_run_and_is_named_at_the_end(self):
+        result, output = self.main_when_every_entry_is("caught by a hang")
+        self.assertEqual(result, 0)
+        self.assertIn("caught by a hang thing.c | a = 1", output)
 
     def test_a_baseline_that_times_out_stops_the_run(self):
         result, output = self.main_when(mutation_check.CommandTimedOut("make"), None)
@@ -314,7 +339,7 @@ class SingleFileRebuildTests(unittest.TestCase):
 
     def run_one_mutation(self, outcome_of):
         with contextlib.redirect_stdout(io.StringIO()):
-            mutation_check.run_mutations(self.folder, [("src/app/thing.c", "a = 1", "a = 2")], outcome_of, [], [], [], lambda relative_path: mutation_check.forget_test_object_of(self.folder, relative_path))
+            mutation_check.run_mutations(self.folder, [("src/app/thing.c", "a = 1", "a = 2")], outcome_of, {}, lambda relative_path: mutation_check.forget_test_object_of(self.folder, relative_path))
 
     def test_the_object_is_gone_before_the_mutated_source_is_built(self):
         seen = []
