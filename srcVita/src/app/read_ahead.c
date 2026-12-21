@@ -44,6 +44,7 @@ static unsigned int timeline_size;
 static int current_point = NO_POINT;
 static unsigned int reached_at_tick;
 static unsigned int window_start;
+static int steps_until_sounds_are_asked;
 static struct read_ahead_plan plans[READ_AHEAD_PLAN_MAX];
 static int plan_count;
 static char next_script[READ_AHEAD_NAME_MAX];
@@ -237,6 +238,9 @@ static void move_to(int point, unsigned int tick)
     unsigned int kept_from;
     int index;
 
+    if (current_point == NO_POINT || point == NO_POINT || points[point].scene != points[current_point].scene) {
+        steps_until_sounds_are_asked = 0;
+    }
     current_point = point;
     reached_at_tick = tick;
     if (point == NO_POINT) {
@@ -278,11 +282,15 @@ int read_ahead_step(unsigned int tick)
     unsigned int planned_tick;
     unsigned int line_start;
     unsigned int line_end;
+    int asks_for_sounds;
     int requested;
 
     if (current_point == NO_POINT) {
         return 0;
     }
+    //* each ask holds the audio lock while it compares names, and a sound is wanted seconds ahead
+    asks_for_sounds = steps_until_sounds_are_asked == 0;
+    steps_until_sounds_are_asked = asks_for_sounds ? READ_AHEAD_STEPS_BETWEEN_SOUND_ASKS - 1 : steps_until_sounds_are_asked - 1;
     planned_tick = read_ahead_planned_tick(tick);
     requested = 0;
     for (line_start = window_start; line_start < timeline_size; line_start = line_end + 1) {
@@ -308,7 +316,7 @@ int read_ahead_step(unsigned int tick)
         asset_name[name_length] = '\0';
         if (line_is(line_start, line_end, ART_LINE)) {
             texture_cache_keep_or_start_reading_ahead(asset_name);
-        } else if (line_is(line_start, line_end, SOUND_LINE)) {
+        } else if (asks_for_sounds && line_is(line_start, line_end, SOUND_LINE)) {
             sound_request_prepare(asset_name);
         } else {
             continue;

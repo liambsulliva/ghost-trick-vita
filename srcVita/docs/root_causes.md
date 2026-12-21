@@ -3972,6 +3972,8 @@ Guard: `make read-ahead` records each scene's sounds in `art_plan.txt` beside it
 
 `script no_text_lines` named `m02_0005` and `m15_0110`, whose text was all there. Their third page is an empty paragraph (root cause 377), which has no lines to draw. `m01_0010` was named only in Japanese, Korean and Chinese, where its second page is empty.
 
+In remastered-1, `m15_0110` and `m15_0130` had a second fault, in the bakes before `5d03383f`. Those ignored the automatic page turn (root cause 338), so the first paragraph of each message's second page joined the end of its first page, and the rest of the second page came one step early. The last step had nothing left to draw.
+
 The converter already stops when a message has another number of paragraphs than its script asks for (`check_group_counts`), so a page with no rows in a message that has some is empty on purpose.
 
 Guard: the app logs `no_text_lines` only when a message has no rows at all. `test_only_a_message_with_no_text_at_all_is_reported` in `test_movie_sound_guard.c` checks both cases.
@@ -3983,6 +3985,14 @@ Guard: the app logs `no_text_lines` only when a message has no rows at all. `tes
 The class: any animation a scene shows that no motion row names.
 
 Guard: `bundle_text` in `read_ahead.py` also adds the lights its script makes, with a test in `test_read_ahead.py`. The smoke test now fails on `animation read_from_card`.
+
+### 477. Every frame asked again for every sound due soon
+
+`read_ahead_step` asked for each sound in its window on every frame, and each ask held the audio lock while it compared up to 128 names. Over the whole remastered game the window holds at most 16 sound lines in normal play and 68 in fast-forward. At 333 MHz that is an estimated 0.4 ms and 1.6 ms of every frame. The sound thread would wait for one ask at most, about 25 microseconds of the 11.6 ms it has for each block, so the cost was frame time and not late sound.
+
+The same count shows that the window's sounds always fit: at most 34 of 128 clips and 9.4 MB of 32 MB, so reading ahead never pushes out a sound it still wants.
+
+Guard: sounds are asked for every 15 frames, and at once when the scene changes. `test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene` in `test_read_ahead.c` checks both.
 
 ## Still open
 
