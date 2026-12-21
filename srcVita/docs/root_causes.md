@@ -4014,6 +4014,23 @@ Before "What's this?" in Chapter 1, the flame crossed the screen and snapped bac
 
 Native `func_020542c0` changes only the portrait's alpha during a fade. A fading portrait now opens in place and stands alone if its page has no glyphs. Both sets use this rule. `test_talk_portraits.c` checks the position and the box during a long fade and the box after it.
 
+The opening also needs the same position rule on every tick. Native `func_02018078` and `func_020180d8` pass the portrait and fade length to `func_02014a0c`. Its call to `func_020152a4` sets the portrait fields. It does not ask for a window. The test checks the slide bounds on every report, including the switch to the next speaker.
+
+The English tables in both sets have the same 13 opening fades. They start `m01_0520`, `m01_0535`, `m02_0090`, `m02_0093`, `m02_0095`, `m04_0530`, `m13_2220`, `m13_3120`, `m13_3270`, `m14_5104`, `m14_7031`, `success` and `success2`.
+
+These 21 pages have a portrait and no glyphs in both sets. Page numbers start at 1.
+
+- `m01_0520` 1, `m02_0090` 1 and 24, `m02_0093` 6, `m02_3180` 2, 5 and 6, `m02_4130` 8
+- `m03_5630` 17 and 18, `m03_8090` 17, `m09_3180` 5, `success` 15
+- `m13_1560` 8, `m13_2210` 3, `m13_2220` 1, `m13_2490` 21, `m13_3265` 1, `m13_3270` 1, `m14_5107` 5, `m14_7030` 12
+
+The DS set has 96 more. Each waits for a press.
+
+- `m01_1550` 1 to 6, `m02_1420` 1 to 7, `m02_2480` 1, `m02_4250` 1 to 3
+- `m04_0060` 1 to 17, `m04_1000` 1 to 19, `m04_3100` 1 to 10
+- `m09_1580` 1 to 7, `m09_1600` 1 to 15, `m13_1300` 1, `m13_1310` 1
+- `m14_3110` 1 and 2, `m14_5340` 1 and 2, `m14_5350` 1 to 3, `m14_5370` 1 and 2
+
 ### 492. The rescue core appeared after the body
 
 Native `func_02053dd4` makes the copy when the body is visible and has a frame. The port reported the core before the scripts ran and the body afterwards. The pulse test ran them in the opposite order, so it missed the delay.

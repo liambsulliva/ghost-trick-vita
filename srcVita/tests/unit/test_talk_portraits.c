@@ -13,6 +13,10 @@ static int face_sounds;
 
 static void on_talk_changed(const struct script_talk_view *view)
 {
+    CHECK(view->slide >= 0.0f && view->slide <= 1.0f);
+    if (view->page != NULL && view->page->face_fade_ticks > 0 && machine.talk.phase == SCRIPT_TALK_OPENING) {
+        CHECK(view->slide == 1.0f);
+    }
     last_view = *view;
 }
 
@@ -49,6 +53,10 @@ static void open_talk(const char *label)
         "page cat 0 0 0 0 1 0 0 0 0 7 0 0\n"
         "line 0 0 1 0\n"
         "page ray 0 0 0 0 1 15 0 0 0 7 0 0\n"
+        "line 0 0 1 0\n"
+        "talk switch\n"
+        "page ray 1 0 0 0 0 30 0 0 0 0 0 0\n"
+        "page cat 0 0 0 0 1 0 0 0 0 7 0 0\n"
         "line 0 0 1 0\n"
         "talk quiet\n"
         "page cat 0 0 0 0 1 0 0 0 0 0 0 0\n"
@@ -133,6 +141,27 @@ static void test_a_portrait_with_no_sound_slides_in_silence(void)
     CHECK_INT(face_sounds, 0);
 }
 
+static void test_a_portrait_alone_gives_way_to_a_sliding_page_with_text(void)
+{
+    open_talk("switch");
+    step(20);
+    CHECK(last_view.face_alpha == 0.5f);
+    CHECK_INT(last_view.box_is_hidden, 1);
+    step(30);
+    CHECK_INT(last_view.box_is_hidden, 1);
+    turn_the_page();
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_SWITCHING_OUT);
+    step(4);
+    CHECK(last_view.slide > 0.0f && last_view.slide < 1.0f);
+    CHECK_INT(last_view.box_is_hidden, 1);
+    step(9);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_OPENING);
+    CHECK(last_view.slide > 0.0f && last_view.slide < 1.0f);
+    CHECK_INT(last_view.box_is_hidden, 0);
+    step(20);
+    CHECK_INT(last_view.glyphs_shown, 1);
+}
+
 static void test_a_long_fade_holds_the_page_until_it_ends(void)
 {
     int tick;
@@ -173,6 +202,7 @@ int main(void)
     test_a_portrait_waits_alone_until_the_script_forwards_it();
     test_a_change_of_face_fades_in_and_then_the_text_starts();
     test_a_portrait_with_no_sound_slides_in_silence();
+    test_a_portrait_alone_gives_way_to_a_sliding_page_with_text();
     test_a_long_fade_holds_the_page_until_it_ends();
     test_a_page_that_only_orders_music_sends_it_once_and_closes();
     return test_finish("unit/talk_portraits");
