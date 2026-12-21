@@ -4097,6 +4097,14 @@ Native `func_0202a034` passes the song to `func_0202a044`. Choosing a recording 
 
 With both sets installed, DS art takes Arranged from the remastered set. If the remastered set was built from the APK alone, it takes Original from the DS set. The visual filter still chooses all pictures and sound effects. `check_music_switch` in `tests/integration/test_asset_sets.c` checks the saved setting and a change during play in both directions.
 
+### 503. DS chapter openings stayed black
+
+The Vita showed black until narration began in Chapters 2 and 3. The log reported effects 67 and 68 as undrawn. Only the remastered converter made card rows for the chapter effects.
+
+Native `func_0204ba14` and `func_ov003_020d58e8` select texture `0x417 + 5 * chapter_index`. The cartridge groups five languages per chapter. Both converters now use the effect factory from root 35 to find the chapter index. The DS converter sends the corresponding texture through the existing language lookup and draws it opaque at 256 by 192.
+
+`tests/tools/test_closing_card.py` checks all 18 effect rows and decodes their cards in all five languages. The DS set needs a new bake.
+
 ## Still open
 
 A player can see or hear these:

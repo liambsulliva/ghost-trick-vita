@@ -657,26 +657,31 @@ def effect_factory_of(arm9, kind):
     return struct.unpack_from("<I", arm9, EFFECT_FACTORY_TABLE_ADDRESS - ARM9_LOAD_ADDRESS + 4 * (kind - FIRST_CLASS_EFFECT_KIND))[0]
 
 
-def chapter_card_rows(packs, scripts, tables, cards):
+def chapter_card_effects(scripts, tables, cards):
     tables = tables_of(tables)
     first_kind = tables.effect_kind(cards["first_effect_id"])
     factory = tables.effect_factory(first_kind)
     effect_ids = {cards["first_effect_id"]}
     for script in scripts.values():
         effect_ids.update(spawned_effect_ids(script))
-    textures = []
-    effects = []
     for effect_id in sorted(effect_ids):
         kind = tables.effect_kind(effect_id)
         if kind < FIRST_CLASS_EFFECT_KIND or tables.effect_factory(kind) != factory:
             continue
         chapter_index = kind - first_kind
+        name = cards["texture"] % chapter_index
+        yield chapter_index, {"id": effect_id, "kind": "card", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0}
+
+
+def chapter_card_rows(packs, scripts, tables, cards):
+    textures = []
+    effects = []
+    for chapter_index, effect in chapter_card_effects(scripts, tables, cards):
         source = cards["source"] % chapter_index
         if not path_exists(packs, source):
             continue
-        name = cards["texture"] % chapter_index
-        textures.append({"name": name, "source": source, "width": cards["width"], "height": cards["height"], "list_as_background": True})
-        effects.append({"id": effect_id, "kind": "card", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0})
+        textures.append({"name": effect["texture"], "source": source, "width": cards["width"], "height": cards["height"], "list_as_background": True})
+        effects.append(effect)
     return textures, effects
 
 

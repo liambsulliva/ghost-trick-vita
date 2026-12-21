@@ -32,6 +32,8 @@ SPRITE_LATER_PAGE_NAME = "ds_sprite_%d_%d"
 SPRITE_PAGE_PATTERN = re.compile(r"^ds_sprite_(\d+)(?:_(\d+))?$")
 FRAME_GAP = 1
 DS_TICKS_PER_FRAME = 4
+FIRST_CHAPTER_TEXTURE = 0x417
+TEXTURES_PER_CHAPTER = 5
 SPRITE_CODE_FILES = ["asset_writers.py", "ds_set.py", "ds_sprites.py"]
 
 
@@ -68,9 +70,23 @@ def music_ids(scripts, message_tracks=()):
     return {str(music_id): chapter_assets.MUSIC_NAME % music_id for music_id in sorted(set(chapter_assets.music_ids_used(scripts)) | set(message_tracks))}
 
 
+def add_chapter_cards(expanded, scripts, arm9):
+    if "chapter_cards" not in expanded:
+        return
+    textures = list(expanded.get("ds_textures", []))
+    effects = list(expanded.get("effects", []))
+    for index, effect in chapter_assets.chapter_card_effects(scripts, arm9, expanded["chapter_cards"]):
+        texture = FIRST_CHAPTER_TEXTURE + TEXTURES_PER_CHAPTER * index
+        textures.append({"name": effect["texture"], "width": 256, "height": 192, "parts": [{"texture": texture, "opaque": True}]})
+        effects.append(effect)
+    expanded["ds_textures"] = textures
+    expanded["effects"] = effects
+
+
 def expand(set_description, rom_path, cartridge):
     expanded = dict(set_description)
     section, scripts, arm9, languages, system_line_texts = chapter_assets.read_chain(set_description, rom_path)
+    add_chapter_cards(expanded, scripts, arm9)
     soul_view = set_description.get("soul_view", {})
     plate_entries = ds_rooms.read_plate_entries(cartridge.pack_bytes)
     plates, section["room_plates"], section["room_sizes"] = plate_rows(scripts, arm9, plate_entries, soul_view)
