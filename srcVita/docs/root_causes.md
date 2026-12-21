@@ -4008,11 +4008,16 @@ The same count shows that the window's sounds always fit: at most 34 of 128 clip
 
 Guard: sounds are asked for every 15 frames, and at once when the scene changes. `test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene` in `test_read_ahead.c` checks both.
 
+### 491. Continue played the scene's opening again
+
+Native `func_02032328` sends `GAME START`, then consumes flag 0x1004 for `LOAD START` or 0x1005 for `CHAPTER SELECT START`. The port sent only the first message. A save now supplies the second message once, before countdown carry over. A chapter replay keeps its identity even when the player loads a baked start.
+
+`test_game_save.c` checks both slots, Continue and chapter saves. `test_script_change_pending.c` checks the handlers on entry and again in the next scene. Replay with `--load-state` and `--stop-at-control`, then add `--ordinary-start` to compare. All 42 routed scenes with a load handler returned control. The timing changed in 16, including `st13_game014` at tick 72 instead of 9,635.
+
 ## Still open
 
 A player can see or hear these:
 
-- A game loaded from a save starts its scene the wrong way. Native `func_02032328` sends `*` `SYSTEM|LOAD START` after `GAME START` when `func_02032018` set flag 0x1004, and 60 scripts handle it. Most set a flag that their `GAME START` handler reads to fade in instead of playing the ghost's arrival by phone. The port never sends it. Of the 42 of those scenes on the route, 16 start differently. The longest is `st13_game014`, which plays its film for 9,635 ticks before the player gets control, where native gives it at tick 72. No script handles `CHAPTER SELECT START`, the event a chapter replay sends (flag 0x1005).
 - The ghost view draws no icon before an action. The PC version draws a red cross there, and a button while a swap link is up. During the link its action word is `Swap`, where the port shows the core's own action.
 - The line of a core's label takes one of 14 shapes in the PC version. The port uses the rising line in the ghost view and for a core with no action, the flat line in the living world for a core with one, and the side with more room. The footage fits none of that. The umbrella and the desk lamp are flat in both views, and the cot rises in the ghost view. The desk lamp's `???` rises to the left from the left half of the screen. The DS keeps the words on its panel, so native has no rule for it, and where the remaster keeps the choice is not found.
 - The Swap pill has no flame icon, which the PC version draws at its left end.

@@ -2021,6 +2021,10 @@ static void run_native_steps_before_tasks(struct script_machine *machine)
     if (machine->game_start_at == (long long)machine->tick) {
         machine->game_start_at = NEVER;
         script_machine_send(machine, "*", "SYSTEM", "GAME START");
+        if (machine->pending_start_event != NULL) {
+            script_machine_send(machine, "*", "SYSTEM", machine->pending_start_event);
+            machine->pending_start_event = NULL;
+        }
         if (machine->soul.countdown_is_running) {
             script_machine_send(machine, "*", "SYSTEM", "COUNTDOWN CARRY OVER");
             if (machine->outputs->marked != NULL) {

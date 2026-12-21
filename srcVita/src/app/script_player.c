@@ -802,6 +802,7 @@ static void start_chapter_select_from_its_baked_start(void)
     run_log_write("save chapter_select chapter=%d baked_start=%d", chapter, is_found);
     if (is_found) {
         pending_resume = baked;
+        pending_resume.is_chapter_select = 1;
     }
 }
 
@@ -815,7 +816,7 @@ static void begin_loading_animations(void)
     if (data->tables.entry_name[0] != '\0') {
         snprintf(entry, sizeof(entry), "%s", data->tables.entry_name);
     }
-    if (has_pending_resume && pending_resume.is_chapter_select) {
+    if (has_pending_resume && pending_resume.needs_baked_start) {
         start_chapter_select_from_its_baked_start();
     }
     if (has_pending_resume) {

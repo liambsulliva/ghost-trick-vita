@@ -12,9 +12,9 @@
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
-static unsigned char next_scene[SCRIPT_FILE_HEADER_SIZE + 64];
+static unsigned char next_scene[SCRIPT_FILE_HEADER_SIZE + 160];
 
-static const char strings[] = "\0\0b\0";
+static const char strings[] = "\0\0b\0SYSTEM\0LOAD START\0CHAPTER SELECT START\0";
 
 static void put_u16(unsigned char *at, unsigned int value)
 {
@@ -170,8 +170,41 @@ static void test_a_game_saved_in_the_next_script_loads_with_the_flags_it_was_giv
     CHECK(script_soul_reach(&machine) == SCRIPT_CICEL_REACH_DS_PIXELS);
 }
 
+static void check_start_events(int from_save, int chapter_select)
+{
+    static const unsigned int words[] = {
+        0x16, 0x22, SCRIPT_FILE_HEADER_SIZE + 35 * 2, 0, 2,
+        0x81, 0x72, 0x5a39,
+        0x19, 0x22, SCRIPT_FILE_HEADER_SIZE + 33 * 2, 0, 2,
+        0x1a, 0x22, SCRIPT_FILE_HEADER_SIZE + 23 * 2, 0, 4, 11,
+        0x61, 7, 0, 0x113,
+        0x1a, 0x22, SCRIPT_FILE_HEADER_SIZE + 33 * 2, 0, 4, 22,
+        0x61, 8, 0, 0x113,
+        0x112, 0, 0
+    };
+    static struct game_save save;
+
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    CHECK(script_machine_add_source(&machine, "b", next_scene, make_script(next_scene, words, sizeof(words) / sizeof(words[0])), NULL));
+    if (from_save) {
+        save.is_chapter_select = chapter_select;
+        game_save_apply_before_start(&save, &machine);
+    }
+    CHECK(script_machine_start(&machine, "b"));
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+    CHECK_INT(flag_is_set(7), from_save && !chapter_select);
+    CHECK_INT(flag_is_set(8), chapter_select);
+    CHECK(machine.pending_start_event == NULL);
+    CHECK(script_machine_start(&machine, "b"));
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+    CHECK(!flag_is_set(7) && !flag_is_set(8));
+}
+
 int main(void)
 {
+    check_start_events(0, 0);
+    check_start_events(1, 0);
+    check_start_events(1, 1);
     test_a_game_saved_in_the_next_script_loads_with_the_flags_it_was_given();
     test_the_ghosts_flames_and_long_hands_last_into_the_next_script();
     test_with_no_change_pending_the_condition_is_clear();
