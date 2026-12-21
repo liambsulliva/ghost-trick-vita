@@ -652,8 +652,11 @@ static void give_up_the_kept_colors(struct script_machine *machine)
 
 void script_motion_set_screen_filter(struct script_machine *machine, int mode)
 {
-    machine->new_art_keeps_its_colors = mode == 0;
-    if (mode != 0) {
+    int the_picture_stays_grey;
+
+    the_picture_stays_grey = mode == 0 && !script_machine_shows_ds_art(machine);
+    machine->new_art_keeps_its_colors = the_picture_stays_grey;
+    if (!the_picture_stays_grey) {
         give_up_the_kept_colors(machine);
     }
     if (machine->outputs->screen_filter_changed != NULL) {

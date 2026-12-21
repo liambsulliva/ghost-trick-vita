@@ -198,6 +198,38 @@ static void test_the_room_stays_grey_until_its_colors_load_again(void)
     stop_the_room();
 }
 
+static void test_the_ds_set_gets_its_colors_back_when_the_filter_ends(void)
+{
+    const struct script_outputs *outputs;
+    renderer_texture room;
+    renderer_texture grey_room;
+
+    outputs = start_in_a_room();
+    texture_cache_use_sharp_art(1);
+    CHECK(outputs->ds_art_is_on());
+    room = loaded("room");
+    grey_room = loaded("room-mono");
+    outputs->screen_filter_changed(1);
+    draw_the_world();
+    CHECK_INT(draws_of(grey_room), 1);
+    outputs->screen_filter_changed(0);
+    draw_the_world();
+    CHECK_INT(draws_of(room), 1);
+    CHECK_INT(draws_of(grey_room), 0);
+    outputs->effect_spawned(GREY_WORLD_EFFECT, "grey", 0.0f, 0.0f);
+    pass_ticks(NATIVE_GREY_TICKS);
+    outputs->screen_filter_changed(0);
+    CHECK(scene_stage_is_all_grey());
+    CHECK(scene_stage_grey_new_art_is_spared());
+    outputs->room_loaded(1, 0, 0);
+    CHECK(scene_stage_is_all_grey());
+    outputs->effect_deleted("grey");
+    CHECK(!scene_stage_is_all_grey());
+    texture_cache_use_sharp_art(0);
+    CHECK(!outputs->ds_art_is_on());
+    stop_the_room();
+}
+
 static void test_a_script_sets_how_long_the_color_takes_to_drain(void)
 {
     const struct script_outputs *outputs;
@@ -272,6 +304,7 @@ int main(void)
 {
     test_the_grey_world_drains_the_color_over_time();
     test_the_room_stays_grey_until_its_colors_load_again();
+    test_the_ds_set_gets_its_colors_back_when_the_filter_ends();
     test_a_script_sets_how_long_the_color_takes_to_drain();
     test_the_wipe_grows_from_the_middle_of_the_screen();
     test_only_the_dead_stay_blue_in_a_scripted_view();

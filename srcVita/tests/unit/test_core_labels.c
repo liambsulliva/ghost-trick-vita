@@ -43,7 +43,11 @@ static void on_mark(int is_shown, int core_info, int age_ticks, float x, float y
     mark_age = age_ticks;
 }
 
-static const struct script_outputs outputs = { .soul_mark_changed = on_mark };
+static int ds_art;
+
+static int ds_art_is_on(void) { return ds_art; }
+
+static const struct script_outputs outputs = { .soul_mark_changed = on_mark, .ds_art_is_on = ds_art_is_on };
 
 static void set_up_a_core_in_the_ghost_view(unsigned int class_id)
 {
@@ -143,6 +147,26 @@ static void test_the_mark_waits_until_the_player_may_move_the_soul(void)
             CHECK_INT(mark_age, tick);
         }
     }
+}
+
+static void test_the_ds_set_keeps_the_words_up_while_a_script_holds_the_soul(void)
+{
+    int hold;
+    int tick;
+
+    ds_art = 1;
+    for (hold = 0; hold < HOLD_KINDS; hold++) {
+        set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+        machine.soul.mark_age_ticks = SHOWN_AGE;
+        hold_the_soul(hold, 1);
+        for (tick = 1; tick <= ARRIVAL_AGE; tick++) {
+            script_soul_step_before_tasks(&machine);
+            CHECK_INT(mark_is_shown, 1);
+            CHECK_INT(mark_age, SHOWN_AGE + tick);
+        }
+        hold_the_soul(hold, 0);
+    }
+    ds_art = 0;
 }
 
 static void test_a_tutorial_page_that_gives_control_shows_the_mark(void)
@@ -314,6 +338,7 @@ int main(void)
     test_a_core_with_no_info_table_names_no_label();
     test_the_ghost_view_repeats_the_mark_under_a_talk_that_leaves_it_on();
     test_the_mark_waits_until_the_player_may_move_the_soul();
+    test_the_ds_set_keeps_the_words_up_while_a_script_holds_the_soul();
     test_a_tutorial_page_that_gives_control_shows_the_mark();
     test_a_script_can_start_the_mark_while_it_holds_the_soul();
     test_the_living_world_repeats_the_mark_in_play_only();

@@ -848,6 +848,7 @@ enum script_step_result script_choice_run_op(struct script_machine *machine, str
 
 void script_motion_update_all(struct script_machine *machine);
 void script_motion_report_gone(struct script_machine *machine, struct script_actor *actor);
+int script_machine_shows_ds_art(const struct script_machine *machine);
 void script_motion_reload_the_colors(struct script_machine *machine, const char *name);
 void script_motion_set_screen_filter(struct script_machine *machine, int mode);
 void script_motion_hard_hide(struct script_actor *actor);

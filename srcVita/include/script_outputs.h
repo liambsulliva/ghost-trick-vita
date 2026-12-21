@@ -237,6 +237,7 @@ struct script_outputs {
     void (*soul_flame_changed)(const struct script_ghost_flame *flame);
     void (*soul_core_marked)(int object_index, int slot, float x, float y, int is_dead, float opacity);
     void (*soul_start_pulsed)(float x, float y, float opacity);
+    int (*ds_art_is_on)(void);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);
     void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view);
     void (*soul_flash_changed)(float alpha);
