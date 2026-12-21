@@ -95,8 +95,8 @@ known script eyecatch_kind_not_ported | README, Future updates: rarely seen mode
 known script gameapp_not_ported | README, Future updates: rarely seen modes inside script ops log and carry on
 known script motion_word_not_ported | README, Future updates: rarely seen modes inside script ops log and carry on
 known script effect_not_drawn | Known issues, Effects: effects without art are noted and not drawn
-known script free_unit_not_drawn | Still open: telephone lines and neon are tracked but not drawn
-known script movie_of_class_not_baked | Still open: effect classes with no port yet
+known script free_unit_not_drawn | a script takes a free unit of a class the port draws nothing for
+known script movie_of_class_not_baked | a script starts a film of a class the set holds no film for
 known script no_balloon_row | Still open: talks and balloons the remaster's text lacks
 known script no_motion_row | Still open: tables of objects that are only a core or part of the room plate
 known script no_music_row | a script names music the tables have no row for
