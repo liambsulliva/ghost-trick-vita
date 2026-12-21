@@ -3457,7 +3457,7 @@ In the van (video 3:07:40), the driver's headphones stayed in the street while h
 
 `dock_actor` now leaves an earlier follow on when a single dock comes after it. Only a follow onto `*` ends it, as before.
 
-The class: every op 0x86 on an actor already following, such as the van's headphones and Yomiel's briefcase (V130).
+The class: every op 0x86 on an actor already following. In a full replay, only the van's headphones do this, on both drives. Without the fix they stood at x 512 and jumped to 254. With it they move with the van.
 
 Guard: `tests/unit/test_dock_onto_core.c` checks that a single dock after a follow keeps following, and that a single dock alone places the actor once.
 
