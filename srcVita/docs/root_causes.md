@@ -4443,6 +4443,20 @@ Lines between tiles: none appear. Seven places in six scripts spawn the five til
 
 Guard: `tests/unit/test_tiled_effects_match_whole.c` makes the same comparison on a small see-through cell, also mirrored, faded, enlarged, shrunk and turned, and checks that a gap or an overlap of one texel fails it. Run `compare_effect_tiles.py` on the Mac after `make test-binaries` when the tile cutting or `draw_fx_frame` changes.
 
+### 543. The flashlight shone backwards and lines crossed the submarine's water
+
+On the Vita with DS art, the flashlight in `st14_game032` lit the floor behind it and shone back at Lynne from her hand (`chk-t7c16d-173554.mp4` at 0:18.7 and 0:28.7). Bright vertical lines crossed the water at 0:17.3.
+
+**Flashlight:** three lights take their direction from a second point. Native `func_0204cbd0` (chandelier) and `func_0204d2c4` (helmet) subtract the light from that point, so they aim at it. `func_0204dab0` (flashlight) subtracts them the other way round, so it shines away from it. The port aimed all three at the point.
+
+**Water:** native `func_0204b774` draws one strip whose points are 16 units apart and fixed to the room. It fades from (6, 22, 22) at the surface to (2, 8, 8) at the bottom of the screen. The port drew 17 flat columns fixed to the screen, each a pixel too wide, and the overlaps blended twice. It also started each ripple at twice the speed `func_0204b560` gives. The port now draws the native strip.
+
+**Order:** `func_0204b550` gives the water priority 0xa00 and the darkness has 0x610, so the DS draws the water in front of the darkness. On PC at 7:44:03.9 the water is darkened too, and its colours fit the same fade under the cover. Each set follows its own source.
+
+Sweep: those three are the only classes that read the second point (`func_02047250`). No other class effect draws see-through pieces that overlap by design, apart from the smoke puffs, which native overlaps as well.
+
+Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and the order in each set. Check both sets on the Vita.
+
 ## Still open
 
 A player can see or hear these:
