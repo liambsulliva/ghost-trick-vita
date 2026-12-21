@@ -972,11 +972,18 @@ static unsigned int on_sound_started(const struct script_sound_start *start)
 static void start_movie_with_its_sound(const char *name)
 {
     const struct script_movie *movie;
+    const char *sound_name;
 
     script_view_movie_started(name);
     movie = script_tables_find_movie(tables, name);
     movie_sound_kind_waiting = movie != NULL ? movie->sound_kind : NO_MOVIE_SOUND;
     movie_started_at_tick = tick;
+    if (movie_sound_kind_waiting >= 0) {
+        sound_name = script_tables_sound_name(tables, movie_sound_kind_waiting);
+        if (sound_name != NULL) {
+            sound_request_prepare(sound_name);
+        }
+    }
     if (movie_sound_kind_waiting == FINAL_MOVIE_SOUND_KIND) {
         write_cue("music_volume", name);
         music_request_volume(FINAL_MOVIE_MUSIC_VOLUME, FINAL_MOVIE_MUSIC_TICKS);

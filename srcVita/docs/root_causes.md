@@ -4347,6 +4347,16 @@ The class is every `op_0f3` across 81 scripts, 186 calls in total, whenever para
 
 Guard: `test_screen_still_holds_later_handlers_and_objects_for_the_tick` in `tests/unit/test_colors_kept_under_the_gray_filter.c` runs two `op_0f3` stills before `ObjColorModeReset` with a sibling handler and a later `PAUSE_CLASS_FREE` object reloading actors on the aligned tick, and checks that both stay grey until that tick and return to colour on it while another actor stays grey.
 
+### 537. Built-in movie sounds waited until movie frames finished buffering
+
+In `tmp/dev/out/r1c17.log` and `tmp/dev/out/r1c17r.log`, `gim_409` waited 127 ms and 206 ms and `gim_447` waited 146 ms and 121 ms. `gim_409` is `op_10b 444` in `st14_game050` when the claw rises beside Lynne, and `gim_447` is `op_10b 482` in `st14_game022` for `torpedo_near`. Both loaded cold because the installed DS set has no `art_plan.txt` and the installed Remastered set still uses the pre-root-474 2,806,072-byte `art_plan.txt` with zero sound or music rows. In `r1c17r.log`, `read_ahead_step` preloaded `movie_torpedo_near_000` to `024` 9.9 seconds early, while zero of 60 `gim_*` sounds preloaded. The same stale plan explains `gim_025` in `tmp/dev/out/r1c2o.log`: build `5a53e858` in `checks/r1c2b.log` only loaded `gim_025` at 22.470 s from the old `chain.preload` list that root 474 replaced.
+
+The Chapter 17 logs also exposed a shared gap on built-in movie sounds. Native `func_ov004_020d6c9c` calls each movie class's start hook in state 0 before state 1 waits on `func_02061bd4` for the first frame. Five clock classes in `func_ov004_020d7028`, `020d70b4`, `020d712c`, `020d719c` and `020d720c` start `func_ov004_020d7050` and `func_0202a0c0` with kind 0x52 together, and `func_ov004_020d75f8` does the same for kind 0x1eb. The other 11 movie classes play no sound in their start hook. In `script_bridge.c`, `start_movie_with_its_sound` deferred `play_sound` until `script_view_movie_is_waiting_for_frames` cleared after 10 frames buffered, without calling `sound_request_prepare`. In `r1c17.log`, `time_jump` held 298 ms for frames before `gim_049` started a 119.5 ms cold load; in `r1c17r.log`, `final_jump` held 319 ms for frames before `gim_456` started a 104.7 ms cold load.
+
+The class is all 6 built-in-sound movies across 44 `op_0ec` call sites plus `script_soul.c` rewind and failed-rescue retry paths, including off-route retries not covered by `art_plan.txt`. `start_movie_with_its_sound` now calls `sound_request_prepare` for `movie->sound_kind` as soon as the movie starts, overlapping the read and first-chunk decode with the frame buffer without adding waits or holding extra clips.
+
+Guard: `test_a_movie_prepares_its_own_sound_while_frames_load` in `tests/unit/test_movie_sound_guard.c` holds movie frame reads, checks that a built-in-sound movie queues its sound for decode while frames wait and plays it once frames arrive, and checks that a silent movie queues nothing. Rebuild both read-ahead plans with `make read-ahead` and recheck `gim_409`, `gim_447`, `gim_025`, `gim_049` and `gim_456` on the Vita.
+
 ## Still open
 
 A player can see or hear these:
