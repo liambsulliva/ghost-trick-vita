@@ -270,8 +270,20 @@ static void test_unlocking_tells_the_scripts_and_ends_the_link(void)
 {
     start_with_missile_on_the_crate();
     script_exchange_link(&machine, BARREL, 0);
-    step_for(OUTLINE_TICKS);
+    for (int tick = 0; tick < OUTLINE_TICKS; tick++) {
+        script_soul_step_before_tasks(&machine);
+    }
+    CHECK_INT((int)machine.soul.tip_x, BARREL_X);
     script_exchange_cancel(&machine);
+    for (int tick = 1; tick <= 0x30; tick++) {
+        script_soul_step_before_tasks(&machine);
+        CHECK_INT(machine.soul.tip_is_out, tick < 0x30);
+        if (tick == 0x18) {
+            CHECK_INT((int)machine.soul.tip_x, (CRATE_X + BARREL_X) / 2);
+            CHECK_INT((int)machine.soul.chain.x[4], CRATE_X + (BARREL_X - CRATE_X) / 4);
+        }
+    }
+    CHECK_INT((int)machine.soul.tip_x, CRATE_X);
     CHECK_INT(script_exchange_is_on(&machine), 0);
     CHECK_INT(marks_named("exchange_cancelled"), 1);
     CHECK_INT(machine.soul.exchange.swaps_done, 0);

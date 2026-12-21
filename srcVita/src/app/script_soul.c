@@ -1112,7 +1112,7 @@ static void move_soul_tip(struct script_machine *machine)
         if (soul->chain.state == SOUL_CHAIN_AIMING) {
             soul_chain_retract(&soul->chain);
         }
-    } else if (soul->chain_pick_object == NO_CORE && soul->chain.state != SOUL_CHAIN_JUMPING && soul->chain.state != SOUL_CHAIN_RETRACTING) {
+    } else if (soul->chain_pick_object == NO_CORE && (soul->chain.state == SOUL_CHAIN_RESTING || soul->chain.state == SOUL_CHAIN_AIMING)) {
         input_is_held = aim_the_chain_from_input(machine);
     }
     soul->tip_input_is_held = input_is_held;
@@ -2666,7 +2666,6 @@ static void take_ghost_button(struct script_machine *machine)
         if (soul->exchange.phase == SCRIPT_EXCHANGE_LINKED && pill_answers_a_press(machine, SCRIPT_PILL_UNLOCK)) {
             script_pills_press(machine, SCRIPT_PILL_UNLOCK, PILL_HOLD_AFTER_TRICK);
             script_exchange_cancel(machine);
-            soul_chain_retract(&soul->chain);
         }
         return;
     }

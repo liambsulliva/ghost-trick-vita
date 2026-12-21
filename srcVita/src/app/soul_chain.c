@@ -2,6 +2,7 @@
 #include "soul_chain.h"
 
 #define EASE_TICKS 30
+#define UNLOCK_TICKS 0x30
 #define TIP_MEETS_HEAD_DS_PIXELS 0.5f
 #define CHAIN_GONE_DS_PIXELS 0.5f
 #define TRAIL_SHARE_PER_TICK 0.15f
@@ -98,6 +99,35 @@ void soul_chain_jump(struct soul_chain *chain, float core_x, float core_y)
     chain->state = SOUL_CHAIN_JUMPING;
 }
 
+void soul_chain_unlock(struct soul_chain *chain)
+{
+    chain->head_x = chain->x[SOUL_CHAIN_TIP];
+    chain->head_y = chain->y[SOUL_CHAIN_TIP];
+    chain->state = SOUL_CHAIN_UNLOCKING;
+    chain->still_ticks = 0;
+}
+
+static void step_unlocking(struct soul_chain *chain)
+{
+    float remaining;
+    int index;
+
+    chain->still_ticks++;
+    if (chain->still_ticks >= UNLOCK_TICKS) {
+        soul_chain_rest_at(chain, chain->x[0], chain->y[0]);
+        return;
+    }
+    remaining = 1.0f - (float)((chain->still_ticks << 12) / UNLOCK_TICKS) / 4096.0f;
+    for (index = 1; index < SOUL_CHAIN_POINTS; index++) {
+        float share;
+
+        share = index == SOUL_CHAIN_TIP ? remaining : remaining * index / SOUL_CHAIN_POINTS;
+        chain->x[index] = chain->x[0] + (chain->head_x - chain->x[0]) * share;
+        chain->y[index] = chain->y[0] + (chain->head_y - chain->y[0]) * share;
+    }
+    ease_trail(chain);
+}
+
 void soul_chain_retract(struct soul_chain *chain)
 {
     chain->state = SOUL_CHAIN_RETRACTING;
@@ -180,6 +210,9 @@ void soul_chain_step(struct soul_chain *chain)
         break;
     case SOUL_CHAIN_JUMPING:
         step_jumping(chain);
+        break;
+    case SOUL_CHAIN_UNLOCKING:
+        step_unlocking(chain);
         break;
     case SOUL_CHAIN_RETRACTING:
         step_retracting(chain);
