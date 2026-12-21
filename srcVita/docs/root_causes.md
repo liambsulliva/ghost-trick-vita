@@ -3383,6 +3383,8 @@ Every table in every script was compared with the Android scripts. 16 other name
 
 Guard: `check_undrawn_effects.py`, which `make read-ahead` runs on the baked set, fails when a table has no art and isn't on the list of names the Android package leaves out. It fails on the old set and passes on the new one. `tests/tools/test_undrawn_effects.py` covers both ways of matching. Two mutations cover them.
 
+In remastered-1, `no_motion_row` named 17 objects that use tables on that list, such as the pot `nabe` in `st04_game004`. `lamp_l` and `lamp_r` were the faulty lamps. The DS set has art for all 17, so `run_log_accepted.txt` accepts them only for a remastered run (`warning@remastered`), and a DS run that loses one still fails `run_log_check.mjs`.
+
 ### 481. Whether a hint can have nothing to point at
 
 The recording logged 42 `hint_has_no_target` lines (U04). None can happen in play. The log checks each step as auto-play begins it, and a player's hint waits for the player to have the controls. The lines were 19 balloons to tap, 16 talks with the dead that had already begun, 5 character buttons and 2 phone calls. A balloon or button is on the screen already, and a talk that has begun needs no hint. Root cause 333 limited the check to steps that need a target, and the whole-game replay now logs none.

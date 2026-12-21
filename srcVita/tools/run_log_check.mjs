@@ -81,17 +81,20 @@ export const readLogKinds = (text) =>
         return { level, kind: wildcard(`${first} ${second}`), rest: rest.length > 0 ? wildcard(rest.join(" ")) : null };
     });
 
+const SETS = ["remastered", "ds"];
+
 export const readAccepted = (text) =>
     ruleLines(text).map((line) => {
         const [rule, reason] = line.split(" | ");
-        const [check, ...pattern] = rule.split(" ");
-        if (CHECKS[check] === undefined || pattern.length === 0) {
+        const [checkAndSet, ...pattern] = rule.split(" ");
+        const [check, set = ""] = checkAndSet.split("@");
+        if (CHECKS[check] === undefined || pattern.length === 0 || (set !== "" && !SETS.includes(set))) {
             throw new Error(`no check and pattern in the accepted line: ${line}`);
         }
         if (reason === undefined || !EXPLAINED_PATTERN.test(reason)) {
             throw new Error(`the accepted line names no root cause or finding: ${line}`);
         }
-        return { check, pattern: wildcard(pattern.join(" ")), reason, line, count: 0 };
+        return { check, set, pattern: wildcard(pattern.join(" ")), reason, line, count: 0 };
     });
 
 const levelReader = (rules) => {
@@ -118,7 +121,7 @@ class LaunchCheck {
 
     constructor(levelOf, number) {
         this.levelOf = levelOf;
-        this.info = { number, build: "", startUs: null, exited: false, finished: false, played: false, chapters: new Set(), stepsDone: new Set(), steps: null, slowSeconds: 0, lines: 0, end: 0, normalSeconds: 0, fastSeconds: 0 };
+        this.info = { number, build: "", set: "", startUs: null, exited: false, finished: false, played: false, chapters: new Set(), stepsDone: new Set(), steps: null, slowSeconds: 0, lines: 0, end: 0, normalSeconds: 0, fastSeconds: 0 };
         this.findings = [];
         this.tick = 0;
         this.scene = "";
@@ -323,6 +326,10 @@ const poseHandler = (check) =>
     };
 
 const HANDLERS = {
+    "asset sets"(at, fields) {
+        const set = fields.running?.endsWith("assets_ds") ? "ds" : "remastered";
+        this.info.set = this.info.set === "" || this.info.set === set ? set : "both";
+    },
     "build id"(at, fields) {
         this.info.build = fields.id;
     },
@@ -476,7 +483,7 @@ const sortOut = (findings, accepted) => {
     const kept = [];
     let acceptedCount = 0;
     for (const finding of findings) {
-        const rule = accepted.find((entry) => entry.check === finding.check && entry.pattern.test(finding.what));
+        const rule = accepted.find((entry) => entry.check === finding.check && (entry.set === "" || entry.set === finding.set) && entry.pattern.test(finding.what));
         if (rule === undefined) {
             kept.push(finding);
         } else {
@@ -492,7 +499,7 @@ export const checkRunLog = async (path, { kindsText = readFileSync(LOG_KINDS_PAT
     const launches = await readLaunches(path, levelReader(readLogKinds(kindsText)));
     const chosen = launch === "all" ? launches : launches.filter((one) => one.info.number === (launch === "last" ? launches.length : Number(launch)));
     chosen.forEach((one) => one.finish(isFull));
-    const findings = chosen.flatMap((one) => one.findings.map((finding) => ({ ...finding, launch: one.info.number })));
+    const findings = chosen.flatMap((one) => one.findings.map((finding) => ({ ...finding, launch: one.info.number, set: one.info.set })));
     const { kept, acceptedCount } = sortOut(findings, accepted);
     return { launches: launches.map((one) => one.info), chosen: chosen.map((one) => one.info), findings: kept, acceptedCount, accepted: accepted.filter((rule) => rule.count > 0) };
 };
