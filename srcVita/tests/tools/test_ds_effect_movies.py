@@ -23,6 +23,9 @@ FIXED = 4096
 RAW_HEADER = bytes([0x80]) + bytes(7)
 SOUL_FLOWER_EFFECT = 31
 RAY_LIGHT_EFFECTS = (84, 91)
+FULL_SCREEN_EFFECTS = (42, 240, 248, 249, 255)
+BLANK_ON_THE_DS = {141}
+TABLES_HEADER = os.path.join(SRC_VITA, "include", "script_tables.h")
 
 
 def table(entries):
@@ -105,7 +108,44 @@ def effect(movie_bytes, textures):
 IDENTITY = (1, 1, 0, 0, 0, 0)
 
 
+def rebuilt(rows, span, pages, shape):
+    """A cell put back together from its tiles, as the player draws them at the size they were drawn."""
+    height, width = shape[:2]
+    image = numpy.zeros(shape, dtype=numpy.uint8)
+    for row in rows[span[0]:span[0] + span[1]]:
+        page, *values = [float(value) for value in row.split()[1:]]
+        page = pages[int(page)]
+        u0, v0, u1, v1 = (int(round(value * side)) for value, side in zip(values[:4], (page.shape[1], page.shape[0]) * 2))
+        left, top, right, bottom = (int(round(value * side)) for value, side in zip(values[4:], (width, height) * 2))
+        image[top:bottom, left:right] = page[v0:v1, u0:u1]
+    return image
+
+
+def limit_of(name):
+    with open(TABLES_HEADER, encoding="utf-8") as source:
+        return int(re.search(r"#define %s (\d+)" % name, source.read()).group(1))
+
+
 class SyntheticMovieTests(unittest.TestCase):
+    def test_tiles_put_every_pixel_back_and_store_a_repeated_one_once(self):
+        noise = numpy.random.default_rng(1).integers(0, 256, (70, 90, 4), dtype=numpy.uint8)
+        noise[..., 3] |= 1
+        noise[10:50, 20:60] = 0
+        moved = noise.copy()
+        moved[:32, :32] = 255
+        for side in ds_effect_movies.TILE_SIDES:
+            pages, rows, spans = ds_effect_movies.pack_tiles([noise, moved, noise], side)
+            for cell, span in zip((noise, moved, noise), spans):
+                numpy.testing.assert_array_equal(rebuilt(rows, span, pages, cell.shape), cell)
+            once, _, _ = ds_effect_movies.pack_tiles([noise, moved], side)
+            self.assertEqual(ds_effect_movies.memory_of(pages), ds_effect_movies.memory_of(once))
+
+    def test_a_movie_that_places_only_characters_it_does_not_hold_is_blank(self):
+        root = sprite_with_scripts(0, [frame([item(0, 0, 512, IDENTITY, (31, 31, 31), 100)])], [])
+        data = effect(movie([shape(2, (0, 8, 0, 4), 1, IDENTITY)], [root]), [texture(8, 4, (255, 255, 255))])
+        lines, pages = ds_effect_movies.bake_movie({"effect": "test"}, data, 1)
+        self.assertEqual((lines, pages), (["fxmovie test 1 2 0 -1 0", ds_effect_movies.BLANK_FRAME_ROW], []))
+
     def test_a_shape_is_drawn_where_its_matrix_puts_it_with_its_color_and_alpha(self):
         root = sprite_with_scripts(0, [frame([item(0, 2, 1, (1, 1, 0, 0, 120, 90), (31, 0, 0), 50)])], [])
         data = effect(movie([shape(2, (0, 8, 0, 4), 1, IDENTITY)], [root]), [texture(8, 4, (255, 255, 255))])
@@ -250,6 +290,38 @@ class CartridgeMovieTests(unittest.TestCase):
         self.assertEqual(exits, [(start - 2, len(frames) - 1) for start in starts[1:-1]])
         self.assertTrue(all(any(frame.split()[2] == "1" for frame in burst) for burst in bursts))
         self.assertEqual(lines[0].split()[3], "0")
+
+    def test_full_screen_movies_keep_every_pixel_within_the_page_limit(self):
+        for effect_id in FULL_SCREEN_EFFECTS:
+            effect_bytes = self.effects.effect_bytes(chapter_assets.effect_kind_of(self.arm9, effect_id))
+            start, end = ds_effects.item_offsets(effect_bytes)[ds_effects.SCRIPT_ITEM]
+            movie = ds_effect_movies.read_movie(effect_bytes[start + ds_effects.ITEM_HEADER_SIZE:end])
+            textures = ds_effect_movies.movie_textures(effect_bytes, movie["bitmap_ids"], 1)
+            playback = ds_effect_movies.playback_of_movie(movie)
+            cells, _ = ds_effect_movies.frames_of(movie, textures, playback["vertices"], playback["frame_count"])
+            pages, rows, spans = ds_effect_movies.pack_tiles(cells, ds_effect_movies.TILE_SIDES[0])
+            self.assertLessEqual(ds_effect_movies.memory_of(pages), ds_effect_movies.MOVIE_MEMORY_MOST, effect_id)
+            for cell, span in zip(cells, spans):
+                wanted = numpy.where(cell[..., 3:] > 0, cell, 0)
+                found = rebuilt(rows, span, pages, cell.shape)
+                numpy.testing.assert_array_equal(numpy.where(found[..., 3:] > 0, found, 0), wanted)
+
+    def test_every_spawned_effect_bakes_and_the_player_has_room_for_all_of_them(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            description = json.load(source)
+        _, scripts, arm9, _, _ = chapter_assets.read_chain(description, ROM_PATH)
+        rows = ds_effect_movies.movie_rows(description, scripts, arm9)
+        with tempfile.TemporaryDirectory() as folder:
+            effects, text, _ = ds_effect_movies.bake(rows, self.effects, 1, bake_record.BakeRecord(folder))
+        self.assertEqual([row["id"] for row in effects], [row["id"] for row in rows if "id" in row])
+        lines = text.splitlines()
+        blank = set()
+        for movie in text.split("fxmovie ")[1:]:
+            if "\nfxpiece " not in movie:
+                blank.add(movie.split()[0])
+        self.assertEqual({row["id"] for row in effects if row["texture"] in blank}, BLANK_ON_THE_DS)
+        for start, limit in (("fxmovie ", "SCRIPT_FX_MOVIE_MAX"), ("fxframe ", "SCRIPT_FX_FRAME_MAX"), ("fxpiece ", "SCRIPT_FX_PIECE_MAX"), ("fxjump ", "SCRIPT_FX_JUMP_MAX")):
+            self.assertLessEqual(sum(line.startswith(start) for line in lines), limit_of(limit), start)
 
     def test_rays_light_draws_from_cartridge_art(self):
         for effect_id in RAY_LIGHT_EFFECTS:
