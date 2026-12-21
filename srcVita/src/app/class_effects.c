@@ -30,6 +30,7 @@
 #define SMOKE_CURTAIN_FULL 0x40000
 #define SMOKE_CURTAIN_STEP 0x200
 #define WATER_POINT_COUNT 17
+#define WATER_POINT_SPACING 16.0f
 #define WINK_CYCLE_TICKS 40
 
 struct room_rect {
@@ -399,7 +400,7 @@ static void step_water(struct class_effect *effect)
         int slot;
 
         slot = (int)(next_random(effect) % (unsigned int)WATER_POINT_COUNT);
-        effect->trail_y[slot] = effect->scale_y * 2.0f;
+        effect->trail_y[slot] = effect->scale_y;
     }
     for (index = 0; index < WATER_POINT_COUNT; index++) {
         float prev;
@@ -526,6 +527,29 @@ static void add_lantern_shape(struct dark_cover *cover, const struct class_effec
     shape->sine = sinf(angle_rad);
 }
 
+//* func_0204b774 joins points 16 units apart in the room, and the 17 heights repeat along it
+int class_effect_water_surface(const struct class_effect *effect, float screen_x, float screen_y, float pixels_per_unit, float screen_width, struct class_effect_water_point *points, int most)
+{
+    int first;
+    int count;
+
+    first = (int)floorf((effect->x - screen_x / pixels_per_unit) / WATER_POINT_SPACING);
+    for (count = 0; count < most; count++) {
+        int slot;
+
+        slot = (first + count) % WATER_POINT_COUNT;
+        if (slot < 0) {
+            slot += WATER_POINT_COUNT;
+        }
+        points[count].x = screen_x + ((float)(first + count) * WATER_POINT_SPACING - effect->x) * pixels_per_unit;
+        points[count].y = screen_y - effect->trail_x[slot] * pixels_per_unit;
+        if (points[count].x >= screen_width) {
+            return count + 1;
+        }
+    }
+    return count;
+}
+
 static float beam_end_width(int radius, const struct class_effect_view *view)
 {
     //* func_0206363c projects the radius onto the 256 by 192 screen
@@ -637,7 +661,8 @@ void class_effects_darken(struct dark_cover *cover, const struct class_effect *c
             add_lantern_shape(cover, effect, view, TORCH_GLOW_RADIUS, TORCH_GLOW_RADIUS, 0.0f, base_dark > 16.0f ? base_dark : 16.0f);
             break;
         case CLASS_EFFECT_ELECTRIC_TORCH:
-            angle = effect->aim_degrees * DEGREES_TO_RADIANS;
+            //* func_0204dab0 points away from the second anchor, the helmet and the chandelier point at it
+            angle = (effect->aim_degrees + 180.0f) * DEGREES_TO_RADIANS;
             shape = dark_cover_add(cover, DARK_SHAPE_CONE, (float)effect->level);
             if (shape != NULL) {
                 shape->x = cover_x_of(view, effect->x);

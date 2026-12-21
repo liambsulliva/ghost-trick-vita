@@ -136,6 +136,7 @@ static void test_beam_dimensions_use_native_radii_and_lengths(void)
 
     class_effect_start(&torch, class_effects_find(56), 20.0f, 80.0f);
     class_effect_start(&helmet, class_effects_find(146), 20.0f, 10.0f);
+    torch.aim_degrees = 180.0f;
     torch.scale_x = 72.0f;
     torch.scale_y = 76.0f;
     class_effects_darken(&cover, lights, 2, &view);
@@ -152,6 +153,29 @@ static void test_beam_dimensions_use_native_radii_and_lengths(void)
     class_effects_darken(&cover, lights, 2, &view);
     CHECK(cover.shapes[0].length == 75.0f);
     CHECK(cover.shapes[0].end_width == 45.0f);
+}
+
+static void test_the_torch_shines_away_from_its_second_anchor_and_the_helmet_toward_it(void)
+{
+    struct class_effect torch;
+    struct class_effect helmet;
+    struct class_effect chandelier;
+    const struct class_effect *lights[] = { &torch, &helmet, &chandelier };
+    struct class_effect_view view = { 0, 0, 0, 0, 1.0f };
+
+    class_effect_start(&torch, class_effects_find(56), 128.0f, 80.0f);
+    class_effect_start(&helmet, class_effects_find(146), 128.0f, 80.0f);
+    class_effect_start(&chandelier, class_effects_find(191), 128.0f, 80.0f);
+    torch.scale_x = 72.0f;
+    torch.scale_y = 76.0f;
+    class_effects_darken(&cover, lights, 3, &view);
+    CHECK_INT(cover.shape_count, 3);
+    CHECK(cover.shapes[0].cosine < -0.99f);
+    CHECK(cover.shapes[1].cosine > 0.99f);
+    CHECK(cover.shapes[2].cosine > 0.99f);
+    helmet.is_flipped = 1;
+    class_effects_darken(&cover, lights, 3, &view);
+    CHECK(cover.shapes[1].cosine < -0.99f);
 }
 
 static void test_smoke_and_door_light_finish_after_signal(void)
@@ -217,6 +241,7 @@ int main(void)
     test_aligned_light_matches_a_quarter_turn_with_swapped_radii();
     test_light_spans_include_the_edges_and_clip_at_the_screen();
     test_beam_dimensions_use_native_radii_and_lengths();
+    test_the_torch_shines_away_from_its_second_anchor_and_the_helmet_toward_it();
     test_smoke_and_door_light_finish_after_signal();
     test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color();
     return test_finish("unit/class_effects");
