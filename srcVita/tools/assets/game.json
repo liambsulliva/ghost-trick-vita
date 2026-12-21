@@ -1205,6 +1205,12 @@
       "height": 232
     },
     {
+      "name": "capcom_logo",
+      "source": "natives/android/gui/ui010700/tex/caplogo_iml4.tex.691230823",
+      "width": 560,
+      "height": 124
+    },
+    {
       "name": "hud_button_art",
       "source": "natives/android/charfiles/3d/06_id/04_button/cmn_button_02_iml4.tex.691230823",
       "width": 512,
