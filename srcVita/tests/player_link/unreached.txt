@@ -57,6 +57,7 @@ script_soul_route_wait_holds
 script_soul_tip_tests
 script_soul_waits_on_the_player
 script_view_soul_screen_position
+sound_prepare_is_done
 stick_aim_from_raw
 texture_cache_load_now
 title_menu_cursor
