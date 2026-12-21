@@ -182,6 +182,18 @@ class EntryTests(unittest.TestCase):
             with open(os.path.join(mutation_check.SRC_VITA_FOLDER, relative_path), encoding="utf-8") as source:
                 self.assertIn(old_text, source.read(), relative_path)
 
+    @unittest.skipUnless(beside_the_real_repository_tools(mutation_check.SRC_VITA_FOLDER), "a mutation run changes the text this reads")
+    def test_the_text_of_every_entry_names_one_place(self):
+        shared = []
+        for relative_path, old_text, _ in mutation_check.MUTATIONS + mutation_check.PYTHON_MUTATIONS:
+            with open(os.path.join(mutation_check.SRC_VITA_FOLDER, relative_path), encoding="utf-8") as source:
+                code = source.read()
+            if relative_path == "tools/mutation_check.py":
+                code = code[:code.index("PYTHON_MUTATIONS += [")]
+            if code.count(old_text) > 1:
+                shared.append((relative_path, old_text))
+        self.assertEqual(shared, [], "add the lines around the place these entries mean")
+
 
 class RepositoryToolCopyTests(unittest.TestCase):
     def test_copy_holds_the_repo_root_tools(self):
