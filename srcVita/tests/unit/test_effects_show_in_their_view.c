@@ -188,12 +188,23 @@ static void check_the_effect_and_a_beam(int effect_id, int is_over_the_beam)
     CHECK_INT(draw_index(0) > draw_index(1), is_over_the_beam);
 }
 
+static int draws_before_the_spokes;
+
+static void note_the_spokes(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
+{
+    (void)corners;
+    (void)triangle_count;
+    (void)tint;
+    if (texture == texture_cache_load_now("soul_spokes")->texture) {
+        draws_before_the_spokes = fake_renderer_draw_count();
+    }
+}
+
 static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
 {
     static const int over[] = { 0x1e, 0x1f, 0x101, 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
     static const int under[] = { 0x20, 1, 13 };
     unsigned int index;
-    int draws_on_the_covers;
 
     for (index = 0; index < sizeof(over) / sizeof(over[0]); index++) {
         check_the_effect_and_a_beam(over[index], 1);
@@ -202,20 +213,27 @@ static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
         check_the_effect_and_a_beam(under[index], 0);
     }
     put_up_a_beam(0x101);
+    fake_files_add_rgba_texture("assets/textures/soul_spokes.gtex", 4, 4);
+    (void)texture_cache_load_now("soul_spokes");
     script_view_soul_changed(0, 0);
     script_view_soul_changed(1, 1);
     script_view_advance();
     script_view_advance();
+    fake_renderer_watch_triangles(note_the_spokes);
     fake_renderer_clear_draws();
-    script_view_draw_on_covers();
-    draws_on_the_covers = fake_renderer_draw_count();
+    draws_before_the_spokes = -1;
     script_view_draw_on_world();
-    CHECK(draw_index(1) > draws_on_the_covers);
+    CHECK(draws_before_the_spokes >= 0 && draws_before_the_spokes <= draw_index(1));
+    draws_before_the_spokes = -1;
+    script_view_draw_on_covers();
+    CHECK_INT(draws_before_the_spokes, -1);
     scene_effects_delete_beam(scene_stage_effects(), "spot");
     scene_effects_set_cover_mask(scene_stage_effects(), 0, 0, 0.0f, 0);
-    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    CHECK_INT(draws_before_the_spokes, -1);
     script_view_draw_on_covers();
-    CHECK(fake_renderer_draw_count() > draws_on_the_covers);
+    CHECK(draws_before_the_spokes >= 0);
+    fake_renderer_watch_triangles(NULL);
 }
 
 int main(void)

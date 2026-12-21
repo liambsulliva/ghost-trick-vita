@@ -4491,6 +4491,16 @@ The class: the vortex is one picture for every talk and both sets, so one change
 
 Guard: `tests/unit/test_swirl_waves.c` follows 1,000 dots from start to end, and checks the number, size and colour in the drawn picture.
 
+### 548. The vortex stayed bright after Rewind Time was pressed
+
+At 15:30 in `chk-r1c17r-085258.mp4` the button and the shards faded while the vortex stayed at full brightness, then the clock film cut in. PC (8:27:51) fades the whole picture to black in half a second and holds it until the film.
+
+Native `func_0203e318` fades both screens over 30 frames once the button is pressed (`func_020521d4`, state 5). It waits for that fade in state 7 before the film starts. The port had only the 30-frame fade of the music from the same step, and it faded the button over 60 ticks.
+
+The class: every rewind the player starts with the button, because they all take the same press. The film still starts 63 ticks after the press, as measured on PC. Its end sets the brightness as before.
+
+Guard: `tests/unit/test_movie_ends.c` presses the button and follows the picture down to black, then checks that the film plays.
+
 ## Still open
 
 A player can see or hear these:
