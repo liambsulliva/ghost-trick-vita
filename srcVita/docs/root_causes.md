@@ -3276,7 +3276,7 @@ Root cause 124 ported the exchange's states and timing, and none of its pictures
 
 The class: everything the game's own code draws during a swap, at every swap. Movies that only that code starts were also missing from the DS set, because its movie rows came from the scripts alone.
 
-Guard: `script_exchange_report` in `script_exchange.c` sends the strands, the arcs, the glow and the rings each tick, and `draw_the_swap` in `script_view.c` draws them. `game.json` has a `linked` look, and each movie the code starts carries its native number, which `movie_rows` in `ds_effect_movies.py` turns into a DS row. New tests in `test_exchange.c`, `test_effects_placed_on_the_screen.c`, `test_dead_core_holds_the_tip.c`, `test_soul_ghost_turn.c` and `test_ds_effect_movies.py` cover it, with 13 mutations.
+Guard: `script_exchange_report` in `script_exchange.c` sends the strands, the arcs, the glow and the rings each tick, and `draw_the_swap` in `script_view.c` draws them. `game.json` has a `linked` look, near white because the green filter of the ghost view darkens it to the pale green PC shows, and each movie the code starts carries its native number, which `movie_rows` in `ds_effect_movies.py` turns into a DS row. New tests in `test_exchange.c`, `test_effects_placed_on_the_screen.c`, `test_dead_core_holds_the_tip.c`, `test_soul_ghost_turn.c` and `test_ds_effect_movies.py` cover it, with 13 mutations.
 
 ### 465. One end of a swapped pair stayed lavender when its script answered a tick late
 
