@@ -4283,6 +4283,14 @@ Native `func_0204dab0` uses the second dimension as the beam length. It passes t
 
 `test_class_effects` checks two flashlight sizes, the helmet and the pixels inside and beyond the beam. Compare the sweep across the floor with PC at 7:44:00 and check the glow on both Vita art sets.
 
+### 525. The spotlight caught the actors before their colours returned
+
+On the Vita with DS art, Jowd, the superintendent and Cabanela stayed grey under the lights in Chapter 17. In `st14_game050` the first handler sends `ObjColorModeReset` on the same tick that later handlers reload the actors' palettes. Counting the room load and waits gives tick 291 for Jowd and 251 for the two officers, relative to each scene's start.
+
+Native `func_02013b18` clears the actor palette mode through `func_0202f3a4`. Op 0xaf in `func_02023fdc` reloads the named actor through `func_02059020`. The port queued the reset until the end of the tick, so the reload still saw grey. The reset now runs when the script sends it.
+
+`test_colors_kept_under_the_gray_filter` runs the send and reload in one tick and checks that the other actor stays grey. Check all four reloads on both art sets. The man in red needs a separate timing check because two stills and two talks precede his light.
+
 ## Still open
 
 A player can see or hear these:

@@ -477,6 +477,10 @@ void script_machine_ask_for_demo_mode(struct script_machine *machine)
 static void send_from_vm(struct script_machine *machine, const struct script_vm *vm, const char *target, const char *verb, const char *arg)
 {
     if (strcmp(target, GAME_APP_TARGET) == 0) {
+        if (strcmp(verb, "Exception") == 0 && strcmp(arg, "ObjColorModeReset") == 0) {
+            script_soul_run_command(machine, verb, arg);
+            return;
+        }
         queue_gameapp(machine, vm, verb, arg);
         return;
     }

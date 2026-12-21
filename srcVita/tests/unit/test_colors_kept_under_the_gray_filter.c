@@ -94,6 +94,37 @@ static void test_an_actor_reloads_in_color_only_after_the_mode_reset(void)
     CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
 }
 
+static void test_a_palette_reload_in_the_same_tick_sees_the_reset(void)
+{
+    static const unsigned char strings[] = "GameApp\0Exception\0ObjColorModeReset\0killer";
+    enum {
+        exception = sizeof("GameApp"),
+        reset = exception + sizeof("Exception"),
+        actor = reset + sizeof("ObjColorModeReset")
+    };
+    static unsigned char code[] = {
+        0x1d, 0, 0, 0, exception, 0, reset, 0,
+        0xaf, 0, actor, 0,
+        0x2f, 0, 1, 0
+    };
+    struct script_file *file;
+
+    start_a_gray_film();
+    machine.objects[0].is_sleeping = 1;
+    machine.objects[1].is_sleeping = 1;
+    file = &machine.sources[0].file;
+    file->code = code;
+    file->word_count = sizeof(code) / SCRIPT_FILE_BYTES_PER_WORD;
+    file->strings = strings;
+    file->string_size = sizeof(strings);
+    machine.runner.kind = SCRIPT_VM_RUNNER;
+    machine.runner.source = &machine.sources[0];
+    machine.has_runner = 1;
+    script_machine_tick(&machine);
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 1);
+    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
+}
+
 static void finish_every_read(void)
 {
     int round;
@@ -145,6 +176,7 @@ int main(void)
     test_the_color_test_restores_only_sissel();
     test_the_ds_set_spares_nothing_once_the_filter_is_off();
     test_an_actor_reloads_in_color_only_after_the_mode_reset();
+    test_a_palette_reload_in_the_same_tick_sees_the_reset();
     test_the_stage_draws_the_kept_colors();
     fake_files_reset();
     return test_finish("unit/colors_kept_under_the_gray_filter");
