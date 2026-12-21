@@ -3707,6 +3707,16 @@ The class: every tool the tests import, and every entry whose text is found more
 
 Guard: `tests/tools/test_mutation_check.py` works out which root tools `srcVita` imports and compares them with the list. New tests in `test_viewer_app.c`, `test_texture_cache.c` and `test_vita_renderer.c` catch the eight survivors.
 
+### 471. The mutation run counted timeouts as caught
+
+`command_succeeds` in `mutation_check.py` returned the same value for a failing test and for a test that ran past its time limit. An entry that ran out of time was reported as caught, although no test had failed. Six C entries timed out in the full run. Two were slow failures in `test_music_engine` on a busy Mac, and four leave a test program in an endless loop. The Makefile stops a stuck program after 300 seconds and names it, but the tool gave up on all the tests after 60.
+
+The Python half also had 2 survivors. An entry changes the first place where its text is found, and newer code in `convert_assets.py` and `narration.py` had the same text above the old place. Entry 470 describes the same fault in the C half and fixed only the entries that survived.
+
+The class: every timed-out entry, and every entry whose text is found more than once. There were 22 of those outside `mutation_check.py`, and each now has enough text around it to name one place. This is a fault in the tests, so there is no native function to follow.
+
+Guard: the tool now has the Makefile stop a stuck program after 30 seconds. That entry counts as "caught by a hang", and the summary names it. A timeout is its own outcome, and the run fails while any remain. `tests/tools/test_mutation_check.py` checks this and fails when an entry's text is found in more than one place. `tests/tools/test_narration.py` checks that joined bubble lines skip blank ones, which no test had covered.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

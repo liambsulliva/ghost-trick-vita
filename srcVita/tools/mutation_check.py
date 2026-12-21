@@ -5,11 +5,14 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 SRC_VITA_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEST_TIME_LIMIT_SECONDS = 60
 BUILD_ARGUMENTS = ["-j8", "test-binaries"]
-TEST_ARGUMENTS = ["-j8", "test-parallel"]
+TEST_ARGUMENTS = ["-j8", "TEST_SECONDS_MOST=30", "test-parallel"]
+OUTCOMES_THAT_FAIL_THE_RUN = ("survived", "invalid", "timed out")
+TEST_PROGRAM_WAS_STOPPED = b": still running after "
 PYTHON_TOOL_BUILD_ARGUMENTS = ["-C", "tools/assets", "-j8", "../../build/tools/texture_tool", "../../build/tools/texture_tool_checked", "../../build/tools/music_reference", "../../build/tools/music_log_writer"]
 AUDIO_PYTHON_TEST_COMMAND = [sys.executable, "-I", "-B", "tests/tools/run_tests.py", "--failfast", "test_audio_*.py"]
 ALL_PYTHON_TEST_COMMAND = [sys.executable, "-I", "-B", "tests/tools/run_tests.py", "--failfast"]
@@ -88,7 +91,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "return effects->mask_is_on && !scene_effects_any_iris(effects) && !effects->mask_uses_cover_alpha;", "return 0;"),
     ("src/app/scene_view.c", "return effects->mask_is_on && !scene_effects_any_iris(effects) && !effects->mask_uses_cover_alpha;", "return effects->mask_is_on;"),
     ("src/app/scene_view.c", "return effects->mask_is_on && !scene_effects_any_iris(effects) && !effects->mask_uses_cover_alpha;", "return !scene_effects_any_iris(effects);"),
-    ("src/app/scene_view.c", "view.left = centred_left;", "view.left = view_start_along_axis(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS, view.art.left, view.art.right);"),
+    ("src/app/scene_view.c", "view.left = centred_left;\n        view.top = centred_top;", "view.left = view_start_along_axis(stage->camera_x, SCENE_VIEW_DS_SCREEN_WIDTH, SCENE_VIEW_WIDTH_IN_DS_PIXELS, view.art.left, view.art.right);\n        view.top = centred_top;"),
     ("src/app/scene_view.c", "view.top = centred_top;", "view.top = view_start_along_axis(stage->camera_y, SCENE_VIEW_DS_SCREEN_HEIGHT, SCENE_VIEW_HEIGHT_IN_DS_PIXELS, view.art.top, view.art.bottom);"),
     ("src/app/scene_view.c", "view.moved_x = centred_left - view.left;", "view.moved_x = 0.0f;"),
     ("src/app/scene_view.c", "stage->camera_y + SCENE_VIEW_DS_SCREEN_HEIGHT > view.art.bottom ?", "0 ?"),
@@ -101,16 +104,16 @@ MUTATIONS = [
     ("src/app/script_view.c", "    return still_is_wanted && !still_is_ready;", "    return 0;"),
     ("src/app/scene_view.c", "plate->y + plate->height > stage->camera_y", "1"),
     ("src/app/scene_view.c", "draw_black_around_art(&view);", ""),
-    ("src/app/scene_view.c", "renderer_draw_filled_rect(whole_screen_area(), black);", ""),
+    ("src/app/scene_view.c", "\n    renderer_draw_filled_rect(whole_screen_area(), black);", "\n    "),
     ("src/app/scene_view.c", "renderer_draw_filled_rect(whole_screen_area(), fade_color);", ""),
     ("src/app/scene_view.c", "left = object->x - frame->x - frame->width;", "left = object->x + frame->x;"),
     ("src/app/scene_view.c", "texture_area.width = -frame->u_size;", ""),
     ("src/app/scene_view.c", "stage->objects[index].layer <= layer", "stage->objects[index].layer == layer"),
-    ("src/app/scene_view.c", "renderer_draw_filled_rect(screen_area, missing_texture_color);", ""),
+    ("src/app/scene_view.c", "renderer_draw_filled_rect(screen_area, missing_texture_color);\n        return;", "\n        return;"),
     ("src/app/scene_view.c", "renderer_draw_filled_rect(screen_area, missing_texture_color);\n        return 1;", "return 1;"),
     ("src/app/scene_player.c", "progress = 1.0f - (float)script.hold_remaining_us / (float)script.hold_total_us;", "progress = 1.0f;"),
     ("src/app/scene_player.c", "while (script.hold_remaining_us == 0 && script.next_step < current_scene->step_count)", "if (script.hold_remaining_us == 0 && script.next_step < current_scene->step_count)"),
-    ("src/app/scene_player.c", "if (texture_cache_loading_count() > 0) {", "if (0) {"),
+    ("src/app/scene_player.c", "\n    if (texture_cache_loading_count() > 0) {", "\n    if (0) {"),
     ("src/app/scene_player.c", "if (is_paused) {", "if (0) {"),
     ("src/app/scene_player.c", "if (script.next_step == 0) {", "if (0) {"),
     ("src/app/screen_changes.c", "is_first_picture || hash != changes->last_hash", "is_first_picture"),
@@ -161,13 +164,13 @@ MUTATIONS = [
     ("src/app/texture_cache.c", "retry_later(entry, \"read_queue_full\");", "mark_missing(entry, \"read_queue_full\", 0);"),
     ("src/app/texture_cache.c", "free_texture_memory_for_a_retry();\n        retry_later(entry, \"gpu_memory\");", "mark_missing(entry, \"upload\", 0);"),
     ("src/app/texture_cache.c", "mark_missing(entry, \"path_too_long\", 0);", "entry->read_is_started = 1;"),
-    ("src/app/texture_cache.c", "&& !entries[index].read_is_started) {", ") {"),
+    ("src/app/texture_cache.c", "&& !entries[index].read_is_started) {\n            count = count + 1;", ") {\n            count = count + 1;"),
     ("src/app/texture_cache.c", "&& !entries[index].read_is_started) {\n            stop_using_entry", ") {\n            stop_using_entry"),
     ("src/app/texture_cache.c", "texture_cache_drop_waiting_reads();\n    while (reads_in_flight > 0)", "while (reads_in_flight > 0)"),
     ("src/app/viewer_app.c", "texture_cache_drop_waiting_reads();", ""),
     ("src/app/viewer_app.c", "if (viewer_app_show_animation(manifest->animation_names[next])) {\n            return;\n        }", "viewer_app_show_animation(manifest->animation_names[next]);\n        return;"),
     ("src/app/scene_stage.c", "return texture != NULL && texture->state != CACHED_TEXTURE_LOADING;", "return texture == NULL || texture->state != CACHED_TEXTURE_LOADING;"),
-    ("src/app/texture_cache.c", "entry->memory_bytes = memory_bytes;", "entry->memory_bytes = header.pixel_data_size;"),
+    ("src/app/texture_cache.c", "        entry->memory_bytes = memory_bytes;", "        entry->memory_bytes = header.pixel_data_size;"),
     ("src/app/texture_cache.c", "entry->memory_bytes = memory_bytes;\n    entry->state", "entry->memory_bytes = header.pixel_data_size;\n    entry->state"),
     ("src/app/spotlight_mask.c", "return (int)(x + 0.5f);", "return (int)x;"),
     ("src/app/spotlight_mask.c", "if (x >= (float)RENDERER_WIDTH) {", "if (0) {"),
@@ -200,7 +203,7 @@ MUTATIONS = [
     ("src/app/scene_effects.c", "ramp_advance(&effects->flash_level, elapsed_us);", ""),
     ("src/app/scene_effects.c", "beam = find_beam(effects, name);\n    if (beam == NULL) {\n        beam = find_free_beam(effects);\n    }", "beam = find_free_beam(effects);"),
     ("src/app/scene_effects.c", "beam->in_use = 0;", ""),
-    ("src/app/scene_effects.c", "effects->beams[index].in_use && strcmp(effects->beams[index].name, name) == 0", "strcmp(effects->beams[index].name, name) == 0"),
+    ("src/app/scene_effects.c", "effects->beams[index].in_use && strcmp(effects->beams[index].name, name) == 0) {\n            return &effects->beams[index];\n        }\n    }\n    return NULL;\n}\n\nstatic struct scene_beam *find_free_beam(struct scene_effects *effects)", "strcmp(effects->beams[index].name, name) == 0) {\n            return &effects->beams[index];\n        }\n    }\n    return NULL;\n}\n\nstatic struct scene_beam *find_free_beam(struct scene_effects *effects)"),
     ("src/app/scene_effects.c", "memset(effects->irises, 0, sizeof(effects->irises));", ""),
     ("src/app/scene_effects.c", "if (find_iris(effects, SCENE_FILE_IRIS_NAME) == NULL) {", "if (0) {"),
     ("src/app/scene_effects.c", "ramp_set(&effects->flash_level, brightness);", ""),
@@ -263,7 +266,7 @@ MUTATIONS = [
     ("src/vita/renderer.c", "    glBlendEquation(GL_FUNC_ADD);\n", ""),
     ("src/vita/renderer.c", "texture_stored_bottom_row_first.y = 1.0f - part.y;", "texture_stored_bottom_row_first.y = 0.0f;"),
     ("src/vita/renderer.c", "texture_stored_bottom_row_first.height = -part.height;", "texture_stored_bottom_row_first.height = part.height;"),
-    ("src/vita/renderer.c", "tint.alpha = alpha;", "tint.alpha = 1.0f;"),
+    ("src/vita/renderer.c", "tint.alpha = alpha;\n    radians = degrees * DEGREES_TO_RADIANS;", "tint.alpha = 1.0f;\n    radians = degrees * DEGREES_TO_RADIANS;"),
     ("src/vita/renderer.c", "tint.alpha = alpha;\n    renderer_draw_sprite", "tint.alpha = 1.0f;\n    renderer_draw_sprite"),
     ("src/vita/renderer.c", "renderer_draw_sprite(snapshot_texture, screen_area,", "renderer_draw_sprite(white_texture, screen_area,"),
     ("src/app/scene_player.c", "begin_dissolve(step->ticks, step->end_zoom);", ""),
@@ -294,7 +297,7 @@ MUTATIONS = [
     ("src/app/scene.c", "return read_effect_step(line, step);", "return 0;"),
     ("src/app/scene_view.c", "draw_mask(&stage->effects, &view);", ""),
     ("src/app/scene_view.c", "draw_dim(&stage->effects);", ""),
-    ("src/app/scene_view.c", "draw_flash(&stage->effects);", ""),
+    ("src/app/scene_view.c", "{\n    draw_flash(&stage->effects);", "{\n    "),
     ("src/app/scene_view.c", "    draw_objects_in_layer_order(stage, &objects_view);\n    draw_black_around_art(&view);", "    draw_black_around_art(&view);\n    draw_objects_in_layer_order(stage, &objects_view);"),
     ("src/app/scene_view.c", "draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);\n    draw_text_lines(stage);\n    draw_flash(&stage->effects);", "draw_flash(&stage->effects);\n    draw_text_lines(stage);\n    draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);"),
     ("src/app/scene_view.c", "draw_flash(&stage->effects);\n    if (stage->card_texture[0] != '\\0') {\n        draw_card(stage->card_texture);\n    }", "if (stage->card_texture[0] != '\\0') {\n        draw_card(stage->card_texture);\n    }\n    draw_flash(&stage->effects);"),
@@ -385,7 +388,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "circle->square.y = circle->center_y - circle->radius;", "circle->square.y = circle->center_y;"),
     ("src/app/scene_view.c", "circle->square.width = circle->radius * 2.0f;", "circle->square.width = circle->radius;"),
     ("src/app/scene_view.c", "circle->square.height = circle->radius * 2.0f;", "circle->square.height = circle->radius;"),
-    ("src/app/scene_view.c", "renderer_draw_filled_rects(rects, rect_count, cover);", "renderer_draw_filled_rects(rects, rect_count, white);"),
+    ("src/app/scene_view.c", "renderer_draw_filled_rects(rects, rect_count, cover);\n        }", "renderer_draw_filled_rects(rects, rect_count, white);\n        }"),
     ("src/app/scene_view.c", "mem_free(pixels);", ""),
     ("src/app/scene_view.c", "index < count && iris_texture != RENDERER_NO_TEXTURE;", "index < count;"),
     ("src/app/scene_view.c", "dim_color.alpha = 1.0f - effects->brightness.value;", "dim_color.alpha = effects->brightness.value;"),
@@ -429,7 +432,7 @@ MUTATIONS = [
     ("src/app/music_source.c", "target = source->has_loop_points ? source->loop_start : 0;", "target = 0;"),
     ("src/app/music_source.c", "if (!source->is_looping || !vorbis_stream_seek", "if (!vorbis_stream_seek"),
     ("src/app/music_source.c", "memset(&stereo_frames[filled * SAMPLES_PER_FRAME], 0, (frame_count - filled) * SAMPLES_PER_FRAME * sizeof(short));", ""),
-    ("src/app/music_source.c", "source->loop_count = source->loop_count + 1;", ""),
+    ("src/app/music_source.c", "source->loop_count = source->loop_count + 1;\n    return 1;", "\n    return 1;"),
     ("src/app/music_source.c", "if (source->next_frame != 0 && !vorbis_stream_seek(&source->stream, 0)) {\n        return 0;\n    }", ""),
     ("src/app/music_source.c", "} else if (just_went_back || !go_back_to_the_loop_start(source)) {", "} else if (!go_back_to_the_loop_start(source)) {"),
     ("src/app/music_engine.c", "#define GRAIN_US 92880LL", "#define GRAIN_US 92881LL"),
@@ -451,7 +454,7 @@ MUTATIONS = [
     ("src/app/music_engine.c", "since_on_time_return_us > SUBMIT_DEADLINE_US ? since_on_time_return_us - SUBMIT_DEADLINE_US : 0", "since_on_time_return_us - SUBMIT_DEADLINE_US"),
     ("src/app/music_engine.c", "> SUBMIT_DEADLINE_US + LATE_SLACK_US && !is_stopping", ">= SUBMIT_DEADLINE_US + LATE_SLACK_US && !is_stopping"),
     ("src/app/music_engine.c", "time_since_the_on_time_return(submit_expected_us, playback.last_submit_ended_us) > SUBMIT_DEADLINE_US + LATE_SLACK_US && !is_stopping", "0"),
-    ("src/app/music_engine.c", " && !is_stopping", ""),
+    ("src/app/music_engine.c", " && !is_stopping) {\n        begin_ramp(0, playing_gain, RAMP_IN_FRAMES);", ") {\n        begin_ramp(0, playing_gain, RAMP_IN_FRAMES);"),
     ("src/app/music_engine.c", "submit_expected_us = decode_ended_us + playback.decode_end_to_submit_us;", "submit_expected_us = decode_ended_us;"),
     ("src/app/music_engine.c", "    playback.decode_end_to_submit_us = playback.last_submit_started_us - decode_ended_us;\n", ""),
     ("src/app/music_engine.c", "    playback.last_submit_started_us = submit_started_us;\n", ""),
@@ -568,7 +571,7 @@ MUTATIONS = [
     ("src/app/sound_engine.c", "if (decoded == 0) {", "if (0) {"),
     ("src/app/sound_engine.c", "held_memory_give_back_clip(clip->frames);", ""),
     ("src/app/scene.c", "(step->is_looping == 0 || step->is_looping == 1)", "1"),
-    ("src/app/scene.c", "step->ticks >= 0", "1"),
+    ("src/app/scene.c", "step->ticks >= 0;\n    }\n    if (text_line_starts_with(line, \"beam_delete \")) {", "1;\n    }\n    if (text_line_starts_with(line, \"beam_delete \")) {"),
     ("src/app/scene_player.c", "music_request_play(step->audio_name, step->is_looping);", ""),
     ("src/app/scene_player.c", "music_request_stop(step->ticks);", ""),
     ("src/app/scene_player.c", "sound_request_play(step->audio_name);", ""),
@@ -635,7 +638,7 @@ MUTATIONS = [
     ("src/app/scene_layers.c", "overlay->grow_elapsed_us = 0;", ""),
     ("src/app/scene_view.c", "if (texture == NULL || texture->state == CACHED_TEXTURE_MISSING) {\n        area.x", "if (texture->state == CACHED_TEXTURE_MISSING) {\n        area.x"),
     ("src/app/scene_view.c", "if (texture->state != CACHED_TEXTURE_READY) {\n        return;\n    }\n", ""),
-    ("src/app/scene_view.c", "stage->layers.text_lines[index].in_use && ", ""),
+    ("src/app/scene_view.c", "stage->layers.text_lines[index].in_use && stage->layers.text_lines[index].alpha > 0.0f) {", "stage->layers.text_lines[index].alpha > 0.0f) {"),
     ("src/app/viewer_app.c", " && !scene_layers_text_is_fading_out(scene_stage_layers())", ""),
     ("src/app/scene_layers.c", "layers->text_lines[index].in_use && layers->text_lines[index].fade_target_alpha <= 0.0f", "layers->text_lines[index].in_use"),
     ("src/app/scene_layers.c", "layers->text_lines[index].in_use && layers->text_lines[index].fade_target_alpha <= 0.0f", "layers->text_lines[index].fade_target_alpha <= 0.0f"),
@@ -675,7 +678,7 @@ MUTATIONS = [
     ("src/app/script_file.c", "return label_size == remaining;", "return 1;"),
     ("src/app/script_file.c", "if (!sizes_add_up(size, code_size, string_size, label_size)) {", "if (0) {"),
     ("src/app/script_file.c", "if (code_size % SCRIPT_FILE_BYTES_PER_WORD != 0) {", "if (0) {"),
-    ("src/app/script_file.c", "if (word_index >= file->word_count) {", "if (0) {"),
+    ("src/app/script_file.c", "{\n    if (word_index >= file->word_count) {", "{\n    if (0) {"),
     ("src/app/script_file.c", "word_index >= file->word_count || file->word_count - word_index < WORDS_IN_U32", "word_index >= file->word_count"),
     ("src/app/script_file.c", "word_index >= file->word_count || file->word_count - word_index < WORDS_IN_U32", "file->word_count - word_index < WORDS_IN_U32"),
     ("src/app/script_file.c", "word_at(file, word_index) | (word_at(file, word_index + 1) << 16)", "word_at(file, word_index + 1) | (word_at(file, word_index) << 16)"),
@@ -759,7 +762,7 @@ PYTHON_MUTATIONS = [
     ("tests/tools/run_tests.py", "first = [name for name in files_to_run_first if name in matching]", "first = list(files_to_run_first)"),
     ("tests/tools/run_tests.py", "first = [name for name in files_to_run_first if name in matching]", "first = []"),
     ("tests/tools/run_tests.py", " and result.testsRun > 0", ""),
-    ("tools/assets/convert_assets.py", "tempfile.mkdtemp(prefix=WORK_FOLDER_PREFIX)", "tempfile.mkdtemp(dir=output_folder, prefix=WORK_FOLDER_PREFIX)"),
+    ("tools/assets/convert_assets.py", "tempfile.mkdtemp(prefix=WORK_FOLDER_PREFIX)\n        try:\n            texture_results", "tempfile.mkdtemp(dir=output_folder, prefix=WORK_FOLDER_PREFIX)\n        try:\n            texture_results"),
     ("tools/assets/convert_assets.py", "STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)", "STOP_SIGNALS = (signal.SIGTERM, signal.SIGHUP)"),
     ("tools/assets/convert_assets.py", "STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)", "STOP_SIGNALS = (signal.SIGINT, signal.SIGHUP)"),
     ("tools/assets/convert_assets.py", "STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)", "STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)"),
@@ -768,8 +771,8 @@ PYTHON_MUTATIONS = [
     ("tools/assets/convert_assets.py", "    if stop_signal_number is not None:\n        return EXIT_CODE_BASE_FOR_SIGNALS + stop_signal_number\n", ""),
     ("tools/assets/convert_assets.py", "    except SystemExit:\n        shutil.rmtree(work_folder, ignore_errors=True)\n        raise\n", "    except SystemExit:\n        raise\n"),
     ("tools/assets/convert_assets.py", "    except SystemExit:\n        shutil.rmtree(work_folder, ignore_errors=True)\n        raise\n", "    except SystemExit:\n        shutil.rmtree(work_folder, ignore_errors=True)\n"),
-    ("tools/assets/convert_assets.py", "            delete_work_folder(work_folder)\n", "            pass\n"),
-    ("tools/assets/convert_assets.py", "    remove_old_work_folders()\n", ""),
+    ("tools/assets/convert_assets.py", "            delete_work_folder(work_folder)\n        failures = failures + text_failures + composed_failures + talk_failures", "            pass\n        failures = failures + text_failures + composed_failures + talk_failures"),
+    ("tools/assets/convert_assets.py", "    remove_old_work_folders()\n    packs = pack_files.PackSet(apk_folder)", "    packs = pack_files.PackSet(apk_folder)"),
     ("tools/assets/convert_assets.py", "os.path.getmtime(path) < oldest_kept_time", "True"),
     ("tools/assets/convert_assets.py", "name.startswith(WORK_FOLDER_PREFIX) and ", ""),
     ("tools/assets/convert_assets.py", "OLD_WORK_FOLDER_SECONDS = 3600", "OLD_WORK_FOLDER_SECONDS = 7200"),
@@ -796,7 +799,8 @@ PYTHON_MUTATIONS = [
     ("tools/assets/narration.py", "gtex_bytes = None if natural_width is None else record.read_if_current(relative_path, key)", "gtex_bytes = record.read_if_current(relative_path, key)"),
     ("tools/assets/narration.py", "FIRST_LINE_TOP_BASE_IN_CLIP = 8.0", "FIRST_LINE_TOP_BASE_IN_CLIP = 6.25"),
     ("tools/assets/narration.py", "FIRST_LINE_TOP_PER_POS_Y_IN_CLIP = 3.77", "FIRST_LINE_TOP_PER_POS_Y_IN_CLIP = 3.85"),
-    ("tools/assets/narration.py", "for text in paragraph if text.strip())", "for text in paragraph)"),
+    ("tools/assets/narration.py", "part[\"paragraphs\"] for text in paragraph if text.strip())", "part[\"paragraphs\"] for text in paragraph)"),
+    ("tools/assets/narration.py", 'message["paragraphs"] for text in paragraph if text.strip())]]', 'message["paragraphs"] for text in paragraph)]]'),
     ("tools/assets/narration.py", 'names = [request["name"] for request in set_description.get("bubble_text", [])]', "names = []"),
     ("tools/assets/message_file.py", 'raise MissingEntryError("no such entry: " + name)', 'raise MessageFileError("no such entry: " + name)'),
     ("tools/assets/message_file.py", 'if not every_name_is_plain:\n                raise MessageFileError("entry names are not plain text")\n', ""),
@@ -813,7 +817,7 @@ PYTHON_MUTATIONS = [
     ("../tools/lz.py", "return lz11_decompress(data)", "return lz10_decompress(data)"),
     ("tools/assets/script_assets.py", 'SCRIPT_CODE_FILES = ["ds_rom.py", "message_cues.py", "one_screen_scripts.json", "one_screen_scripts.py", "script_assets.py", "ui_clips.py", "../../../tools/lz.py"]', 'SCRIPT_CODE_FILES = ["ds_rom.py", "message_cues.py", "one_screen_scripts.json", "one_screen_scripts.py", "script_assets.py"]'),
     ("tools/assets/convert_assets.py", "bake_record.remove_files_not_listed(output_folder, OUTPUT_FOLDER_NAMES, wanted_paths)", 'bake_record.remove_files_not_listed(output_folder, [name for name in OUTPUT_FOLDER_NAMES if name != "scripts"], wanted_paths)'),
-    ("tools/assets/script_assets.py", "record.store(baked_path(path), key, plain)", 'record.store(baked_path(path), key, b"HEAD" + plain)'),
+    ("tools/assets/script_assets.py", "record.store(baked_path(path), key, plain)\n\n", "record.store(baked_path(path), key, b\"HEAD\" + plain)\n\n"),
     ("tools/assets/script_assets.py", "        if key is not None:\n            record.store(baked_path(path), key, plain)\n", "        record.store(baked_path(path), key, plain)\n"),
     ("tools/assets/script_assets.py", "    store_new_scripts(record, scripts)\n", ""),
     ("tools/assets/script_assets.py", "        check_script_changes(section, {path: plain for path, (plain, _) in scripts.items()})\n        store_new_scripts(record, scripts)\n", "        store_new_scripts(record, scripts)\n        check_script_changes(section, {path: plain for path, (plain, _) in scripts.items()})\n"),
@@ -904,7 +908,7 @@ PYTHON_MUTATIONS = [
     ("tools/assets/extract_text_key.py", "if key_decodes_every_string(layout, window)]", "]"),
     ("tools/assets/extract_text_key.py", 'dir=apk_folder, prefix="text_key_"', 'prefix="text_key_"'),
     ("tools/assets/extract_text_key.py", "output.write(key)", "output.write(key[:8])"),
-    ("tools/assets/extract_text_key.py", "os.unlink(temporary_path)", "pass"),
+    ("tools/assets/extract_text_key.py", "    try:\n        os.unlink(temporary_path)", "    try:\n        pass"),
     ("tools/assets/extract_text_key.py", "if not keys:", "if False:"),
     ("tools/assets/extract_text_key.py", "if len(keys) > 1:", "if False:"),
     ("tools/assets/extract_text_key.py", "return save_key(apk_folder, keys[0])", "print(keys[0].hex())\n        return save_key(apk_folder, keys[0])"),
@@ -921,7 +925,7 @@ PYTHON_MUTATIONS = [
     ("tools/assets/extract_text_key.py", 'print("error: stopped by " + type(error).__name__, file=sys.stderr)', 'print("error: " + str(error), file=sys.stderr)'),
     ("tools/assets/narration.py", '"font": bake_record.sha256_of_bytes(fonts.pack_bytes(font_path)), ', ""),
     ("tools/assets/narration.py", '"pixels_per_em": pixels_per_em, ', ""),
-    ("tools/assets/narration.py", '"color": list(color)', '"color": []'),
+    ("tools/assets/narration.py", "\"color\": list(color)}\n    key = record.key_for(code, settings, text.encode(\"utf-8\"))", "\"color\": []}\n    key = record.key_for(code, settings, text.encode(\"utf-8\"))"),
     ("tools/assets/narration.py", 'text.encode("utf-8"))\n    natural_width', 'b"")\n    natural_width'),
     ("tools/assets/narration.py", "return bake_record.result_of_own_size(name, gtex_bytes), natural_width", "pass"),
     ("tools/assets/narration.py", 'record.details_of(relative_path).get("natural_width")', "0.0"),
@@ -1017,18 +1021,22 @@ PYTHON_MUTATIONS = [
 ]
 
 
-def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS):
-    process = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+class CommandTimedOut(Exception):
+    pass
+
+
+def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS, output=subprocess.DEVNULL):
+    process = subprocess.Popen(command, cwd=folder, stdout=output, stderr=output, start_new_session=True)
     try:
         return process.wait(timeout=time_limit_seconds) == 0
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
         process.wait()
-        return False
+        raise CommandTimedOut(" ".join(command)) from None
 
 
-def make_succeeds(folder, make_arguments):
-    return command_succeeds(folder, ["make"] + make_arguments)
+def make_succeeds(folder, make_arguments, output=subprocess.DEVNULL):
+    return command_succeeds(folder, ["make"] + make_arguments, output=output)
 
 
 def remove_werror_from_makefile(folder):
@@ -1042,9 +1050,11 @@ def remove_werror_from_makefile(folder):
 def mutation_outcome(folder):
     if not make_succeeds(folder, BUILD_ARGUMENTS):
         return "invalid"
-    if make_succeeds(folder, TEST_ARGUMENTS):
-        return "survived"
-    return "caught"
+    with tempfile.TemporaryFile() as output:
+        if make_succeeds(folder, TEST_ARGUMENTS, output):
+            return "survived"
+        output.seek(0)
+        return "caught by a hang" if TEST_PROGRAM_WAS_STOPPED in output.read() else "caught"
 
 
 def python_test_command_for(path):
@@ -1094,23 +1104,25 @@ def forget_test_object_of(folder, relative_path):
     shutil.rmtree(os.path.join(folder, "build", "tests"), ignore_errors=True)
 
 
-def run_mutations(folder, mutations, outcome_of, survivors, invalid, source_changed=lambda relative_path: None):
+def run_mutations(folder, mutations, outcome_of, listed, source_changed=lambda relative_path: None):
     for relative_path, old_text, new_text in mutations:
         path = os.path.join(folder, relative_path)
         with open(path, encoding="utf-8") as source:
             original = source.read()
         if old_text not in original:
-            invalid.append((relative_path, old_text))
+            listed["invalid"].append((relative_path, old_text))
             continue
         with open(path, "w", encoding="utf-8") as output:
             output.write(original.replace(old_text, new_text, 1))
         source_changed(relative_path)
-        outcome = outcome_of(path)
-        print(outcome, relative_path, "|", old_text[:60].replace("\n", " "), flush=True)
-        if outcome == "survived":
-            survivors.append((relative_path, old_text))
-        if outcome == "invalid":
-            invalid.append((relative_path, old_text))
+        started = time.monotonic()
+        try:
+            outcome = outcome_of(path)
+        except CommandTimedOut:
+            outcome = "timed out"
+        print(outcome, "%.0fs" % (time.monotonic() - started), relative_path, "|", old_text[:60].replace("\n", " "), flush=True)
+        if outcome in listed:
+            listed[outcome].append((relative_path, old_text))
         with open(path, "w", encoding="utf-8") as output:
             output.write(original)
         source_changed(relative_path)
@@ -1130,6 +1142,11 @@ PYTHON_MUTATIONS += [
     ("tools/mutation_check.py", "if file_name in AUDIO_TOOL_FILES:", "if False:"),
     ("tools/mutation_check.py", '",".join(reversed(test_files))', '",".join(test_files)'),
     ("tools/mutation_check.py", "for command in (ALL_PYTHON_TEST_COMMAND, python_tests_in_reverse_order_command(folder)))", "for command in (ALL_PYTHON_TEST_COMMAND,))"),
+    ("tools/mutation_check.py", 'raise CommandTimedOut(" ".join(command)) from None', "return False"),
+    ("tools/mutation_check.py", "            listed[outcome].append((relative_path, old_text))\n", "            pass\n"),
+    ("tools/mutation_check.py", '"TEST_SECONDS_MOST=30", ', ""),
+    ("tools/mutation_check.py", "        output.seek(0)\n", ""),
+    ("tools/mutation_check.py", "stdout=output, stderr=output", "stdout=output, stderr=subprocess.DEVNULL"),
     ("tools/assets/talk_assets.py", "    if color & LARGE_TEXT:\n        alignment = ALIGNED_CENTER\n", ""),
     ("tools/assets/talk_assets.py", "COLOR_OF_TAG[verb] | color & LARGE_TEXT", "COLOR_OF_TAG[verb]"),
     ("tools/assets/ds_shouts.py", "        place = place - 1\n", "        pass\n"),
@@ -1145,9 +1162,8 @@ def copy_repository_tools(temporary_root):
         shutil.copyfile(os.path.join(os.path.dirname(SRC_VITA_FOLDER), "tools", file_name), os.path.join(folder, file_name))
 
 
-def main():
-    survivors = []
-    invalid = []
+def check_every_mutation():
+    listed = {outcome: [] for outcome in OUTCOMES_THAT_FAIL_THE_RUN + ("caught by a hang",)}
     with tempfile.TemporaryDirectory() as temporary_root:
         use_private_temp_folder(temporary_root)
         folder = os.path.join(temporary_root, "srcVita")
@@ -1157,15 +1173,24 @@ def main():
         if not make_succeeds(folder, BUILD_ARGUMENTS) or not make_succeeds(folder, TEST_ARGUMENTS):
             print("baseline tests fail; stopping")
             return 1
-        run_mutations(folder, MUTATIONS, lambda path: mutation_outcome(folder), survivors, invalid, lambda relative_path: forget_test_object_of(folder, relative_path))
+        run_mutations(folder, MUTATIONS, lambda path: mutation_outcome(folder), listed, lambda relative_path: forget_test_object_of(folder, relative_path))
         if not python_baseline_passes(folder):
             print("baseline python tests fail; stopping")
             return 1
-        run_mutations(folder, PYTHON_MUTATIONS, lambda path: python_mutation_outcome(folder, path), survivors, invalid)
-    print("mutations:", len(MUTATIONS) + len(PYTHON_MUTATIONS), "survivors:", len(survivors), "invalid:", len(invalid))
-    for entry in invalid:
-        print("invalid", entry[0], entry[1][:60])
-    return 1 if survivors or invalid else 0
+        run_mutations(folder, PYTHON_MUTATIONS, lambda path: python_mutation_outcome(folder, path), listed)
+    print("mutations:", len(MUTATIONS) + len(PYTHON_MUTATIONS), ", ".join("%s: %d" % (outcome, len(entries)) for outcome, entries in listed.items()))
+    for outcome, entries in listed.items():
+        for relative_path, old_text in entries:
+            print(outcome, relative_path, "|", old_text.replace("\n", " "))
+    return 1 if any(listed[outcome] for outcome in OUTCOMES_THAT_FAIL_THE_RUN) else 0
+
+
+def main():
+    try:
+        return check_every_mutation()
+    except CommandTimedOut as error:
+        print("baseline timed out; stopping:", error)
+        return 1
 
 
 if __name__ == "__main__":
