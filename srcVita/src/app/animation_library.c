@@ -9,6 +9,7 @@
 
 #define BUNDLE_ANIMATION_PREFIX "animation "
 #define NAME_BUCKET_COUNT 1024u
+#define MISSING_NAME_MAX 64
 #define NO_SLOT (-1)
 
 static char folder[FILE_PATH_MAX];
@@ -20,6 +21,8 @@ static int is_unused_now[ANIMATION_LIBRARY_MAX];
 static unsigned long long use_clock;
 static int loaded_count;
 static int evicted_count;
+static char missing_names[MISSING_NAME_MAX][ASSET_NAME_MAX];
+static int missing_count;
 static animation_library_in_use_check in_use_check;
 
 static void note_use(int index)
@@ -37,6 +40,7 @@ static void forget_all_names(void)
 {
     unsigned int bucket;
 
+    missing_count = 0;
     for (bucket = 0; bucket < NAME_BUCKET_COUNT; bucket++) {
         first_slot_in_bucket[bucket] = NO_SLOT;
     }
@@ -178,6 +182,10 @@ static struct animation *read_animation_file(const char *name)
     }
     result = file_read_whole(path, &text, &text_size);
     if (result != FILE_OK) {
+        if (result == FILE_ERR_OPEN && missing_count < MISSING_NAME_MAX && strlen(name) < ASSET_NAME_MAX) {
+            snprintf(missing_names[missing_count], ASSET_NAME_MAX, "%s", name);
+            missing_count++;
+        }
         run_log_write("animation missing name=%s code=%d", name, result);
         return NULL;
     }
@@ -222,10 +230,16 @@ const struct animation *animation_library_load(const char *name)
 {
     const struct animation *existing;
     struct animation *animation;
+    int index;
 
     existing = find_loaded(name);
     if (existing != NULL) {
         return existing;
+    }
+    for (index = 0; index < missing_count; index++) {
+        if (strcmp(missing_names[index], name) == 0) {
+            return NULL;
+        }
     }
     if (loaded_count >= ANIMATION_LIBRARY_MAX && !evict_least_recent_unused()) {
         run_log_write("animation library_full name=%s", name);
@@ -323,6 +337,7 @@ int animation_library_add_bundle(const char *text, unsigned int text_size)
     const char *start;
     int added;
 
+    missing_count = 0;
     end = text + text_size;
     added = 0;
     evict_to_make_room_for(bundled_animations_not_loaded(text, end));
@@ -398,6 +413,7 @@ int animation_library_add_prepared(struct animation_bundle *bundle)
     int missing;
     int added;
 
+    missing_count = 0;
     missing = 0;
     for (index = 0; index < bundle->count; index++) {
         missing = missing + (find_loaded(bundle->animations[index]->name) == NULL);

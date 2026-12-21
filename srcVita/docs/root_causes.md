@@ -4161,6 +4161,14 @@ Both versions of the effect table now send the flash through the same disc rende
 
 `test_white_wipe` checks the flash timing and the absence of rescue events. `test_light_above_the_covers` checks both table formats. `test_wipe_grey_and_scripted_view` checks partial cover before full size.
 
+### 510. A missing animation held up every tick of the van ride
+
+In `chk-r1c7-035503.mp4` the van took more than a minute to enter the picture. The DS set lacked both passing lights from roots 385 and 476. Native op 0x82 in `func_02023fdc` looks up the maker through `func_0201ee6c`. The port searched the card again each time the actor updated. Each failed open took about 700 ms. The log records 1,222 attempts from tick 59002 to the end of the run.
+
+The animation library remembers up to 64 distinct failed opens until the next bundle or library reset. A later scene can supply the animation. Read, parse and memory failures can still retry. The set needs the lights baked into it for the full picture.
+
+`test_missing_files_are_tried_once_per_scene` asks for two absent animations over 600 ticks, checks for just two file misses and loads both after the next bundle arrives. It also checks that clearing the library allows a new attempt.
+
 ## Still open
 
 A player can see or hear these:
