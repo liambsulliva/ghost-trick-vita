@@ -152,6 +152,12 @@ make -C srcVita smoke-mutations
 
 This proves the checks: it breaks the app in a copy of this folder and the set in a folder of links, one thing at a time, and requires the check for that thing to fail. It needs an earlier `make smoke` for the story, the start states and the package. `SMOKE_ARGUMENTS=--full` adds the breaks only the whole-story flows catch. It takes about two minutes, or five with `--full`.
 
+```bash
+node srcVita/tools/run_log_check.mjs run.log --before earlier.log --recording run.json
+```
+
+This checks the `run.log` of a long run from the Vita: late and held pictures, late or lost sounds, music away from normal speed, unfinished route steps and every warning. Each fault has its log time, tick, scene and, with the recorder's file, its time in the video. `--before` marks what an earlier log didn't have, and `--full` also requires the whole story. It leaves loading and fast forward out of the timing checks but still reports their errors. `tests/smoke/run_log_accepted.txt` lists the faults to pass over, each with the root cause or finding that explains it. It exits with 1 while any other fault is left.
+
 Before pushing, run the audit from the top of the repository with your key file in place. If it prints `key search skipped`, the key was not searched for.
 
 ```bash

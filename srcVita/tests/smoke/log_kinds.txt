@@ -6,6 +6,7 @@ fail animation not_in_manifest
 fail animation out_of_memory
 fail animation path_too_long
 fail background not_in_manifest
+fail burst not_ready
 fail burst pause_timed_out
 fail burst refused
 fail capture path_too_long
@@ -16,6 +17,7 @@ fail command unknown
 fail credits missing
 fail font failed
 fail frame cap_missed
+fail log dropped_bytes
 fail manifest invalid
 fail manifest missing
 fail manifest out_of_memory
@@ -46,6 +48,7 @@ fail scene missing
 fail scene out_of_memory
 fail scene path_too_long
 fail scene too_many_beams
+fail scene too_many_irises
 fail scene too_many_objects
 fail scene too_many_overlays
 fail scene too_many_plates
@@ -117,6 +120,9 @@ ok asset sets
 ok background selected
 ok background shown
 ok build id
+ok burst off
+ok burst on
+ok burst reserved
 ok capture name
 ok chapter_replay chapter
 ok command drag
@@ -161,10 +167,12 @@ ok phone_book plates
 ok pose held
 ok reader large_buffer
 ok record reveal
+ok recorder module
 ok renderer ready
 ok renderer snapshot_target
 ok right_stick x
 ok save chapter
+ok save chapter_select
 ok save erased
 ok save game_cleared
 ok save icon
@@ -278,5 +286,6 @@ ok title open
 ok title pick
 ok toast *
 ok touch began
+ok unlock_code entered
 ok update long
 ok viewer ready
