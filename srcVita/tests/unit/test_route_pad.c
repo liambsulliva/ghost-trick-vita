@@ -197,6 +197,18 @@ static void test_the_pad_presses_the_rewind_button_once_it_is_up(void)
     CHECK_INT(machine.music_id, 0);
 }
 
+static void test_a_press_on_rewind_finishes_a_touch_step_before_its_dwell_ends(void)
+{
+    start_with_one_step(SCRIPT_ROUTE_TOUCH, "-", "timeleap_armed");
+    route.steps[0].dwell_ticks = TICKS_FOR_THE_REWIND * 2;
+    script_soul_run_command(&machine, "Timeleap", "SELECT");
+    run_ticks(SCRIPT_REWIND_SLIDE_TICKS / 2);
+    CHECK(script_soul_route_step(&machine) != NULL);
+    run_ticks(SCRIPT_REWIND_SLIDE_TICKS);
+    CHECK(script_soul_route_step(&machine) == NULL);
+    CHECK(!body_got("timeleap", "jump"));
+}
+
 static void test_the_final_rewind_keeps_the_music(void)
 {
     start_with_one_step(SCRIPT_ROUTE_WAIT, "-", "ticks:1");
@@ -783,6 +795,7 @@ int main(void)
     test_a_frame_wait_holds_while_an_actor_shows_one_frame();
     test_the_pad_picks_the_route_panel_only_once_the_step_has_begun();
     test_the_pad_presses_the_rewind_button_once_it_is_up();
+    test_a_press_on_rewind_finishes_a_touch_step_before_its_dwell_ends();
     test_the_final_rewind_keeps_the_music();
     test_a_dead_talk_from_a_living_core_is_a_core_talk();
     test_a_dead_talk_from_a_dead_core_talks_to_the_dead();

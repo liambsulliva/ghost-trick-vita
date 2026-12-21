@@ -3856,6 +3856,16 @@ The class: every setting that fast-forward changes, at every place where it ends
 
 Guard: `test_viewer_app.c` fast-forwards to a tick, resumes, and checks the sound speed and which art gets read. Two entries in `mutation_check.py` put the two faults back.
 
+### 473. Auto-play never finished its rewind steps
+
+The route's 13 `touch` steps lost their `route_step_done` line, so the smoke test failed on `action_touch` and 11 parts of the story. The rewinds themselves still played.
+
+Auto-play presses Rewind about 5 ticks after the button is up, but the step waited out its dwell, 90 ticks in Chapter 1, before it counted as begun. Those ticks used to run out while the room ran on behind the clock. Root cause 461 made the room stand still during the clock, as native does (`func_0203e890`), so the scene changed 68 ticks after the step was ready. Only auto-play runs route steps, so a player's game never waited for this.
+
+The class: a route step whose input goes in before its dwell ends. A reach that starts a talk with the dead already counted at once, and a press on Rewind now does too.
+
+Guard: `test_a_press_on_rewind_finishes_a_touch_step_before_its_dwell_ends` in `tests/unit/test_route_pad.c`, with a mutation, and `action_touch` in the smoke test.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

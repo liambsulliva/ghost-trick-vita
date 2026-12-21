@@ -310,6 +310,7 @@ MUTATIONS = [
     ("src/app/script_tables.c", "return !soul_is_on || (effect_id >= FIRST_EFFECT_IN_BOTH_VIEWS", "return (effect_id >= FIRST_EFFECT_IN_BOTH_VIEWS"),
     ("src/app/script_tables.c", "#define LAST_EFFECT_IN_BOTH_VIEWS 13", "#define LAST_EFFECT_IN_BOTH_VIEWS 14"),
     ("src/app/script_soul.c", "    machine->retry_waits_for_the_rewind = 1;", "    machine->retry_waits_for_the_rewind = 0;"),
+    ("src/app/script_soul.c", "step->action == SCRIPT_ROUTE_TOUCH && machine->soul.rewind_press_ticks > 0", "step->action == SCRIPT_ROUTE_TOUCH && machine->soul.rewind_press_ticks < 0"),
     ("src/app/script_soul.c", "outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT)", "outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK)"),
     ("src/app/script_soul.c", "    machine->retry_fades_in_from_black = 1;", "    machine->retry_fades_in_from_black = 0;"),
     ("src/app/script_fades.c", "#define RETRY_FADE_IN_FRAMES 15", "#define RETRY_FADE_IN_FRAMES 30"),
