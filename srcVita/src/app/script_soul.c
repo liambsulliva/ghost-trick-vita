@@ -1402,6 +1402,8 @@ int script_soul_step_eyecatch(struct script_machine *machine)
         script_ghost_copies_show_for_a_moment(machine);
         script_soul_start_player_mark(machine);
     }
+    //* native pGameMainEyeCatch leaves layer-7 uSoulDeadEffect pulsing while Trick Time runs
+    script_soul_report_start_core(machine);
     report_hud(machine);
     return 1;
 }
