@@ -4501,6 +4501,16 @@ The class: every rewind the player starts with the button, because they all take
 
 Guard: `tests/unit/test_movie_ends.c` presses the button and follows the picture down to black, then checks that the film plays.
 
+### 549. A crate hung from the crane after it had swung away
+
+At 14:16 in `chk-r1c1r-105027.mp4` the crane carries a pallet of crates beside the ghost's hook, in the living view and as a blue shape in the ghost view. PC (0:24:28) shows the arm and the hook alone, because the crane had already swung the crates to its far side.
+
+The script is right: `containerAct000` in st01_game013 plays `container_wait` once flag 0x1041 says the crane has moved. That table's 0xfffd word names resource 3761, while the swinging crate is resource 3760. The remaster keeps them as `st01_container_010` and `st01_container_000`. The converter matched `container_wait` by name alone, took the first folder in the alphabet, and drew frame 0 of the swing at the settled crate's place.
+
+The class: every table whose name doesn't name its art. 21 tables in 22 scripts drew another resource's art: the crane's hook, two balls, the lid, the shelf, a book, the phone stand, the ceiling door, the drums, two phones, the umbrella and eight parts of the cabin in st13_demo000. `resolve_tables` now uses the name that other scripts give the same resource. Without one, it guesses among the folders that no other table in the script names. The new art has as many frames as the DS resource in every case but the phone stand (37 against 22). These need a new bake of the remastered set.
+
+Guard: `tests/tools/test_table_art.py` checks both rules, then resolves every table in the game and fails when two resources share one art. Two pairs are listed there because their scripts list no art of their own: the lighter in the st02 scripts and the table in four st14 scripts.
+
 ## Still open
 
 A player can see or hear these:
