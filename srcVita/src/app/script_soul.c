@@ -2318,6 +2318,7 @@ static int game_over_waits_for_a_retry(const struct script_machine *machine)
 }
 
 static const struct script_route_step *current_route_step(const struct script_machine *machine);
+static void finish_route_step(struct script_machine *machine, const struct script_route_step *step);
 
 static void forget_the_core_kept_for_the_retry(struct script_machine *machine)
 {
@@ -2595,6 +2596,7 @@ static void take_trick_in_the_ghost_view(struct script_machine *machine)
 static void fire_the_trick_kept_for_the_leave(struct script_machine *machine)
 {
     struct script_soul *soul;
+    const struct script_route_step *leave;
 
     soul = &machine->soul;
     if (!soul->trick_waits_for_the_leave || soul->is_leaving_view || soul->view_change_ticks_left > 0) {
@@ -2608,6 +2610,16 @@ static void fire_the_trick_kept_for_the_leave(struct script_machine *machine)
         return;
     }
     soul->mark_age_ticks = MARK_IS_OFF;
+    leave = current_route_step(machine);
+    if (leave != NULL && leave->action == SCRIPT_ROUTE_GHOST_OFF && soul->route_step + 1 < machine->route->step_count) {
+        const struct script_route_step *next = &machine->route->steps[soul->route_step + 1];
+
+        if (next->action == SCRIPT_ROUTE_TRICK && strcmp(next->script, leave->script) == 0 &&
+            next->slot == soul->active_slot && strcmp(next->object, machine->objects[soul->active_object].name) == 0 &&
+            (leave->object[0] == '\0' || strcmp(leave->object, next->object) == 0)) {
+            finish_route_step(machine, leave);
+        }
+    }
     fire_trick(machine);
 }
 

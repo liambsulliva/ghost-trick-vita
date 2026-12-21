@@ -4327,6 +4327,14 @@ Native `func_02053dd4` creates the copy when the body has a visible frame. Root 
 
 The view now keeps the disc and ring textures in use alongside the interface art between rescues. `test_start_core_pulse` gives the view eight ticks before the pulse, then checks that both textures are ready. The drawing check used to load each texture itself, hiding a late read.
 
+### 533. Autoplay repeated a trick after a manual press
+
+In `chk-r1c1r-105027.mp4` Cross left ghost view and unfolded the cot. Autoplay folded it again and waited for the open cot. The log shows two tricks at ticks 13474 and 13589. One more press at 16317 restored progress.
+
+Native `func_02032914` handles leaving ghost view. The port also lets Cross queue a trick on that exit. The test route represents those actions as two steps. When the queued trick fired first, the route took its starting count after the trick and tried it again.
+
+The player now records the exit before firing the queued trick when the next step names the same script, object and core slot. All 193 adjacent exit and trick pairs in the route use the same script and object. `test_autoplay_counts_the_trick_that_left_the_ghost_view` checks the count after resuming and guards against advancing a trick for a different object.
+
 ## Still open
 
 A player can see or hear these:

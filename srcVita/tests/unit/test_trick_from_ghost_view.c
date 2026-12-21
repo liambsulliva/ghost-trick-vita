@@ -84,6 +84,32 @@ static void test_cross_in_the_ghost_view_leaves_it_and_then_tricks(void)
     CHECK(message_at("core", "action") > message_at("core", "ready"));
 }
 
+static void test_autoplay_counts_the_trick_that_left_the_ghost_view(void)
+{
+    static struct script_route route;
+    static const char steps[] = "step s ghost_off lamp 0 0 -\nstep s trick lamp 0 0 -\n";
+
+    start_in_the_ghost_view_on_a_core();
+    CHECK(script_route_read(&route, steps, sizeof(steps) - 1));
+    machine.route = &route;
+    script_soul_script_began(&machine, "s");
+    script_machine_note_press(&machine);
+    step(TICKS_TO_LEAVE_THE_VIEW);
+    CHECK_INT(machine.soul.tricks_fired, 1);
+    machine.route_is_driving = 1;
+    step(TICKS_FOR_THE_TRICK_ACTION);
+    CHECK_INT(machine.soul.route_step, 2);
+    CHECK_INT(machine.soul.tricks_fired, 1);
+
+    start_in_the_ghost_view_on_a_core();
+    memcpy(route.steps[1].object, "radio", sizeof("radio"));
+    machine.route = &route;
+    script_soul_script_began(&machine, "s");
+    script_machine_note_press(&machine);
+    step(TICKS_TO_LEAVE_THE_VIEW);
+    CHECK_INT(machine.soul.route_step, 0);
+}
+
 static void test_the_trick_pill_in_the_ghost_view_does_the_same(void)
 {
     start_in_the_ghost_view_on_a_core();
@@ -151,6 +177,7 @@ int main(void)
 {
     test_the_ghost_view_shows_the_trick_pill_for_a_core_with_a_trick();
     test_cross_in_the_ghost_view_leaves_it_and_then_tricks();
+    test_autoplay_counts_the_trick_that_left_the_ghost_view();
     test_the_trick_pill_in_the_ghost_view_does_the_same();
     test_a_scripted_sequence_started_by_the_trick_keeps_its_state();
     test_a_busy_core_keeps_the_ghost_view_and_hides_the_pill();
