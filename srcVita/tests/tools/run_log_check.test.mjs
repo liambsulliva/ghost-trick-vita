@@ -207,6 +207,17 @@ test("an accepted line passes and is counted, and its neighbour does not", async
     assert.equal(result.acceptedCount, 1);
 });
 
+test("a line accepted in one set still fails in the other", async () => {
+    const acceptedText = "warning@remastered script no_motion_row name=wine | root cause 480\n";
+    const inSets = (...running) => [...cleanEvents(), ...running.map((set) => [0.003, `asset sets remastered=1 ds=1 running=ux0:data/ghosttrick/${set}`]), [20, "script no_motion_row name=wine"]];
+    const faults = async (...running) => (await check(inSets(...running), { acceptedText })).findings.length;
+    assert.equal(await faults("assets"), 0);
+    assert.equal(await faults("assets_ds"), 1);
+    assert.equal(await faults("assets", "assets_ds"), 1);
+    assert.equal(await faults(), 1);
+    assert.throws(() => readAccepted("warning@pc script no_motion_row name=wine | root cause 480"), /no check and pattern/);
+});
+
 test("the command exits 0, 1 and 2, and takes the video time from the recording", async () => {
     const run = (...options) => spawnSync(process.execPath, [TOOL_PATH, ...options], { encoding: "utf8" });
     const path = join(folder, "run.log");

@@ -1,4 +1,4 @@
-# lines tools/run_log_check.mjs accepts in a run log, as "check pattern | reason"
+# lines tools/run_log_check.mjs accepts in a run log, as "check pattern | reason", and "check@remastered" or "check@ds" accepts it in that set alone
 # the reason names the root cause or finding that explains the line, and anything not listed here fails the check
 warning script script_change_past_baked_files name=GOTO TITLE | root cause 174, the story's last jump opens the title and names no script file
 warning script stored_only name=0xee | root cause 125, the op reloads a DS colour table that the port doesn't have
@@ -11,6 +11,23 @@ warning script no_text_lines name=m15_0110 | root cause 475, one of its pages is
 warning script no_text_lines name=m03_5001 | root cause 377, one of its pages is an empty paragraph
 warning script no_text_lines name=m09_3400c | root cause 377, one of its pages is an empty paragraph
 warning script no_text_lines name=m14_7180 | root cause 377, one of its pages is an empty paragraph
+warning@remastered script no_motion_row name=b1_dool | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=b1_lamp | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=b1_toy2 | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=bottle | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=capcel | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=demo_bottle | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=juwaki | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=kaidan_odori | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=lever1 | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=nabe | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=noise_black | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=pipe_chair | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=rock | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=tel | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=tel_kasane | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=wine | root cause 480, the Android package has no art for it, and the DS set does
+warning@remastered script no_motion_row name=wine_kasane | root cause 480, the Android package has no art for it, and the DS set does
 warning script no_motion_row name=canon_core | root cause 333, only a core, and the DS set has no art for it either
 warning script no_motion_row name=carcass | root cause 333, only a core, and the DS set has no art for it either
 warning script no_motion_row name=cicel_soul | root cause 333, only a core, and the DS set has no art for it either
