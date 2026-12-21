@@ -257,6 +257,10 @@ read-ahead: build/tests/golden/script_replay build/host/art_timeline
 	ART_HOLD_TICKS=$(PLAN_STOP_TICK) sh tests/tools/art_holds.sh build/host/art_timeline ../extracted/vita_assets/$(PLAN_SET) build/golden/timeline_$(PLAN_SET) --record 1
 	python3 -I tools/assets/read_ahead.py build/golden/cues_paced_$(PLAN_SET).tsv ../extracted/vita_assets/$(PLAN_SET)/scripts ../extracted/vita_assets/$(PLAN_SET)/animations build/golden/timeline_$(PLAN_SET)/part_*.txt
 
+audio-timing: build/host/art_timeline
+	ART_HOLD_TICKS=$(PLAN_STOP_TICK) sh tests/tools/art_holds.sh build/host/art_timeline ../extracted/vita_assets/$(PLAN_SET) build/golden/audio_$(PLAN_SET) $(AUDIO_TIMING_OPTIONS)
+	sh tests/tools/late_audio.sh build/golden/audio_$(PLAN_SET)
+
 route-check: build/tests/golden/script_replay
 	@mkdir -p build/golden
 	build/tests/golden/script_replay --scripts $(PLAN_SCRIPTS) --timing remaster --auto-paced --marks --stop-tick $(PLAN_STOP_TICK) --cues build/golden/route_cues.txt --chapter-starts build/golden/chapter_starts.txt > build/golden/route_marks.txt
@@ -280,11 +284,14 @@ build/host/scene_render: $(HOST_RENDER_SRCS) build/host/stb_vorbis.o $(TEST_HEAD
 scene-render: build/host/scene_render
 
 TIMELINE_OBJECT_FOLDER := build/host/timeline
-TIMELINE_SRCS := $(APP_SRCS) $(filter-out tests/fakes/fake_reader.c,$(HOST_RENDER_FAKES)) tests/host/host_platform.c tests/golden/null_renderer.c tests/golden/art_timeline.c
+TIMELINE_SRCS := $(APP_SRCS) $(filter-out tests/fakes/fake_reader.c,$(HOST_RENDER_FAKES)) tests/host/host_platform.c tests/golden/null_renderer.c tests/golden/art_timeline.c tests/golden/audio_timeline.c
 TIMELINE_OBJECTS := $(patsubst %.c,$(TIMELINE_OBJECT_FOLDER)/%.o,$(TIMELINE_SRCS))
 $(TIMELINE_OBJECT_FOLDER)/src/app/texture_cache.o: TIMELINE_NAMES := -Dtexture_cache_use_or_start_loading=timeline_cache_use -Dtexture_cache_keep_or_start_reading_ahead=timeline_cache_read_ahead
 $(TIMELINE_OBJECT_FOLDER)/src/app/script_route_pad.o: TIMELINE_NAMES := -Dscript_route_pad_frame=timeline_route_pad_frame
 $(TIMELINE_OBJECT_FOLDER)/src/app/read_ahead.o: TIMELINE_NAMES := -Dread_ahead_note_mark=timeline_note_mark
+
+$(TIMELINE_OBJECT_FOLDER)/src/app/music_engine.o: TIMELINE_NAMES := -Dmusic_engine_init=timeline_music_init -Dmusic_engine_use_folder=timeline_music_use_folder -Dmusic_request_prepare=timeline_music_prepare -Dmusic_read_ahead=timeline_music_read_ahead -Dmusic_request_play=timeline_music_play -Dmusic_request_play_at=timeline_music_play_at -Dmusic_request_stop=timeline_music_stop
+$(TIMELINE_OBJECT_FOLDER)/src/app/sound_engine.o: TIMELINE_NAMES := -Dsound_engine_init=timeline_sound_init -Dsound_request_prepare=timeline_sound_prepare -Dsound_request_start=timeline_sound_start -Dsound_request_play=timeline_sound_play
 
 $(TIMELINE_OBJECT_FOLDER)/%.o: %.c $(TEST_HEADERS) $(wildcard tests/host/*.h) $(wildcard tests/golden/*.h)
 	@mkdir -p $(dir $@)

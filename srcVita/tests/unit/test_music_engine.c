@@ -703,11 +703,7 @@ static void test_a_gap_in_the_playback_after_a_fade_still_ramps_in_again(void)
     music_request_play("song", 1);
     pump(3);
     music_request_play("song", 1);
-    pump(1);
-    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    pump(1);
-    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    pump(2);
+    pump(4);
     CHECK_INT(count_in_log("from=0 to=32768"), 2);
     fake_clock_advance_us(300000);
     pump(1);
@@ -730,19 +726,6 @@ static void test_a_gap_during_a_fade_counts_as_late_but_does_not_bring_the_music
     pump_until_port_closes();
     CHECK_HAS_TEXT(log_text(), "music stopped name=song reason=stop ");
     CHECK_HAS_TEXT(log_text(), "late=1");
-    finish();
-}
-
-static void test_a_stop_while_idle_frees_the_track(void)
-{
-    set_up();
-    add_track("song");
-    music_request_prepare("song");
-    pump(1);
-    CHECK_INT(fake_memory_blocks_in_use(), 1);
-    music_request_stop(0);
-    pump(1);
-    CHECK_INT(fake_memory_blocks_in_use(), 0);
     finish();
 }
 
@@ -984,26 +967,6 @@ static void test_the_last_frame_of_the_track_is_a_valid_loop_end(void)
     pump(1);
     CHECK_HAS_TEXT(log_text(), "loop_start=0 loop_last=44099");
     CHECK(strstr(log_text(), "bad_loop_file") == NULL);
-    finish();
-}
-
-static void test_a_new_track_fades_the_old_one_out_then_loads_and_starts(void)
-{
-    set_up();
-    add_track("song");
-    add_track("other");
-    music_request_play("song", 1);
-    pump(3);
-    music_request_play("other", 0);
-    pump(1);
-    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    CHECK_HAS_TEXT(log_text(), "music stopped name=song reason=stop ");
-    CHECK(strstr(log_text(), "music loaded name=other") == NULL);
-    pump(1);
-    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    CHECK_HAS_TEXT(log_text(), "music loaded name=other");
-    CHECK_HAS_TEXT(log_text(), "music started name=other looping=0");
-    CHECK_INT(fake_memory_blocks_in_use(), 1);
     finish();
 }
 
@@ -1255,7 +1218,7 @@ static void test_switching_during_prepare_keeps_each_song_with_its_loop_file(voi
     CHECK(!music_prepare_is_done("song"));
     pump(3);
     CHECK(music_prepare_is_done("song"));
-    CHECK_INT(count_in_log("music loaded name=song "), 3);
+    CHECK_INT(count_in_log("music loaded name=song "), 2);
     finish();
 }
 
@@ -1273,8 +1236,58 @@ static void test_switching_after_a_song_ends_stays_silent(void)
     finish();
 }
 
-static void test_read_ahead_waits_for_the_fade_and_reuses_the_loaded_song(void)
+static void test_a_stopped_track_stays_ready_to_play_again(void)
 {
+    set_up();
+    add_track("song");
+    music_request_play("song", 1);
+    pump(3);
+    music_request_stop(0);
+    pump(4);
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    music_request_play("song", 1);
+    pump(1);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK_INT(count_in_log("music loaded name=song"), 1);
+    finish();
+}
+
+static void test_a_song_nobody_expected_loads_while_the_old_one_fades(void)
+{
+    set_up();
+    add_track("song");
+    add_track("other");
+    music_request_play("song", 1);
+    pump(3);
+    music_request_play("other", 0);
+    pump(3);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK_HAS_TEXT(log_text(), "music stopped name=song reason=stop ");
+    CHECK_INT(count_in_log("music loaded name=other"), 1);
+    CHECK_INT(count_in_log("music started name=other looping=0"), 1);
+    finish();
+}
+
+static unsigned long long microseconds_to_start(const char *name)
+{
+    unsigned long long asked_us;
+    char started[64];
+
+    snprintf(started, sizeof(started), "music started name=%s ", name);
+    asked_us = fake_clock_peek_us();
+    while (count_in_log(started) == 0 && fake_clock_peek_us() < asked_us + 5000000ULL) {
+        pump(1);
+    }
+    return fake_clock_peek_us() - asked_us - (fake_audio_port_grain_count(AUDIO_PORT_MUSIC) > 0 ? GRAIN_US_AS_THE_FAKE_ADVANCES : 0);
+}
+
+static void test_an_expected_song_takes_over_inside_one_grain(void)
+{
+    static short expected[MUSIC_GRAIN_FRAMES * 2];
+    int grain_of_the_change;
+    int old_frame;
+    int sample;
+
     set_up();
     add_track("song");
     add_track("next");
@@ -1282,17 +1295,43 @@ static void test_read_ahead_waits_for_the_fade_and_reuses_the_loaded_song(void)
     pump(3);
     music_read_ahead("next");
     pump(3);
+    CHECK_INT(count_in_log("music loaded name=next"), 1);
     CHECK_INT(count_in_log("music stopped"), 0);
-    music_request_stop(30);
-    pump(1);
+    CHECK_INT(count_in_log("music ramp "), 1);
+    grain_of_the_change = grains_played();
+    old_frame = (grain_of_the_change - 1) * MUSIC_GRAIN_FRAMES;
+    music_request_play("next", 1);
+    CHECK(microseconds_to_start("next") < 1000);
+    CHECK_INT(grains_played(), grain_of_the_change + 1);
+    for (sample = 0; sample < MUSIC_GRAIN_FRAMES * 2; sample++) {
+        int frame;
+
+        frame = sample / 2;
+        expected[sample] = linear[sample];
+        if (frame < RAMP_IN_FRAMES) {
+            int gain;
+
+            gain = PCM_RAMP_FULL_GAIN * frame / RAMP_IN_FRAMES;
+            expected[sample] = (short)(((linear[sample] * gain) >> 15) + ((linear[old_frame * 2 + sample] * (PCM_RAMP_FULL_GAIN - gain)) >> 15));
+        }
+    }
+    CHECK(memcmp(played_grain(grain_of_the_change), expected, GRAIN_BYTES) == 0);
+    CHECK_INT(fake_audio_port_open_count(AUDIO_PORT_MUSIC), 1);
+    CHECK_HAS_TEXT(log_text(), "music stopped name=song reason=stop ");
+    pump(WINDOW_GRAINS);
+    CHECK_HAS_TEXT(log_text(), "music window name=next index=0 at=0 source_frame=0 grains=11 ");
+    CHECK(memcmp(played_grain(grain_of_the_change + 1), &linear[MUSIC_GRAIN_FRAMES * 2], GRAIN_BYTES) == 0);
+    finish();
+}
+
+static void test_a_song_expected_during_silence_is_loaded_once(void)
+{
+    set_up();
+    add_track("next");
     music_read_ahead("next");
-    pump(4);
-    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    CHECK_INT(count_in_log("music loaded name=next"), 0);
-    pump(4);
-    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    CHECK(music_prepare_is_done("next"));
-    CHECK_INT(count_in_log("music ramp "), 2);
+    pump(3);
+    CHECK_INT(count_in_log("music loaded name=next"), 1);
+    CHECK_INT(fake_audio_port_open_count(AUDIO_PORT_MUSIC), 0);
     music_request_play("next", 1);
     pump(1);
     CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
@@ -1300,25 +1339,318 @@ static void test_read_ahead_waits_for_the_fade_and_reuses_the_loaded_song(void)
     finish();
 }
 
-static void test_the_script_has_priority_over_predicted_music(void)
+static void test_a_playing_song_asked_for_again_starts_from_the_top_at_once(void)
 {
     set_up();
     add_track("song");
-    music_read_ahead("other");
-    music_request_prepare("song");
-    music_read_ahead("other");
+    music_request_play("song", 1);
     pump(5);
-    CHECK(music_prepare_is_done("song"));
+    music_request_play("song", 1);
+    pump(2);
+    CHECK_INT(count_in_log("music started name=song"), 2);
+    CHECK_INT(count_in_log("music loaded"), 1);
+    CHECK_INT(fake_audio_port_open_count(AUDIO_PORT_MUSIC), 1);
+    CHECK(memcmp(played_grain(grains_played() - 1), &linear[MUSIC_GRAIN_FRAMES * 2], GRAIN_BYTES) == 0);
+    finish();
+}
+
+static void test_a_long_fade_gives_way_to_the_expected_song(void)
+{
+    char wanted[64];
+
+    set_up();
+    add_track("song");
+    add_track("next");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_stop(LONG_FADE_FRAMES / 735);
+    pump(2);
+    music_request_play("next", 1);
+    pump(1);
+    snprintf(wanted, sizeof(wanted), "frames=512 from=%d to=0", PCM_RAMP_FULL_GAIN);
+    CHECK(strstr(log_text(), wanted) == NULL);
+    CHECK_INT(count_in_log("frames=512 from=3"), 1);
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    CHECK_INT(fake_audio_port_open_count(AUDIO_PORT_MUSIC), 1);
+    finish();
+}
+
+static void test_the_script_has_priority_over_an_expected_song(void)
+{
+    set_up();
+    add_track("song");
+    add_track("other");
+    music_read_ahead("other");
+    music_request_play("song", 1);
+    music_read_ahead("other");
+    pump(1);
+    CHECK_INT(count_in_log("music started name=song"), 1);
+    CHECK_INT(count_in_log("music loaded name=other"), 0);
+    pump(2);
+    CHECK_INT(count_in_log("music loaded name=other"), 1);
+    CHECK_INT(count_in_log("music started name=other"), 0);
+    finish();
+}
+
+static void test_an_expected_song_with_no_file_is_looked_for_once(void)
+{
+    set_up();
+    add_track("song");
+    music_request_play("song", 1);
+    music_read_ahead("absent");
+    pump(20);
+    CHECK_INT(count_in_log("music file_missing name=absent"), 1);
+    CHECK_INT(count_in_log("music stopped"), 0);
+    finish();
+}
+
+static void test_a_song_change_during_a_load_ahead_waits_for_that_load_alone(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    music_request_play("song", 1);
+    pump(3);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_read_ahead("next");
+    pump(1);
+    music_request_play("next", 1);
+    pump(4);
+    CHECK_INT(count_in_log("music started name=next"), 0);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(2);
+    CHECK_INT(count_in_log("music loaded name=next"), 1);
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    finish();
+}
+
+static void test_a_gap_right_after_a_song_change_still_counts(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_play("next", 1);
+    pump(1);
+    fake_clock_advance_us(SUBMIT_DEADLINE_US + 5000);
+    pump(WINDOW_GRAINS);
+    CHECK_HAS_TEXT(log_text(), "music window name=next index=0 ");
+    CHECK_HAS_TEXT(log_text(), "late=1 ");
+    finish();
+}
+
+static void test_preparing_a_song_keeps_the_one_that_waits_for_its_cue(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_stop(0);
+    pump(3);
+    music_request_prepare("other");
+    pump(3);
+    CHECK(music_prepare_is_done("other"));
+    music_request_play("next", 1);
+    pump(1);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    CHECK_INT(count_in_log("music loaded name=next"), 1);
+    music_request_play("other", 1);
+    pump(1);
+    CHECK_INT(count_in_log("music started name=other"), 1);
+    CHECK_INT(count_in_log("music loaded name=other"), 1);
+    finish();
+}
+
+static void test_a_song_waiting_for_its_cue_starts_while_a_prepare_still_loads(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_stop(0);
+    pump(3);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_request_prepare("other");
+    pump(2);
+    music_request_play("next", 1);
+    pump(2);
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(3);
+    CHECK_INT(count_in_log("music loaded name=other"), 1);
+    CHECK_INT(count_in_log("music stopped"), 1);
+    finish();
+}
+
+static void test_a_song_with_no_file_never_starts_the_one_that_was_kept(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_play("absent", 1);
+    pump(8);
+    CHECK(music_prepare_is_done("absent"));
     CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
-    CHECK_INT(count_in_log("name=other"), 0);
+    CHECK_INT(count_in_log("music started"), 1);
+    finish();
+}
+
+static void test_a_song_waits_safely_in_the_buffer_an_older_song_used(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_play("next", 1);
+    music_read_ahead("other");
+    pump(4);
+    CHECK_INT(count_in_log("music loaded name=other"), 1);
+    music_request_stop(0);
+    pump(3);
+    music_request_prepare("song");
+    pump(3);
+    music_request_play("other", 1);
+    pump(1);
+    CHECK_INT(count_in_log("music started name=other"), 1);
+    CHECK_INT(count_in_log("music loaded name=other"), 1);
+    finish();
+}
+
+static void test_the_older_of_two_played_songs_makes_room(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    music_request_play("next", 1);
+    pump(3);
+    music_request_stop(0);
+    pump(3);
+    music_request_prepare("other");
+    pump(3);
+    music_request_play("next", 1);
+    pump(1);
+    CHECK_INT(count_in_log("music started name=next"), 2);
+    CHECK_INT(count_in_log("music loaded name=next"), 1);
+    finish();
+}
+
+static void test_a_song_the_loader_is_about_to_overwrite_does_not_take_over(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    music_read_ahead("next");
+    pump(4);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_read_ahead("other");
+    pump(1);
+    music_request_play("next", 1);
+    pump(4);
+    CHECK_INT(count_in_log("music started name=next"), 0);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(4);
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    CHECK_INT(count_in_log("music loaded name=next"), 2);
+    finish();
+}
+
+static void test_a_song_asked_for_during_another_loads_before_the_expected_one(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    pump(3);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_request_play("next", 1);
+    music_read_ahead("other");
+    pump(4);
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(1);
+    CHECK_INT(count_in_log("music loaded name=other"), 0);
+    pump(1);
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    finish();
+}
+
+static void test_a_volume_order_reaches_the_song_after_a_stop(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    add_track("other");
+    music_request_play("song", 1);
+    pump(3);
+    music_request_stop(0);
+    pump(3);
+    music_request_play("song", 1);
+    pump(2);
+    music_request_volume(MUSIC_VOLUME_FULL / 2, 0);
+    pump(2);
+    CHECK_INT(count_in_log("to=16384"), 1);
+    finish();
+}
+
+static void test_a_folder_with_no_songs_goes_quiet_until_the_next_switch(void)
+{
+    set_up();
+    add_track("song");
+    music_request_play("song", 1);
+    pump(3);
+    music_engine_use_folder("nowhere");
+    pump(6);
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    music_engine_use_folder("music");
+    pump(4);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
     finish();
 }
 
 int main(void)
 {
     decode_linear_reference();
-    test_read_ahead_waits_for_the_fade_and_reuses_the_loaded_song();
-    test_the_script_has_priority_over_predicted_music();
+    test_a_stopped_track_stays_ready_to_play_again();
+    test_a_song_nobody_expected_loads_while_the_old_one_fades();
+    test_an_expected_song_takes_over_inside_one_grain();
+    test_a_song_expected_during_silence_is_loaded_once();
+    test_a_playing_song_asked_for_again_starts_from_the_top_at_once();
+    test_a_long_fade_gives_way_to_the_expected_song();
+    test_the_script_has_priority_over_an_expected_song();
+    test_an_expected_song_with_no_file_is_looked_for_once();
+    test_a_song_change_during_a_load_ahead_waits_for_that_load_alone();
+    test_a_gap_right_after_a_song_change_still_counts();
+    test_preparing_a_song_keeps_the_one_that_waits_for_its_cue();
+    test_a_song_waiting_for_its_cue_starts_while_a_prepare_still_loads();
+    test_a_song_with_no_file_never_starts_the_one_that_was_kept();
+    test_a_song_waits_safely_in_the_buffer_an_older_song_used();
+    test_the_older_of_two_played_songs_makes_room();
+    test_a_song_the_loader_is_about_to_overwrite_does_not_take_over();
+    test_a_song_asked_for_during_another_loads_before_the_expected_one();
+    test_a_volume_order_reaches_the_song_after_a_stop();
+    test_a_folder_with_no_songs_goes_quiet_until_the_next_switch();
     test_switching_soundtracks_reloads_the_song_at_its_current_volume();
     test_switching_during_prepare_keeps_each_song_with_its_loop_file();
     test_switching_after_a_song_ends_stays_silent();
@@ -1363,7 +1695,6 @@ int main(void)
     test_a_long_fade_spans_grains_and_a_newer_request_shortens_it();
     test_a_gap_in_the_playback_after_a_fade_still_ramps_in_again();
     test_a_gap_during_a_fade_counts_as_late_but_does_not_bring_the_music_back();
-    test_a_stop_while_idle_frees_the_track();
     test_play_then_stop_before_the_worker_wakes_stays_silent();
     test_a_port_that_will_not_open_logs_its_code_and_stays_silent();
     test_a_submit_failure_closes_the_port_and_keeps_stepping();
@@ -1378,7 +1709,6 @@ int main(void)
     test_a_bad_loop_file_is_logged_and_ignored();
     test_a_loop_file_too_long_for_its_buffer_is_read_up_to_the_limit();
     test_the_last_frame_of_the_track_is_a_valid_loop_end();
-    test_a_new_track_fades_the_old_one_out_then_loads_and_starts();
     test_replaying_the_same_track_keeps_it_in_memory_and_starts_from_the_top();
     test_shutdown_while_playing_fades_closes_and_frees();
     test_shutdown_with_nothing_loaded_ends_the_worker();

@@ -9,6 +9,7 @@
 
 enum held_block {
     HELD_TRACK,
+    HELD_NEXT_TRACK,
     HELD_SOUND_FILE,
     HELD_SCRIPT_FILE,
     HELD_BLOCK_COUNT

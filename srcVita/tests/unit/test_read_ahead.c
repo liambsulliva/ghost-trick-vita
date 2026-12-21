@@ -60,6 +60,7 @@ static void test_pages_due_soon_after_the_act_are_read_ahead(void)
 static void test_only_the_next_song_in_the_window_is_prepared(void)
 {
     static const char songs[] = "scene 0 scene\nmusic 5 past\nmusic 300 first\nmusic 400 second\nact 500 waiting\n";
+    unsigned int size;
 
     set_up();
     CHECK_INT(read_ahead_use_timeline(songs, (unsigned int)strlen(songs)), 2);
@@ -69,7 +70,8 @@ static void test_only_the_next_song_in_the_window_is_prepared(void)
     read_ahead_note_mark("script_begun", "scene", 0);
     CHECK_INT(read_ahead_step(10), 1);
     fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 3);
-    CHECK(music_prepare_is_done("first"));
+    CHECK_HAS_TEXT((const char *)fake_files_contents("run.log", &size), "music file_missing name=first");
+    CHECK(strstr((const char *)fake_files_contents("run.log", &size), "name=second") == NULL);
     CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
     music_shutdown();
 }

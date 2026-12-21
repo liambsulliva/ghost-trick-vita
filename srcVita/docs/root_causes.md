@@ -4239,9 +4239,9 @@ The DS has one soundtrack. Native `func_0202a080` sets the volume of the playing
 
 In Chapter 13 on Remastered, song 22 stopped at 46.379 s. The player waited until the cue at 68.358 s to load song 32. Reading and opening it took 514 ms. Playback started 524 ms late.
 
-Native `func_0202a044` calls `func_0202a450`, which reuses the selected song. The Vita has room for one music file. The replay now records each music cue in the scene plan. During silence the player prepares the first upcoming song in the window. A script request takes priority, and an outgoing song finishes its fade before the loader uses its space.
+Native `func_0202a044` calls `func_0202a450`, which reuses the selected song. The replay now records each music cue in the scene plan. During silence the player prepares the first upcoming song in the window. A script request takes priority.
 
-`test_read_ahead.py` and `test_read_ahead.c` check the song rows and which one to load. `test_music_engine` checks the fade, a competing script request and playback without a second read. Rebuild both read-ahead plans and check song 32 at Jowd’s confession. Measure direct changes between songs separately. The same buffer holds the outgoing song until it stops.
+`test_read_ahead.py` and `test_read_ahead.c` check the song rows and which one to load. `test_music_engine` checks the fade, a competing script request and playback without a second read. Rebuild both read-ahead plans and check song 32 at Jowd’s confession. Root cause 545 covers direct changes between songs.
 
 ### 520. Narration crossed the gunman’s coat at the edge of the lab
 

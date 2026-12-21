@@ -26,18 +26,22 @@ static void tear_down(void)
 static void test_large_files_load_when_the_general_heap_is_in_pieces(void)
 {
     unsigned char *track;
+    unsigned char *next_track;
     unsigned char *bundle;
 
     set_up();
     fake_memory_set_largest_block(64u * 1024u);
     track = held_memory_take(HELD_TRACK, 14323987u);
+    next_track = held_memory_take(HELD_NEXT_TRACK, 14323987u);
     bundle = held_memory_take(HELD_SCRIPT_FILE, 1465856u);
     CHECK(track != NULL);
+    CHECK(next_track != NULL && next_track != track);
     CHECK(bundle != NULL);
     CHECK(held_memory_take(HELD_TRACK, 4u * ONE_MIB) == NULL);
     held_memory_give_back(track);
     CHECK(held_memory_take(HELD_TRACK, 4u * ONE_MIB) == track);
     held_memory_give_back(track);
+    held_memory_give_back(next_track);
     held_memory_give_back(bundle);
     tear_down();
 }

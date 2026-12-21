@@ -87,7 +87,16 @@ struct window_totals {
     unsigned long long period_us_max;
 };
 
-static char loaded_folder[FILE_PATH_MAX];
+struct loaded_track {
+    struct music_source source;
+    unsigned char *data;
+    enum held_block block;
+    char folder[FILE_PATH_MAX];
+    char name[ASSET_NAME_MAX];
+    int is_loaded;
+    int was_played;
+};
+
 static int worker_is_running;
 
 static struct music_wish mailbox;
@@ -96,16 +105,23 @@ static int playing_gain = PCM_RAMP_FULL_GAIN;
 static char prepared_name[ASSET_NAME_MAX];
 static char next_song[ASSET_NAME_MAX];
 
-static struct music_source source;
+static struct loaded_track tracks[2];
+static struct loaded_track *track = &tracks[0];
+//* the loader fills this one, so a song is ready while another plays
+static struct loaded_track *next_track = &tracks[1];
+static short last_frames_of_the_old_track[RAMP_IN_FRAMES * SAMPLES_PER_FRAME];
+static int old_track_is_mixed_in;
 static struct pcm_ramp ramp;
 static struct playback_totals playback;
 static struct window_totals window;
 static short grain[MUSIC_GRAIN_FRAMES * SAMPLES_PER_FRAME] __attribute__((aligned(AUDIO_PORT_BUFFER_ALIGNMENT)));
-static unsigned char *track_data;
-static char loaded_name[ASSET_NAME_MAX];
-static int track_is_loaded;
 static enum track_load_state track_load;
 static char name_to_load[ASSET_NAME_MAX];
+static char folder_to_load[FILE_PATH_MAX];
+static int load_ran_out_of_memory;
+static char name_that_failed[ASSET_NAME_MAX];
+static int wish_waits_for_its_track;
+static int wish_was_loaded_once;
 static int loader_should_stop;
 static int track_ran_out_of_memory;
 static int memory_tries;
@@ -167,9 +183,15 @@ void music_engine_init(const char *music_folder)
     snprintf(mailbox.folder, sizeof(mailbox.folder), "%s", music_folder);
     prepared_name[0] = '\0';
     next_song[0] = '\0';
-    track_data = NULL;
-    loaded_name[0] = '\0';
-    track_is_loaded = 0;
+    memset(tracks, 0, sizeof(tracks));
+    track = &tracks[0];
+    next_track = &tracks[1];
+    track->block = HELD_TRACK;
+    next_track->block = HELD_NEXT_TRACK;
+    old_track_is_mixed_in = 0;
+    name_that_failed[0] = '\0';
+    wish_waits_for_its_track = 0;
+    wish_was_loaded_once = 0;
     __atomic_store_n(&track_load, TRACK_LOAD_NONE, __ATOMIC_RELEASE);
     loader_should_stop = 0;
     track_ran_out_of_memory = 0;
@@ -223,9 +245,7 @@ void music_request_prepare(const char *name)
 void music_read_ahead(const char *name)
 {
     audio_mailbox_lock();
-    if (mailbox.track_name[0] == '\0' && !mailbox.should_shut_down) {
-        snprintf(next_song, sizeof(next_song), "%s", name);
-    }
+    snprintf(next_song, sizeof(next_song), "%s", name);
     audio_mailbox_unlock();
 }
 
@@ -305,16 +325,11 @@ void music_shutdown(void)
     worker_is_running = 0;
 }
 
-static void read_mailbox(struct music_wish *wish)
+static void read_mailbox(struct music_wish *wish, char *song_to_expect)
 {
     audio_mailbox_lock();
-    if (!is_playing && next_song[0] != '\0') {
-        snprintf(mailbox.track_name, sizeof(mailbox.track_name), "%s", next_song);
-        mailbox.generation++;
-        prepared_name[0] = '\0';
-        next_song[0] = '\0';
-    }
     *wish = mailbox;
+    snprintf(song_to_expect, ASSET_NAME_MAX, "%s", next_song);
     mailbox.starve_ms = 0;
     audio_mailbox_unlock();
 }
@@ -328,39 +343,60 @@ static void publish_prepared_name(const char *name)
     audio_mailbox_unlock();
 }
 
-static void release_track(void)
+static void release(struct loaded_track *old)
 {
-    if (track_is_loaded) {
-        music_source_close(&source);
+    if (old->is_loaded) {
+        music_source_close(&old->source);
     }
-    held_memory_give_back(track_data);
-    track_data = NULL;
-    track_is_loaded = 0;
-    loaded_name[0] = '\0';
+    held_memory_give_back(old->data);
+    old->data = NULL;
+    old->is_loaded = 0;
+    old->name[0] = '\0';
 }
 
-static void read_loop_points(const char *name)
+static int holds(const struct loaded_track *loaded, const char *name, const char *folder)
+{
+    return loaded->is_loaded && strcmp(loaded->name, name) == 0 && strcmp(loaded->folder, folder) == 0;
+}
+
+static void swap_tracks(void)
+{
+    struct loaded_track *old;
+
+    old = track;
+    track = next_track;
+    next_track = old;
+}
+
+static void keep_the_song_that_waits_for_its_cue(void)
+{
+    if (next_track->is_loaded && !next_track->was_played && (track->was_played || !track->is_loaded)) {
+        swap_tracks();
+    }
+}
+
+static void read_loop_points(struct music_source *source, const char *name)
 {
     unsigned int loop_start;
     unsigned int loop_last;
     int result;
 
-    result = loop_file_read(wish_in_hand.folder, name, source.stream.frame_count, &loop_start, &loop_last);
+    result = loop_file_read(folder_to_load, name, source->stream.frame_count, &loop_start, &loop_last);
     if (result == LOOP_FILE_OK) {
-        music_source_set_loop_points(&source, loop_start, loop_last);
+        music_source_set_loop_points(source, loop_start, loop_last);
     } else if (result == LOOP_FILE_BAD) {
         run_log_write("music bad_loop_file name=%s", name);
     }
 }
 
-static int logged_loop_start(void)
+static int logged_loop_start(const struct music_source *source)
 {
-    return source.has_loop_points ? (int)source.loop_start : NO_LOOP_POINT;
+    return source->has_loop_points ? (int)source->loop_start : NO_LOOP_POINT;
 }
 
-static int logged_loop_last(void)
+static int logged_loop_last(const struct music_source *source)
 {
-    return source.has_loop_points ? (int)source.loop_last : NO_LOOP_POINT;
+    return source->has_loop_points ? (int)source->loop_last : NO_LOOP_POINT;
 }
 
 static int read_track_file(const char *name, unsigned int *size)
@@ -368,13 +404,13 @@ static int read_track_file(const char *name, unsigned int *size)
     char path[FILE_PATH_MAX];
     int result;
 
-    if (!file_path_join(path, wish_in_hand.folder, name, ".ogg")) {
+    if (!file_path_join(path, folder_to_load, name, ".ogg")) {
         run_log_write("music path_too_long name=%s", name);
         return 0;
     }
-    result = held_memory_read_file(HELD_TRACK, path, &track_data, size);
-    track_ran_out_of_memory = result == FILE_ERR_MEMORY;
-    if (track_ran_out_of_memory) {
+    result = held_memory_read_file(next_track->block, path, &next_track->data, size);
+    load_ran_out_of_memory = result == FILE_ERR_MEMORY;
+    if (load_ran_out_of_memory) {
         if (memory_tries == 0) {
             run_log_write("music out_of_memory name=%s", name);
         }
@@ -383,7 +419,7 @@ static int read_track_file(const char *name, unsigned int *size)
         run_log_write("music file_missing name=%s code=%d", name, result);
     }
     if (result != FILE_OK) {
-        track_data = NULL;
+        next_track->data = NULL;
         return 0;
     }
     return 1;
@@ -391,35 +427,39 @@ static int read_track_file(const char *name, unsigned int *size)
 
 static void load_track(const char *name)
 {
+    struct music_source *source;
     unsigned long long started_us;
     unsigned long long read_ended_us;
     unsigned int size;
     int error;
 
+    source = &next_track->source;
+    release(next_track);
     started_us = clock_now_us();
     if (!read_track_file(name, &size)) {
         return;
     }
     read_ended_us = clock_now_us();
-    error = music_source_open(&source, track_data, size);
+    error = music_source_open(source, next_track->data, size);
     if (error != VORBIS_STREAM_OK) {
         run_log_write("music decoder_failed name=%s error=%d", name, error);
-        release_track();
+        release(next_track);
         return;
     }
-    track_is_loaded = 1;
-    if (source.stream.sample_rate != MUSIC_RATE) {
-        run_log_write("music wrong_rate name=%s rate=%u", name, source.stream.sample_rate);
-        release_track();
+    next_track->is_loaded = 1;
+    next_track->was_played = 0;
+    if (source->stream.sample_rate != MUSIC_RATE) {
+        run_log_write("music wrong_rate name=%s rate=%u", name, source->stream.sample_rate);
+        release(next_track);
         return;
     }
     if (memory_tries > 0) {
         run_log_write("music loaded_after_retry name=%s tries=%d", name, memory_tries);
     }
-    read_loop_points(name);
-    snprintf(loaded_folder, sizeof(loaded_folder), "%s", wish_in_hand.folder);
-    snprintf(loaded_name, sizeof(loaded_name), "%s", name);
-    run_log_write(LOG_FOR_TOOLS_MUSIC_LOADED, name, size, read_ended_us - started_us, clock_now_us() - read_ended_us, source.stream.frame_count, source.stream.sample_rate, source.stream.channel_count, logged_loop_start(), logged_loop_last(), source.stream.decoder_bytes);
+    read_loop_points(source, name);
+    snprintf(next_track->folder, sizeof(next_track->folder), "%s", folder_to_load);
+    snprintf(next_track->name, sizeof(next_track->name), "%s", name);
+    run_log_write(LOG_FOR_TOOLS_MUSIC_LOADED, name, size, read_ended_us - started_us, clock_now_us() - read_ended_us, source->stream.frame_count, source->stream.sample_rate, source->stream.channel_count, logged_loop_start(source), logged_loop_last(source), source->stream.decoder_bytes);
 }
 
 static int music_loader_step(void)
@@ -436,10 +476,16 @@ static int music_loader_step(void)
     return 1;
 }
 
-static void ask_for_track(const char *name)
+static int loader_is_busy(void)
+{
+    return __atomic_load_n(&track_load, __ATOMIC_ACQUIRE) == TRACK_LOAD_ASKED;
+}
+
+static void ask_for_track(const char *name, const char *folder)
 {
     snprintf(name_to_load, sizeof(name_to_load), "%s", name);
-    track_ran_out_of_memory = 0;
+    snprintf(folder_to_load, sizeof(folder_to_load), "%s", folder);
+    load_ran_out_of_memory = 0;
     __atomic_store_n(&track_load, TRACK_LOAD_ASKED, __ATOMIC_RELEASE);
 }
 
@@ -456,7 +502,7 @@ static void log_window_if_any(void)
     if (window.grains == 0) {
         return;
     }
-    run_log_write(LOG_FOR_TOOLS_MUSIC_WINDOW, loaded_name, window.index, window.first_frame, window.first_source_frame, window.grains, window.grains * MUSIC_GRAIN_FRAMES, window.crc, playback.crc_total, clock_now_us() - playback.started_us, playback.late, source.loop_count, window.decode_us_total / window.grains, window.decode_us_max, window.block_us_total / window.grains, window.block_us_max, window.gap_us_max, window.period_us_max);
+    run_log_write(LOG_FOR_TOOLS_MUSIC_WINDOW, track->name, window.index, window.first_frame, window.first_source_frame, window.grains, window.grains * MUSIC_GRAIN_FRAMES, window.crc, playback.crc_total, clock_now_us() - playback.started_us, playback.late, track->source.loop_count, window.decode_us_total / window.grains, window.decode_us_max, window.block_us_total / window.grains, window.block_us_max, window.gap_us_max, window.period_us_max);
     next_index = window.index + 1;
     memset(&window, 0, sizeof(window));
     window.index = next_index;
@@ -466,7 +512,7 @@ static void note_window_start(void)
 {
     if (window.grains == 0) {
         window.first_frame = playback.frames_submitted;
-        window.first_source_frame = source.next_frame;
+        window.first_source_frame = track->source.next_frame;
     }
 }
 
@@ -531,7 +577,7 @@ static int submit_grain(unsigned long long decode_us)
         return 0;
     }
     block_us = playback.last_submit_ended_us - submit_started_us;
-    if (playback.grains_submitted > 0) {
+    if (previous_return_us > 0) {
         note_period_and_gap(previous_return_us, submit_started_us);
     }
     playback.frames_submitted = playback.frames_submitted + MUSIC_GRAIN_FRAMES;
@@ -549,7 +595,7 @@ static int submit_grain(unsigned long long decode_us)
 
 static void mark_playback_stopped(const char *reason)
 {
-    run_log_write(LOG_FOR_TOOLS_MUSIC_STOPPED, loaded_name, reason, playback.frames_submitted, playback.grains_submitted, playback.crc_total, playback.late);
+    run_log_write(LOG_FOR_TOOLS_MUSIC_STOPPED, track->name, reason, playback.frames_submitted, playback.grains_submitted, playback.crc_total, playback.late);
     is_playing = 0;
 }
 
@@ -584,6 +630,19 @@ static void ramp_in_again_if_the_submit_will_miss_its_deadline(unsigned long lon
     }
 }
 
+static void mix_in_the_old_track(void)
+{
+    int index;
+
+    for (index = 0; old_track_is_mixed_in && index < RAMP_IN_FRAMES * SAMPLES_PER_FRAME; index++) {
+        int mixed;
+
+        mixed = grain[index] + last_frames_of_the_old_track[index];
+        grain[index] = (short)(mixed > 32767 ? 32767 : mixed < -32768 ? -32768 : mixed);
+    }
+    old_track_is_mixed_in = 0;
+}
+
 static void play_one_grain(void)
 {
     unsigned long long decode_started_us;
@@ -591,17 +650,18 @@ static void play_one_grain(void)
 
     note_window_start();
     decode_started_us = clock_now_us();
-    music_source_fill(&source, grain, MUSIC_GRAIN_FRAMES);
-    music_source_skip(&source, playback_speed_frames_to_skip(MUSIC_GRAIN_FRAMES, playback_speed_get()));
+    music_source_fill(&track->source, grain, MUSIC_GRAIN_FRAMES);
+    music_source_skip(&track->source, playback_speed_frames_to_skip(MUSIC_GRAIN_FRAMES, playback_speed_get()));
     decode_ended_us = clock_now_us();
     ramp_in_again_if_the_submit_will_miss_its_deadline(decode_ended_us);
     pcm_ramp_apply(&ramp, grain, MUSIC_GRAIN_FRAMES);
+    mix_in_the_old_track();
     if (!submit_grain(decode_ended_us - decode_started_us)) {
         abandon_playback();
         return;
     }
     playback.decode_end_to_submit_us = playback.last_submit_started_us - decode_ended_us;
-    if (source.has_ended) {
+    if (track->source.has_ended) {
         audio_mailbox_lock();
         if (mailbox.generation == handled_generation) {
             mailbox.track_name[0] = '\0';
@@ -629,66 +689,147 @@ static int open_port(void)
     return 1;
 }
 
-static void start_playing(int is_looping, int start_gain, int fade_in_ticks)
+static int rewind_the_track(int is_looping)
 {
-    if (!music_source_begin(&source, is_looping)) {
-        run_log_write("music decoder_failed name=%s error=rewind", loaded_name);
-        return;
+    if (!music_source_begin(&track->source, is_looping)) {
+        run_log_write("music decoder_failed name=%s error=rewind", track->name);
+        return 0;
     }
-    if (!open_port()) {
-        return;
-    }
+    return 1;
+}
+
+static void begin_playback(int is_looping)
+{
     memset(&playback, 0, sizeof(playback));
     memset(&window, 0, sizeof(window));
     playback.started_us = clock_now_us();
+    track->was_played = 1;
     is_playing = 1;
     is_stopping = 0;
     fade_generation = handled_generation;
     //* native func_0202a080 reaches only the track that is playing, so a new track drops older volume orders
     handled_volume_generation = wish_in_hand.volume_generation_before_the_track;
-    run_log_write(LOG_FOR_TOOLS_MUSIC_STARTED, loaded_name, is_looping, logged_loop_start(), logged_loop_last());
+    run_log_write(LOG_FOR_TOOLS_MUSIC_STARTED, track->name, is_looping, logged_loop_start(&track->source), logged_loop_last(&track->source));
+}
+
+static void ramp_in(int start_gain, int fade_in_ticks)
+{
+    playing_gain = start_gain;
+    begin_ramp(0, playing_gain, fade_in_ticks > 0 ? (unsigned int)fade_in_ticks * FRAMES_PER_TICK : RAMP_IN_FRAMES);
+}
+
+static void start_playing(int is_looping, int start_gain, int fade_in_ticks)
+{
+    if (!rewind_the_track(is_looping) || !open_port()) {
+        return;
+    }
+    begin_playback(is_looping);
     memset(grain, 0, sizeof(grain));
     note_window_start();
     if (!submit_grain(0)) {
         abandon_playback();
         return;
     }
-    playing_gain = start_gain;
-    begin_ramp(0, playing_gain, fade_in_ticks > 0 ? (unsigned int)fade_in_ticks * FRAMES_PER_TICK : RAMP_IN_FRAMES);
+    ramp_in(start_gain, fade_in_ticks);
 }
 
 static void finish_the_wish(void)
 {
+    wish_waits_for_its_track = 0;
     publish_prepared_name(wish_in_hand.track_name);
-    if (wish_in_hand.should_play && track_is_loaded) {
+    if (wish_in_hand.should_play && holds(track, wish_in_hand.track_name, wish_in_hand.folder)) {
         start_playing(wish_in_hand.is_looping, wish_in_hand.start_gain, wish_in_hand.fade_in_ticks);
     }
 }
 
-static void act_on_wish(const struct music_wish *wish)
+static void take_the_wish(const struct music_wish *wish)
 {
+    handled_generation = wish->generation;
     wish_in_hand = *wish;
     memory_tries = 0;
     track_ran_out_of_memory = 0;
-    if (track_is_loaded && (strcmp(loaded_name, wish->track_name) != 0 || strcmp(loaded_folder, wish->folder) != 0)) {
-        release_track();
-    }
-    if (!track_is_loaded && wish->track_name[0] != '\0') {
-        ask_for_track(wish->track_name);
+    wish_was_loaded_once = 0;
+}
+
+static void act_on_wish(const struct music_wish *wish)
+{
+    take_the_wish(wish);
+    if (wish->track_name[0] != '\0' && !holds(track, wish->track_name, wish->folder)) {
+        wish_waits_for_its_track = 1;
         return;
     }
     finish_the_wish();
 }
 
-static void take_the_loaded_track(const struct music_wish *wish)
+static void give_the_wish_its_track(void)
 {
-    __atomic_store_n(&track_load, TRACK_LOAD_NONE, __ATOMIC_RELEASE);
-    if (track_ran_out_of_memory) {
-        retry_at_us = clock_now_us() + RETRY_AFTER_US;
-    }
-    if (wish->generation == handled_generation) {
+    if (holds(next_track, wish_in_hand.track_name, wish_in_hand.folder)) {
+        swap_tracks();
         finish_the_wish();
+    } else if (wish_was_loaded_once) {
+        track_ran_out_of_memory = load_ran_out_of_memory;
+        retry_at_us = clock_now_us() + RETRY_AFTER_US;
+        finish_the_wish();
+    } else {
+        wish_was_loaded_once = 1;
+        keep_the_song_that_waits_for_its_cue();
+        ask_for_track(wish_in_hand.track_name, wish_in_hand.folder);
     }
+}
+
+static void take_the_finished_load(void)
+{
+    if (__atomic_load_n(&track_load, __ATOMIC_ACQUIRE) != TRACK_LOAD_DONE) {
+        return;
+    }
+    __atomic_store_n(&track_load, TRACK_LOAD_NONE, __ATOMIC_RELEASE);
+    snprintf(name_that_failed, sizeof(name_that_failed), "%s", next_track->is_loaded ? "" : name_to_load);
+}
+
+static int load_ahead(const struct music_wish *wish, const char *song_to_expect)
+{
+    const char *name;
+
+    name = wish->generation != handled_generation && wish->track_name[0] != '\0' ? wish->track_name : song_to_expect;
+    if (name[0] == '\0' || loader_is_busy() || holds(track, name, wish->folder) || holds(next_track, name, wish->folder) || strcmp(name_that_failed, name) == 0) {
+        return 0;
+    }
+    memory_tries = 0;
+    ask_for_track(name, wish->folder);
+    return 1;
+}
+
+static int next_song_is_ready(const struct music_wish *wish)
+{
+    return wish->should_play && (holds(track, wish->track_name, wish->folder) || (!loader_is_busy() && holds(next_track, wish->track_name, wish->folder)));
+}
+
+//* native func_0202a450 stops the old song and starts the new one in one call, so only a short crossfade is left
+static void change_songs_without_a_gap(const struct music_wish *wish)
+{
+    struct playback_totals before;
+
+    begin_ramp(ramp.gain, 0, RAMP_IN_FRAMES);
+    music_source_fill(&track->source, last_frames_of_the_old_track, RAMP_IN_FRAMES);
+    pcm_ramp_apply(&ramp, last_frames_of_the_old_track, RAMP_IN_FRAMES);
+    log_window_if_any();
+    mark_playback_stopped("stop");
+    before = playback;
+    take_the_wish(wish);
+    if (!holds(track, wish->track_name, wish->folder)) {
+        swap_tracks();
+    }
+    publish_prepared_name(wish->track_name);
+    if (!rewind_the_track(wish->is_looping)) {
+        audio_port_close(AUDIO_PORT_MUSIC);
+        return;
+    }
+    begin_playback(wish->is_looping);
+    playback.last_submit_ended_us = before.last_submit_ended_us;
+    playback.decode_end_to_submit_us = before.decode_end_to_submit_us;
+    playback.return_lateness_us = before.return_lateness_us;
+    old_track_is_mixed_in = 1;
+    ramp_in(wish->start_gain, wish->fade_in_ticks);
 }
 
 static void log_thread_facts_once(void)
@@ -706,11 +847,18 @@ static void log_thread_facts_once(void)
 static int music_engine_step(void)
 {
     struct music_wish wish;
+    char song_to_expect[ASSET_NAME_MAX];
 
     log_thread_facts_once();
-    read_mailbox(&wish);
+    read_mailbox(&wish, song_to_expect);
+    take_the_finished_load();
     if (is_playing) {
-        if (wish.generation != fade_generation) {
+        if (wish.generation != handled_generation && next_song_is_ready(&wish)) {
+            change_songs_without_a_gap(&wish);
+            if (!is_playing) {
+                return 1;
+            }
+        } else if (wish.generation != fade_generation) {
             fade_generation = wish.generation;
             is_stopping = 1;
             begin_ramp(ramp.gain, 0, (unsigned int)wish.fade_ticks * FRAMES_PER_TICK);
@@ -723,28 +871,32 @@ static int music_engine_step(void)
         if (wish.starve_ms > 0) {
             audio_thread_sleep_us((unsigned int)wish.starve_ms * 1000);
         }
+        (void)load_ahead(&wish, song_to_expect);
         play_one_grain();
         return 1;
     }
-    if (__atomic_load_n(&track_load, __ATOMIC_ACQUIRE) == TRACK_LOAD_ASKED) {
-        audio_thread_sleep_us(IDLE_SLEEP_US);
-        return 1;
-    }
-    if (__atomic_load_n(&track_load, __ATOMIC_ACQUIRE) == TRACK_LOAD_DONE) {
-        take_the_loaded_track(&wish);
-        return 1;
-    }
-    if (wish.should_shut_down) {
-        release_track();
+    if (wish.should_shut_down && !loader_is_busy()) {
+        release(track);
+        release(next_track);
         return 0;
     }
-    if (wish.generation != handled_generation) {
-        handled_generation = wish.generation;
+    if (!wish.should_shut_down && wish.generation != handled_generation) {
         act_on_wish(&wish);
+        if (!wish_waits_for_its_track) {
+            return 1;
+        }
+    }
+    if (wish_waits_for_its_track && !loader_is_busy()) {
+        give_the_wish_its_track();
         return 1;
     }
     if (track_ran_out_of_memory && clock_now_us() >= retry_at_us) {
-        ask_for_track(wish_in_hand.track_name);
+        track_ran_out_of_memory = 0;
+        wish_waits_for_its_track = 1;
+        wish_was_loaded_once = 0;
+        return 1;
+    }
+    if (!wish_waits_for_its_track && !track_ran_out_of_memory && load_ahead(&wish, song_to_expect)) {
         return 1;
     }
     audio_thread_sleep_us(IDLE_SLEEP_US);

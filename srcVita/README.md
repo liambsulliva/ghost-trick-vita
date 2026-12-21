@@ -232,6 +232,8 @@ It also writes `scripts/chapter_starts.txt`, the state (flags, notes, chapter ma
 
 Upload the assets after this step, so the Vita gets every file.
 
+`make -C srcVita audio-timing` replays the whole game with the set's plan and the load times measured on the Vita. It lists each song or sound that would start 100 ms or more after its cue, and fails when there is one. `PLAN_SET=game_ds` checks the DS set, and `AUDIO_TIMING_OPTIONS="--arranged-music 1"` the arranged music.
+
 Music and sounds are the remaster's own Ogg Vorbis files, unchanged apart from losing their wrappers.
 
 The DS scene scripts are baked into `scripts/`, with the tables the app needs to run them: from your own USA DS ROM when the converter is given one, and otherwise compiled from the Android package (see below). The app always plays the opening from those scripts. Without `scripts/chain.txt` it logs `opening needs_scripts` and opens the asset browser instead. [The top-level README](../README.md#set-everything-up-with-one-command) passes the ROM to the converter, and `docs/asset_format.md` has the format.
@@ -326,10 +328,12 @@ The main thread never touches the decoder. It posts a request to the mailbox and
 
 - Each request replaces the last. post_wish overwrites the one struct music_wish in the mailbox and adds 1 to mailbox.generation, so the worker only ever sees the newest request.
 - The worker keeps two counters. handled_generation is the last request it acted on while idle. fade_generation is the last request it has reacted to while playing. start_playing sets fade_generation = handled_generation, so the request that started the music does not fade it straight back out.
-- While playing, a generation different from fade_generation starts a fade from the current gain, over that request's fade_ticks. A newer request during a fade replaces it, again from the current gain.
+- The worker has room for two songs. The loader fills the second one while the first plays, with the song the script asked for, or else the next one in the art plan. It never overwrites a loaded song that still waits for its cue if the other one has already played.
+- While playing, a request for a song that is already loaded takes over inside one grain, with a 512-frame crossfade and the port kept open.
+- While playing, any other generation different from fade_generation starts a fade from the current gain, over that request's fade_ticks. A newer request during a fade replaces it, again from the current gain.
 - While idle, a generation different from handled_generation is acted on: ask the loader for the track if it changed, publish prepared_name once it has loaded, and start it if asked to play. A request that arrives during a load wins when the load ends.
 - A stop goes in this order: the fade reaches zero, one zero grain is sent, the last window is logged, the port drains and closes, and music stopped is logged. Only then does the worker look at the newest request.
-- The worker owns the grain buffer and the port. The decoder and the track memory belong to the loader from the moment a load is asked for until it ends, and to the worker the rest of the time.
+- The worker owns the grain buffer and the port. The second song's decoder and memory belong to the loader from the moment a load is asked for until it ends, and to the worker the rest of the time.
 - A track the heap has no room for is tried again every second until the request changes.
 - The main thread touches only the mailbox and prepared_name, and only while holding audio_mailbox_lock.
 - Nothing logs while holding the lock, so a slow log write cannot hold up the other threads.

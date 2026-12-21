@@ -19,6 +19,7 @@ struct clip_span {
 
 static struct fixed_block blocks[HELD_BLOCK_COUNT] = {
     [HELD_TRACK] = { NULL, HELD_TRACK_BYTES, 0 },
+    [HELD_NEXT_TRACK] = { NULL, HELD_TRACK_BYTES, 0 },
     [HELD_SOUND_FILE] = { NULL, HELD_SOUND_FILE_BYTES, 0 },
     [HELD_SCRIPT_FILE] = { NULL, HELD_SCRIPT_FILE_BYTES, 0 }
 };
