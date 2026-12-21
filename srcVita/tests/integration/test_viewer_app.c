@@ -25,6 +25,7 @@
 #include "test_support.h"
 #include "texture_cache.h"
 #include "pause_menu.h"
+#include "playback_speed.h"
 #include "script_player.h"
 #include "script_ui_view.h"
 #include "script_view.h"
@@ -2665,6 +2666,53 @@ static void test_the_game_waits_for_a_draw_once_a_still_is_asked_for(void)
     CHECK_INT(ticks_in_the_frame_that_asks_for_a_still(30) + ticks_in_the_frame_that_asks_for_a_still(31), 3);
 }
 
+static void test_fast_forward_that_stops_at_a_tick_goes_back_to_normal_speed(void)
+{
+    static struct script_assembler scene;
+    int frame;
+
+    script_assembler_begin(&scene);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 6000);
+    script_assembler_word(&scene, 0);
+    script_assembler_string(&scene, "*");
+    script_assembler_finish(&scene);
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\n");
+    add_text_file("assets/scripts/art_plan.txt", "scene 0 route\nart 4000 near_art\nart 4920 far_art\n");
+    add_texture("near_art", CARD_WIDTH, 48);
+    add_texture("far_art", CARD_WIDTH, 48);
+    fake_files_add("assets/scripts/route.lmg", scene.file, scene.file_size);
+    viewer_app_start("assets");
+    CHECK(viewer_app_play_script("route"));
+    for (frame = 0; frame < 120 && script_player_status() != SCENE_PLAYER_RUNNING; frame++) {
+        run_frames(1);
+    }
+    CHECK_INT(script_player_status(), SCENE_PLAYER_RUNNING);
+    script_player_note_mark("script_begun", "route");
+    fake_files_watch_reads_under("assets/textures/near_art");
+    script_player_run_until("tick", "100");
+    script_player_set_fast_forward(8);
+    run_frames(4);
+    CHECK(!script_player_is_paused());
+    CHECK(playback_speed_get() > PLAYBACK_SPEED_NORMAL);
+    CHECK(fake_files_watched_reads() > 0);
+    for (frame = 0; frame < 120 && !script_player_is_paused(); frame++) {
+        run_frames(1);
+    }
+    CHECK(script_player_is_paused());
+    CHECK_INT(script_player_tick(), 100);
+    CHECK_INT(playback_speed_get(), PLAYBACK_SPEED_NORMAL);
+    fake_files_watch_reads_under("assets/textures/far_art");
+    script_player_set_paused(0);
+    run_frames(60);
+    CHECK(script_player_tick() > 120);
+    CHECK_INT(playback_speed_get(), PLAYBACK_SPEED_NORMAL);
+    CHECK_INT(fake_files_watched_reads(), 0);
+    viewer_app_stop();
+}
+
 static void test_a_game_started_from_the_title_shows_no_debug_text_and_takes_no_debug_controls(void)
 {
     static struct script_assembler scene;
@@ -3098,6 +3146,7 @@ int main(void)
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();
     test_without_title_art_the_app_plays_the_opening();
     test_the_game_waits_for_a_draw_once_a_still_is_asked_for();
+    test_fast_forward_that_stops_at_a_tick_goes_back_to_normal_speed();
     test_the_play_script_command_leaves_the_title_and_starts_the_opening();
     test_a_game_started_from_the_title_shows_no_debug_text_and_takes_no_debug_controls();
     test_cross_after_the_end_plays_the_opening_again();

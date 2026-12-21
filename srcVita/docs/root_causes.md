@@ -3661,6 +3661,16 @@ The class: every timed-out entry, and every entry whose text is found more than 
 
 Guard: the tool now has the Makefile stop a stuck program after 30 seconds. That entry counts as "caught by a hang", and the summary names it. A timeout is its own outcome, and the run fails while any remain. `tests/tools/test_mutation_check.py` checks this and fails when an entry's text is found in more than one place. `tests/tools/test_narration.py` checks that joined bubble lines skip blank ones, which no test had covered.
 
+### 472. The sound stayed fast after `ff_until`
+
+The debug command `ff_until` fast-forwards to a point and pauses there. It set the sound back to normal speed, but the same frame then worked out the sound speed again from the ticks it had just run. Nothing changed it after that, so music and effects played too fast from `resume` until the next `ff`. Recordings made that way had music at up to four times its speed.
+
+The stop also left the read-ahead scale as it was. The game went on reading art up to eight times further ahead than in normal play, so checks of late art made after a stop were not like the real game either.
+
+The class: every setting that fast-forward changes, at every place where it ends. `ff` and the stop now set them all in `set_ticks_per_frame_when_fast`, and the sound follows the tick rate only while fast-forward is on. Only the debug build has these commands, so there is no native function to follow.
+
+Guard: `test_viewer_app.c` fast-forwards to a tick, resumes, and checks the sound speed and which art gets read. Two entries in `mutation_check.py` put the two faults back.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

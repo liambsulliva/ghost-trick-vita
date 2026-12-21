@@ -32,7 +32,6 @@ pause_people_tab
 pause_preview_plate
 pause_save_dialog_is_open
 pause_save_selected
-read_ahead_set_lookahead_scale
 read_buffer_forget_reserve
 save_icon_is_showing
 save_icon_reset

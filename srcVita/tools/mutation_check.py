@@ -101,6 +101,8 @@ MUTATIONS = [
     ("src/app/script_soul.c", " || machine->talk.phase != SCRIPT_TALK_CLOSED;", ";"),
     ("src/app/script_soul.c", "if (another_screen_replaces_normal_play(machine)) {", "if (0) {"),
     ("src/app/script_player.c", "        //* func_0202682c holds the game until the still has its picture\n        if (script_view_screen_still_is_waiting()) {", "        if (0) {"),
+    ("src/app/script_player.c", "    if (ticks_per_frame_when_fast > 0) {\n        follow_the_tick_rate_with_audio(", "    {\n        follow_the_tick_rate_with_audio("),
+    ("src/app/script_player.c", "    set_ticks_per_frame_when_fast(0);\n", "    ticks_per_frame_when_fast = 0;\n    playback_speed_set(PLAYBACK_SPEED_NORMAL);\n"),
     ("src/app/script_view.c", "    return still_is_wanted && !still_is_ready;", "    return 0;"),
     ("src/app/scene_view.c", "plate->y + plate->height > stage->camera_y", "1"),
     ("src/app/scene_view.c", "draw_black_around_art(&view);", ""),
