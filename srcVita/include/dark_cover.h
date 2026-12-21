@@ -39,7 +39,7 @@ struct dark_cover {
     int shape_count;
     struct dark_shape drawn_shapes[DARK_COVER_SHAPE_MAX];
     int drawn_shape_count;
-    unsigned char pixels[DARK_COVER_WIDTH * DARK_COVER_HEIGHT * 2];
+    unsigned char rgba[DARK_COVER_WIDTH * DARK_COVER_HEIGHT * 4];
     unsigned char is_lit[DARK_COVER_WIDTH * DARK_COVER_HEIGHT];
 };
 

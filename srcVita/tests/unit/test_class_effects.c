@@ -53,10 +53,18 @@ static void test_dark_cover_lights_a_circle_inside_darkness(void)
     class_effects_darken(&cover, list, 2, &view);
     CHECK_INT(dark_cover_finish(&cover), 1);
     CHECK_INT(dark_cover_finish(&cover), 0);
-    center = (136 * DARK_COVER_WIDTH + 240) * 2;
-    corner = (4 * DARK_COVER_WIDTH + 4) * 2;
-    CHECK_INT(cover.pixels[center + 1], 0);
-    CHECK_INT(cover.pixels[corner + 1], 255);
+    center = (136 * DARK_COVER_WIDTH + 240) * 4;
+    corner = (4 * DARK_COVER_WIDTH + 4) * 4;
+    CHECK_INT(cover.rgba[center + 3], 0);
+    CHECK_INT(cover.rgba[corner + 3], 255);
+    CHECK_INT(cover.rgba[corner], 0);
+    CHECK_INT(cover.rgba[corner + 1], 0);
+    CHECK_INT(cover.rgba[corner + 2], 0);
+    lantern.x += 100.0f;
+    class_effects_darken(&cover, list, 2, &view);
+    CHECK_INT(dark_cover_finish(&cover), 1);
+    CHECK_INT(cover.rgba[center + 3], 255);
+    CHECK_INT(cover.rgba[center + 100 * 4 + 3], 0);
 }
 
 static void test_smoke_and_door_light_finish_after_signal(void)

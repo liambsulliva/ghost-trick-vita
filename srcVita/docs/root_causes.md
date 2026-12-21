@@ -4201,6 +4201,14 @@ Native `func_02037274` prepares the book before `func_02037408` takes input. The
 
 `test_phone_book_plates` and `test_banners_wait_for_play` check that the rows arrive before the book appears. `test_script_ui_view` loads three cards behind a hidden book and checks that all three are ready before the first draw.
 
+### 515. The minister’s phone call ran at 20 fps with DS art
+
+In Chapter 10, room 141 ran at 20 fps with either soundtrack. In `chk-r1c10p-053939.mp4` the effects took 16.8 ms of each 18 ms draw. The frame missed a refresh before the two waits for the DS frame cap.
+
+Native `func_0204c4b0` changes the size of a pulsing light each tick. Each change made the port expand all 130,560 pixels of the light mask into a second buffer before upload. The mask now writes the renderer’s four channels directly. This saves 261,120 bytes and one pass over the screen for every change to a lantern, spotlight, door beam or dark room.
+
+`test_class_effects` moves a light and checks the black and alpha channels at both positions. `test_circles_open_the_darkness` checks the uploaded texture through a pan and at an open door. Time the call again from step 975 with DS art and step 974 with Remastered art.
+
 ## Still open
 
 A player can see or hear these:

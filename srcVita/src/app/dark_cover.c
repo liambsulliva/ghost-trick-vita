@@ -2,8 +2,7 @@
 #include <string.h>
 #include "dark_cover.h"
 
-#define PIXEL_COUNT (DARK_COVER_WIDTH * DARK_COVER_HEIGHT)
-#define BYTES_PER_PIXEL 2
+#define BYTES_PER_PIXEL 4
 #define FULL_BYTE 255.0f
 #define CONE_RIBS 16
 #define HALF_TURN 3.14159265f
@@ -69,6 +68,7 @@ static unsigned char byte_of(float share)
 static void light_pixel(struct dark_cover *cover, int x, int y, float black, float white)
 {
     float alpha;
+    unsigned char *rgba;
     int pixel;
 
     pixel = y * DARK_COVER_WIDTH + x;
@@ -77,8 +77,13 @@ static void light_pixel(struct dark_cover *cover, int x, int y, float black, flo
     }
     cover->is_lit[pixel] = 1;
     alpha = 1.0f - (1.0f - black) * (1.0f - white);
-    cover->pixels[pixel * BYTES_PER_PIXEL] = byte_of(alpha > 0.0f ? white / alpha : 0.0f);
-    cover->pixels[pixel * BYTES_PER_PIXEL + 1] = byte_of(alpha);
+    rgba = &cover->rgba[pixel * BYTES_PER_PIXEL];
+    if (white > 0.0f && alpha > 0.0f) {
+        rgba[0] = byte_of(white / alpha);
+        rgba[1] = rgba[0];
+        rgba[2] = rgba[0];
+    }
+    rgba[3] = byte_of(alpha);
 }
 
 static void darken_rect(struct dark_cover *cover, const struct dark_shape *shape)
@@ -98,9 +103,9 @@ static void darken_rect(struct dark_cover *cover, const struct dark_shape *shape
         for (x = left; x < right; x++) {
             unsigned char *pixel;
 
-            pixel = &cover->pixels[(y * DARK_COVER_WIDTH + x) * BYTES_PER_PIXEL];
-            if (pixel[1] < alpha) {
-                pixel[1] = alpha;
+            pixel = &cover->rgba[(y * DARK_COVER_WIDTH + x) * BYTES_PER_PIXEL];
+            if (pixel[3] < alpha) {
+                pixel[3] = alpha;
             }
         }
     }
@@ -250,7 +255,7 @@ int dark_cover_finish(struct dark_cover *cover)
     }
     memcpy(cover->drawn_shapes, cover->shapes, used);
     cover->drawn_shape_count = cover->shape_count;
-    memset(cover->pixels, 0, sizeof(cover->pixels));
+    memset(cover->rgba, 0, sizeof(cover->rgba));
     memset(cover->is_lit, 0, sizeof(cover->is_lit));
     for (index = 0; index < cover->shape_count; index++) {
         if (cover->shapes[index].kind == DARK_SHAPE_RECT) {

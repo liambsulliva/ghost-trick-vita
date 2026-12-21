@@ -333,7 +333,6 @@ static float hint_pulse_level;
 static struct view_class_effect class_effects[VIEW_CLASS_EFFECT_MAX];
 static struct view_free_unit free_units[VIEW_FREE_UNIT_MAX];
 static struct dark_cover dark_cover_state;
-static unsigned char dark_cover_rgba[DARK_COVER_WIDTH * DARK_COVER_HEIGHT * 4];
 static renderer_texture dark_cover_texture = RENDERER_NO_TEXTURE;
 
 static void clear_dark_cover_texture(void)
@@ -1451,23 +1450,10 @@ static void draw_dark_cover_effects(void)
     class_effects_darken(&dark_cover_state, active, count, &view);
     light_the_circles(&dark_cover_state, stage);
     if (dark_cover_finish(&dark_cover_state) || dark_cover_texture == RENDERER_NO_TEXTURE) {
-        int pixel;
-
-        for (pixel = 0; pixel < DARK_COVER_WIDTH * DARK_COVER_HEIGHT; pixel++) {
-            unsigned char white_val;
-            unsigned char alpha_val;
-
-            white_val = dark_cover_state.pixels[pixel * 2];
-            alpha_val = dark_cover_state.pixels[pixel * 2 + 1];
-            dark_cover_rgba[pixel * 4] = white_val;
-            dark_cover_rgba[pixel * 4 + 1] = white_val;
-            dark_cover_rgba[pixel * 4 + 2] = white_val;
-            dark_cover_rgba[pixel * 4 + 3] = alpha_val;
-        }
         if (dark_cover_texture != RENDERER_NO_TEXTURE) {
             renderer_texture_destroy(dark_cover_texture);
         }
-        dark_cover_texture = renderer_texture_create(dark_cover_rgba, DARK_COVER_WIDTH, DARK_COVER_HEIGHT);
+        dark_cover_texture = renderer_texture_create(dark_cover_state.rgba, DARK_COVER_WIDTH, DARK_COVER_HEIGHT);
     }
     if (dark_cover_texture == RENDERER_NO_TEXTURE) {
         return;
