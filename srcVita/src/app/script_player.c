@@ -1024,15 +1024,27 @@ static int reached_the_run_until_point(void)
     return strcmp(run_until_kind, "reached") == 0;
 }
 
+static void set_ticks_per_frame_when_fast(int ticks_per_frame)
+{
+    int lookahead_scale;
+
+    ticks_per_frame_when_fast = ticks_per_frame;
+    if (data != NULL) {
+        apply_auto_play();
+    }
+    audio_speed_out_of_256 = PLAYBACK_SPEED_NORMAL;
+    playback_speed_set(PLAYBACK_SPEED_NORMAL);
+    lookahead_scale = ticks_per_frame > 1 ? ticks_per_frame : 1;
+    read_ahead_set_lookahead_scale(lookahead_scale > READ_AHEAD_MOST_LOOKAHEAD_SCALE ? READ_AHEAD_MOST_LOOKAHEAD_SCALE : lookahead_scale);
+    fast_forward_budget_us = FAST_FORWARD_LEAST_BUDGET_US;
+}
+
 static void stop_at_the_run_until_point(void)
 {
     run_log_write("script reached tick=%u point=%s", data->machine.tick, run_until_name);
     texture_cache_drop_waiting_reads();
     run_until_kind[0] = '\0';
-    ticks_per_frame_when_fast = 0;
-    apply_auto_play();
-    audio_speed_out_of_256 = PLAYBACK_SPEED_NORMAL;
-    playback_speed_set(PLAYBACK_SPEED_NORMAL);
+    set_ticks_per_frame_when_fast(0);
     is_paused = 1;
 }
 
@@ -1117,7 +1129,9 @@ static void run_ticks_as_fast_as_the_frame_allows(unsigned long long frame_us)
         }
     }
     report_fast_forward_speed(frame_us, ticks_run, ticks_allowed);
-    follow_the_tick_rate_with_audio(frame_us, ticks_run);
+    if (ticks_per_frame_when_fast > 0) {
+        follow_the_tick_rate_with_audio(frame_us, ticks_run);
+    }
 }
 
 static void run_ticks(unsigned long long elapsed_us)
@@ -1465,14 +1479,7 @@ void script_player_set_fast_forward(int ticks_per_frame)
     if (ticks_per_frame > FAST_FORWARD_MOST_TICKS_PER_FRAME) {
         ticks_per_frame = FAST_FORWARD_MOST_TICKS_PER_FRAME;
     }
-    ticks_per_frame_when_fast = ticks_per_frame;
-    if (data != NULL) {
-        apply_auto_play();
-    }
-    audio_speed_out_of_256 = PLAYBACK_SPEED_NORMAL;
-    playback_speed_set(PLAYBACK_SPEED_NORMAL);
-    read_ahead_set_lookahead_scale(ticks_per_frame > READ_AHEAD_MOST_LOOKAHEAD_SCALE ? READ_AHEAD_MOST_LOOKAHEAD_SCALE : (ticks_per_frame > 1 ? ticks_per_frame : 1));
-    fast_forward_budget_us = FAST_FORWARD_LEAST_BUDGET_US;
+    set_ticks_per_frame_when_fast(ticks_per_frame);
     if (ticks_per_frame > 0) {
         is_paused = 0;
     }
