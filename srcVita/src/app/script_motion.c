@@ -990,27 +990,36 @@ static enum script_step_result count_loops(struct script_machine *machine, struc
     return SCRIPT_STEP_MOVED;
 }
 
+static void set_cores_disabled(struct script_actor *actor, int core, int is_disabled)
+{
+    int cores;
+
+    cores = core < 0 ? -1 : 1 << core;
+    actor->disabled_cores = is_disabled ? actor->disabled_cores | cores : actor->disabled_cores & ~cores;
+}
+
 static void set_core_enabled(struct script_machine *machine, struct script_vm *vm, const unsigned int *words, int is_disabled)
 {
     const char *name;
-    struct script_object *object;
-    int core;
+    int index;
 
     name = script_machine_string(machine, vm, words[0]);
     if (name == NULL) {
         return;
     }
-    object = name[0] == NAME_OF_THE_SCRIPTS_OWN_ACTOR ? script_machine_current_object(machine, vm) : script_machine_find_object(machine, name);
-    if (object == NULL) {
+    if (name[0] == NAME_OF_THE_SCRIPTS_OWN_ACTOR) {
+        struct script_object *own;
+
+        own = script_machine_current_object(machine, vm);
+        if (own != NULL) {
+            set_cores_disabled(&own->actor, signed_of(words[1]), is_disabled);
+        }
         return;
     }
-    core = signed_of(words[1]);
-    if (core < 0) {
-        object->actor.disabled_cores = is_disabled ? -1 : 0;
-    } else if (is_disabled) {
-        object->actor.disabled_cores = object->actor.disabled_cores | (1 << core);
-    } else {
-        object->actor.disabled_cores = object->actor.disabled_cores & ~(1 << core);
+    for (index = 0; index < machine->object_count; index++) {
+        if (script_machine_name_matches_target(machine->objects[index].name, name)) {
+            set_cores_disabled(&machine->objects[index].actor, signed_of(words[1]), is_disabled);
+        }
     }
 }
 
@@ -1162,7 +1171,7 @@ enum script_step_result script_ops_actor_run(struct script_machine *machine, str
         if (object != NULL && object->actor.exists) {
             if (op == 0xa7) {
                 script_soul_set_ghost_core(machine, SCRIPT_GHOST_BOSS, (int)(object - machine->objects), (int)words[0]);
-                script_soul_set_first_core(machine, (int)(object - machine->objects), (int)words[0]);
+                script_soul_show_at_core(machine, (int)(object - machine->objects), (int)words[0]);
             } else {
                 script_soul_set_ghost_core(machine, op == 0xa4 ? SCRIPT_GHOST_MISSILE : SCRIPT_GHOST_CICEL, (int)(object - machine->objects), (int)words[0]);
             }

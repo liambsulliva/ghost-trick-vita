@@ -166,6 +166,7 @@ struct script_actor {
     int is_frozen_and_hidden;
     int is_hard_hidden;
     int disabled_cores;
+    int has_lost_its_core_color;
     int busy_cores;
     int core_infos[SCRIPT_CORE_SLOT_COUNT];
     int loop_carry_x;
@@ -427,6 +428,12 @@ struct script_soul {
     int ghost_core_objects[SCRIPT_GHOST_COUNT];
     int ghost_core_slots[SCRIPT_GHOST_COUNT];
     int ghost_hand_is_long[SCRIPT_GHOST_COUNT];
+    int active_flame_is_off;
+    int missile_flame_is_off;
+    int boss_flame_is_off;
+    int waiting_flames_are_bright;
+    int view_objects_are_colored;
+    int boss_flame_is_bright;
     int character_button_is_pending;
     int trick_is_on;
     int input_is_off;
@@ -920,6 +927,7 @@ void script_soul_reset(struct script_machine *machine);
 void script_soul_script_began(struct script_machine *machine, const char *script);
 void script_soul_act_began(struct script_machine *machine, const char *object_name, const char *act_name);
 void script_soul_set_first_core(struct script_machine *machine, int object_index, int slot);
+void script_soul_show_at_core(struct script_machine *machine, int object_index, int slot);
 void script_soul_set_ghost_core(struct script_machine *machine, int ghost, int object_index, int slot);
 void script_soul_set_countdown(struct script_machine *machine, int first_tick_count);
 void script_soul_set_countdown_interval(struct script_machine *machine, int interval);

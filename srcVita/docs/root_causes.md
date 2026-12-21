@@ -3511,6 +3511,33 @@ The class: any movie whose position already carries its table's motion. A sweep 
 
 Guard: `tests/tools/test_timeline_file.py` decodes a movie whose position follows the point and one whose position stays put, and checks the lead of each. The remastered set needs a rebake.
 
+### 456. Cores past the first 64 objects had no dot
+
+After the tire swapped with the trash can lid (video 6:20:38), its core dot was gone. In the blue replay of the shooting (7:32:21) the dots on Lynne, her gun and the man in red were missing too. The machine reported every one of them. The view kept 128 marks, two for each object, so it dropped the marks of every object from the 65th on. A script can have 128 objects.
+
+The class: every core of an object past the 64th. A full replay dropped marks in ten scenes: st01_game020, st02_game030, 032, 034, 035 and 036, st03_game010 to 012, and st14_game050. They include the toilets, the lamp, the wine and the tire.
+
+Guard: the mark table takes its size from `SCRIPT_OBJECT_MAX` and `SCRIPT_CORE_SLOT_COUNT`, the machine's own limits. `tests/unit/test_waiting_ghost_flames.c` marks the last slot of the last object and checks that its dot is drawn.
+
+### 457. Only the active ghost had a flame
+
+With several ghosts in one scene, only the active one had a flame. Sissel's was missing from the measuring device as Missile went upstairs (6:23:36), two of the three were missing in the submarine (7:26:49), and Lynne had only a dot when the cat died (8:19:07).
+
+Native `func_0205d534` lists the cores of every visible gimmick. When another ghost waits in one of them (`func_02045cec`), it makes a flame there (`func_0205c164`). The `GameApp` `Exception` commands in `func_02013b18` control the flames:
+
+- `SoulFireDisp`, `MissileFireDisp` and `BossFireDisp` show or hide the active flame and those two ghosts' waiting flames (bits 20, 27 and 23 of game+0x10).
+- `SoulFireColorActive` and `BossFireColorActive` choose the bright color over the dim one (bits 16 and 21). A waiting flame is always bright while the boss is active, and the active boss's own flame is dim without its command.
+
+The port drew none of the waiting flames and ignored all five commands. That is also why the bag's flame showed before "Yes, that's when I lost my life."
+
+The submarine had dots on the wall and the floor as well. Its script turns off every core with op 0x9e on `*`, then turns three back on. Ops 0x9d and 0x9e take their target from `func_02026b40`, which reads `*` as every object, `@name` as every object whose name holds it, and `?` as the script's own. The port looked for one object named `*`.
+
+Two more faults hid the third flame there. Op 0xa7 puts the boss in a core and moves the flame to it (`func_0206115c`), and native leaves the active ghost's own core alone. The port gave the active ghost the boss's core too, so Sissel's flame sat under Ray's. The monitor on the right was also bright blue. As the view opens, `func_02059cac` counts an object's enabled cores (`func_020595cc`), and an object with none gets the plain look.
+
+The class: every scene with two or three ghosts, in Chapters 14 to 18, and every target op. The other ops of that family already used `script_machine_name_matches_target`, and now 0x9d and 0x9e do too.
+
+Guard: `report_the_flames` in `script_soul.c` reports one flame for each ghost on every tick. `tests/unit/test_waiting_ghost_flames.c` checks the three flames, the show and color commands, the core ops with `*` and `@`, and that the view draws each flame. `test_soul_placed_on_core.c` checks op 0xa7, and `test_demo_soul_view_styles.c` checks the look of an object with its cores off.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

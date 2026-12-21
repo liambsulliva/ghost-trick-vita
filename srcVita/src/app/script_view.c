@@ -64,8 +64,7 @@
 #define CURSOR_SWAY_PIXELS 5.0f
 #define RING_PULSE_TICKS 60u
 #define RING_SMALLEST_SIZE 0.75f
-#define VIEW_CORE_SLOTS_PER_OBJECT 2
-#define VIEW_CORE_MARK_MAX 128
+#define VIEW_CORE_MARK_MAX (SCRIPT_OBJECT_MAX * SCRIPT_CORE_SLOT_COUNT)
 #define SOUL_BLOB_TEXTURE "soul_blob"
 #define SOUL_GLOW_TEXTURE "soul_glow"
 #define SOUL_ORB_TEXTURE "soul_orb"
@@ -242,6 +241,7 @@ static float still_alpha = 1.0f;
 static int still_holds_a_fade;
 static int still_holds_a_cover;
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+static const struct renderer_color soul_orb = { 0.73f, 0.74f, 0.94f, 1.0f };
 static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
     { 0.0f, 0.0f, 0.0f, 1.0f },
     { 0.902f, 0.22f, 0.141f, 1.0f },
@@ -262,6 +262,10 @@ static float talk_plate_white;
 static int talk_is_showing;
 static int soul_is_on;
 static struct soul_cloud ds_soul_cloud;
+static struct script_ghost_flame waiting_flames[SCRIPT_GHOST_COUNT];
+static struct soul_cloud ds_waiting_clouds[SCRIPT_GHOST_COUNT];
+static int active_flame_is_hidden;
+static int active_flame_is_dim;
 static struct view_effect effects[VIEW_EFFECT_MAX];
 static unsigned int age_ticks;
 static int cursor_is_shown;
@@ -329,6 +333,16 @@ static int class_effect_is_named(const struct view_class_effect *effect, const c
     return effect->in_use && (name[0] == '*' || (name[0] == '@' && strstr(effect->name, name + 1) != NULL) || strcmp(effect->name, name) == 0);
 }
 
+static void forget_the_waiting_flames(void)
+{
+    int ghost;
+
+    memset(waiting_flames, 0, sizeof(waiting_flames));
+    for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
+        soul_cloud_reset(&ds_waiting_clouds[ghost]);
+    }
+}
+
 void script_view_start(const struct script_tables *new_tables)
 {
     film_belts_reset(&film_belts);
@@ -355,6 +369,9 @@ void script_view_start(const struct script_tables *new_tables)
     soul_transition_stop();
     soul_is_on = 0;
     soul_cloud_reset(&ds_soul_cloud);
+    forget_the_waiting_flames();
+    active_flame_is_hidden = 0;
+    active_flame_is_dim = 0;
     cursor_is_shown = 0;
     hint_pulse_is_on = 0;
     start_pulse_opacity = 0.0f;
@@ -537,12 +554,31 @@ void script_view_soul_start_pulsed(float x, float y, float opacity)
     start_pulse_opacity = opacity;
 }
 
+void script_view_flame_changed(const struct script_ghost_flame *flame)
+{
+    int is_waiting;
+
+    if (flame->ghost < 0 || flame->ghost >= SCRIPT_GHOST_COUNT) {
+        return;
+    }
+    is_waiting = flame->is_shown && !flame->is_active;
+    if (is_waiting != waiting_flames[flame->ghost].is_shown) {
+        soul_cloud_set_on(&ds_waiting_clouds[flame->ghost], is_waiting);
+    }
+    if (flame->is_active) {
+        active_flame_is_hidden = !flame->is_shown;
+        active_flame_is_dim = flame->is_dim;
+    }
+    waiting_flames[flame->ghost] = *flame;
+    waiting_flames[flame->ghost].is_shown = is_waiting;
+}
+
 void script_view_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)
 {
     int mark;
 
-    mark = object_index * VIEW_CORE_SLOTS_PER_OBJECT + slot;
-    if (object_index >= 0 && slot >= 0 && slot < VIEW_CORE_SLOTS_PER_OBJECT && mark < VIEW_CORE_MARK_MAX) {
+    mark = object_index * SCRIPT_CORE_SLOT_COUNT + slot;
+    if (object_index >= 0 && slot >= 0 && slot < SCRIPT_CORE_SLOT_COUNT && mark < VIEW_CORE_MARK_MAX) {
         core_marks[mark].is_dead = is_dead;
         core_marks[mark].opacity = opacity;
         core_marks[mark].x = x;
@@ -959,6 +995,9 @@ void script_view_advance(void)
     }
     if (texture_cache_sharp_art_is_on()) {
         soul_cloud_step(&ds_soul_cloud, cursor_x, cursor_y);
+        for (index = 0; index < SCRIPT_GHOST_COUNT; index++) {
+            soul_cloud_step(&ds_waiting_clouds[index], waiting_flames[index].x, waiting_flames[index].y);
+        }
     }
     if (phone_split_index >= 0) {
         (void)texture_cache_use_or_start_loading(PHONE_CAP_TEXTURE);
@@ -1771,12 +1810,11 @@ static void draw_core_orb(float screen_x, float screen_y, int is_dead, float opa
     static const struct renderer_color dead_glow = { 1.0f, 0.72f, 0.25f, 0.85f };
     static const struct renderer_color dead_orb = { 1.0f, 1.0f, 0.86f, 1.0f };
     static const struct renderer_color glow = { 0.13f, 0.39f, 0.75f, 0.9f };
-    static const struct renderer_color orb = { 0.73f, 0.74f, 0.94f, 1.0f };
     struct renderer_color glow_tint;
     struct renderer_color orb_tint;
 
     glow_tint = is_dead ? dead_glow : glow;
-    orb_tint = is_dead ? dead_orb : orb;
+    orb_tint = is_dead ? dead_orb : soul_orb;
     glow_tint.alpha = glow_tint.alpha * opacity;
     orb_tint.alpha = orb_tint.alpha * opacity;
     draw_centered(SOUL_GLOW_TEXTURE, screen_x, screen_y, CORE_GLOW_SIZE, glow_tint);
@@ -1817,12 +1855,25 @@ static void draw_hint_pulse(void)
     draw_centered(SOUL_GLOW_TEXTURE, screen_x, screen_y, CORE_GLOW_SIZE * (1.0f + HINT_PULSE_GROWTH * hint_pulse_level), tint);
 }
 
-static void draw_blob(float center_x, float center_y, float radius)
+//* native func_0205f074 colors a flame 0x76c0, or 0x3500 when it is dim
+static struct renderer_color flame_tint(int is_dim)
+{
+    static const struct renderer_color dim = { 0.36f, 0.36f, 0.45f, 1.0f };
+
+    return is_dim ? dim : white;
+}
+
+static void draw_tinted_blob(float center_x, float center_y, float radius, struct renderer_color tint)
 {
     float size;
 
     size = 2.0f * radius / SOUL_BLOB_DISC_FRACTION;
-    draw_named_texture(SOUL_BLOB_TEXTURE, center_x - size / 2.0f, center_y - size / 2.0f, size, size, white);
+    draw_named_texture(SOUL_BLOB_TEXTURE, center_x - size / 2.0f, center_y - size / 2.0f, size, size, tint);
+}
+
+static void draw_blob(float center_x, float center_y, float radius)
+{
+    draw_tinted_blob(center_x, center_y, radius, flame_tint(active_flame_is_dim));
 }
 
 static float seeded_fraction(unsigned int seed, unsigned int salt)
@@ -1834,7 +1885,7 @@ static float seeded_fraction(unsigned int seed, unsigned int salt)
     return (float)((value >> 8) & 1023u) / 1023.0f;
 }
 
-static void draw_soul_body(float x, float y)
+static void draw_soul_body(float x, float y, struct renderer_color tint)
 {
     struct soul_chain_blob blobs[SOUL_BODY_BLOBS];
     int blob_count;
@@ -1842,23 +1893,23 @@ static void draw_soul_body(float x, float y)
 
     blob_count = soul_body_blobs(x, y, 1.0f, soul_animation_step(age_ticks), blobs);
     for (index = 0; index < blob_count; index++) {
-        draw_blob(blobs[index].x, blobs[index].y, blobs[index].radius);
+        draw_tinted_blob(blobs[index].x, blobs[index].y, blobs[index].radius, tint);
     }
 }
 
-static void draw_ds_soul_cloud(void)
+static void draw_ds_soul_cloud(const struct soul_cloud *cloud, struct renderer_color tint)
 {
     struct soul_cloud_particle particles[SOUL_CLOUD_PARTICLES];
     int count;
     int index;
 
-    count = soul_cloud_particles(&ds_soul_cloud, particles);
+    count = soul_cloud_particles(cloud, particles);
     for (index = 0; index < count; index++) {
         float screen_x;
         float screen_y;
 
         scene_view_world_to_screen(scene_stage_view(), particles[index].x, particles[index].y, &screen_x, &screen_y);
-        draw_blob(screen_x, screen_y, particles[index].size * VITA_PIXELS_PER_DS_PIXEL / 2.0f);
+        draw_tinted_blob(screen_x, screen_y, particles[index].size * VITA_PIXELS_PER_DS_PIXEL / 2.0f, tint);
     }
 }
 
@@ -2232,9 +2283,33 @@ static void draw_soul_beam(float from_x, float from_y, float to_x, float to_y)
     }
 }
 
+//* native func_0205d534 gives each ghost that waits in a listed core its own flame
+static void draw_the_waiting_flames(void)
+{
+    int ghost;
+
+    for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
+        const struct script_ghost_flame *flame;
+        struct renderer_color tint;
+        float screen_x;
+        float screen_y;
+
+        flame = &waiting_flames[ghost];
+        tint = flame_tint(flame->is_dim);
+        scene_view_world_to_screen(scene_stage_view(), flame->x, flame->y, &screen_x, &screen_y);
+        if (texture_cache_sharp_art_is_on()) {
+            draw_ds_soul_cloud(&ds_waiting_clouds[ghost], tint);
+        } else if (flame->is_shown) {
+            draw_soul_body(screen_x, screen_y, tint);
+        }
+        if (flame->is_shown && flame->has_core) {
+            draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, texture_cache_sharp_art_is_on() ? CORE_ORB_SIZE : SOUL_ORB_SIZE, soul_orb);
+        }
+    }
+}
+
 static void draw_soul(void)
 {
-    static const struct renderer_color orb = { 0.73f, 0.74f, 0.94f, 1.0f };
     float screen_x;
     float screen_y;
 
@@ -2244,17 +2319,18 @@ static void draw_soul(void)
     soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     draw_core_marks();
     draw_hint_pulse();
-    if (!cursor_is_shown) {
+    draw_the_waiting_flames();
+    if (!cursor_is_shown || active_flame_is_hidden) {
         return;
     }
     scene_view_world_to_screen(scene_stage_view(), cursor_x, cursor_y, &screen_x, &screen_y);
     draw_soul_motion(screen_x, screen_y);
     if (texture_cache_sharp_art_is_on()) {
-        draw_ds_soul_cloud();
+        draw_ds_soul_cloud(&ds_soul_cloud, flame_tint(active_flame_is_dim));
         draw_core_orb(screen_x, screen_y, 0, 1.0f);
     } else {
-        draw_soul_body(screen_x, screen_y);
-        draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, SOUL_ORB_SIZE, orb);
+        draw_soul_body(screen_x, screen_y, flame_tint(active_flame_is_dim));
+        draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, SOUL_ORB_SIZE, soul_orb);
     }
     draw_possession_sparks();
     if (flash_alpha > 0.0f) {

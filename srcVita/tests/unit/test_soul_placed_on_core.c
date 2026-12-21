@@ -73,6 +73,20 @@ static void test_placing_another_ghost_leaves_the_ghost_in_play_where_it_is(void
     CHECK_INT(machine.soul.ghost_core_slots[SCRIPT_GHOST_MISSILE], 1);
 }
 
+static void test_placing_the_boss_shows_the_flame_there_and_leaves_the_other_ghost_its_core(void)
+{
+    static const unsigned int second_core[4] = { 1, 0, 0, 0 };
+    struct script_vm vm;
+
+    set_up_two_objects();
+    vm = vm_owned_by(1);
+    script_ops_actor_run(&machine, &vm, 0xa7, second_core);
+    CHECK_INT(machine.soul.active_object, 1);
+    CHECK_INT(machine.soul.active_slot, 1);
+    CHECK_INT(machine.soul.ghost_core_objects[SCRIPT_GHOST_BOSS], 1);
+    CHECK_INT(machine.soul.ghost_core_objects[SCRIPT_GHOST_CICEL], 0);
+}
+
 static void test_a_placing_op_run_by_an_object_without_a_unit_leaves_the_ghost(void)
 {
     static const unsigned int ops[] = { 0x9c, 0xa4, 0xa7 };
@@ -154,6 +168,7 @@ static void test_the_travel_op_stops_at_the_ghosts_reach_and_comes_back(void)
 
 int main(void)
 {
+    test_placing_the_boss_shows_the_flame_there_and_leaves_the_other_ghost_its_core();
     test_a_placing_op_run_by_an_object_without_a_unit_leaves_the_ghost();
     test_the_travel_op_takes_the_soul_to_the_core_in_the_ghost_view();
     test_the_travel_op_stops_at_the_ghosts_reach_and_comes_back();

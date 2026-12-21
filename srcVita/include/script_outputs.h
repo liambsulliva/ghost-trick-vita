@@ -20,6 +20,16 @@ struct script_fetch {
     int condition;
 };
 
+struct script_ghost_flame {
+    int ghost;
+    int is_shown;
+    int is_active;
+    int is_dim;
+    int has_core;
+    float x;
+    float y;
+};
+
 struct script_actor_view {
     const char *name;
     const char *file_name;
@@ -200,6 +210,7 @@ struct script_outputs {
     void (*phone_view_ended)(void);
     void (*soul_chain_moved)(const float *x, const float *y, int is_out);
     void (*soul_cursor_moved)(int is_shown, float x, float y, float from_x, float from_y, int motion);
+    void (*soul_flame_changed)(const struct script_ghost_flame *flame);
     void (*soul_core_marked)(int object_index, int slot, float x, float y, int is_dead, float opacity);
     void (*soul_start_pulsed)(float x, float y, float opacity);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);
