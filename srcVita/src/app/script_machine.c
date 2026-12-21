@@ -1389,6 +1389,10 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
     case 0xf3:
     case 0xf5:
         set_screen_still(machine, op == 0xf3);
+        if (op == 0xf3) {
+            //* native func_0202682c holds later handlers and objects for this tick
+            machine->screen_still_hold = 1;
+        }
         return op == 0xf3 ? SCRIPT_STEP_NEXT_THEN_YIELD : SCRIPT_STEP_NEXT;
     case 0xf6:
         fade_the_screen_still(machine, (int)(short)words[0]);
@@ -1610,6 +1614,9 @@ int script_machine_vm_is_paused(const struct script_machine *machine, const stru
 {
     int pause_class;
 
+    if (machine->screen_still_hold) {
+        return 1;
+    }
     if (vm->kind == SCRIPT_VM_RUNNER) {
         return 0;
     }
@@ -1844,7 +1851,7 @@ static void update_object(struct script_machine *machine, struct script_object *
     int count_at_start;
     int index;
 
-    if (object->is_deleted) {
+    if (object->is_deleted || machine->screen_still_hold) {
         return;
     }
     if (object->is_sleeping) {
@@ -1864,6 +1871,9 @@ static void update_object(struct script_machine *machine, struct script_object *
         return;
     }
     run_vm(machine, &object->main_vm);
+    if (machine->screen_still_hold) {
+        return;
+    }
     deliver_queued_messages(object);
     if (object->is_sleeping) {
         return;
@@ -1875,7 +1885,7 @@ static void update_object(struct script_machine *machine, struct script_object *
             any_was_busy = 1;
         }
         run_handler(machine, &object->handlers[index]);
-        if (object->act_was_requested) {
+        if (object->act_was_requested || machine->screen_still_hold) {
             return;
         }
     }
@@ -2213,6 +2223,7 @@ void script_machine_tick(struct script_machine *machine)
     int index;
 
     machine->room_was_just_loaded = 0;
+    machine->screen_still_hold = 0;
     if (script_soul_step_eyecatch(machine)) {
         return;
     }
