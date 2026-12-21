@@ -4457,6 +4457,22 @@ Sweep: those three are the only classes that read the second point (`func_020472
 
 Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and the order in each set. Check both sets on the Vita.
 
+### 545. A new song started a second late when it replaced another
+
+In Chapter 3 on the Vita with the DS set (`chk-r1c3m-120742`), ten songs started 535 to 1,317 ms after their cue and eight sounds started 105 to 243 ms late.
+
+**Native:** op 0x106 calls `func_0202a044`, which calls `func_0202a450`. That stops the old song with no fade (`func_0202a714`), frees it, and loads the new song into the sound heap. `func_0202a6d8` then starts it, all inside the same script call. A song that is already loaded isn't read again. Op 0x10a calls `func_0202a450` alone, so it stops the old song and loads the new one without starting it.
+
+**Songs:** the port had memory for one song. The next one couldn't load until the old one had faded out and closed its port, about 260 ms after the cue, and a read then took up to two seconds. Hints from the art plan were ignored while a song played. The player now holds two songs. The loader fills the second while the first plays, and a loaded song takes over inside one block of audio (93 ms at most) with a crossfade of 512 frames. The second song uses 15 MiB more heap. Device logs show at least 73 MB free outside the heap before this change.
+
+**Prepared songs:** op 0x10a at the start of `st15_demo000` prepares song 13, and the script plays song 30 three ticks later. The prepare overwrote song 30, which was loaded and waiting, so it would have started 2.4 s late. The loader now overwrites a song that has already played before one that still waits for its cue.
+
+**Sounds:** the late ones come from an old plan with no sound rows, so the player first read each sound at its cue. A fresh plan fixes these without a code change.
+
+Sweep with a fresh plan on Remastered: 379 song starts, 41 of them while another song plays, and 18,024 sounds. One buffer started 58 songs late and no sounds. With two buffers none are late, with original or arranged music and at a varied pace. The installed plan, which lists no sounds or songs, gave 241 late songs and 628 late sounds.
+
+Guard: `make audio-timing` replays the whole game with the set's plan and load times measured on the Vita, and fails when a song or sound would start 100 ms or more after its cue. Run it after each `make read-ahead`. `test_music_engine` checks the handover sample by sample, which song the loader overwrites, and that a missing file never starts another song. After installing both sets, check on the Vita that songs 15, 16, 17 and 20 in Chapter 3 and song 30 in the ending start on their cue. The replay models load times, so it doesn't replace that check.
+
 ## Still open
 
 A player can see or hear these:
