@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
@@ -12,6 +13,7 @@
 #include "test_support.h"
 
 #define PAGE_SIDE 8
+#define BEAM_SIDE 16
 #define PIXELS_PER_DS_PIXEL 2.8125f
 #define IN_THE_WORLD 14
 #define STATIC_OVER_THE_SCREEN 10
@@ -131,8 +133,132 @@ static void test_static_covers_the_old_room_of_a_call(void)
     CHECK(index < page);
 }
 
+static void test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out(void)
+{
+    static const char movie[] = "fxmovie deadtricklight 1 1 0 -1 1\nfxjump 0 0 0 0\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\n";
+
+    spawn(IN_THE_WORLD, "0 0 8 0 8 8 0 8", 120.0f, 112.0f);
+    fake_files_add_rgba_texture("assets/textures/fx_deadtricklight_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    texture_cache_load_now("fx_deadtricklight_00");
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, movie, (unsigned int)strlen(movie)));
+    script_view_start(&tables);
+    script_view_soul_changed(1, 0);
+    script_view_cursor_moved(0, 0.0f, 0.0f, 0.0f, 0.0f, 0);
+    script_view_soul_sparks_changed(1, 120.0f, 112.0f);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.height * 10.0f), 225);
+}
+
+static int count_draws_of(int texture_width)
+{
+    int index;
+    int count;
+
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        count = count + (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == texture_width);
+    }
+    return count;
+}
+
+static int count_rings(void)
+{
+    int index;
+    int count;
+
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct renderer_rect *area;
+
+        area = &fake_renderer_draw(index)->screen_area;
+        count = count + (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == 1 && area->width < (float)RENDERER_WIDTH);
+    }
+    return count;
+}
+
+static void check_the_strands(struct renderer_rect *widest)
+{
+    int index;
+    int strand;
+
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    strand = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw;
+        float width;
+
+        draw = fake_renderer_draw(index);
+        if (fake_renderer_texture_width(draw->texture) != BEAM_SIDE) {
+            continue;
+        }
+        strand = strand + 1;
+        width = sqrtf(draw->first_piece.width * draw->first_piece.width + draw->first_piece.height * draw->first_piece.height);
+        CHECK_INT((int)(width * 6.0f + 0.5f), 32 * strand);
+        CHECK(draw->color.red == 1.0f && draw->color.green == 1.0f && draw->color.blue == 0.0f);
+        CHECK(draw->screen_area.width > 90.0f * PIXELS_PER_DS_PIXEL && draw->screen_area.width < 130.0f * PIXELS_PER_DS_PIXEL);
+        *widest = draw->screen_area;
+    }
+    CHECK_INT(strand, 3);
+}
+
+static void test_a_linked_pair_is_joined_by_three_thin_strands_that_never_rest(void)
+{
+    static const char movie[] = "fxmovie coreactionexchangecore 1 1 0 -1 1\nfxjump 0 0 0 0\nfxfinish 1 2\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\n";
+    struct script_exchange_picture picture;
+    struct renderer_rect first;
+    struct renderer_rect second;
+
+    spawn(IN_THE_WORLD, "0 0 8 0 8 8 0 8", 120.0f, 112.0f);
+    fake_files_add_rgba_texture("assets/textures/fx_coreactionexchangecore_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_files_add_rgba_texture("assets/textures/soul_beam.gtex", BEAM_SIDE, BEAM_SIDE);
+    texture_cache_load_now("fx_coreactionexchangecore_00");
+    texture_cache_load_now("soul_beam");
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, movie, (unsigned int)strlen(movie)));
+    script_view_start(&tables);
+    script_view_soul_changed(1, 0);
+    script_view_cursor_moved(0, 0.0f, 0.0f, 0.0f, 0.0f, 0);
+    memset(&picture, 0, sizeof(picture));
+    picture.strands_are_out = 1;
+    picture.rings_are_out = 1;
+    picture.x[0] = 100.0f;
+    picture.y[0] = 100.0f;
+    picture.x[1] = 200.0f;
+    picture.y[1] = 100.0f;
+    picture.rings[0].radius = 36.0f;
+    picture.rings[0].alpha = 1.0f;
+    script_view_exchange_changed(&picture);
+    check_the_strands(&first);
+    CHECK_INT(count_rings(), 2);
+    CHECK_INT(count_draws_of(PAGE_SIDE), 0);
+    script_view_advance();
+    check_the_strands(&second);
+    CHECK(first.y != second.y || first.height != second.height);
+    picture.rings_are_out = 0;
+    picture.cores_glow = 1;
+    script_view_exchange_changed(&picture);
+    check_the_strands(&first);
+    CHECK_INT(count_rings(), 0);
+    CHECK_INT(count_draws_of(PAGE_SIDE), 2);
+    memset(&picture, 0, sizeof(picture));
+    script_view_exchange_changed(&picture);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    CHECK_INT(count_draws_of(BEAM_SIDE), 0);
+    CHECK_INT(count_draws_of(PAGE_SIDE), 2);
+    script_view_exchange_changed(&picture);
+    script_view_exchange_changed(&picture);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    CHECK_INT(count_draws_of(PAGE_SIDE), 0);
+}
+
 int main(void)
 {
+    test_a_linked_pair_is_joined_by_three_thin_strands_that_never_rest();
+    test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out();
     test_static_fills_the_screen_wherever_the_camera_is();
     test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle();
     test_an_effect_turns_over_and_round();

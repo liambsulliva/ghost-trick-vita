@@ -161,6 +161,31 @@ static void test_a_script_turns_every_core_off_and_some_back_on(void)
     CHECK(is_marked[PILLOW] && is_marked[PHONE]);
 }
 
+static void test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair(void)
+{
+    put_three_ghosts_in_view();
+    script_soul_make_ghost_active(&machine, SCRIPT_GHOST_MISSILE);
+    machine.soul.exchange.phase = SCRIPT_EXCHANGE_LINKED;
+    machine.soul.exchange.root_object = PILLOW;
+    machine.soul.exchange.target_object = LYNNE;
+    look();
+    CHECK(!flames[SCRIPT_GHOST_MISSILE].is_shown);
+    CHECK(flames[SCRIPT_GHOST_CICEL].is_shown && flames[SCRIPT_GHOST_CICEL].has_core);
+    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && !flames[SCRIPT_GHOST_BOSS].has_core);
+    CHECK(is_marked[BAG] && !is_marked[PILLOW] && !is_marked[LYNNE] && is_marked[PHONE]);
+}
+
+static void test_a_joined_corpse_hides_the_active_flame_and_every_dot_but_no_waiting_flame(void)
+{
+    put_three_ghosts_in_view();
+    machine.soul.dead_core_holds_the_tip = 1;
+    look();
+    CHECK(!flames[SCRIPT_GHOST_CICEL].is_shown);
+    CHECK(flames[SCRIPT_GHOST_MISSILE].is_shown && !flames[SCRIPT_GHOST_MISSILE].has_core);
+    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && !flames[SCRIPT_GHOST_BOSS].has_core);
+    CHECK(!is_marked[BAG] && !is_marked[PILLOW] && !is_marked[LYNNE] && !is_marked[PHONE]);
+}
+
 static int draws_of(const char *name)
 {
     renderer_texture wanted;
@@ -215,6 +240,8 @@ int main(void)
     test_the_scripts_put_flames_out();
     test_a_waiting_flame_is_dim_until_the_script_brightens_it();
     test_a_script_turns_every_core_off_and_some_back_on();
+    test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair();
+    test_a_joined_corpse_hides_the_active_flame_and_every_dot_but_no_waiting_flame();
     test_the_view_draws_every_flame_and_the_last_objects_core();
     fake_files_reset();
     return test_finish("unit/waiting_ghost_flames");

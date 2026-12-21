@@ -55,8 +55,19 @@ static void test_no_phone_view_row_means_no_phone_view_style(void)
     CHECK(script_tables_phone_view_style(&tables) == NULL);
 }
 
+static void test_a_linked_object_wears_its_own_look(void)
+{
+    static const char looks[] = "owner a\nobject active 0.66 0.72 0.95 1 1 0\nobject linked 0.89 0.96 0.89 1 1 0\n";
+
+    memset(&tables, 0, sizeof(tables));
+    CHECK(script_tables_read_soul(&tables, looks, sizeof(looks) - 1));
+    CHECK_INT((int)(script_tables_soul_style(&tables, RED_CLASS, 0, 0, SCRIPT_SOUL_LOOK_ACTIVE, 0)->red * 100.0f + 0.5f), 66);
+    CHECK_INT((int)(script_tables_soul_style(&tables, RED_CLASS, 0, 0, SCRIPT_SOUL_LOOK_LINKED, 1)->red * 100.0f + 0.5f), 89);
+}
+
 int main(void)
 {
+    test_a_linked_object_wears_its_own_look();
     test_a_class_line_says_whether_its_tint_turns_with_the_ghost();
     test_a_class_line_without_the_flag_keeps_its_tint();
     test_the_phone_view_row_is_a_flat_silhouette_that_turns_with_the_ghost();

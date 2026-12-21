@@ -160,6 +160,11 @@ static void core_position(const struct script_machine *machine, int object_index
     }
 }
 
+void script_soul_core_position(const struct script_machine *machine, int object_index, int slot, float *x, float *y)
+{
+    core_position(machine, object_index, slot, x, y);
+}
+
 #define DEAD_TALK_GIMMICK_CLASS_ID 0x2981d97eu
 
 static int core_is_for_the_dead(const struct script_machine *machine, int object_index)
@@ -167,13 +172,10 @@ static int core_is_for_the_dead(const struct script_machine *machine, int object
     return machine->objects[object_index].is_dead || machine->objects[object_index].actor.class_id == DEAD_TALK_GIMMICK_CLASS_ID;
 }
 
-//* native calls slot 14 on every gimmick in a scripted view (func_02033800) but only on one with cores in the player's (func_02059128)
-static int object_wears_the_dead_look(const struct script_machine *machine, int object_index, int is_scripted_view)
+//* native calls slot 14 on every gimmick in a scripted view (func_02033800) and on every visible one in the player's (func_02059128)
+static int object_wears_the_dead_look(const struct script_machine *machine, int object_index)
 {
-    if (core_is_for_the_dead(machine, object_index)) {
-        return 1;
-    }
-    return script_class_wears_the_dead_look(machine->objects[object_index].actor.class_id) && (is_scripted_view || machine->objects[object_index].actor.has_core);
+    return core_is_for_the_dead(machine, object_index) || script_class_wears_the_dead_look(machine->objects[object_index].actor.class_id);
 }
 
 static int core_is_a_dead_talk_gimmick(const struct script_machine *machine, int object_index)
@@ -354,6 +356,12 @@ void script_soul_travel_to_core(struct script_machine *machine, int object_index
     soul->chain_sent_slot = slot;
 }
 
+//* native func_02032914 hides the flame, the chain, every core and every button from here until the time leap closes the view
+int script_soul_is_joined_to_a_corpse(const struct script_machine *machine)
+{
+    return machine->soul.is_on && machine->soul.dead_core_holds_the_tip;
+}
+
 int script_soul_core_the_scripts_see(const struct script_machine *machine, int *slot)
 {
     if (machine->soul.corpse_object != NO_CORE && machine->soul.corpse_object < machine->object_count) {
@@ -429,7 +437,7 @@ static void report_the_flames(struct script_machine *machine)
         flame.ghost = ghost;
         flame.is_active = ghost == soul->active_ghost;
         if (flame.is_active) {
-            is_off = soul->active_flame_is_off;
+            is_off = soul->active_flame_is_off || script_exchange_draws_the_strands(machine) || script_soul_is_joined_to_a_corpse(machine);
             is_bright = ghost != SCRIPT_GHOST_BOSS || soul->boss_flame_is_bright;
         } else {
             is_off = (ghost == SCRIPT_GHOST_MISSILE && soul->missile_flame_is_off) || (ghost == SCRIPT_GHOST_BOSS && soul->boss_flame_is_off) || object < 0 || object >= machine->object_count || !object_shows_a_core(&machine->objects[object], slot);
@@ -438,7 +446,8 @@ static void report_the_flames(struct script_machine *machine)
         flame.is_shown = soul->is_on && !is_off;
         flame.is_dim = !is_bright;
         if (flame.is_shown && !flame.is_active) {
-            flame.has_core = object_can_be_a_core(&machine->objects[object], slot);
+            //* native func_0205c250 draws a waiting flame on its own, so a swap or a joined corpse takes only the dot
+            flame.has_core = object_can_be_a_core(&machine->objects[object], slot) && !script_exchange_draws_the_core(machine, object, slot) && !script_soul_is_joined_to_a_corpse(machine);
             core_position(machine, object, slot, &flame.x, &flame.y);
         }
         machine->outputs->soul_flame_changed(&flame);
@@ -449,10 +458,16 @@ static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
     int index;
+    int is_joined;
+    int is_swapping;
     int is_scripted_view;
+    int lit_object;
     int slot;
 
     soul = &machine->soul;
+    is_joined = script_soul_is_joined_to_a_corpse(machine);
+    is_swapping = script_exchange_draws_the_strands(machine);
+    lit_object = is_joined ? script_soul_core_the_scripts_see(machine, &slot) : soul->active_object;
     report_the_start_core(machine);
     if (machine->outputs->soul_cursor_moved != NULL) {
         if (soul->is_on && soul->drag_ticks_left > 0) {
@@ -470,7 +485,7 @@ static void report_soul_view(struct script_machine *machine)
                 along = 1.0f - (float)soul->drag_ticks_left / (float)soul->drag_stream_ticks;
                 machine->outputs->soul_cursor_moved(1, soul->drag_from_x + (target_x - soul->drag_from_x) * along, soul->drag_from_y + (target_y - soul->drag_from_y) * along, soul->drag_from_x, soul->drag_from_y, SCRIPT_SOUL_STREAM);
             }
-        } else if (soul->is_on && soul->active_object != NO_CORE) {
+        } else if (soul->is_on && !is_joined && !is_swapping && soul->active_object != NO_CORE) {
             float flame_x;
             float flame_y;
 
@@ -486,10 +501,11 @@ static void report_soul_view(struct script_machine *machine)
         }
     }
     if (machine->outputs->soul_chain_moved != NULL) {
-        machine->outputs->soul_chain_moved(soul->chain.x, soul->chain.y, soul->is_on && soul->tip_is_out && soul->drag_ticks_left == 0);
+        machine->outputs->soul_chain_moved(soul->chain.x, soul->chain.y, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
+    script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
-        if (soul->mark_age_ticks >= 0 && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine)) {
+        if (soul->mark_age_ticks >= 0 && !is_joined && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine)) {
             float x;
             float y;
 
@@ -515,16 +531,22 @@ static void report_soul_view(struct script_machine *machine)
             actor->has_lost_its_core_color = !object_has_an_enabled_core(actor);
         }
         if (machine->outputs->soul_object_styled != NULL && machine->objects[index].actor.exists) {
-            machine->outputs->soul_object_styled(machine->objects[index].name, actor->class_id, actor->has_core && !actor->has_lost_its_core_color, soul->is_on && index == soul->active_object, object_wears_the_dead_look(machine, index, is_scripted_view), is_scripted_view);
+            enum script_soul_look look;
+
+            look = script_exchange_look(machine, index);
+            if (look == SCRIPT_SOUL_LOOK_PLAIN && soul->is_on && index == lit_object) {
+                look = SCRIPT_SOUL_LOOK_ACTIVE;
+            }
+            machine->outputs->soul_object_styled(machine->objects[index].name, actor->class_id, actor->has_core && !actor->has_lost_its_core_color, look, object_wears_the_dead_look(machine, index), is_scripted_view);
         }
-        if (!soul->is_on || machine->outputs->soul_core_marked == NULL) {
+        if (!soul->is_on || is_joined || machine->outputs->soul_core_marked == NULL) {
             continue;
         }
         for (slot = 0; slot < SCRIPT_CORE_SLOT_COUNT; slot++) {
             float x;
             float y;
 
-            if ((index == soul->active_object && slot == soul->active_slot && !soul->active_flame_is_off) || !object_can_be_a_core(&machine->objects[index], slot)) {
+            if ((index == soul->active_object && slot == soul->active_slot && !soul->active_flame_is_off) || script_exchange_draws_the_core(machine, index, slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
                 continue;
             }
             core_position(machine, index, slot, &x, &y);

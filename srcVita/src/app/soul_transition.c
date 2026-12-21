@@ -251,49 +251,63 @@ int soul_transition_ring_at(int at_tick, float *radius, float *half_width, float
     return 1;
 }
 
-static struct renderer_vertex ring_point(float radius, int segment)
+static struct renderer_vertex ring_point(float center_x, float center_y, float radius, int segment)
 {
     struct renderer_vertex vertex;
     float radians;
 
     radians = (float)segment * 2.0f * 3.14159265f / (float)RING_SEGMENTS;
-    vertex.x = SCREEN_CENTER_X + radius * cosf(radians);
-    vertex.y = SCREEN_CENTER_Y + radius * sinf(radians);
+    vertex.x = center_x + radius * cosf(radians);
+    vertex.y = center_y + radius * sinf(radians);
     vertex.u = 0.5f;
     vertex.v = 0.5f;
     return vertex;
 }
 
-static void draw_ring(int ghost, float light)
+//* native func_020501f4, a strip of 32 segments, and the remaster shows only one triangle of each
+void soul_transition_draw_a_ring(float center_x, float center_y, float radius, float half_width, int is_dashed, struct renderer_color tint)
 {
     static const unsigned char white_texel[4] = { 255, 255, 255, 255 };
     struct renderer_vertex corners[RING_SEGMENTS * 6];
+    int corner_count;
+    int segment;
+
+    if (ring_texture == RENDERER_NO_TEXTURE) {
+        ring_texture = renderer_texture_create(white_texel, 1, 1);
+    }
+    corner_count = 0;
+    for (segment = 0; segment < RING_SEGMENTS; segment++) {
+        struct renderer_vertex *quad;
+
+        quad = &corners[corner_count];
+        quad[0] = ring_point(center_x, center_y, radius - half_width, segment);
+        quad[1] = ring_point(center_x, center_y, radius + half_width, segment);
+        quad[2] = ring_point(center_x, center_y, radius - half_width, segment + 1);
+        corner_count = corner_count + 3;
+        if (is_dashed) {
+            continue;
+        }
+        quad[3] = ring_point(center_x, center_y, radius + half_width, segment);
+        quad[4] = ring_point(center_x, center_y, radius + half_width, segment + 1);
+        quad[5] = ring_point(center_x, center_y, radius - half_width, segment + 1);
+        corner_count = corner_count + 3;
+    }
+    renderer_draw_triangles(ring_texture, corners, corner_count / 3, tint);
+}
+
+static void draw_ring(int ghost, float light)
+{
     struct renderer_color tint;
     float radius;
     float half_width;
     float alpha;
-    int segment;
 
     if (!soul_transition_ring_at(tick, &radius, &half_width, &alpha)) {
         return;
     }
-    if (ring_texture == RENDERER_NO_TEXTURE) {
-        ring_texture = renderer_texture_create(white_texel, 1, 1);
-    }
-    for (segment = 0; segment < RING_SEGMENTS; segment++) {
-        struct renderer_vertex *quad;
-
-        quad = &corners[segment * 6];
-        quad[0] = ring_point(radius - half_width, segment);
-        quad[1] = ring_point(radius + half_width, segment);
-        quad[2] = ring_point(radius - half_width, segment + 1);
-        quad[3] = ring_point(radius + half_width, segment);
-        quad[4] = ring_point(radius + half_width, segment + 1);
-        quad[5] = ring_point(radius - half_width, segment + 1);
-    }
     tint = tint_in_light(ghost, light);
     tint.alpha = alpha;
-    renderer_draw_triangles(ring_texture, corners, RING_SEGMENTS * 2, tint);
+    soul_transition_draw_a_ring(SCREEN_CENTER_X, SCREEN_CENTER_Y, radius, half_width, 0, tint);
 }
 
 void soul_transition_draw(int ghost, float light)

@@ -153,6 +153,29 @@ struct script_sound_start {
 
 #define SCRIPT_MUSIC_VOLUME_FULL 256
 
+enum script_soul_look {
+    SCRIPT_SOUL_LOOK_PLAIN,
+    SCRIPT_SOUL_LOOK_ACTIVE,
+    SCRIPT_SOUL_LOOK_LINKED
+};
+
+struct script_exchange_ring {
+    float x;
+    float y;
+    float radius;
+    float alpha;
+};
+
+//* places and radii are in DS pixels, and end 0 is the core the strands leave
+struct script_exchange_picture {
+    int strands_are_out;
+    int cores_glow;
+    int rings_are_out;
+    float x[2];
+    float y[2];
+    struct script_exchange_ring rings[2];
+};
+
 struct script_outputs {
     void (*fetched)(const struct script_fetch *fetch);
     void (*stage_cleared)(void);
@@ -209,12 +232,13 @@ struct script_outputs {
     void (*soul_vision_changed)(int is_on, int with_effect);
     void (*phone_view_ended)(void);
     void (*soul_chain_moved)(const float *x, const float *y, int is_out);
+    void (*soul_exchange_changed)(const struct script_exchange_picture *picture);
     void (*soul_cursor_moved)(int is_shown, float x, float y, float from_x, float from_y, int motion);
     void (*soul_flame_changed)(const struct script_ghost_flame *flame);
     void (*soul_core_marked)(int object_index, int slot, float x, float y, int is_dead, float opacity);
     void (*soul_start_pulsed)(float x, float y, float opacity);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);
-    void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view);
+    void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view);
     void (*soul_flash_changed)(float alpha);
     void (*film_frame_changed)(int is_on, int with_slide);
     void (*film_scroll_paused)(int is_paused);

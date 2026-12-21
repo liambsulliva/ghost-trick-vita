@@ -175,6 +175,10 @@
 #define CHAIN_TEXTURE_S_SPAN 64.0f
 #define EMPHASIS_MARK_EFFECT 5
 #define SOUL_SPARKS_MOVIE "deadtricklight"
+#define SWAP_GLOW_MOVIE "coreactionexchangecore"
+#define SWAP_STRAND_COUNT 3
+#define SWAP_STRAND_WIDTH_STEP (34.0f / 204.0f)
+#define SWAP_RING_HALF_WIDTH (0.375f * VITA_PIXELS_PER_DS_PIXEL)
 #define STAFF_SCREEN_TEXTURE "staff_%02d_%02d"
 #define SOUL_STREAM_LENGTH 0.7f
 #define SOUL_STREAM_RADIUS 18.0f
@@ -292,6 +296,11 @@ static int phone_split_capture_is_ready;
 static struct phone_split_spawn phone_split_spawn;
 static const struct script_movie *playing_movie;
 static const struct script_fx_movie *sparks_movie;
+static const struct script_fx_movie *swap_glow_movie;
+static struct fx_playhead swap_glow;
+static struct script_exchange_picture exchange_picture;
+static float swap_glow_x[2];
+static float swap_glow_y[2];
 static unsigned int movie_started_at_tick;
 static int movie_last_ready_frame;
 static int movie_stops_at_the_next_tick;
@@ -356,6 +365,10 @@ void script_view_start(const struct script_tables *new_tables)
     tables = new_tables;
     sparks_movie = tables != NULL ? script_tables_find_fx_movie(tables, SOUL_SPARKS_MOVIE) : NULL;
     sparks_elapsed_ticks = 0;
+    swap_glow_movie = tables != NULL ? script_tables_find_fx_movie(tables, SWAP_GLOW_MOVIE) : NULL;
+    memset(&exchange_picture, 0, sizeof(exchange_picture));
+    fx_playhead_start(&swap_glow);
+    swap_glow.is_over = 1;
     memset(&talk, 0, sizeof(talk));
     talk_is_showing = 0;
     script_view_talk_window_shaken(0, 0);
@@ -442,6 +455,25 @@ void script_view_chain_moved(const float *x, const float *y, int is_out)
         chain_x[index] = x[index];
         chain_y[index] = y[index];
     }
+}
+
+void script_view_exchange_changed(const struct script_exchange_picture *picture)
+{
+    int end;
+
+    if (picture->cores_glow && !exchange_picture.cores_glow) {
+        fx_playhead_start(&swap_glow);
+    } else if (swap_glow_movie != NULL && !swap_glow.is_over) {
+        fx_playhead_advance(&swap_glow, swap_glow_movie, tables->fx_jumps);
+    }
+    if (!picture->cores_glow && exchange_picture.cores_glow && (swap_glow_movie == NULL || !fx_playhead_finish(&swap_glow, swap_glow_movie))) {
+        swap_glow.is_over = 1;
+    }
+    for (end = 0; end < 2 && picture->cores_glow; end++) {
+        swap_glow_x[end] = picture->x[end];
+        swap_glow_y[end] = picture->y[end];
+    }
+    exchange_picture = *picture;
 }
 
 void script_view_cursor_moved(int is_shown, float x, float y, float from_x, float from_y, int motion)
@@ -617,6 +649,19 @@ static int rain_is_alive(void)
     return 0;
 }
 
+//* every effect the view draws starts here, so none can miss a value the drawing multiplies by
+static void start_effect_at(struct view_effect *effect, const struct script_effect_row *row, float x, float y)
+{
+    memset(effect, 0, sizeof(*effect));
+    effect->in_use = 1;
+    effect->row = row;
+    effect->x = x;
+    effect->y = y;
+    effect->scale_x = 1.0f;
+    effect->scale_y = 1.0f;
+    fx_playhead_start(&effect->playhead);
+}
+
 void script_view_effect_spawned(const struct script_effect_row *row, const char *name, float x, float y)
 {
     struct view_effect *effect;
@@ -625,23 +670,9 @@ void script_view_effect_spawned(const struct script_effect_row *row, const char 
     if (effect == NULL) {
         return;
     }
-    effect->in_use = 1;
+    start_effect_at(effect, row, x, y);
     snprintf(effect->name, sizeof(effect->name), "%s", name);
-    effect->row = row;
     effect->fx_movie = row->kind == SCRIPT_EFFECT_MOVIE ? script_tables_find_fx_movie(tables, row->texture_name) : NULL;
-    effect->x = x;
-    effect->y = y;
-    effect->degrees = 0.0f;
-    effect->is_mirrored = 0;
-    effect->age_ticks = 0;
-    effect->is_stopped = 0;
-    effect->fade_ticks = 0;
-    effect->fade_ticks_left = 0;
-    effect->scale_x = 1.0f;
-    effect->scale_y = 1.0f;
-    effect->ramp_ticks = 0;
-    effect->ramp_tick = 0;
-    fx_playhead_start(&effect->playhead);
     if (row->kind == SCRIPT_EFFECT_RAIN) {
         float center_x;
         float top_y;
@@ -1929,24 +1960,13 @@ static void draw_chain_cloud(const float *screen_x, const float *screen_y)
     }
 }
 
-static void draw_chain_beam(void)
+static void draw_chain_strip(const struct cached_texture *texture, const float *screen_x, const float *screen_y, float half_width, struct renderer_color tint)
 {
     static const float texture_s_of_joint[SOUL_CHAIN_POINTS] = { 8.0f, 15.0f, 22.0f, 29.0f, 35.0f, 42.0f, 49.0f, 56.0f };
-    const struct cached_texture *texture;
     struct renderer_vertex corners[(SOUL_CHAIN_POINTS - 1) * 6];
-    float screen_x[SOUL_CHAIN_POINTS];
-    float screen_y[SOUL_CHAIN_POINTS];
     int triangle_count;
     int index;
 
-    texture = texture_cache_use_or_start_loading(SOUL_BEAM_TEXTURE);
-    if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
-        return;
-    }
-    for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
-        scene_view_world_to_screen(scene_stage_view(), chain_x[index], chain_y[index], &screen_x[index], &screen_y[index]);
-    }
-    draw_chain_cloud(screen_x, screen_y);
     triangle_count = 0;
     for (index = 0; index < SOUL_CHAIN_POINTS - 1; index++) {
         struct renderer_vertex *quad;
@@ -1960,8 +1980,8 @@ static void draw_chain_beam(void)
         if (length < CHAIN_SEGMENT_SHORTEST) {
             continue;
         }
-        side_x = -(screen_y[index + 1] - screen_y[index]) / length * SOUL_BEAM_HALF_WIDTH;
-        side_y = (screen_x[index + 1] - screen_x[index]) / length * SOUL_BEAM_HALF_WIDTH;
+        side_x = -(screen_y[index + 1] - screen_y[index]) / length * half_width;
+        side_y = (screen_x[index + 1] - screen_x[index]) / length * half_width;
         near_u = texture_s_of_joint[index] / CHAIN_TEXTURE_S_SPAN;
         far_u = texture_s_of_joint[index + 1] / CHAIN_TEXTURE_S_SPAN;
         quad = &corners[triangle_count * 3];
@@ -1974,8 +1994,26 @@ static void draw_chain_beam(void)
         triangle_count = triangle_count + 2;
     }
     if (triangle_count > 0) {
-        renderer_draw_triangles(texture->texture, corners, triangle_count, white);
+        renderer_draw_triangles(texture->texture, corners, triangle_count, tint);
     }
+}
+
+static void draw_chain_beam(void)
+{
+    const struct cached_texture *texture;
+    float screen_x[SOUL_CHAIN_POINTS];
+    float screen_y[SOUL_CHAIN_POINTS];
+    int index;
+
+    texture = texture_cache_use_or_start_loading(SOUL_BEAM_TEXTURE);
+    if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
+        return;
+    }
+    for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
+        scene_view_world_to_screen(scene_stage_view(), chain_x[index], chain_y[index], &screen_x[index], &screen_y[index]);
+    }
+    draw_chain_cloud(screen_x, screen_y);
+    draw_chain_strip(texture, screen_x, screen_y, SOUL_BEAM_HALF_WIDTH, white);
 }
 
 static void draw_soul_motion(float screen_x, float screen_y)
@@ -2254,11 +2292,7 @@ static void draw_possession_sparks(void)
     if (sparks_elapsed_ticks <= 0 || sparks_movie == NULL) {
         return;
     }
-    memset(&sparks, 0, sizeof(sparks));
-    sparks.row = &sparks_row;
-    sparks.in_use = 1;
-    sparks.x = sparks_x;
-    sparks.y = sparks_y;
+    start_effect_at(&sparks, &sparks_row, sparks_x, sparks_y);
     frame = fx_playhead_frame_at_age(sparks_movie, tables->fx_jumps, sparks_elapsed_ticks - 1, &is_over);
     if (!is_over) {
         draw_fx_movie_frame(&sparks, sparks_movie, frame);
@@ -2308,6 +2342,85 @@ static void draw_the_waiting_flames(void)
     }
 }
 
+//* native func_0206001c moves each joint by one or two DS pixels a tick, and func_02060ae0 moves the two wider strands by up to eight more
+static float strand_shift(int strand, int joint, unsigned int axis)
+{
+    static const float shared_shifts[4] = { -1.0f, 1.0f, -2.0f, 2.0f };
+    static const float strand_shifts[16] = { -1.0f, 1.0f, -2.0f, 2.0f, -3.0f, 3.0f, -4.0f, 4.0f, -5.0f, 5.0f, -6.0f, 6.0f, -7.0f, 7.0f, -8.0f, 8.0f };
+    unsigned int seed;
+    float shift;
+
+    if (joint == 0 || joint == SOUL_CHAIN_TIP) {
+        return 0.0f;
+    }
+    seed = age_ticks * (unsigned int)SOUL_CHAIN_POINTS + (unsigned int)joint;
+    shift = shared_shifts[(int)(seeded_fraction(seed, 20u + axis) * 4.0f) & 3];
+    if (strand > 0) {
+        shift = shift + strand_shifts[(int)(seeded_fraction(seed, 22u + (unsigned int)strand * 2u + axis) * 16.0f) & 15];
+    }
+    return shift;
+}
+
+static void draw_the_swap_strands(void)
+{
+    static const struct renderer_color yellow = { 1.0f, 1.0f, 0.0f, 1.0f };
+    const struct cached_texture *texture;
+    float screen_x[SOUL_CHAIN_POINTS];
+    float screen_y[SOUL_CHAIN_POINTS];
+    int strand;
+    int joint;
+
+    texture = texture_cache_use_or_start_loading(SOUL_BEAM_TEXTURE);
+    if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
+        return;
+    }
+    for (strand = 0; strand < SWAP_STRAND_COUNT; strand++) {
+        for (joint = 0; joint < SOUL_CHAIN_POINTS; joint++) {
+            float along;
+
+            along = (float)joint / (float)SOUL_CHAIN_TIP;
+            scene_view_world_to_screen(scene_stage_view(), exchange_picture.x[0] + (exchange_picture.x[1] - exchange_picture.x[0]) * along + strand_shift(strand, joint, 0u), exchange_picture.y[0] + (exchange_picture.y[1] - exchange_picture.y[0]) * along + strand_shift(strand, joint, 1u), &screen_x[joint], &screen_y[joint]);
+        }
+        draw_chain_strip(texture, screen_x, screen_y, SOUL_BEAM_HALF_WIDTH * SWAP_STRAND_WIDTH_STEP * (float)(strand + 1), yellow);
+    }
+}
+
+//* native func_0203447c with func_02034a6c, and the glow is the movie func_0205d760 starts on both cores
+static void draw_the_swap(void)
+{
+    static const struct script_effect_row glow_row = { 0 };
+    static const struct renderer_color ring_green = { 0.0f, 1.0f, 0.0f, 1.0f };
+    int end;
+
+    if (exchange_picture.strands_are_out) {
+        draw_the_swap_strands();
+        keep_movie_pages_loaded(swap_glow_movie);
+    }
+    for (end = 0; end < 2; end++) {
+        float screen_x;
+        float screen_y;
+
+        if (exchange_picture.strands_are_out) {
+            scene_view_world_to_screen(scene_stage_view(), exchange_picture.x[end], exchange_picture.y[end], &screen_x, &screen_y);
+            draw_core_orb(screen_x, screen_y, 0, 1.0f);
+        }
+        if (swap_glow_movie != NULL && !swap_glow.is_over) {
+            struct view_effect glow;
+
+            start_effect_at(&glow, &glow_row, swap_glow_x[end], swap_glow_y[end]);
+            draw_fx_movie_frame(&glow, swap_glow_movie, swap_glow.frame);
+        }
+        if (exchange_picture.rings_are_out) {
+            struct renderer_color tint;
+
+            scene_view_world_to_screen(scene_stage_view(), exchange_picture.rings[end].x, exchange_picture.rings[end].y, &screen_x, &screen_y);
+            tint = ring_green;
+            tint.alpha = exchange_picture.rings[end].alpha;
+            soul_transition_draw_a_ring(screen_x, screen_y, exchange_picture.rings[end].radius * VITA_PIXELS_PER_DS_PIXEL, SWAP_RING_HALF_WIDTH, !texture_cache_sharp_art_is_on(), tint);
+        }
+    }
+}
+
 static void draw_soul(void)
 {
     float screen_x;
@@ -2320,17 +2433,17 @@ static void draw_soul(void)
     draw_core_marks();
     draw_hint_pulse();
     draw_the_waiting_flames();
-    if (!cursor_is_shown || active_flame_is_hidden) {
-        return;
-    }
-    scene_view_world_to_screen(scene_stage_view(), cursor_x, cursor_y, &screen_x, &screen_y);
-    draw_soul_motion(screen_x, screen_y);
-    if (texture_cache_sharp_art_is_on()) {
-        draw_ds_soul_cloud(&ds_soul_cloud, flame_tint(active_flame_is_dim));
-        draw_core_orb(screen_x, screen_y, 0, 1.0f);
-    } else {
-        draw_soul_body(screen_x, screen_y, flame_tint(active_flame_is_dim));
-        draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, SOUL_ORB_SIZE, soul_orb);
+    draw_the_swap();
+    if (cursor_is_shown && !active_flame_is_hidden) {
+        scene_view_world_to_screen(scene_stage_view(), cursor_x, cursor_y, &screen_x, &screen_y);
+        draw_soul_motion(screen_x, screen_y);
+        if (texture_cache_sharp_art_is_on()) {
+            draw_ds_soul_cloud(&ds_soul_cloud, flame_tint(active_flame_is_dim));
+            draw_core_orb(screen_x, screen_y, 0, 1.0f);
+        } else {
+            draw_soul_body(screen_x, screen_y, flame_tint(active_flame_is_dim));
+            draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, SOUL_ORB_SIZE, soul_orb);
+        }
     }
     draw_possession_sparks();
     if (flash_alpha > 0.0f) {

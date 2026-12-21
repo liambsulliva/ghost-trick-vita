@@ -169,9 +169,15 @@ class CartridgeMovieTests(unittest.TestCase):
         for script in scripts.values():
             spawned.update(chapter_assets.spawned_effect_ids(script))
         sprite_kinds = set(effect_id for effect_id in spawned if effect_id and chapter_assets.effect_kind_of(arm9, effect_id) < chapter_assets.FIRST_CLASS_EFFECT_KIND)
-        rows = set(row["id"] for row in ds_effect_movies.movie_rows(description, scripts, arm9))
+        rows = set(row["id"] for row in ds_effect_movies.movie_rows(description, scripts, arm9) if "id" in row)
         hand = set(row["id"] for row in description.get("effects", []))
         self.assertEqual(sprite_kinds - hand, rows)
+
+    def test_the_movies_the_game_s_own_code_starts_get_rows_too(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            description = json.load(source)
+        rows = {row["effect"]: row for row in ds_effect_movies.movie_rows(description, {}, b"")}
+        self.assertEqual(rows, {"deadtricklight": {"kind": 45, "effect": "deadtricklight"}, "coreactionexchangecore": {"kind": 38, "effect": "coreactionexchangecore"}})
 
     def test_the_soul_flower_is_four_turned_copies_of_one_quarter(self):
         lines, pages = self.baked(SOUL_FLOWER_EFFECT)

@@ -25,6 +25,7 @@
 #define WORD_FRAME_WITH_TICKS 0xfffbu
 #define WORD_MESSAGE 0xfff9u
 #define WORD_SHAPE 0xfffau
+#define WORD_RING_KIND 0xfff3u
 #define LOOP_BACK_WORDS 3
 #define OFF_WORLD_LIMIT 10000
 #define TABLE_STEP_MAX 4096
@@ -335,6 +336,12 @@ static void run_table(struct script_machine *machine, struct script_object *obje
         case WORD_SHAPE:
             if (read_signed_word(actor->table_source, actor->table_word + 1, &point)) {
                 actor->shape = point & 0xff;
+            }
+            actor->table_word = actor->table_word + 2;
+            break;
+        case WORD_RING_KIND:
+            if (read_signed_word(actor->table_source, actor->table_word + 1, &point)) {
+                actor->ring_kind = point & 0xff;
             }
             actor->table_word = actor->table_word + 2;
             break;
