@@ -1,5 +1,4 @@
 import os
-import struct
 import sys
 import tempfile
 import unittest
@@ -110,15 +109,12 @@ class ReadAheadTest(unittest.TestCase):
 
     def test_a_bundle_holds_the_lights_its_script_makes(self):
         class_id, (light, _, _) = next(iter(chapter_assets.PASSING_LIGHTS.items()))
-        words = [chapter_assets.FREE_UNIT_OP, class_id & 0xffff, class_id >> 16, 0, 0]
-        code = struct.pack("<%dH" % len(words), *words)
-        header = synthetic_files.SCRIPT_ID + struct.pack("<IIII", 0, len(code), 2, 4)
         with tempfile.TemporaryDirectory() as folder:
             write(folder, "scene.motions", "motion 1a2b t_ball 1\n")
             write(folder, "t_ball.anim", "animation t_ball\n")
             write(folder, light + ".anim", "animation %s\n" % light)
             with open(os.path.join(folder, "scene.lmg"), "wb") as output:
-                output.write(header.ljust(synthetic_files.SCRIPT_CODE_START, b"\0") + code + b"\0" * 6)
+                output.write(synthetic_files.script_making_units(chapter_assets.FREE_UNIT_OP, [class_id]))
             self.assertEqual(read_ahead.bundle_text(folder, folder, "scene"), "animation t_ball\nanimation %s\n" % light)
 
 
