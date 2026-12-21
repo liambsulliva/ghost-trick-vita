@@ -138,7 +138,7 @@ static void prepare_one_clip_and_open_the_port(const char *name)
 {
     add_clip(name);
     sound_request_prepare(name);
-    pump(2);
+    pump(1);
     CHECK(fake_audio_port_is_open(AUDIO_PORT_SOUND));
 }
 
@@ -150,7 +150,7 @@ static void finish(void)
     CHECK_INT(fake_memory_blocks_in_use(), 0);
 }
 
-static void test_prepare_decodes_the_whole_clip_then_opens_the_port_with_a_zero_grain(void)
+static void test_prepare_decodes_the_whole_clip_and_opens_the_port_with_a_zero_grain(void)
 {
     set_up();
     add_clip("ping");
@@ -168,7 +168,7 @@ static void test_prepare_decodes_the_whole_clip_then_opens_the_port_with_a_zero_
     CHECK_INT(fake_audio_port_grain_frames(AUDIO_PORT_SOUND), SOUND_GRAIN_FRAMES);
     CHECK_HAS_TEXT(log_text(), "sound port result=0x00000001 rate=44100 grain=512 mode=1 adopt=1");
     CHECK_INT(count_in_log("sound thread priority=64 mask=0x00040000 cpu=2 arm_mhz=333 fpscr=0x00000000"), 1);
-    CHECK_INT(grains_played(), 1);
+    CHECK_INT(grains_played(), 2);
     CHECK(grain_is_silent(played_grain(0)));
     finish();
 }
@@ -781,6 +781,71 @@ static void test_a_full_prepare_list_is_logged_once_and_never_holds_up_the_prelo
     finish();
 }
 
+static void test_clips_can_be_prepared_all_through_a_long_game(void)
+{
+    char name[32];
+    int index;
+
+    set_up();
+    for (index = 0; index < SOUND_CLIP_MAX * 2 + 1; index++) {
+        snprintf(name, sizeof(name), "clip_%d", index);
+        add_clip(name);
+        sound_request_prepare(name);
+        pump(1);
+        CHECK(sound_prepare_is_done());
+    }
+    CHECK(strstr(log_text(), "sound prepare_list_full") == NULL);
+    CHECK_INT(count_in_log("sound loaded"), SOUND_CLIP_MAX * 2 + 1);
+    finish();
+}
+
+static void test_a_clip_asked_for_again_is_not_the_first_to_make_room(void)
+{
+    char name[32];
+    int index;
+
+    set_up();
+    for (index = 0; index < SOUND_CLIP_MAX + 1; index++) {
+        fake_clock_advance_us(1000);
+        snprintf(name, sizeof(name), "clip_%d", index);
+        add_clip(name);
+        sound_request_prepare("clip_0");
+        sound_request_prepare(name);
+        pump(1);
+    }
+    sound_request_prepare("clip_0");
+    CHECK(sound_prepare_is_done());
+    sound_request_prepare("clip_1");
+    CHECK(!sound_prepare_is_done());
+    finish();
+}
+
+static void test_a_missing_file_asked_for_again_is_not_read_again(void)
+{
+    set_up();
+    sound_request_prepare("gone");
+    pump(1);
+    sound_request_prepare("gone");
+    pump(1);
+    CHECK_INT(count_in_log("sound file_missing name=gone"), 1);
+    finish();
+}
+
+static void test_the_port_opens_while_clips_still_wait(void)
+{
+    set_up();
+    add_clip("ping");
+    add_clip("pong");
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 1);
+    sound_request_prepare("ping");
+    sound_request_prepare("pong");
+    pump(2);
+    CHECK(!sound_prepare_is_done());
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_SOUND));
+    fake_audio_hold_loader(AUDIO_THREAD_SOUND_LOADER, 0);
+    finish();
+}
+
 static void test_running_out_of_memory_logs_and_stays_silent(void)
 {
     set_up();
@@ -1035,7 +1100,6 @@ static void test_the_first_grain_after_idle_has_no_period_to_be_late_on(void)
     set_up();
     add_clip("ping");
     sound_request_prepare("ping");
-    pump(1);
     fake_audio_port_add_block_once_us(AUDIO_PORT_SOUND, LATE_PERIOD_US);
     pump(WINDOW_GRAINS);
     CHECK_HAS_TEXT(log_text(), "sound window index=0 at=0 grains=88 ");
@@ -1317,7 +1381,7 @@ static void test_a_worker_that_cannot_start_never_holds_anything_up(void)
 int main(void)
 {
     decode_reference_clip();
-    test_prepare_decodes_the_whole_clip_then_opens_the_port_with_a_zero_grain();
+    test_prepare_decodes_the_whole_clip_and_opens_the_port_with_a_zero_grain();
     test_a_started_sound_plays_in_the_next_grain_on_both_channels_and_then_ends();
     test_a_sped_up_sound_is_cut_to_its_share_of_the_clip();
     test_the_wait_before_a_sound_starts_is_logged();
@@ -1351,6 +1415,10 @@ int main(void)
     test_a_missing_file_reports_done_and_the_others_still_load();
     test_a_clip_asked_for_twice_loads_once();
     test_a_full_prepare_list_is_logged_once_and_never_holds_up_the_preload();
+    test_clips_can_be_prepared_all_through_a_long_game();
+    test_a_clip_asked_for_again_is_not_the_first_to_make_room();
+    test_a_missing_file_asked_for_again_is_not_read_again();
+    test_the_port_opens_while_clips_still_wait();
     test_running_out_of_memory_logs_and_stays_silent();
     test_a_clip_at_another_rate_is_refused();
     test_a_file_that_is_not_ogg_is_refused();

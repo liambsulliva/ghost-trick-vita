@@ -9,6 +9,7 @@
 
 #define AUDIO_NAMES_FILE "audio_names"
 #define LINE_MAX 128
+#define SYSTEM_SOUND_PREFIX "sys_"
 
 struct system_sound_row {
     int kind;
@@ -74,6 +75,18 @@ const char *system_sounds_name(int kind)
         }
     }
     return NULL;
+}
+
+//* a press can ask for these at any time, so they are read before the first one and again if they had to make room
+void system_sounds_prepare(void)
+{
+    int index;
+
+    for (index = 0; index < row_count; index++) {
+        if (strncmp(rows[index].name, SYSTEM_SOUND_PREFIX, strlen(SYSTEM_SOUND_PREFIX)) == 0) {
+            sound_request_prepare(rows[index].name);
+        }
+    }
 }
 
 void system_sounds_play(int kind)

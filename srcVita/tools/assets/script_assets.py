@@ -485,9 +485,7 @@ def chapter_preload_text(set_description, section, narration_lines, extra_textur
     names = list(dict.fromkeys(textures))
     if len(names) > CHAPTER_PRELOADED_TEXTURES_MOST:
         raise ValueError("a chapter start would preload %d textures, more than %d; art the whole game shares loads when it is drawn" % (len(names), CHAPTER_PRELOADED_TEXTURES_MOST))
-    lines = ["texture " + name for name in names]
-    lines.extend("sound " + name for name in dict.fromkeys(section.get("sound_kinds", {}).values()))
-    return "\n".join(lines) + "\n"
+    return "".join("texture %s\n" % name for name in names)
 
 
 def audio_text(section):
@@ -591,7 +589,6 @@ def preload_text(section, balloons, narration_lines, animation_names, soul_plate
     lines.extend("texture " + name for name in dict.fromkeys(textures))
     music_names = list(dict.fromkeys(section.get("music_ids", {}).values()))
     lines.extend("music " + name for name in music_names[:1])
-    lines.extend("sound " + name for name in dict.fromkeys(section.get("sound_kinds", {}).values()))
     return "\n".join(lines) + "\n"
 
 

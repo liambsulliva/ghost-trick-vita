@@ -577,22 +577,26 @@ static void on_effect_deleted(const char *name)
 static void show_group(const char *label, int group)
 {
     char row_label[ASSET_NAME_MAX];
-    int shown;
+    int is_known;
     int index;
 
-    shown = 0;
+    is_known = 0;
     script_tables_text_label(tables, script_player_script_name(), label, row_label, sizeof(row_label));
     for (index = 0; index < tables->text_row_count; index++) {
         const struct script_text_row *row;
 
         row = &tables->text_rows[index];
-        if (row->group == group && strcmp(row->label, row_label) == 0) {
+        if (strcmp(row->label, row_label) != 0) {
+            continue;
+        }
+        is_known = 1;
+        if (row->group == group) {
             scene_layers_show_text(scene_stage_layers(), row->id, row->texture_name, row->center_x, row->top_y, SCRIPT_NARRATION_GROUP_IN_TICKS);
             write_cue("text_show", row->texture_name);
-            shown = 1;
         }
     }
-    if (!shown) {
+    //* the bake checks a message's page count, so a page with no rows is an empty paragraph
+    if (!is_known) {
         log_once("no_text_lines", label);
     }
 }

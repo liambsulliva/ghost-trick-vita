@@ -875,8 +875,6 @@ static int read_preload_line(struct script_tables *tables, const char *line)
         row->kind = SCRIPT_PRELOAD_TEXTURE;
     } else if (strcmp(word, "music") == 0) {
         row->kind = SCRIPT_PRELOAD_MUSIC;
-    } else if (strcmp(word, "sound") == 0) {
-        row->kind = SCRIPT_PRELOAD_SOUND;
     } else {
         return 0;
     }

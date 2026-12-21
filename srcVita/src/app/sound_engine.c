@@ -67,8 +67,8 @@ struct live_sound {
 
 struct sound_mailbox {
     char clip_names[SOUND_CLIP_MAX][ASSET_NAME_MAX];
-    int clips_asked;
-    int clips_handled;
+    unsigned int clips_asked;
+    unsigned int clips_handled;
     struct sound_start starts[SOUND_START_QUEUE_MAX];
     int start_count;
     struct sound_stop stops[SOUND_START_QUEUE_MAX];
@@ -86,7 +86,6 @@ struct sound_requests {
     struct sound_stop stops[SOUND_START_QUEUE_MAX];
     int stop_count;
     struct live_sound live[SOUND_LIVE_MAX];
-    int clips_are_waiting;
     int stop_was_asked;
     int port_is_wanted;
     int should_shut_down;
@@ -239,22 +238,42 @@ void sound_engine_init(const char *sound_folder)
     }
 }
 
-void sound_request_prepare(const char *name)
+static int clip_waits_in_the_list(const char *name)
+{
+    unsigned int asked;
+
+    for (asked = mailbox.clips_handled; asked != mailbox.clips_asked; asked++) {
+        if (strcmp(mailbox.clip_names[asked % SOUND_CLIP_MAX], name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* a clip that failed counts too, so asking every tick doesn't read a missing file every tick
+static int touch_a_clip_already_read(const char *name)
 {
     int index;
+
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        if (state_of(&clips[index]) != CLIP_EMPTY && strcmp(clips[index].name, name) == 0) {
+            clips[index].last_used_us = clock_now_us();
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void sound_request_prepare(const char *name)
+{
     int is_known;
     int is_full;
 
-    is_known = 0;
     audio_mailbox_lock();
-    for (index = 0; index < mailbox.clips_asked; index++) {
-        if (strcmp(mailbox.clip_names[index], name) == 0) {
-            is_known = 1;
-        }
-    }
-    is_full = !is_known && mailbox.clips_asked >= SOUND_CLIP_MAX;
+    is_known = touch_a_clip_already_read(name) || clip_waits_in_the_list(name);
+    is_full = !is_known && mailbox.clips_asked - mailbox.clips_handled >= SOUND_CLIP_MAX;
     if (!is_known && !is_full) {
-        snprintf(mailbox.clip_names[mailbox.clips_asked], ASSET_NAME_MAX, "%s", name);
+        snprintf(mailbox.clip_names[mailbox.clips_asked % SOUND_CLIP_MAX], ASSET_NAME_MAX, "%s", name);
         mailbox.clips_asked = mailbox.clips_asked + 1;
     }
     mailbox.port_is_wanted = 1;
@@ -275,7 +294,7 @@ int sound_prepare_is_done(void)
         return 1;
     }
     audio_mailbox_lock();
-    is_done = mailbox.clips_handled >= mailbox.clips_asked;
+    is_done = mailbox.clips_handled == mailbox.clips_asked;
     audio_mailbox_unlock();
     return is_done;
 }
@@ -471,7 +490,6 @@ static void take_requests(struct sound_requests *requests)
     mailbox.stop_was_asked = 0;
     requests->port_is_wanted = mailbox.port_is_wanted;
     requests->should_shut_down = mailbox.should_shut_down;
-    requests->clips_are_waiting = mailbox.clips_handled < mailbox.clips_asked;
     requests->stop_count = 0;
     requests->start_count = 0;
     if ((port_is_open && !requests->stop_was_asked) || port_has_failed) {
@@ -734,10 +752,13 @@ static int sound_loader_step(void)
     is_prepared = 0;
     audio_mailbox_lock();
     clip = clip_a_voice_waits_for();
-    if (clip == NULL && mailbox.clips_handled < mailbox.clips_asked) {
+    if (clip == NULL && mailbox.clips_handled != mailbox.clips_asked) {
+        const char *name;
+
         is_prepared = 1;
-        if (find_clip(mailbox.clip_names[mailbox.clips_handled]) == NULL) {
-            clip = claim_clip(mailbox.clip_names[mailbox.clips_handled]);
+        name = mailbox.clip_names[mailbox.clips_handled % SOUND_CLIP_MAX];
+        if (find_clip(name) == NULL) {
+            clip = claim_clip(name);
         }
     }
     if (clip != NULL) {
@@ -1262,7 +1283,7 @@ static int sound_engine_step(void)
     if (requests.should_shut_down) {
         return 0;
     }
-    if (requests.port_is_wanted && !port_has_failed && !requests.clips_are_waiting) {
+    if (requests.port_is_wanted && !port_has_failed) {
         open_port();
         return 1;
     }

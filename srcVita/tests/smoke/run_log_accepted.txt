@@ -3,8 +3,11 @@
 warning script script_change_past_baked_files name=GOTO TITLE | root cause 174, the story's last jump opens the title and names no script file
 warning script stored_only name=0xee | root cause 125, the op reloads a DS colour table that the port doesn't have
 warning script stored_only name=0x119 | root cause 302, the op saves DS tile memory and changes no picture
+warning script no_music_row name=36 | finding V32, the remaster has no track for it, and the choice of one is still open
 route step=813 | root cause 173, the scene ends before this wait holds, and the replay passes over it too
 warning script no_text_lines name=m02_3015 | root cause 377, one of its pages is an empty paragraph
+warning script no_text_lines name=m02_0005 | root cause 475, one of its pages is an empty paragraph, and builds from that fix on don't log it
+warning script no_text_lines name=m15_0110 | root cause 475, one of its pages is an empty paragraph, and builds from that fix on don't log it
 warning script no_text_lines name=m03_5001 | root cause 377, one of its pages is an empty paragraph
 warning script no_text_lines name=m09_3400c | root cause 377, one of its pages is an empty paragraph
 warning script no_text_lines name=m14_7180 | root cause 377, one of its pages is an empty paragraph

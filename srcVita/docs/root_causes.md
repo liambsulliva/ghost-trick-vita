@@ -3909,6 +3909,44 @@ The class: every setting that fast-forward changes, at every place where it ends
 
 Guard: `test_viewer_app.c` fast-forwards to a tick, resumes, and checks the sound speed and which art gets read. Two entries in `mutation_check.py` put the two faults back.
 
+### 473. Auto-play never finished its rewind steps
+
+The route's 13 `touch` steps lost their `route_step_done` line, so the smoke test failed on `action_touch` and 11 parts of the story. The rewinds themselves still played.
+
+Auto-play presses Rewind about 5 ticks after the button is up, but the step waited out its dwell, 90 ticks in Chapter 1, before it counted as begun. Those ticks used to run out while the room ran on behind the clock. Root cause 461 made the room stand still during the clock, as native does (`func_0203e890`), so the scene changed 68 ticks after the step was ready. Only auto-play runs route steps, so a player's game never waited for this.
+
+The class: a route step whose input goes in before its dwell ends. A reach that starts a talk with the dead already counted at once, and a press on Rewind now does too.
+
+Guard: `test_a_press_on_rewind_finishes_a_touch_step_before_its_dwell_ends` in `tests/unit/test_route_pad.c`, with a mutation, and `action_touch` in the smoke test.
+
+### 474. Every start waited ten seconds or more for sounds it didn't need
+
+After the title closed in `remastered-1`, the first scene took 22.2 s to start, and 17.5 s of that was one wait. Later builds waited 10.9 to 13.1 s when a scene started. The log had `sound prepare_list_full kept=128` and then `script audio_wait_gave_up` twice, at every start.
+
+The baked `chain.preload` listed every sound in the game, from the time when a set held one chapter. The app asked for the first 128, each took 60 to 250 ms to read and decode, and the start waited for all of them until its ten-second limit. The sound port also stayed closed until the list was done, so an early sound had to wait too. Only those 128 were ever prepared. The rest were read when first played, about 100 ms after their cue, and so was the title's `sys_026`.
+
+Native: op 0x10b starts a sequence from an archive already in memory (`func_0202a0c0`, `func_0202a890`), so no sound waits for a read.
+
+The class: anything the start of a game waits for that its first scene doesn't use, and any sound first read at its cue.
+
+Guard: `make read-ahead` records each scene's sounds in `art_plan.txt` beside its textures, and `read_ahead_step` asks for them ten seconds early. `sound_request_prepare` can be called every tick: it keeps a clip that is already read from making room, and its list empties as it is read. The sounds a press can ask for (`sys_*`) are read when the app starts and asked for again in every scene. The start no longer waits for sounds, and the port opens at once. `test_sound_engine.c`, `test_read_ahead.c` and `test_system_sounds.c` cover this with mutations, and the smoke test fails on `audio_wait_gave_up` and `prepare_list_full`.
+
+### 475. An empty paragraph was logged as missing text
+
+`script no_text_lines` named `m02_0005` and `m15_0110`, whose text was all there. Their third page is an empty paragraph (root cause 377), which has no lines to draw. `m01_0010` was named only in Japanese, Korean and Chinese, where its second page is empty.
+
+The converter already stops when a message has another number of paragraphs than its script asks for (`check_group_counts`), so a page with no rows in a message that has some is empty on purpose.
+
+Guard: the app logs `no_text_lines` only when a message has no rows at all. `test_only_a_message_with_no_text_at_all_is_reported` in `test_movie_sound_guard.c` checks both cases.
+
+### 476. The neon lights were read from the card in the middle of a scene
+
+`neon_a` and `neon_b` logged `animation read_from_card`. A script makes these lights with op 0x82 (`func_0201ee6c`), and they have no motion table. A scene's animation bundle was filled from its motion rows alone, so the lights were missing from it.
+
+The class: any animation a scene shows that no motion row names.
+
+Guard: `bundle_text` in `read_ahead.py` also adds the lights its script makes, with a test in `test_read_ahead.py`. The smoke test now fails on `animation read_from_card`.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.

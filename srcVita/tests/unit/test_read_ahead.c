@@ -1,7 +1,11 @@
 #include <string.h>
+#include "audio_thread.h"
+#include "fakes/fake_audio.h"
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
 #include "read_ahead.h"
+#include "run_log.h"
+#include "sound_engine.h"
 #include "test_support.h"
 #include "texture_cache.h"
 
@@ -50,6 +54,27 @@ static void test_pages_due_soon_after_the_act_are_read_ahead(void)
     CHECK(pending_path_mentions("page_a"));
     CHECK(!pending_path_mentions("page_b"));
     CHECK(!pending_path_mentions("page_c"));
+}
+
+static void test_sounds_due_soon_are_decoded_before_their_cue(void)
+{
+    static const char sounds[] = "scene 0 scene\nsound 300 soon\nact 400 gameAct010\nsound 900 later\n";
+    unsigned int size;
+
+    set_up();
+    CHECK_INT(read_ahead_use_timeline(sounds, (unsigned int)strlen(sounds)), 2);
+    fake_audio_reset();
+    run_log_open("run.log");
+    sound_engine_init("sounds");
+    read_ahead_note_mark("script_begun", "scene", 0);
+    CHECK_INT(read_ahead_step(0), 1);
+    CHECK(!sound_prepare_is_done());
+    fake_audio_thread_pump(AUDIO_THREAD_SOUND, 1);
+    CHECK(sound_prepare_is_done());
+    CHECK_HAS_TEXT((const char *)fake_files_contents("run.log", &size), "sound file_missing name=soon");
+    read_ahead_step(1);
+    CHECK(sound_prepare_is_done());
+    sound_shutdown();
 }
 
 static void test_the_window_moves_on_and_drops_pages_already_due(void)
@@ -139,6 +164,7 @@ int main(void)
     test_a_roots_plan_names_the_first_scene_for_each_chapter_mark();
     test_a_plan_names_the_script_that_comes_next();
     test_pages_due_soon_after_the_act_are_read_ahead();
+    test_sounds_due_soon_are_decoded_before_their_cue();
     test_the_window_moves_on_and_drops_pages_already_due();
     test_the_window_crosses_into_the_next_scene();
     test_lingering_clamps_planned_tick_until_the_next_mark();

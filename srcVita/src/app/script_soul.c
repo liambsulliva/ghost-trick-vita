@@ -3607,6 +3607,12 @@ static int a_reach_began_the_dead_talk(const struct script_machine *machine)
     return machine->soul.dead_talks_begun_by_a_reach != machine->soul.route_dead_talks_when_step_began;
 }
 
+//* the pad presses Rewind as soon as it may, and the clock then holds the room, so the step can't wait out its dwell
+static int the_rewind_press_answers_the_step(const struct script_machine *machine, const struct script_route_step *step)
+{
+    return step->action == SCRIPT_ROUTE_TOUCH && machine->soul.rewind_press_ticks > 0;
+}
+
 static int route_step_is_done(struct script_machine *machine, const struct script_route_step *step)
 {
     int camera_push_x;
@@ -3620,7 +3626,7 @@ static int route_step_is_done(struct script_machine *machine, const struct scrip
     case SCRIPT_ROUTE_TRICK:
         return soul->tricks_fired + soul->tricks_refused != soul->route_tricks_when_step_began;
     case SCRIPT_ROUTE_TOUCH:
-        return soul->presses_taken != soul->route_presses_when_step_began;
+        return soul->presses_taken != soul->route_presses_when_step_began || the_rewind_press_answers_the_step(machine, step);
     case SCRIPT_ROUTE_GHOST_ON:
         return soul->is_on;
     case SCRIPT_ROUTE_GHOST_OFF:
@@ -3739,7 +3745,7 @@ static void run_route(struct script_machine *machine)
         if (soul->drag_ticks_left > 0 || (soul->action_is_due_in > 0 && !script_phone_book_takes_input(machine))) {
             return;
         }
-        if (step->action == SCRIPT_ROUTE_DEAD_TALK && a_reach_began_the_dead_talk(machine)) {
+        if ((step->action == SCRIPT_ROUTE_DEAD_TALK && a_reach_began_the_dead_talk(machine)) || the_rewind_press_answers_the_step(machine, step)) {
             soul->route_ready_at = machine->tick;
         } else if (!route_wait_holds(machine, step->wait) || !the_game_waits_for_this_answer(machine, step)) {
             soul->route_ready_at = 0;
