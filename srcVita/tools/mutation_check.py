@@ -578,6 +578,8 @@ MUTATIONS = [
     ("src/app/sound_engine.c", "            clips[index].last_used_us = clock_now_us();\n            return 1;", "            return 1;"),
     ("src/app/sound_engine.c", "mailbox.clips_asked - mailbox.clips_handled >= SOUND_CLIP_MAX", "mailbox.clips_asked >= SOUND_CLIP_MAX"),
     ("src/app/read_ahead.c", "            sound_request_prepare(asset_name);", "            (void)asset_name;"),
+    ("src/app/read_ahead.c", "asks_for_sounds = steps_until_sounds_are_asked == 0;", "asks_for_sounds = 1;"),
+    ("src/app/read_ahead.c", "        steps_until_sounds_are_asked = 0;\n", ""),
     ("src/app/script_bridge.c", "        is_known = 1;\n        if (row->group == group) {", "        is_known = row->group == group;\n        if (row->group == group) {"),
     ("src/app/system_sounds.c", "strncmp(rows[index].name, SYSTEM_SOUND_PREFIX, strlen(SYSTEM_SOUND_PREFIX)) == 0", "0"),
     ("src/app/sound_engine.c", "free_frames_of(&clips[index]);", ""),

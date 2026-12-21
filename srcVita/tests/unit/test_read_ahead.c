@@ -77,6 +77,24 @@ static void test_sounds_due_soon_are_decoded_before_their_cue(void)
     sound_shutdown();
 }
 
+static void test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene(void)
+{
+    static const char sounds[] = "scene 0 scene\nsound 300 soon\nscene 5000 next_scene\nsound 5100 other\n";
+    int step;
+
+    set_up();
+    CHECK_INT(read_ahead_use_timeline(sounds, (unsigned int)strlen(sounds)), 2);
+    read_ahead_note_mark("script_begun", "scene", 0);
+    CHECK_INT(read_ahead_step(0), 1);
+    for (step = 1; step < READ_AHEAD_STEPS_BETWEEN_SOUND_ASKS; step++) {
+        CHECK_INT(read_ahead_step((unsigned int)step), 0);
+    }
+    CHECK_INT(read_ahead_step((unsigned int)step), 1);
+    CHECK_INT(read_ahead_step((unsigned int)step + 1u), 0);
+    read_ahead_note_mark("script_begun", "next_scene", 40);
+    CHECK_INT(read_ahead_step(40), 1);
+}
+
 static void test_the_window_moves_on_and_drops_pages_already_due(void)
 {
     set_up();
@@ -165,6 +183,7 @@ int main(void)
     test_a_plan_names_the_script_that_comes_next();
     test_pages_due_soon_after_the_act_are_read_ahead();
     test_sounds_due_soon_are_decoded_before_their_cue();
+    test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene();
     test_the_window_moves_on_and_drops_pages_already_due();
     test_the_window_crosses_into_the_next_scene();
     test_lingering_clamps_planned_tick_until_the_next_mark();

@@ -5,6 +5,7 @@
 #define READ_AHEAD_PLAN_MAX 256
 #define READ_AHEAD_LOOKAHEAD_TICKS 600
 #define READ_AHEAD_KEEP_BEHIND_TICKS 30
+#define READ_AHEAD_STEPS_BETWEEN_SOUND_ASKS 15
 
 void read_ahead_clear(void);
 int read_ahead_use_timeline(const char *text, unsigned int text_size);
