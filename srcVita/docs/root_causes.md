@@ -3647,7 +3647,7 @@ Guard: `tests/unit/test_movie_ends.c` checks that only RESTART FINAL starts the 
 
 The six blue ghost scenes in the last chapters (video 7:26:49 to 8:19:25) were light blue, with green at a third to a half of blue. On the PC they stay deep blue, with green at about a tenth of blue and almost no red. The boss's room ramp, `#000317` to `#136ae3`, was measured from earlier footage. Missile's green ramp matches the PC, and so does Sissel's red one with its red and green swapped. The PC's blue is Sissel's ramp with red and blue swapped.
 
-`game.json` now gives the boss `#00000a` to `#010e9b`. The class: every room baked for a script that names `Boss:On`, in both sets. It needs a bake of both sets.
+`game.json` now gives the boss `#00000a` to `#010e9b`. The class: every room baked for a script that names `Boss:On` in the remastered set. The DS set follows root cause 459.
 
 Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sissel's with red swapped for the ghost's colour.
 
@@ -3709,6 +3709,24 @@ Two more faults hid the third flame there. Op 0xa7 puts the boss in a core and m
 The class: every scene with two or three ghosts, in Chapters 14 to 18, and every target op. The other ops of that family already used `script_machine_name_matches_target`, and now 0x9d and 0x9e do too.
 
 Guard: `report_the_flames` in `script_soul.c` reports one flame for each ghost on every tick. `tests/unit/test_waiting_ghost_flames.c` checks the three flames, a swap, a joined corpse, the show and color commands, the core ops with `*` and `@`, and that the view draws each flame. `test_soul_placed_on_core.c` checks op 0xa7, and `test_demo_soul_view_styles.c` checks the look of an object with its cores off.
+
+### 458. A new script forgot the ghosts' flames and long hands
+
+`st02_game032` turns `SoulFireColorActive` on, and the next script, `st02_game034`, turns it off. The port cleared it at every script load, so the waiting flames were already dim when `st02_game034` began. The scripts' `CicelHandLong`, `MissileHandLong` and `BossHandLong` commands were lost in the same way.
+
+Native keeps these flags in game+0xc and game+0x10. `func_0200fe74`, which ends a scene, and `func_0200ec24`, which clears the room, leave them alone. `func_02012684` zeroes them, and it runs at the title (`func_ov005_020d3a40`) and from `func_0203d604`. A checkpoint saves them with the rest of the game state (`func_020127d8`), and going back to it restores them. A plain retry changes none of them.
+
+The class: any flag a script sets that `func_0200fe74` doesn't clear. It does clear the camera home, `BgLoopOn`, `CoreHoseiOff` and the active ghost, and the port clears those too.
+
+Guard: `struct script_ghost_rules` holds the flags outside `struct script_soul`, which every load clears. `tests/unit/test_script_change_pending.c` sets all of them and checks that they last into the next script. `tests/unit/test_ops_ported_for_the_beta.c` checks the checkpoint.
+
+### 459. The DS rooms had the PC's ghost colors
+
+The DS set drew each ghost's room with the ramp measured on the PC, so its brightest areas stopped at 155 of 255 and had a trace of a second color. Native `func_0200ef08` gives the room a filter for the active ghost: `func_0200d27c` for Sissel, `func_0200d354` for Missile or `func_0200d41c` for the boss. Each one turns the color to gray and writes it to red, green or blue alone, up to full strength.
+
+The class: every room in the DS set that a script shows in the ghost view. It needs a bake of the DS set.
+
+Guard: `ds_rooms.seen_by` applies the filter to the room's palette, and the DS set no longer reads the ramps. `tests/tools/test_ds_rooms.py` checks every gray level in each ghost's view.
 
 ### 500. Every full-screen movie played the rewind sound
 

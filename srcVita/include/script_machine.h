@@ -395,6 +395,16 @@ struct script_exchange {
 #define TICKS_BEFORE_A_LEFT_SCENE_GIVES_CONTROL_BACK 600
 #define SCRIPT_WORDS_TRACKED 65536u
 
+//* native keeps these in game+0xc and game+0x10, and func_0200fe74 leaves them alone when a script ends
+struct script_ghost_rules {
+    int hand_is_long[SCRIPT_GHOST_COUNT];
+    int active_flame_is_off;
+    int missile_flame_is_off;
+    int boss_flame_is_off;
+    int waiting_flames_are_bright;
+    int boss_flame_is_bright;
+};
+
 struct script_soul {
     struct script_pill pills[SCRIPT_PILL_COUNT];
     unsigned int pills_registered;
@@ -434,13 +444,7 @@ struct script_soul {
     int active_ghost;
     int ghost_core_objects[SCRIPT_GHOST_COUNT];
     int ghost_core_slots[SCRIPT_GHOST_COUNT];
-    int ghost_hand_is_long[SCRIPT_GHOST_COUNT];
-    int active_flame_is_off;
-    int missile_flame_is_off;
-    int boss_flame_is_off;
-    int waiting_flames_are_bright;
     int view_objects_are_colored;
-    int boss_flame_is_bright;
     int character_button_is_pending;
     int trick_is_on;
     int input_is_off;
@@ -666,6 +670,7 @@ struct script_machine {
     int eyecatch_marks_the_core;
     int press_is_pending;
     struct script_soul soul;
+    struct script_ghost_rules ghost_rules;
     const char *active_core_name;
     struct script_narration narration;
     int narration_started_this_tick;
@@ -783,6 +788,7 @@ struct script_machine {
     char checkpoint_scene[SCRIPT_SOURCE_NAME_MAX];
     unsigned char checkpoint_game_flags[SCRIPT_GAME_FLAG_BANK_BYTES];
     int checkpoint_fate_level;
+    struct script_ghost_rules checkpoint_ghost_rules;
     unsigned char game_flags_at_the_scene_start[SCRIPT_GAME_FLAG_BANK_BYTES];
     int fate_level_at_the_scene_start;
     int fate_previous_level_at_the_scene_start;

@@ -360,6 +360,7 @@ static void keep_a_checkpoint(struct script_machine *machine)
     snprintf(machine->checkpoint_scene, sizeof(machine->checkpoint_scene), "%s", machine->scene_name);
     memcpy(machine->checkpoint_game_flags, machine->flags.game, sizeof(machine->checkpoint_game_flags));
     machine->checkpoint_fate_level = machine->fate_level;
+    machine->checkpoint_ghost_rules = machine->ghost_rules;
     if (machine->outputs->marked != NULL) {
         machine->outputs->marked("checkpoint_kept", machine->checkpoint_scene);
     }
@@ -2123,6 +2124,7 @@ int script_machine_go_back_to_the_checkpoint(struct script_machine *machine)
     }
     memcpy(machine->flags.game, machine->checkpoint_game_flags, sizeof(machine->checkpoint_game_flags));
     script_soul_set_fate_level(machine, machine->checkpoint_fate_level);
+    machine->ghost_rules = machine->checkpoint_ghost_rules;
     machine->scene_is_the_checkpoint = 1;
     force_script_change(machine, source->name);
     return 1;
