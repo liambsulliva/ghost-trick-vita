@@ -956,6 +956,11 @@ static void read_ahead_name(const char *name)
     }
 }
 
+void pause_people_read_phone_row(int place, int stored_level)
+{
+    read_ahead_name(select_card(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1, 1));
+}
+
 void pause_people_read_ahead(void)
 {
     int index;

@@ -56,6 +56,18 @@ void script_phone_book_start_demo(struct script_machine *machine)
     }
 }
 
+static int next_place(unsigned int places)
+{
+    int place;
+
+    for (place = FIRST_PLACE; places != 0 && place < SCRIPT_PHONE_BOOK_MOST; place++) {
+        if (places & (1u << place)) {
+            return place;
+        }
+    }
+    return 0;
+}
+
 int script_phone_book_step_update(struct script_machine *machine)
 {
     struct script_phone_book *book;
@@ -68,10 +80,8 @@ int script_phone_book_step_update(struct script_machine *machine)
             return 1;
         }
     }
-    for (place = 1; book->update_places != 0 && place < SCRIPT_PHONE_BOOK_MOST; place++) {
-        if ((book->update_places & (1u << place)) == 0) {
-            continue;
-        }
+    place = next_place(book->update_places);
+    if (place != 0) {
         book->update_places &= ~(1u << place);
         book->update_ticks = book->update_is_rename ? BOOK_RENAME_TICKS : BOOK_NUMBER_TICKS;
         if (book->update_place == 0) {
@@ -228,12 +238,15 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
 {
     int index;
 
+    view->phone_book_next_level = 0;
     view->phone_book_is_update = machine->phone_book.update_place != 0;
-    if (view->phone_book_is_update) {
+    if (view->phone_book_is_update || machine->phone_book.update_places != 0) {
+        int place;
         int remaining;
 
         remaining = machine->phone_book.update_ticks - (machine->phone_book.update_places == 0 ? BOOK_LEAVE_TICKS : 0);
-        view->phone_book_is_up = 1;
+        place = view->phone_book_is_update ? machine->phone_book.update_place : next_place(machine->phone_book.update_places);
+        view->phone_book_is_up = view->phone_book_is_update;
         view->phone_book_is_traced = 0;
         view->phone_book_offers_stay = 0;
         view->phone_book_shows_new_number = !machine->phone_book.update_is_rename && remaining > 0 && remaining <= BOOK_NUMBER_TICKS;
@@ -243,12 +256,13 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
             if (!machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][index]) {
                 continue;
             }
-            if (index == machine->phone_book.update_place) {
+            if (index == place) {
                 view->phone_book_cursor = view->phone_book_count;
             }
             view->phone_book_places[view->phone_book_count] = index;
             view->phone_book_note_levels[view->phone_book_count] = machine->note_levels[LEVEL_LIST][index];
-            if (machine->phone_book.update_is_rename && index == BOOK_DEMO_PLACE && remaining > BOOK_RENAME_TICKS) {
+            if (machine->phone_book.update_is_rename && index == BOOK_DEMO_PLACE && (!view->phone_book_is_up || remaining > BOOK_RENAME_TICKS)) {
+                view->phone_book_next_level = machine->note_levels[LEVEL_LIST][index];
                 view->phone_book_note_levels[view->phone_book_count] = 21;
             }
             view->phone_book_count++;
@@ -259,7 +273,7 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
     view->phone_book_is_traced = view->phone_book_is_up && machine->phone_book.is_traced;
     view->phone_book_offers_stay = script_phone_book_offers_stay(machine);
     view->phone_book_shows_new_number = view->phone_book_is_up && machine->phone_book.shows_new_number;
-    view->phone_book_count = view->phone_book_is_up ? machine->phone_book.count : 0;
+    view->phone_book_count = machine->phone_book_is_open && (!machine->phone_book.is_traced || view->phone_book_is_up) ? machine->phone_book.count : 0;
     view->phone_book_cursor = machine->phone_book.cursor;
     for (index = 0; !view->phone_book_is_traced && index < view->phone_book_count; index++) {
         view->phone_book_places[index] = machine->phone_book.places[index];

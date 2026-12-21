@@ -53,6 +53,7 @@
 #define CHOICE_GLYPH_GAP 10.0f
 #define PHONE_BOOK_SHADE 0.6f
 #define PHONE_BOOK_TITLE_Y 120.0f
+#define PHONE_BOOK_READ_REACH 2
 #define PHONE_BOOK_ROW_Y 240.0f
 #define PHONE_BOOK_ROW_PITCH 96.0f
 #define PHONE_BOOK_NOTICE_Y 480.0f
@@ -420,7 +421,20 @@ void script_ui_view_clip_started(const char *name, int level_from, int level_to)
 
 void script_ui_view_hud_changed(const struct script_hud_view *view)
 {
+    int index;
+
     hud = *view;
+    if (hud.phone_book_count == 0 || hud.phone_book_is_traced || phone_book_plates_is_loaded()) {
+        return;
+    }
+    for (index = hud.phone_book_cursor - PHONE_BOOK_READ_REACH; index <= hud.phone_book_cursor + PHONE_BOOK_READ_REACH; index++) {
+        if (index >= 0 && index < hud.phone_book_count) {
+            pause_people_read_phone_row(hud.phone_book_places[index], hud.phone_book_note_levels[index]);
+        }
+    }
+    if (hud.phone_book_next_level) {
+        pause_people_read_phone_row(hud.phone_book_places[hud.phone_book_cursor], hud.phone_book_next_level);
+    }
 }
 
 static int element_has_a_texture(const struct ui_element *element)

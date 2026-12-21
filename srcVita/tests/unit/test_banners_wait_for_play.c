@@ -193,6 +193,8 @@ static void test_trace_complete_shows_each_new_place_without_taking_input(void)
     run_ticks(116);
     script_phone_book_fill_view(&machine, &view);
     CHECK(!view.phone_book_is_up);
+    CHECK_INT(view.phone_book_count, 2);
+    CHECK_INT(view.phone_book_places[view.phone_book_cursor], OTHER_PLACE);
     run_ticks(1);
     script_phone_book_fill_view(&machine, &view);
     CHECK(view.phone_book_is_up && view.phone_book_is_update);
@@ -233,6 +235,7 @@ static void test_the_forced_trace_renames_the_entry_once(void)
     CHECK(view.phone_book_is_update);
     CHECK_INT(view.phone_book_places[view.phone_book_cursor], 22);
     CHECK_INT(view.phone_book_note_levels[view.phone_book_cursor], 21);
+    CHECK_INT(view.phone_book_next_level, 31);
     run_ticks(75);
     script_phone_book_fill_view(&machine, &view);
     CHECK_INT(view.phone_book_note_levels[view.phone_book_cursor], 31);

@@ -4193,6 +4193,14 @@ V41 found a square prompt over the title on five destination lists. Native op 0x
 
 The phone book now covers those controls for drawing and touch tests. The balloon keeps its anchor while the book is open. `test_script_ui_view` checks the shade, Ghost and Pause buttons and a balloon target across opening and closing.
 
+### 514. Phone book photos appeared before their names and numbers
+
+In `chk-r1c9-050013.mp4` at 6:45.8 the first row had a photo for Pigeon Man’s Basement but no text. The card took 132 ms to load. The book requested it on the first visible frame.
+
+Native `func_02037274` prepares the book before `func_02037408` takes input. The port now sends the rows to the texture cache during the opening flash, or during Trace Complete for an automatic update. It reads one row beyond each visible neighbour as the cursor moves. A rename queues the old and new cards together. The DS wheel uses its own plates.
+
+`test_phone_book_plates` and `test_banners_wait_for_play` check that the rows arrive before the book appears. `test_script_ui_view` loads three cards behind a hidden book and checks that all three are ready before the first draw.
+
 ## Still open
 
 A player can see or hear these:

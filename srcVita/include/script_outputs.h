@@ -124,6 +124,7 @@ struct script_hud_view {
     int phone_book_offers_stay;
     int phone_book_shows_new_number;
     int phone_book_is_update;
+    int phone_book_next_level;
     int phone_book_count;
     int phone_book_cursor;
     int phone_book_places[SCRIPT_PHONE_BOOK_MOST];

@@ -5,6 +5,7 @@
 #include "fakes/fake_reader.h"
 #include "fakes/fake_texture_files.h"
 #include "texture_cache.h"
+#include "pause_people.h"
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_ui_view.h"
@@ -79,6 +80,37 @@ static int the_pause_icon_is_drawn(void)
         }
     }
     return 0;
+}
+
+static void test_phone_rows_load_while_the_book_is_hidden(void)
+{
+    static const char notes[] = "order 1\nplace_count 2\nthumb unknown 0 0 104 78\nnote 2 1 20 first\nnote 2 2 20 second\nnote 2 2 40 renamed\n";
+    struct script_hud_view view;
+    int frame;
+
+    fake_files_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/first.gtex", 8, 8);
+    fake_files_add_rgba_texture("tex/second.gtex", 8, 8);
+    fake_files_add_rgba_texture("tex/renamed.gtex", 8, 8);
+    texture_cache_init("tex", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK_INT(pause_people_read_text(notes, sizeof(notes) - 1), 3);
+    memset(&view, 0, sizeof(view));
+    view.phone_book_count = 2;
+    view.phone_book_places[0] = 1;
+    view.phone_book_places[1] = 2;
+    view.phone_book_note_levels[1] = 21;
+    view.phone_book_cursor = 1;
+    view.phone_book_next_level = 31;
+    for (frame = 0; frame < 8; frame++) {
+        texture_cache_begin_frame();
+        script_ui_view_hud_changed(&view);
+        texture_cache_upload_finished_reads(4);
+    }
+    CHECK(texture_cache_use_or_start_loading("first")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_use_or_start_loading("second")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_use_or_start_loading("renamed")->state == CACHED_TEXTURE_READY);
+    texture_cache_clear();
 }
 
 static void test_pills_hide_under_a_card_or_a_full_fade(void)
@@ -816,6 +848,7 @@ int main(void)
     test_the_side_label_and_hourglass_draw_under_the_talk();
     test_a_sliding_or_pressed_pill_does_not_answer();
     test_pills_stay_quiet_during_a_movie();
+    test_phone_rows_load_while_the_book_is_hidden();
     test_pills_hide_under_a_card_or_a_full_fade();
     test_start_presses_the_start_button_down_and_it_rises_again();
     test_every_pill_has_a_place_and_draws();
