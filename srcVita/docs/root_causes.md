@@ -4209,6 +4209,14 @@ Native `func_0204c4b0` changes the size of a pulsing light each tick. Each chang
 
 `test_class_effects` moves a light and checks the black and alpha channels at both positions. `test_circles_open_the_darkness` checks the uploaded texture through a pan and at an open door. Time the call again from step 975 with DS art and step 974 with Remastered art.
 
+### 516. Moving past the last phone number left the first photos without labels
+
+In Chapter 12 on 5a233f08, the phone book opened with all three rows ready. At 3:11.6 in `chk-r1c12-054302.mp4`, the cursor went from Luxurious Parlor to Junkyard. Two photos appeared before their names and numbers.
+
+Native `func_02037274` prepares the book before `func_02037408` handles input. The port wrapped the cursor but stopped reading ahead at either end. It now requests the selected card first, then up to three on either side, wrapping at both ends. The visible list still stops at the first and last entries.
+
+`test_script_ui_view` approaches each end of a seven-place list and checks that the card at the other end has loaded before the cursor moves.
+
 ## Still open
 
 A player can see or hear these:

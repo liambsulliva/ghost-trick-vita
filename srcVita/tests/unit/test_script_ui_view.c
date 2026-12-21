@@ -113,6 +113,39 @@ static void test_phone_rows_load_while_the_book_is_hidden(void)
     texture_cache_clear();
 }
 
+static void test_phone_rows_are_ready_across_both_ends(void)
+{
+    static const char notes[] = "order 1\nplace_count 7\nthumb unknown 0 0 104 78\nnote 2 1 20 first\nnote 2 7 20 last\n";
+    struct script_hud_view view;
+    int index;
+    int side;
+
+    memset(&view, 0, sizeof(view));
+    view.phone_book_count = 7;
+    for (index = 0; index < view.phone_book_count; index++) {
+        view.phone_book_places[index] = index + 1;
+    }
+    for (side = 0; side < 2; side++) {
+        int frame;
+
+        fake_files_reset();
+        fake_reader_reset();
+        fake_files_add_rgba_texture("tex/first.gtex", 8, 8);
+        fake_files_add_rgba_texture("tex/last.gtex", 8, 8);
+        texture_cache_init("tex", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+        CHECK_INT(pause_people_read_text(notes, sizeof(notes) - 1), 2);
+        view.phone_book_cursor = side == 0 ? 1 : 5;
+        for (frame = 0; frame < 8; frame++) {
+            texture_cache_begin_frame();
+            script_ui_view_hud_changed(&view);
+            texture_cache_upload_finished_reads(4);
+        }
+        CHECK(texture_cache_use_or_start_loading("first")->state == CACHED_TEXTURE_READY);
+        CHECK(texture_cache_use_or_start_loading("last")->state == CACHED_TEXTURE_READY);
+        texture_cache_clear();
+    }
+}
+
 static void test_pills_hide_under_a_card_or_a_full_fade(void)
 {
     static struct script_tables tables;
@@ -849,6 +882,7 @@ int main(void)
     test_a_sliding_or_pressed_pill_does_not_answer();
     test_pills_stay_quiet_during_a_movie();
     test_phone_rows_load_while_the_book_is_hidden();
+    test_phone_rows_are_ready_across_both_ends();
     test_pills_hide_under_a_card_or_a_full_fade();
     test_start_presses_the_start_button_down_and_it_rises_again();
     test_every_pill_has_a_place_and_draws();
