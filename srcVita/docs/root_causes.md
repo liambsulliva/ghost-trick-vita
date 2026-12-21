@@ -4327,6 +4327,16 @@ Native `func_02053dd4` creates the copy when the body has a visible frame. Root 
 
 The view now keeps the disc and ring textures in use alongside the interface art between rescues. `test_start_core_pulse` gives the view eight ticks before the pulse, then checks that both textures are ready. The drawing check used to load each texture itself, hiding a late read.
 
+### 532. Dialogue hold checks passed on the wrong line
+
+In `tmp/dev/out/r1c1d.log`, the manual V102 flows `ray_wait`, `ray_second` and `ray_memories` from `tmp/dev/round1Manual.tsv` counted Cross presses and checked `expect shows talk` after each hold. `script_player_shows` checked only `talk_is_open`, so any open dialogue box passed. On the installed DS set, `m01_0450` page 13 closed early and left no box open, so `ray_wait` timed out at line 55. In `ray_second` and `ray_memories`, the target pages `m01_0460` page 9 and `m01_1200` closed or sat at another index, but a different talk line was open when the hold ended, so `expect shows talk` passed twice on the wrong lines.
+
+Only the debug build runs smoke flows, so there is no native function to follow. The class is any smoke wait or assertion that checks a specific dialogue page, including V102 hold checks in both art sets.
+
+`script_player_shows` now accepts `talk <label>#<index>` with a zero-based page index and shares `parse_talk_page_spec` and `talk_shows_page` with `ff_until page`. It returns true only while `talk_is_open` holds, the active message label and page index match, and the talk is neither closing, switching out nor closed. A malformed talk page specifier returns `-1` so `smoke_run` fails with `unknown_condition` instead of evaluating false. For `m01_0450#13` and `m01_0460#9`, a flow can stop with `ff_until page` or wait with `until <frames> shows talk <label>#<index>`, turn `auto_play off`, hold, check `expect shows talk <label>#<index>`, press Cross and check `until 60 not shows talk <label>#<index>`. In the remastered set, `game.json` leaves out `m01_0460` pages 05 to 07, so that line sits at index 6 instead of 9.
+
+Guard: `test_shows_talk_identifies_the_active_message_and_page` in `tests/integration/test_viewer_app.c` checks wrong pages, wrong messages, transitions while switching out or closing, and malformed specifiers through `smoke_run`. `test_smoke_run.c` checks multi-word arguments passed to `shows`.
+
 ## Still open
 
 A player can see or hear these:
