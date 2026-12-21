@@ -44,7 +44,7 @@ int script_ghost_copy_shown_level(const struct script_ghost_copy *copy)
 
 int script_ghost_start_core_glows(const struct script_actor *actor)
 {
-    return actor->exists && script_class_is_soul_start(actor->class_id) && script_ghost_copy_shown_level(&actor->ghost_copy) > 0 && (actor->ghost_copy.held_the_soul || actor->ghost_copy.vanishes);
+    return actor->exists && script_class_is_soul_start(actor->class_id) && script_ghost_copy_shown_level(&actor->ghost_copy) > 0;
 }
 
 static void make_the_copy(struct script_ghost_copy *copy)
@@ -126,27 +126,6 @@ static void fade_out_every_past_dead_copy(struct script_machine *machine)
     }
 }
 
-static void watch_the_soul_leave_its_start(struct script_machine *machine, int index)
-{
-    struct script_actor *actor;
-    int soul_is_here;
-
-    actor = &machine->objects[index].actor;
-    if (!actor->ghost_copy.exists) {
-        make_the_copy(&actor->ghost_copy);
-    }
-    soul_is_here = machine->soul.active_object == index;
-    if (soul_is_here) {
-        actor->ghost_copy.held_the_soul = 1;
-        return;
-    }
-    if (actor->ghost_copy.held_the_soul && !actor->ghost_copy.is_gone) {
-        actor->ghost_copy.held_the_soul = 0;
-        script_ghost_copy_fade_out(&actor->ghost_copy);
-        fade_out_every_past_dead_copy(machine);
-    }
-}
-
 static void retire_the_copy(struct script_ghost_copy *copy)
 {
     copy->exists = 1;
@@ -166,15 +145,75 @@ static enum soul_place where_the_soul_is(const struct script_machine *machine)
 
     index = machine->soul.active_object;
     if (index < 0 || index >= machine->object_count || !machine->objects[index].actor.exists) {
+        if (machine->soul_core_kept_for_the_retry[0] != '\0') {
+            index = script_machine_index_of_object(machine, machine->soul_core_kept_for_the_retry);
+            if (index >= 0 && machine->objects[index].actor.exists) {
+                return script_class_is_soul_start(machine->objects[index].actor.class_id) ? SOUL_ON_A_START_CORE : SOUL_ELSEWHERE;
+            }
+        }
         return SOUL_NOWHERE;
     }
     return script_class_is_soul_start(machine->objects[index].actor.class_id) ? SOUL_ON_A_START_CORE : SOUL_ELSEWHERE;
 }
 
+static int soul_is_on_start_core(const struct script_machine *machine, int index)
+{
+    int ghost;
+
+    if (machine->soul.active_object == index) {
+        return 1;
+    }
+    for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
+        if (machine->soul.ghost_core_objects[ghost] == index) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* native func_020538a4 creates the start-core effect on its first visible frame with an enabled core 0, before op 0x9c runs
+static void watch_the_soul_leave_its_start(struct script_machine *machine, int index, enum soul_place soul_place)
+{
+    struct script_actor *actor;
+    int soul_is_here;
+
+    actor = &machine->objects[index].actor;
+    soul_is_here = soul_is_on_start_core(machine, index);
+    if (!actor->ghost_copy.exists) {
+        if (!actor->is_visible || (actor->has_table && !actor->has_core) || (actor->disabled_cores & 1) != 0) {
+            return;
+        }
+        if (machine->film_frame_is_on || soul_place == SOUL_ELSEWHERE) {
+            retire_the_copy(&actor->ghost_copy);
+            return;
+        }
+        make_the_copy(&actor->ghost_copy);
+    } else if (!actor->ghost_copy.is_gone) {
+        if (machine->film_frame_is_on) {
+            retire_the_copy(&actor->ghost_copy);
+            return;
+        }
+        if (soul_place == SOUL_ELSEWHERE && !actor->ghost_copy.held_the_soul && !actor->ghost_copy.vanishes) {
+            retire_the_copy(&actor->ghost_copy);
+            return;
+        }
+    }
+    if (soul_is_here) {
+        actor->ghost_copy.held_the_soul = 1;
+        return;
+    }
+    if (actor->ghost_copy.held_the_soul && !actor->ghost_copy.is_gone) {
+        actor->ghost_copy.held_the_soul = 0;
+        script_ghost_copy_fade_out(&actor->ghost_copy);
+        fade_out_every_past_dead_copy(machine);
+    }
+}
+
+//* native func_02053dd4 creates the body copy on its first visible frame, without waiting for op 0x9c
 static void place_a_past_dead_copy(struct script_machine *machine, struct script_actor *actor, enum soul_place soul_place)
 {
     if (actor->ghost_copy.exists) {
-        if (machine->film_frame_is_on && !actor->ghost_copy.is_gone) {
+        if (!actor->ghost_copy.is_gone && (machine->film_frame_is_on || (soul_place == SOUL_ELSEWHERE && !actor->ghost_copy.vanishes))) {
             retire_the_copy(&actor->ghost_copy);
         }
         return;
@@ -184,7 +223,7 @@ static void place_a_past_dead_copy(struct script_machine *machine, struct script
     }
     if (machine->film_frame_is_on || soul_place == SOUL_ELSEWHERE) {
         retire_the_copy(&actor->ghost_copy);
-    } else if (soul_place == SOUL_ON_A_START_CORE) {
+    } else {
         make_the_copy(&actor->ghost_copy);
     }
 }
@@ -194,17 +233,23 @@ void script_ghost_copies_update(struct script_machine *machine)
     enum soul_place soul_place;
     int index;
 
+    if (machine->game_start_at >= 0) {
+        return;
+    }
     soul_place = where_the_soul_is(machine);
     for (index = 0; index < machine->object_count; index++) {
         struct script_actor *actor;
 
         actor = &machine->objects[index].actor;
-        if (!actor->exists) {
-            continue;
+        if (actor->exists && script_class_is_soul_start(actor->class_id)) {
+            watch_the_soul_leave_its_start(machine, index, soul_place);
         }
-        if (script_class_is_soul_start(actor->class_id)) {
-            watch_the_soul_leave_its_start(machine, index);
-        } else if (script_class_is_past_dead(actor->class_id)) {
+    }
+    for (index = 0; index < machine->object_count; index++) {
+        struct script_actor *actor;
+
+        actor = &machine->objects[index].actor;
+        if (actor->exists && script_class_is_past_dead(actor->class_id)) {
             place_a_past_dead_copy(machine, actor, soul_place);
         }
     }
