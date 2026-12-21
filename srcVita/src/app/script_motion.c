@@ -613,7 +613,7 @@ void script_motion_report_gone(struct script_machine *machine, struct script_act
     machine->outputs->actor_changed(&actor->last_view);
 }
 
-void script_motion_update_all(struct script_machine *machine)
+void script_motion_step_all(struct script_machine *machine)
 {
     int index;
 
@@ -627,11 +627,23 @@ void script_motion_update_all(struct script_machine *machine)
             apply_dock(machine, &machine->objects[index]);
         }
     }
+}
+
+void script_motion_report_all(struct script_machine *machine)
+{
+    int index;
+
     for (index = 0; index < machine->object_count; index++) {
         if (machine->objects[index].actor.exists) {
             report_actor_if_changed(machine, &machine->objects[index], &machine->objects[index].actor);
         }
     }
+}
+
+void script_motion_update_all(struct script_machine *machine)
+{
+    script_motion_step_all(machine);
+    script_motion_report_all(machine);
 }
 
 static void begin_actor(struct script_machine *machine, struct script_actor *actor, unsigned int class_id)

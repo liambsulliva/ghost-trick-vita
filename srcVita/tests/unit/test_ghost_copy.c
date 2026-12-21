@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include "script_classes.h"
 #include "script_machine.h"
@@ -94,16 +95,73 @@ static void test_leaving_the_start_core_holds_then_fades_the_body_and_the_core(v
     CHECK_INT(shown(BODY), 0);
 }
 
-static void test_a_start_core_the_soul_never_held_stays_lit_and_its_body_waits(void)
+static void test_a_start_core_and_body_show_before_the_soul_lands_and_retire_on_another_core(void)
 {
     start_a_puzzle_with_the_soul_on_its_start_core();
     machine.soul.active_object = NO_CORE_HELD;
     run_ticks(HOLD_TICKS + VANISH_TICKS + 10);
     CHECK_INT(shown(START_CORE), SCRIPT_GHOST_COPY_LEVEL_FULL);
-    CHECK_INT(shown(BODY), -1);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
     machine.soul.active_object = START_CORE;
     run_ticks(1);
+    CHECK_INT(shown(START_CORE), SCRIPT_GHOST_COPY_LEVEL_FULL);
     CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    machine.soul.active_object = LAMP;
+    run_ticks(HOLD_TICKS - 1);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    run_ticks(VANISH_TICKS + 1);
+    CHECK_INT(shown(START_CORE), 0);
+    CHECK_INT(shown(BODY), 0);
+
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    machine.soul.active_object = NO_CORE_HELD;
+    run_ticks(1);
+    CHECK_INT(shown(START_CORE), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    machine.soul.active_object = LAMP;
+    run_ticks(1);
+    CHECK_INT(shown(START_CORE), 0);
+    CHECK_INT(shown(BODY), 0);
+
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    machine.soul.active_object = NO_CORE_HELD;
+    snprintf(machine.soul_core_kept_for_the_retry, sizeof(machine.soul_core_kept_for_the_retry), "%s", "lamp");
+    run_ticks(1);
+    CHECK_INT(shown(START_CORE), 0);
+    CHECK_INT(shown(BODY), 0);
+
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    machine.soul.active_object = NO_CORE_HELD;
+    machine.game_start_at = 3;
+    run_ticks(1);
+    CHECK_INT(shown(START_CORE), -1);
+    CHECK_INT(shown(BODY), -1);
+    machine.game_start_at = -1;
+    run_ticks(1);
+    CHECK_INT(shown(START_CORE), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+}
+
+static void test_body_declared_before_its_start_core_fades_when_the_soul_leaves(void)
+{
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.object_count = 3;
+    place(0, "linne_dead", SCRIPT_CLASS_HUM_PAST_DEAD);
+    place(1, "linne_dead_core", SCRIPT_CLASS_GMK_SOUL_DEAD);
+    place(2, "lamp", SCRIPT_CLASS_GMK_COMMON_DEAD);
+    machine.soul.active_object = NO_CORE_HELD;
+    run_ticks(5);
+    CHECK_INT(shown(0), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_INT(shown(1), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    machine.soul.active_object = 1;
+    run_ticks(5);
+    machine.soul.active_object = 2;
+    run_ticks(HOLD_TICKS - 1);
+    CHECK_INT(shown(0), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_INT(shown(1), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    run_ticks(VANISH_TICKS + 1);
+    CHECK_INT(shown(0), 0);
+    CHECK_INT(shown(1), 0);
 }
 
 static void test_a_retry_that_starts_the_soul_on_another_core_shows_no_body(void)
@@ -231,7 +289,8 @@ int main(void)
     test_a_past_dead_body_shows_a_full_copy_and_never_draws_itself();
     test_a_body_shown_again_fades_its_copy_back_in();
     test_leaving_the_start_core_holds_then_fades_the_body_and_the_core();
-    test_a_start_core_the_soul_never_held_stays_lit_and_its_body_waits();
+    test_a_start_core_and_body_show_before_the_soul_lands_and_retire_on_another_core();
+    test_body_declared_before_its_start_core_fades_when_the_soul_leaves();
     test_a_retry_that_starts_the_soul_on_another_core_shows_no_body();
     test_a_film_frame_puts_the_body_away_for_good();
     test_missiles_body_follows_the_same_rule();

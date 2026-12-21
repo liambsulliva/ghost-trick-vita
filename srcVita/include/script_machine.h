@@ -856,6 +856,8 @@ enum script_step_result script_ops_view_run(struct script_machine *machine, stru
 enum script_step_result script_ops_media_run(struct script_machine *machine, struct script_vm *vm, unsigned int op, const unsigned int *words);
 enum script_step_result script_choice_run_op(struct script_machine *machine, struct script_vm *vm, unsigned int op, const unsigned int *words);
 
+void script_motion_step_all(struct script_machine *machine);
+void script_motion_report_all(struct script_machine *machine);
 void script_motion_update_all(struct script_machine *machine);
 void script_motion_report_gone(struct script_machine *machine, struct script_actor *actor);
 int script_machine_shows_ds_art(const struct script_machine *machine);
