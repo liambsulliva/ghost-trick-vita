@@ -1241,6 +1241,7 @@ PYTHON_MUTATIONS += [
     ("tools/assets/chapter_assets.py", "if lettered and lettered.group(1) + \"_000\" in folders:", "if 0:"),
     ("tools/route_check.py", '"hint_has_no_target", ', ""),
     ("tools/assets/read_ahead.py", "names + light_names(scripts_folder, script_name)", "names"),
+    ("tools/assets/read_ahead.py", "            missing.append(name)\n", ""),
     ("tools/assets/ds_ghost_looks.py", "LINKED_PALETTE = 0x88", "LINKED_PALETTE = 0x83"),
     ("tools/assets/ds_ghost_looks.py", "(0, 5, 10)", "(10, 5, 0)"),
     ("tools/assets/ds_ghost_looks.py", "if len(colors) != 1:", "if False:"),

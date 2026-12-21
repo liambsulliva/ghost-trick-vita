@@ -18,6 +18,10 @@ ART_PLAN_NAME = "art_plan.txt"
 ACT_RUNS_MOST = 3
 
 
+class ReadAheadError(ValueError):
+    pass
+
+
 def read_lines(path):
     with open(path) as source:
         return [line.rstrip("\n") for line in source]
@@ -57,6 +61,7 @@ def light_names(scripts_folder, script_name):
 
 def bundle_text(scripts_folder, animation_folder, script_name):
     parts = []
+    missing = []
     path = os.path.join(scripts_folder, script_name + MOTIONS_EXTENSION)
     if not os.path.exists(path):
         return ""
@@ -64,10 +69,14 @@ def bundle_text(scripts_folder, animation_folder, script_name):
     names = [fields[2] for fields in rows if len(fields) > 2 and fields[0] == "motion"]
     for name in dict.fromkeys(names + light_names(scripts_folder, script_name)):
         animation_path = os.path.join(animation_folder, name + ".anim")
-        if os.path.exists(animation_path):
-            with open(animation_path) as source:
-                text = source.read()
-            parts.append(text if text.endswith("\n") else text + "\n")
+        if not os.path.exists(animation_path):
+            missing.append(name)
+            continue
+        with open(animation_path) as source:
+            text = source.read()
+        parts.append(text if text.endswith("\n") else text + "\n")
+    if missing:
+        raise ReadAheadError("%s shows animations this set has not baked: %s. Convert the set again before make read-ahead" % (script_name, ", ".join(missing)))
     return "".join(parts)
 
 

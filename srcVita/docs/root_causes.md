@@ -4411,6 +4411,18 @@ Both loops now check the target after each script tick. A stop clears any time o
 
 Guard: `test_stops_at_a_fast_tick_and_a_normal_speed_route_step` in `test_viewer_app.c` checks the fast stop at tick 100, the route stop at tick 101 and normal play after both.
 
+### 541. The van stalled twice because the set had no neon lights
+
+In `checks/r1c7b.log` (build `119558f1`, DS art), `st13_demo000` and `st13_demo001` each lost 1.4 seconds in one tick, at 73.1 s and 345.1 s. Op 0x82 made both lights in that tick. Neither `neon_a` nor `neon_b` was in the scene's bundle or in the card's `animations` folder, so the app searched the card for each, at about 700 ms a search. Root 510 keeps a missing name until the next bundle arrives, which stopped the repeats and left one stall for each scene. The installed DS set lacks the lights root 385 added to the converter, and it has no `art_plan.txt`.
+
+Native op 0x82 in `func_02023fdc` makes the unit through `func_0201ee6c`. The constructors `func_020559a8` and `func_020559f8` start sprites 7006 and 7007 directly, with no motion table. A new conversion of either set bakes both lights, and `bundle_text` adds them to each scene whose script makes them (root 476).
+
+The class: `bundle_text` skipped any animation with no file and reported nothing. Running `make read-ahead` on an older set therefore wrote bundles that looked finished, and each gap became a card search during play. It now stops and names the scene and every missing animation. A new conversion writes a file for each motion row and each light, so this stops only for an incomplete or older set.
+
+Sweep: the app places script objects in two places in `script_bridge.c`, one from motion rows and one from the light table. The bundle covers both sources. The two neon lights are the only animations logged as missing in all the logs in `checks`.
+
+Guard: `tests/tools/test_anim_bundles.py` converts a scene that makes both lights, checks that its bundle and the script pack hold them, and checks that a missing light or motion animation stops the step by name. The smoke test already fails on `animation missing`. Convert the DS set again, run `make read-ahead` for it, then check both van scenes on the Vita.
+
 ## Still open
 
 A player can see or hear these:

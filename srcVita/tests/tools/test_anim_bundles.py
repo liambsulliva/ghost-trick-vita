@@ -5,9 +5,11 @@ import unittest
 import zlib
 
 import bake_record
+import chapter_assets
 import convert_assets
 import packed_file
 import read_ahead
+import synthetic_files
 
 OLD_FRAME = "frame ds_sprite_9 4 -256 -112 416 240 0 0 0.418511 0.03963\n"
 NEW_FRAME = "frame ds_sprite_9 4 -256 -112 416 240 0 0 0.4994 0.124546\n"
@@ -55,6 +57,28 @@ class ConvertedBundlesFollowTheirAnimations(unittest.TestCase):
             pack = source.read()
         with open(self.bundle_path, "rb") as source:
             self.assertIn(source.read(), pack)
+
+    def convert_a_scene_with_both_lights(self, baked_lights):
+        script = synthetic_files.script_making_units(chapter_assets.FREE_UNIT_OP, chapter_assets.PASSING_LIGHTS)
+        files = {"animations/%s.anim" % name: ("animation %s\nloops 0\n%s" % (name, NEW_FRAME)).encode("ascii") for name in ["t_crane"] + baked_lights}
+        files.update({"scripts/scene.motions": b"motion 10 t_crane 1\n", "scripts/scene.lmg": script, "scripts/chain.txt": b"scene\n"})
+        convert_assets.write_outputs(self.folder, bake_record.BakeRecord(self.folder), [], files, b"art ds\n", [])
+
+    def test_a_conversion_packs_every_light_its_scene_makes(self):
+        lights = [name for name, _, _ in chapter_assets.PASSING_LIGHTS.values()]
+        self.convert_a_scene_with_both_lights(lights)
+        bundle = unpacked(self.bundle_path)
+        for name in lights:
+            self.assertIn("animation %s\n" % name, bundle)
+        with open(os.path.join(self.folder, "scripts", "scripts.pack"), "rb") as pack, open(self.bundle_path, "rb") as source:
+            self.assertIn(source.read(), pack.read())
+
+    def test_an_animation_the_set_never_baked_stops_the_bundles_and_is_named(self):
+        with self.assertRaisesRegex(read_ahead.ReadAheadError, "scene shows .*neon_b"):
+            self.convert_a_scene_with_both_lights(["neon_a"])
+        os.remove(os.path.join(self.folder, "animations", "t_crane.anim"))
+        with self.assertRaisesRegex(read_ahead.ReadAheadError, "t_crane, neon_b"):
+            read_ahead.write_every_bundle(os.path.join(self.folder, "scripts"), os.path.join(self.folder, "animations"))
 
 
 if __name__ == "__main__":

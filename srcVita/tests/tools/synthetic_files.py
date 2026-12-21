@@ -323,6 +323,12 @@ def lz11_bytes(plain):
     return bytes(output)
 
 
+def script_making_units(op, class_ids):
+    code = b"".join(struct.pack("<5H", op, class_id & 0xffff, class_id >> 16, 0, 0) for class_id in class_ids)
+    header = SCRIPT_ID + struct.pack("<IIII", 0, len(code), 2, 4)
+    return header.ljust(SCRIPT_CODE_START, b"\0") + code + b"\0" * 6
+
+
 def folder_tree_of(paths):
     folders = {"": []}
     for path in paths:
