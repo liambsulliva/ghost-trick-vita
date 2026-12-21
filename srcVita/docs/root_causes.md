@@ -4291,6 +4291,14 @@ Native `func_02013b18` clears the actor palette mode through `func_0202f3a4`. Op
 
 `test_colors_kept_under_the_gray_filter` runs the send and reload in one tick and checks that the other actor stays grey. Check all four reloads on both art sets. The man in red needs a separate timing check because two stills and two talks precede his light.
 
+### 526. The submarine showed through Jowd's conversation
+
+The vortex opened at 3:50 in `chk-r1c17r-085258`, then the submarine showed behind Jowd, the machine and the first topic menu. PC keeps the vortex behind them at 8:16:03 to 8:16:34.
+
+Native `func_0203c03c` handles `DeadTalk | Abort` by closing the ghost view and changing state. The exit from a dead talk, `func_0203baac`, turns off its vortex through `func_0200f084`. In `st14_game060` the time leap opens the vortex. Its start handler sends Abort before the first page, with no dead talk to exit. The port cleared the vortex anyway.
+
+Of 32 aborts across 12 scripts, only this one comes directly from a time leap start. The command now clears the vortex only when a dead talk is open. `test_dead_talk` checks both paths and the return from a flashback. Retest the first topic menu and the transition into each memory.
+
 ## Still open
 
 A player can see or hear these:

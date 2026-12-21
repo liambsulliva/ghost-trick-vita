@@ -100,6 +100,21 @@ static void test_an_aborted_dead_talk_takes_the_swirl_down_and_a_restart_puts_it
     CHECK_INT(swirl_reported, 1);
 }
 
+static void test_abort_outside_a_talk_leaves_the_time_leap_swirl_up(void)
+{
+    script_machine_init(&machine, &swirl_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_soul_run_command(&machine, "CustomSoulVision", "NoEffectStart");
+    swirl_reports = 0;
+    script_machine_set_swirl(&machine, 1);
+    script_soul_run_command(&machine, "DeadTalk", "Abort");
+    CHECK_INT(machine.soul.dead_talk_is_on, 0);
+    CHECK_INT(machine.swirl_is_on, 1);
+    CHECK_INT(machine.soul.is_on, 0);
+    CHECK_INT(swirl_reports, 1);
+    CHECK_INT(swirl_reported, 1);
+    CHECK_INT(machine.mode_byte, SCRIPT_MODE_DEMO);
+}
+
 static void test_a_script_swirl_inside_the_talk_is_not_reported_twice(void)
 {
     start_a_talk_with_the_swirl_watched();
@@ -151,6 +166,7 @@ int main(void)
     test_a_talk_that_aborts_leaves_the_ghost_colors_off();
     test_every_dead_talk_puts_up_the_swirl_and_finish_takes_it_down();
     test_an_aborted_dead_talk_takes_the_swirl_down_and_a_restart_puts_it_back();
+    test_abort_outside_a_talk_leaves_the_time_leap_swirl_up();
     test_a_script_swirl_inside_the_talk_is_not_reported_twice();
     test_a_talk_that_starts_again_closes_the_film_frame_a_flashback_left();
     test_a_talk_that_starts_again_cuts_off_a_film_frame_still_sliding_away();

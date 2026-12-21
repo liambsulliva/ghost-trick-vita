@@ -2068,9 +2068,11 @@ static void run_dead_talk_command(struct script_machine *machine, const char *ar
         forget_the_reach(&machine->soul);
         script_machine_set_swirl(machine, 0);
     } else if (strcmp(arg, "Abort") == 0) {
+        if (machine->soul.dead_talk_is_on) {
+            script_machine_set_swirl(machine, 0);
+        }
         machine->soul.dead_talk_is_on = 0;
         forget_the_reach(&machine->soul);
-        script_machine_set_swirl(machine, 0);
         run_custom_soul_command(machine, "NoEffectFinish");
         return_from_soul_view(machine, SCRIPT_MODE_DEMO);
     } else if (strcmp(arg, "Restart") == 0) {
