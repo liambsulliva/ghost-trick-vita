@@ -438,7 +438,7 @@ void script_view_soul_changed(int is_on, int with_effect)
     soul_is_on = is_on;
     soul_cloud_set_on(&ds_soul_cloud, is_on);
     scene_stage_set_soul_mode(is_on);
-    if (!with_effect) {
+    if (!with_effect || scene_stage_view()->card_texture[0] != '\0') {
         soul_transition_stop();
         soul_transition_restart_sweep();
     } else if (is_on) {
@@ -2920,7 +2920,7 @@ static float light_above_the_covers(void)
     const struct scene_stage *stage;
 
     stage = scene_stage_view();
-    return stage->card_texture[0] != '\0' ? 0.0f : 1.0f - stage->fade_amount;
+    return stage->card_texture[0] != '\0' ? 0.0f : 1.0f - scene_stage_cover_amount();
 }
 
 void script_view_staff_roll_changed(int is_drawn, int page, int screen_count, float scroll)

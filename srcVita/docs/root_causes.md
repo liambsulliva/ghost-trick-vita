@@ -4145,6 +4145,14 @@ Chapters 5 and 6 logged `script_table_invalid name=chain` just after reading `ch
 
 Native `func_0202a0c0` takes sounds from the archive. The port still prepares them by scene. The preload reader skips each named sound in older lists and continues with the remaining art and music. The long chain read in `test_viewer_app` puts a sound before the music and checks that the music still holds the load without a table error.
 
+### 508. Red spokes flashed as the chapter card cleared
+
+Chapter 6 stayed black before its title, then showed red spokes at 0:09.9 in `chk-r1c6-033257.mp4`. The ghost view opened on tick 302 while the title was still up. That tick also hid the title and ended its mask. A second black mask began on the next tick. The drawing check in root 349 saw neither the title that had just closed nor the new mask.
+
+Native `func_0205da10` draws the spokes and `func_0205db54` draws the spinning layers below the display cover. The port now changes ghost mode without starting a visible transition while a card is up. For a transition already in progress it takes the remaining light from `scene_stage_cover_amount`, which includes the scripted mask.
+
+`test_light_above_the_covers` closes the card on the opening tick, restores black one tick later and checks that the spokes stay hidden. It also checks the same transition in full light, through a partial mask and behind black.
+
 ## Still open
 
 A player can see or hear these:

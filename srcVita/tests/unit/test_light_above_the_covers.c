@@ -61,6 +61,33 @@ static void test_the_ghost_view_opens_unseen_behind_black_and_a_title(void)
     soul_transition_stop();
 }
 
+static void test_the_transition_respects_the_mask_after_the_card(void)
+{
+    int tick;
+
+    start();
+    scene_stage_show_card("chapter_title");
+    script_view_soul_changed(1, 1);
+    scene_stage_hide_card();
+    script_view_advance();
+    CHECK_INT(draws_above_the_covers(), 0);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 1.0f, 0);
+    for (tick = 0; tick < 40; tick++) {
+        script_view_advance();
+        CHECK_INT(draws_above_the_covers(), 0);
+    }
+    scene_effects_set_cover_mask(scene_stage_effects(), 0, 0, 0.0f, 0);
+    CHECK_INT(draws_above_the_covers(), 0);
+    script_view_soul_changed(1, 1);
+    script_view_advance();
+    CHECK_INT(draws_above_the_covers(), 1);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 0.25f, 0);
+    CHECK_INT(draws_above_the_covers(), 1);
+    CHECK(fake_renderer_draw(0)->color.red == 0.75f);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 1.0f, 0);
+    CHECK_INT(draws_above_the_covers(), 0);
+}
+
 static void take_the_still(void)
 {
     script_view_screen_still_changed(1);
@@ -197,6 +224,7 @@ int main(void)
     test_a_scripted_flash_draws_between_the_picture_and_the_strips();
     test_the_film_strips_stay_above_white_and_a_circle_of_light();
     test_the_ghost_view_opens_unseen_behind_black_and_a_title();
+    test_the_transition_respects_the_mask_after_the_card();
     test_a_still_goes_white_and_black_with_the_screen();
     test_a_still_that_holds_a_fade_is_not_faded_twice();
     fake_files_reset();
