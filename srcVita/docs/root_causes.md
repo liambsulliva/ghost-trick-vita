@@ -2656,7 +2656,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
+Not done: the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -3342,6 +3342,31 @@ So op 0x13 with 0 only marks new art as spared. The room, its actors and any eff
 The class is every script that ends a filter this way, 96 places in the game. They all pass through `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter`.
 
 Guard: `test_wipe_grey_and_scripted_view.c` runs the filter through the bridge and checks what ends it. `test_portraits_and_marks_turn_grey.c`, `test_effects_show_in_their_view.c` and `test_colors_kept_under_the_gray_filter.c` check portraits, effects and actors on both sides of the op. Ten mutations cover the rule.
+
+### 468. The light that runs into a phone was a bare line
+
+A call lit a cyan line at the height of the phone and nothing else. The standing lines of the ghost view went the wrong way. They ran from the phone straight to the edge of the screen, with no turn.
+
+Native has one class for the call and one for each of the four lines.
+
+- **The call** (`uTelephoneCore`, `func_02049df4` and `func_02049f40`). A ball starts 24 pixels past the right edge and runs left along the floor at 5 pixels a tick. The row is 191 minus the unit's third coordinate. Under the phone it turns up at the same speed. At the phone the ball plays its second animation, a ring that opens, and both lines lose 3 of 31 alpha levels a tick.
+- **The lines** (`func_0204a228`). They show in the ghost view only. The third coordinate is the length of the first part, and the second part runs from its end to the edge of the screen. Two classes go down first and two go across first. The colour moves between level 16 and level 31, red for Sissel and green for Missile. A trail of 15 dots runs from the edge to the phone.
+
+The port dropped the third coordinate of op 0x87 for free units, so it could draw neither. The ball is cartridge movie 32. The Android package has it as `cmn_tell_coreeff01`, with the ball in frames 0 to 9 and the ring in frames 10 to 29. No script names it, so the converter never baked it. It needs a bake, and without one the lines are right but the ball is missing.
+
+PC frames at 0:35:18, 1:29:00, 4:31:41 and 4:50:51 show the same shapes. The Vita picture is wider than the DS one, so there the ball starts 24 pixels past its own right edge and reaches the phone about 0.14 seconds later.
+
+The class is every phone. 75 scripts make 206 of these units.
+
+Guard: `telephone_lights.c` holds the motion and `tests/unit/test_telephone_lights.c` checks every class, both views and both ghosts. `tests/unit/test_free_unit.c` checks the third coordinate. `tests/tools/test_ds_effect_movies.py` reads the movies `script_view.c` starts by name and fails when `game.json` doesn't bake one. Fourteen mutations cover it.
+
+### 469. A phone line stayed on the screen after its script ended
+
+At the kidnapper's desk a short red bar stood under the floor. It was the phone line of the script before, drawn at the old room's coordinates.
+
+A script change ends every unit the old script made. The port cleared the machine's list without telling the view, and the view kept its own copy until the same slot was used again. Effects and balloons were already cleared in `on_stage_cleared`, and free units were the only kind left out.
+
+Guard: `on_stage_cleared` clears them too, for every script change. `tests/unit/test_telephone_lights.c` makes a light through the bridge, clears the stage and checks that nothing is drawn. One mutation covers it.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

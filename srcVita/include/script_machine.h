@@ -240,6 +240,7 @@ struct script_free_unit {
     int in_use;
     int is_hidden;
     int scroll;
+    int depth;
     struct script_actor actor;
 };
 

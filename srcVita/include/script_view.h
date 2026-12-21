@@ -34,7 +34,8 @@ void script_view_class_effect_spawned(const struct class_effect_spec *spec, cons
 void script_view_staff_roll_changed(int is_drawn, int page, int screen_count, float scroll);
 void script_view_effect_status_set(const char *name, int status);
 void script_view_effect_level_set(const char *name, int level, int is_flipped);
-void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y);
+void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y, float depth);
+void script_view_free_units_cleared(void);
 void script_view_effect_fade_out_started(const char *name, int ticks);
 void script_view_effect_stepping_changed(const char *name, int is_stopped);
 void script_view_effect_deleted(const char *name);

@@ -18,6 +18,7 @@
 #include "soul_cloud.h"
 #include "soul_transition.h"
 #include "swirl_waves.h"
+#include "telephone_lights.h"
 #include "texture_cache.h"
 #include "ds_units.h"
 
@@ -25,11 +26,6 @@
 #define VIEW_CLASS_EFFECT_MAX 24
 #define VIEW_FREE_UNIT_MAX 16
 #define COVER_PIXELS_PER_SCREEN_PIXEL ((float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH)
-#define FREE_UNIT_TELEPHONE_CORE 0x74c365b4u
-#define FREE_UNIT_TELEPHONE_LINE 0x19062b66u
-#define FREE_UNIT_TELEPHONE_LINE_LEFT 0x30176a2bu
-#define FREE_UNIT_TELEPHONE_LINE_VERT 0x03a43754u
-#define FREE_UNIT_TELEPHONE_LINE_VERT_LEFT 0x39fde920u
 #define CLOCK_EFFECT 0x2b
 #define FX_PIECES_PER_DRAW 64
 #define DS_HALF_WIDTH (DS_VIEW_WIDTH * 0.5f)
@@ -177,6 +173,7 @@
 #define EMPHASIS_MARK_EFFECT 5
 #define SOUL_SPARKS_MOVIE "deadtricklight"
 #define SWAP_GLOW_MOVIE "coreactionexchangecore"
+#define CALL_MOVIE "cmn_tell_coreeff01"
 #define SWAP_STRAND_COUNT 3
 #define SWAP_STRAND_WIDTH_STEP (34.0f / 204.0f)
 #define SWAP_RING_HALF_WIDTH (0.375f * VITA_PIXELS_PER_DS_PIXEL)
@@ -220,9 +217,8 @@ struct view_class_effect {
 struct view_free_unit {
     int in_use;
     unsigned int class_id;
-    float x;
-    float y;
-    int age_ticks;
+    struct telephone_light light;
+    struct fx_playhead ball;
 };
 
 struct view_core_mark {
@@ -293,6 +289,7 @@ static int phone_split_capture_is_ready;
 static struct phone_split_spawn phone_split_spawn;
 static const struct script_movie *playing_movie;
 static const struct script_fx_movie *sparks_movie;
+static const struct script_fx_movie *call_movie;
 static const struct script_fx_movie *swap_glow_movie;
 static struct fx_playhead swap_glow;
 static struct script_exchange_picture exchange_picture;
@@ -352,6 +349,7 @@ void script_view_start(const struct script_tables *new_tables)
     tables = new_tables;
     sparks_movie = tables != NULL ? script_tables_find_fx_movie(tables, SOUL_SPARKS_MOVIE) : NULL;
     sparks_elapsed_ticks = 0;
+    call_movie = tables != NULL ? script_tables_find_fx_movie(tables, CALL_MOVIE) : NULL;
     swap_glow_movie = tables != NULL ? script_tables_find_fx_movie(tables, SWAP_GLOW_MOVIE) : NULL;
     memset(&exchange_picture, 0, sizeof(exchange_picture));
     fx_playhead_start(&swap_glow);
@@ -926,7 +924,7 @@ void script_view_effect_level_set(const char *name, int level, int is_flipped)
     }
 }
 
-void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y)
+void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y, float depth)
 {
     if (index < 0 || index >= VIEW_FREE_UNIT_MAX) {
         return;
@@ -937,11 +935,17 @@ void script_view_free_unit_changed(int index, int in_use, unsigned int class_id,
     }
     if (!free_units[index].in_use || free_units[index].class_id != class_id) {
         memset(&free_units[index], 0, sizeof(free_units[index]));
+        telephone_light_start(&free_units[index].light, class_id);
+        fx_playhead_start(&free_units[index].ball);
     }
     free_units[index].in_use = 1;
     free_units[index].class_id = class_id;
-    free_units[index].x = x;
-    free_units[index].y = y;
+    telephone_light_place(&free_units[index].light, x, y, depth);
+}
+
+void script_view_free_units_cleared(void)
+{
+    memset(free_units, 0, sizeof(free_units));
 }
 
 void script_view_effect_fade_out_started(const char *name, int ticks)
@@ -973,6 +977,40 @@ void script_view_effect_stepping_changed(const char *name, int is_stopped)
         if (class_effect_is_named(&class_effects[index], name)) {
             class_effects[index].is_stopped = is_stopped;
         }
+    }
+}
+
+static struct telephone_view view_of_the_telephone_lights(void)
+{
+    const struct scene_stage *stage;
+    struct telephone_view view;
+    float right;
+    float bottom;
+
+    stage = scene_stage_view();
+    scene_view_screen_to_world(stage, 0.0f, 0.0f, &view.left, &view.top);
+    scene_view_screen_to_world(stage, (float)RENDERER_WIDTH, (float)RENDERER_HEIGHT, &right, &bottom);
+    view.width = right - view.left;
+    view.height = bottom - view.top;
+    view.ghost_view_is_up = soul_is_on;
+    view.ghost_is_missile = scene_stage_soul_ghost() == SCENE_GHOST_MISSILE;
+    return view;
+}
+
+static void step_the_telephone_light(struct view_free_unit *unit)
+{
+    struct telephone_view view;
+    enum telephone_call_stage stage;
+
+    view = view_of_the_telephone_lights();
+    stage = unit->light.stage;
+    telephone_light_step(&unit->light, &view);
+    if (unit->light.kind != TELEPHONE_LIGHT_CALL) {
+        return;
+    }
+    fx_playhead_advance(&unit->ball, call_movie, tables->fx_jumps);
+    if (stage != TELEPHONE_CALL_FADES && unit->light.stage == TELEPHONE_CALL_FADES && !fx_playhead_finish(&unit->ball, call_movie)) {
+        unit->ball.is_over = 1;
     }
 }
 
@@ -1034,7 +1072,7 @@ void script_view_advance(void)
     }
     for (index = 0; index < VIEW_FREE_UNIT_MAX; index++) {
         if (free_units[index].in_use) {
-            free_units[index].age_ticks = free_units[index].age_ticks + 1;
+            step_the_telephone_light(&free_units[index]);
         }
     }
     let_the_phone_split_open_the_belts();
@@ -1502,105 +1540,52 @@ static void draw_class_effect(const struct class_effect *effect)
     }
 }
 
+static void draw_the_call_ball(const struct view_free_unit *unit, const struct telephone_view *view)
+{
+    static const struct script_effect_row ball_row = { 0 };
+    struct view_effect ball;
+    float x;
+    float y;
+
+    if (call_movie == NULL || !unit->light.has_stepped || unit->ball.is_over) {
+        return;
+    }
+    keep_movie_pages_loaded(call_movie);
+    telephone_light_ball(&unit->light, view, &x, &y);
+    start_effect_at(&ball, &ball_row, x, y);
+    draw_fx_movie_frame(&ball, call_movie, unit->ball.frame);
+}
+
 static void draw_free_units(void)
 {
-    struct renderer_rect area;
-    struct renderer_color color;
-    float screen_x;
-    float screen_y;
-    float thickness;
+    struct telephone_view view;
     int index;
 
-    thickness = 2.0f * VITA_PIXELS_PER_DS_PIXEL;
+    view = view_of_the_telephone_lights();
     for (index = 0; index < VIEW_FREE_UNIT_MAX; index++) {
-        const struct view_free_unit *unit;
+        struct telephone_bar bars[TELEPHONE_LIGHT_BAR_MAX];
+        int bar_count;
+        int bar;
 
-        unit = &free_units[index];
-        if (!unit->in_use) {
+        if (!free_units[index].in_use) {
             continue;
         }
-        scene_view_world_to_screen(scene_stage_view(), unit->x, unit->y, &screen_x, &screen_y);
-        if (unit->class_id == FREE_UNIT_TELEPHONE_LINE || unit->class_id == FREE_UNIT_TELEPHONE_LINE_LEFT || unit->class_id == FREE_UNIT_TELEPHONE_LINE_VERT || unit->class_id == FREE_UNIT_TELEPHONE_LINE_VERT_LEFT) {
-            float pulse;
-            float head;
-            int dot;
+        bar_count = telephone_light_bars(&free_units[index].light, &view, bars);
+        for (bar = 0; bar < bar_count; bar++) {
+            struct renderer_rect area;
+            struct renderer_color color;
 
-            if (!soul_is_on) {
-                continue;
-            }
-            pulse = 0.65f + 0.35f * sinf((float)unit->age_ticks * 0.12f);
-            color.red = 1.0f;
-            color.green = 0.25f * pulse;
-            color.blue = 0.2f * pulse;
-            color.alpha = 0.85f;
-            if (unit->class_id == FREE_UNIT_TELEPHONE_LINE) {
-                area.x = screen_x;
-                area.y = screen_y - thickness * 0.5f;
-                area.width = (float)RENDERER_WIDTH - screen_x;
-                area.height = thickness;
-                if (area.width > 0.0f) {
-                    renderer_draw_filled_rect(area, color);
-                    head = (float)RENDERER_WIDTH - fmodf((float)unit->age_ticks * 2.0f * VITA_PIXELS_PER_DS_PIXEL, area.width + 60.0f);
-                    for (dot = 0; dot < 15; dot++) {
-                        float dx;
-
-                        dx = head + (float)dot * 4.0f;
-                        if (dx >= screen_x && dx <= (float)RENDERER_WIDTH) {
-                            color.alpha = (float)(15 - dot) / 15.0f;
-                            area.x = dx;
-                            area.width = thickness;
-                            renderer_draw_filled_rect(area, color);
-                        }
-                    }
-                }
-            } else if (unit->class_id == FREE_UNIT_TELEPHONE_LINE_LEFT) {
-                area.x = 0.0f;
-                area.y = screen_y - thickness * 0.5f;
-                area.width = screen_x;
-                area.height = thickness;
-                if (area.width > 0.0f) {
-                    renderer_draw_filled_rect(area, color);
-                }
-            } else if (unit->class_id == FREE_UNIT_TELEPHONE_LINE_VERT) {
-                area.x = screen_x - thickness * 0.5f;
-                area.y = screen_y;
-                area.width = thickness;
-                area.height = (float)RENDERER_HEIGHT - screen_y;
-                if (area.height > 0.0f) {
-                    renderer_draw_filled_rect(area, color);
-                }
-            } else {
-                area.x = screen_x - thickness * 0.5f;
-                area.y = 0.0f;
-                area.width = thickness;
-                area.height = screen_y;
-                if (area.height > 0.0f) {
-                    renderer_draw_filled_rect(area, color);
-                }
-            }
-        } else if (unit->class_id == FREE_UNIT_TELEPHONE_CORE) {
-            float reach;
-            float alpha;
-
-            if (unit->age_ticks > 80) {
-                continue;
-            }
-            reach = (float)unit->age_ticks * 5.0f * VITA_PIXELS_PER_DS_PIXEL;
-            alpha = unit->age_ticks > 50 ? 1.0f - (float)(unit->age_ticks - 50) / 30.0f : 1.0f;
-            color.red = 4.0f / 31.0f;
-            color.green = 1.0f;
-            color.blue = 1.0f;
-            color.alpha = alpha;
-            area.x = (float)RENDERER_WIDTH - reach;
-            if (area.x < screen_x) {
-                area.x = screen_x;
-            }
-            area.y = screen_y - thickness * 0.5f;
-            area.width = (float)RENDERER_WIDTH - area.x;
-            area.height = thickness;
-            if (area.width > 0.0f) {
-                renderer_draw_filled_rect(area, color);
-            }
+            scene_view_world_to_screen(scene_stage_view(), bars[bar].x, bars[bar].y, &area.x, &area.y);
+            area.width = bars[bar].width * VITA_PIXELS_PER_DS_PIXEL;
+            area.height = bars[bar].height * VITA_PIXELS_PER_DS_PIXEL;
+            color.red = bars[bar].red;
+            color.green = bars[bar].green;
+            color.blue = bars[bar].blue;
+            color.alpha = bars[bar].alpha;
+            renderer_draw_filled_rect(area, color);
+        }
+        if (free_units[index].light.kind == TELEPHONE_LIGHT_CALL) {
+            draw_the_call_ball(&free_units[index], &view);
         }
     }
 }

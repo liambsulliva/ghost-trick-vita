@@ -128,6 +128,7 @@ static void on_stage_cleared(void)
     mask_is_on = 0;
     scene_view_forget_held_poses();
     script_view_effect_deleted(ALL_EFFECTS_NAME);
+    script_view_free_units_cleared();
     scene_stage_hide_card();
     card_is_showing = 0;
     memset(open_balloon_rows, 0, sizeof(open_balloon_rows));
@@ -310,13 +311,13 @@ static void on_background_loop_moved(int position)
     scene_stage_set_background_loop((float)position);
 }
 
-static void on_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y)
+static void on_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y, float depth)
 {
     const char *light;
 
     light = script_class_light_animation(class_id);
     if (light == NULL) {
-        script_view_free_unit_changed(index, in_use, class_id, x, y);
+        script_view_free_unit_changed(index, in_use, class_id, x, y, depth);
         return;
     }
     if (!in_use) {

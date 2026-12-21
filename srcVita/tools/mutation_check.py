@@ -706,6 +706,21 @@ MUTATIONS = [
     ("src/app/scene_stage.c", "    if (scene_stage_grey_new_art_is_spared()) {\n", "    if (1) {\n"),
     ("src/app/script_view.c", "    effect->spared_from_grey = scene_stage_grey_new_art_is_spared();\n", ""),
     ("src/app/script_view.c", "(spared_from_grey == 0 || spared_from_grey != spared_now)", "(spared_from_grey == 0 || spared_now == 0)"),
+    ("src/app/telephone_lights.c", "light->floor_y = FLOOR_ROW - light->depth;", "light->floor_y = light->phone_y;"),
+    ("src/app/telephone_lights.c", "light->start_x = view->width + CALL_START_PAST_THE_EDGE;", "light->start_x = view->width;"),
+    ("src/app/telephone_lights.c", "light->climb = light->floor_y - light->phone_y;\n", "light->climb = 0.0f;\n"),
+    ("src/app/telephone_lights.c", "light->alpha_level - FADE_PER_TICK : 0", "light->alpha_level : 0"),
+    ("src/app/telephone_lights.c", "class_id == CLASS_LINE_LEFT || class_id == CLASS_LINE_UP", "class_id == CLASS_LINE_LEFT"),
+    ("src/app/telephone_lights.c", "class_id == CLASS_LINE_DOWN || class_id == CLASS_LINE_UP", "class_id == CLASS_LINE_UP"),
+    ("src/app/telephone_lights.c", "light->trail_is_running = !has_arrived;", "light->trail_is_running = has_arrived || 1;"),
+    ("src/app/telephone_lights.c", "dot < BRIGHTEST_DOT ? (dot + 1) * DOT_LEVEL_STEP", "0 ? (dot + 1) * DOT_LEVEL_STEP"),
+    ("src/app/telephone_lights.c", "bar->green = view->ghost_is_missile ? brightness : 0.0f;", "bar->green = 0.0f;"),
+    ("src/app/telephone_lights.c", "        light->glow_step = -1;\n", "        light->glow_step = 0;\n"),
+    ("src/app/telephone_lights.c", "    if (!view->ghost_view_is_up || !light->has_stepped) {\n", "    if (!light->has_stepped) {\n"),
+    ("src/app/script_view.c", " && !fx_playhead_finish(&unit->ball, call_movie)) {", ") {"),
+    ("src/app/script_view.c", "!unit->light.has_stepped || unit->ball.is_over) {", "!unit->light.has_stepped) {"),
+    ("src/app/script_motion.c", "                machine->free_units[vm->free_unit].depth = (int)script_machine_u32(words, 4) / NATIVE_FIXED_ONE;\n", ""),
+    ("src/app/script_bridge.c", "    script_view_free_units_cleared();\n", ""),
 ]
 
 PYTHON_MUTATIONS = [

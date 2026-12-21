@@ -707,7 +707,7 @@ static void notify_free_unit(struct script_machine *machine, int unit)
         script_background_loop_report_light(machine, unit);
         return;
     }
-    machine->outputs->free_unit_changed(unit, slot->in_use, slot->actor.class_id, (float)slot->actor.x, (float)slot->actor.y);
+    machine->outputs->free_unit_changed(unit, slot->in_use, slot->actor.class_id, (float)slot->actor.x, (float)slot->actor.y, (float)slot->depth);
 }
 
 static void make_free_unit(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
@@ -1055,6 +1055,7 @@ enum script_step_result script_ops_actor_run(struct script_machine *machine, str
             actor->x = (int)script_machine_u32(words, 0) / NATIVE_FIXED_ONE;
             actor->y = (int)script_machine_u32(words, 2) / NATIVE_FIXED_ONE;
             if (vm->holds_free_unit) {
+                machine->free_units[vm->free_unit].depth = (int)script_machine_u32(words, 4) / NATIVE_FIXED_ONE;
                 notify_free_unit(machine, vm->free_unit);
             }
         }
