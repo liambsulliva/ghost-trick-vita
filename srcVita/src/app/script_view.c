@@ -24,6 +24,9 @@
 
 #define VIEW_EFFECT_MAX 16
 #define VIEW_CLASS_EFFECT_MAX 24
+#define WATER_FADE_ROWS 64
+#define WATER_FADE_WIDTH 8
+#define WATER_POINTS_ACROSS_SCREEN 24
 #define VIEW_FREE_UNIT_MAX 16
 #define COVER_PIXELS_PER_SCREEN_PIXEL ((float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH)
 #define CLOCK_EFFECT 0x2b
@@ -336,6 +339,8 @@ static struct view_free_unit free_units[VIEW_FREE_UNIT_MAX];
 static struct dark_cover dark_cover_state;
 static renderer_texture dark_cover_texture = RENDERER_NO_TEXTURE;
 
+static renderer_texture water_texture = RENDERER_NO_TEXTURE;
+
 static void clear_dark_cover_texture(void)
 {
     if (dark_cover_texture != RENDERER_NO_TEXTURE) {
@@ -405,6 +410,10 @@ void script_view_start(const struct script_tables *new_tables)
     memset(class_effects, 0, sizeof(class_effects));
     memset(free_units, 0, sizeof(free_units));
     clear_dark_cover_texture();
+    if (water_texture != RENDERER_NO_TEXTURE) {
+        renderer_texture_destroy(water_texture);
+        water_texture = RENDERER_NO_TEXTURE;
+    }
     phone_split_index = -1;
     staff_roll_is_drawn = 0;
     rain_field_seed(&rain);
@@ -1484,6 +1493,66 @@ static void draw_dark_cover_effects(void)
     renderer_draw_sprite(dark_cover_texture, whole, whole_texture(), white);
 }
 
+static void make_the_water_texture(void)
+{
+    static const float surface[3] = { 6.0f, 22.0f, 22.0f };
+    static const float floor_color[3] = { 2.0f, 8.0f, 8.0f };
+    unsigned char rgba[WATER_FADE_ROWS * WATER_FADE_WIDTH * 4];
+    int pixel;
+    int channel;
+
+    for (pixel = 0; pixel < WATER_FADE_ROWS * WATER_FADE_WIDTH; pixel++) {
+        for (channel = 0; channel < 3; channel++) {
+            float share;
+
+            share = ((float)(pixel / WATER_FADE_WIDTH) + 0.5f) / (float)WATER_FADE_ROWS;
+            rgba[pixel * 4 + channel] = (unsigned char)((surface[channel] + (floor_color[channel] - surface[channel]) * share) * 255.0f / 31.0f + 0.5f);
+        }
+        rgba[pixel * 4 + 3] = 255;
+    }
+    water_texture = renderer_texture_create(rgba, WATER_FADE_WIDTH, WATER_FADE_ROWS);
+}
+
+//* one strip with shared corners, so no see-through edge is blended twice
+static void draw_water(const struct class_effect *effect)
+{
+    static struct class_effect_water_point points[WATER_POINTS_ACROSS_SCREEN];
+    static struct renderer_vertex corners[(WATER_POINTS_ACROSS_SCREEN - 1) * 6];
+    struct renderer_color tint = { 1.0f, 1.0f, 1.0f, 1.0f };
+    const float top_v = 0.5f / (float)WATER_FADE_ROWS;
+    const float bottom_v = 1.0f - top_v;
+    float screen_x;
+    float screen_y;
+    int count;
+    int index;
+
+    if (water_texture == RENDERER_NO_TEXTURE) {
+        make_the_water_texture();
+    }
+    if (water_texture == RENDERER_NO_TEXTURE) {
+        return;
+    }
+    scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &screen_y);
+    count = class_effect_water_surface(effect, screen_x, screen_y, VITA_PIXELS_PER_DS_PIXEL, (float)RENDERER_WIDTH, points, WATER_POINTS_ACROSS_SCREEN);
+    for (index = 0; index + 1 < count; index++) {
+        const struct renderer_vertex left_top = { points[index].x, fminf(points[index].y, (float)RENDERER_HEIGHT), 0.5f, top_v };
+        const struct renderer_vertex right_top = { points[index + 1].x, fminf(points[index + 1].y, (float)RENDERER_HEIGHT), 0.5f, top_v };
+        const struct renderer_vertex left_bottom = { points[index].x, (float)RENDERER_HEIGHT, 0.5f, bottom_v };
+        const struct renderer_vertex right_bottom = { points[index + 1].x, (float)RENDERER_HEIGHT, 0.5f, bottom_v };
+
+        corners[index * 6] = left_top;
+        corners[index * 6 + 1] = right_top;
+        corners[index * 6 + 2] = left_bottom;
+        corners[index * 6 + 3] = left_bottom;
+        corners[index * 6 + 4] = right_top;
+        corners[index * 6 + 5] = right_bottom;
+    }
+    tint.alpha = (float)effect->level / 31.0f;
+    if (count > 1) {
+        renderer_draw_triangles(water_texture, corners, (count - 1) * 2, tint);
+    }
+}
+
 static void draw_class_effect(const struct class_effect *effect)
 {
     struct renderer_color color;
@@ -1551,37 +1620,11 @@ static void draw_class_effect(const struct class_effect *effect)
         renderer_draw_filled_rect(area, color);
         break;
     }
-    case CLASS_EFFECT_WATER: {
-        float column_width;
-        float base_screen_y;
-
-        if (soul_is_on) {
-            return;
-        }
-        scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, &screen_x, &base_screen_y);
-        column_width = (float)RENDERER_WIDTH / 17.0f + 1.0f;
-        color.red = 6.0f / 31.0f;
-        color.green = 20.0f / 31.0f;
-        color.blue = 20.0f / 31.0f;
-        color.alpha = (float)effect->level / 31.0f;
-        for (index = 0; index < 17; index++) {
-            float top_y;
-
-            top_y = base_screen_y - effect->trail_x[index] * VITA_PIXELS_PER_DS_PIXEL;
-            if (top_y < 0.0f) {
-                top_y = 0.0f;
-            }
-            if (top_y >= (float)RENDERER_HEIGHT) {
-                continue;
-            }
-            area.x = (float)index * ((float)RENDERER_WIDTH / 17.0f);
-            area.y = top_y;
-            area.width = column_width;
-            area.height = (float)RENDERER_HEIGHT - top_y;
-            renderer_draw_filled_rect(area, color);
+    case CLASS_EFFECT_WATER:
+        if (!soul_is_on) {
+            draw_water(effect);
         }
         break;
-    }
     case CLASS_EFFECT_PLAIN_BURST: {
         float progress;
         float size;
@@ -1656,6 +1699,18 @@ static void draw_free_units(void)
     }
 }
 
+//* the DS draws the water in front of the darkness, and the remaster behind it
+static void draw_the_water(void)
+{
+    int index;
+
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && class_effects[index].state.spec != NULL && class_effects[index].state.spec->kind == CLASS_EFFECT_WATER) {
+            draw_class_effect(&class_effects[index].state);
+        }
+    }
+}
+
 static void draw_class_effects(int are_goggles)
 {
     int index;
@@ -1664,7 +1719,7 @@ static void draw_class_effects(int are_goggles)
         const struct class_effect *effect;
 
         effect = &class_effects[index].state;
-        if (class_effects[index].in_use && effect->spec != NULL && !class_effect_is_dark_or_light(effect) && (effect->spec->kind == CLASS_EFFECT_GOGGLES) == are_goggles) {
+        if (class_effects[index].in_use && effect->spec != NULL && !class_effect_is_dark_or_light(effect) && effect->spec->kind != CLASS_EFFECT_WATER && (effect->spec->kind == CLASS_EFFECT_GOGGLES) == are_goggles) {
             draw_class_effect(effect);
         }
     }
@@ -1692,7 +1747,13 @@ static void draw_effects(void)
     if (!soul_is_on && rain_is_alive()) {
         draw_rain();
     }
+    if (!texture_cache_sharp_art_is_on()) {
+        draw_the_water();
+    }
     draw_dark_cover_effects();
+    if (texture_cache_sharp_art_is_on()) {
+        draw_the_water();
+    }
     draw_free_units();
     draw_class_effects(0);
     draw_script_effects(0);

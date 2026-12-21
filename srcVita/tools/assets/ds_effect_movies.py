@@ -7,12 +7,14 @@ import asset_writers
 import bake_record
 import chapter_assets
 import ds_effects
+import ds_movie_states
 import ds_textures
 import effect_file
 import effect_movies
 
 MAGIC = b"bws."
 FIXED_ONE = 4096.0
+BLANK_FRAME_ROW = "fxframe 0 0 0 0 0 0 0 0 0 0"
 FRAME_HEADER = "<HH"
 FRAME_HEADER_OFFSET = 8
 SECTIONS_BASE = 0x40
@@ -23,6 +25,7 @@ SHAPE_HEADER_SIZE = 20
 ACTION_ARG_SIZE = 8
 COLOR_LEVELS = 31.0
 ALPHA_FULL = 100.0
+SCRIPT_IS_A_FUNCTION = 4
 NO_LABEL = -1
 ROOT_SPRITE = 0
 TEXTURE_ITEM_AFTER_SCRIPT = 1
@@ -42,8 +45,10 @@ PAGE_HEIGHT_MOST = 2048
 CELL_GUTTER = 2
 MOVIE_MEMORY_MOST = 16 * 1024 * 1024
 RGBA_BYTES = 4
+TILE_SIDES = (32, 16)
+TILE_GUTTER = 1
 DEGENERATE = 1e-6
-CODE_FILES = ["ds_effect_movies.py", "ds_effects.py", "ds_textures.py", "effect_file.py", "effect_movies.py", "asset_writers.py"]
+CODE_FILES = ["ds_effect_movies.py", "ds_movie_states.py", "ds_effects.py", "ds_textures.py", "effect_file.py", "effect_movies.py", "asset_writers.py"]
 
 
 class EffectMovieRefused(ValueError):
@@ -170,10 +175,16 @@ def read_sprite(reader, offset, names, fps):
     if len(frames) != frame_count:
         raise EffectMovieRefused("a DS effect movie sprite lists %d frames but holds %d" % (frame_count, len(frames)))
     scripts = []
+    functions = {}
     for script_offset in reader.table(scripts_at):
         actions, _ = read_actions(reader, script_offset + 12, names)
-        scripts.append(script_of(reader.word(script_offset), actions))
-    return {"sprite_id": sprite_id, "fps": fps, "frames": frames, "scripts": scripts}
+        script = script_of(reader.word(script_offset), actions)
+        #* func_0202d00c runs only the entries with bit 0 set, and a function waits for a script to call its name
+        if reader.word(script_offset + 8) & SCRIPT_IS_A_FUNCTION:
+            functions[names[reader.word(script_offset + 4)]] = script
+        else:
+            scripts.append(script)
+    return {"sprite_id": sprite_id, "fps": fps, "frames": frames, "scripts": scripts, "functions": functions}
 
 
 def read_movie(movie_bytes):
@@ -414,23 +425,23 @@ def playback_of_movie(movie):
     return playback
 
 
-def pack_cells(cells):
+def pack_images(cells, gutter):
     places = []
     page = 0
     shelf_x = shelf_y = shelf_height = 0
     heights = [0]
     for cell in cells:
         height, width = cell.shape[:2]
-        if width + 2 * CELL_GUTTER > PAGE_WIDTH or height + 2 * CELL_GUTTER > PAGE_HEIGHT_MOST:
+        if width + 2 * gutter > PAGE_WIDTH or height + 2 * gutter > PAGE_HEIGHT_MOST:
             raise EffectMovieRefused("a DS effect movie frame of %dx%d is larger than a page" % (width, height))
-        if shelf_x + width + 2 * CELL_GUTTER > PAGE_WIDTH:
+        if shelf_x + width + 2 * gutter > PAGE_WIDTH:
             shelf_y, shelf_x, shelf_height = shelf_y + shelf_height, 0, 0
-        if shelf_y + height + 2 * CELL_GUTTER > PAGE_HEIGHT_MOST:
+        if shelf_y + height + 2 * gutter > PAGE_HEIGHT_MOST:
             page, shelf_x, shelf_y, shelf_height = page + 1, 0, 0, 0
             heights.append(0)
-        places.append((page, shelf_x + CELL_GUTTER, shelf_y + CELL_GUTTER))
-        shelf_x = shelf_x + width + 2 * CELL_GUTTER
-        shelf_height = max(shelf_height, height + 2 * CELL_GUTTER)
+        places.append((page, shelf_x + gutter, shelf_y + gutter))
+        shelf_x = shelf_x + width + 2 * gutter
+        shelf_height = max(shelf_height, height + 2 * gutter)
         heights[page] = max(heights[page], shelf_y + shelf_height)
     pages = []
     for height in heights:
@@ -441,25 +452,83 @@ def pack_cells(cells):
     return places, pages
 
 
+def pack_cells(cells):
+    return pack_images(cells, CELL_GUTTER)
+
+
 def number(value):
     return asset_writers.format_number(round(value, 6))
 
 
-def movie_lines(row, playback, ticks, cells, places, pages, frames):
+def piece_row(page, place, size, page_shape, shares=(0, 0, 1, 1)):
+    x, y = place
+    width, height = size
+    page_height, page_width = page_shape[:2]
+    return "fxpiece %d %s" % (page, " ".join(number(value) for value in (x / page_width, y / page_height, (x + width) / page_width, (y + height) / page_height) + tuple(shares)))
+
+
+def rows_of_movie(row, playback, ticks, pages, piece_rows, spans, frames):
     kept_frames = len(frames) if playback["finish"] is not None else playback["frame_count"]
     effect = {"ticks_per_frame": ticks, "after_last": playback["after_last"], "loop_start": playback["loop_start"], "page_paths": pages, "jumps": effect_file.loop_jump_rows(playback, kept_frames), "statuses": playback["statuses"], "finish": playback["finish"]}
-    lines = effect_movies.header_rows(row, effect)
-    for cell, (page, x, y) in zip(cells, places):
-        height, width = cell.shape[:2]
-        page_height, page_width = pages[page].shape[:2]
-        lines.append("fxpiece %d %s 0 0 1 1" % (page, " ".join(number(value) for value in (x / page_width, y / page_height, (x + width) / page_width, (y + height) / page_height))))
+    lines = effect_movies.header_rows(row, effect) + piece_rows
     for frame in frames[:kept_frames]:
         if frame is None:
-            lines.append("fxframe 0 0 0 0 0 0 0 0 0 0")
+            lines.append(BLANK_FRAME_ROW)
         else:
             corners = " ".join(asset_writers.format_number(round(value, 4)) for corner in frame["corners"] for value in corner)
-            lines.append("fxframe %d 1 %s" % (frame["cell"], corners))
+            lines.append("fxframe %d %d %s" % (spans[frame["cell"]] + (corners,)))
     return lines
+
+
+def movie_lines(row, playback, ticks, cells, places, pages, frames):
+    piece_rows = [piece_row(page, (x, y), (cell.shape[1], cell.shape[0]), pages[page].shape) for cell, (page, x, y) in zip(cells, places)]
+    return rows_of_movie(row, playback, ticks, pages, piece_rows, [(index, 1) for index in range(len(cells))], frames)
+
+
+def tiles_of(cell, side):
+    """The squares of a cell with ink, each cut to its ink and stored with the pixels around it."""
+    height, width = cell.shape[:2]
+    framed = numpy.pad(cell, ((TILE_GUTTER, TILE_GUTTER), (TILE_GUTTER, TILE_GUTTER), (0, 0)))
+    tiles = []
+    for top in range(0, height, side):
+        for left in range(0, width, side):
+            square = cell[top:top + side, left:left + side]
+            if not square[..., 3].any():
+                continue
+            ink_left, ink_top, ink_right, ink_bottom = ink_bounds(square)
+            x, y, right, bottom = left + ink_left, top + ink_top, left + ink_right, top + ink_bottom
+            stored = framed[y:bottom + 2 * TILE_GUTTER, x:right + 2 * TILE_GUTTER]
+            tiles.append((stored, (x / width, y / height, right / width, bottom / height)))
+    return tiles
+
+
+def pack_tiles(cells, side):
+    """Pages that hold each repeated tile once, the rows that place them, and each cell's run of rows."""
+    unique = {}
+    placed = []
+    for cell in cells:
+        run = []
+        for stored, shares in tiles_of(cell, side):
+            key = (stored.shape, stored.tobytes())
+            unique.setdefault(key, stored)
+            run.append((key, shares))
+        placed.append(run)
+    ordered = sorted(unique, key=lambda key: (-key[0][0], -key[0][1]))
+    places, pages = pack_images([unique[key] for key in ordered], 0)
+    place_of = dict(zip(ordered, places))
+    rows = []
+    spans = []
+    for run in placed:
+        spans.append((len(rows), len(run)))
+        for key, shares in sorted(run, key=lambda tile: place_of[tile[0]][0]):
+            page, x, y = place_of[key]
+            size = (key[0][1] - 2 * TILE_GUTTER, key[0][0] - 2 * TILE_GUTTER)
+            rows.append(piece_row(page, (x + TILE_GUTTER, y + TILE_GUTTER), size, pages[page].shape, shares))
+    return pages, rows, spans
+
+
+def memory_of(pages):
+    return sum(page.size for page in pages)
 
 
 def frames_for_path(root, sprites, calls):
@@ -506,13 +575,33 @@ def expand_rolled_sprites(movie, playback):
     playback.update(frame_count=len(frames), jumps=jumps, after_last="end", loop_start=None)
 
 
+def expand_own_loop(movie, playback):
+    """A movie whose scripts read its sprites' variables sets those itself, so the game's op 0xb3 never reaches it."""
+    sprites = {sprite["sprite_id"]: sprite for sprite in movie["sprites"]}
+    root = sprites[ROOT_SPRITE]
+    try:
+        root["frames"], jumps, after_last = ds_movie_states.expand(root, sprites)
+    except ds_movie_states.MovieScriptRefused as error:
+        raise EffectMovieRefused(str(error))
+    playback.update(frame_count=len(root["frames"]), jumps=jumps, after_last=after_last, loop_start=0 if after_last == "loop" else None)
+
+
+def places_no_character(movie):
+    """func_0202dbec lists no root sprite and func_0202ce88 passes over an item it can't find, so such a movie is blank on the DS."""
+    held = set(movie["shapes"]) | set(movie["bitmap_ids"]) | set(sprite["sprite_id"] for sprite in movie["sprites"] if sprite["sprite_id"] != ROOT_SPRITE)
+    return all(item["character"] not in held for sprite in movie["sprites"] for frame in sprite["frames"] for item in frame["items"])
+
+
 def bake_movie(row, effect_bytes, language):
     items = ds_effects.item_offsets(effect_bytes)
     start, end = items[ds_effects.SCRIPT_ITEM]
     movie = read_movie(effect_bytes[start + ds_effects.ITEM_HEADER_SIZE:end])
     textures = movie_textures(effect_bytes, movie["bitmap_ids"], language)
     playback = playback_of_movie(movie)
-    expand_rolled_sprites(movie, playback)
+    if ds_movie_states.runs_its_own_loop(movie):
+        expand_own_loop(movie, playback)
+    else:
+        expand_rolled_sprites(movie, playback)
     cells, frames = frames_of(movie, textures, playback["vertices"], playback["frame_count"])
     starts = [jump["target"] for jump in playback["jumps"] if jump["condition"] == effect_file.JUMP_ROLL_AND_SIDE]
     for start in starts[1:]:
@@ -520,14 +609,20 @@ def bake_movie(row, effect_bytes, language):
         if frames[last] is None and frames[-1] is None:
             last -= 1
         playback["jumps"].append({"frame": last, "target": len(frames) - 1, "condition": effect_file.JUMP_ALWAYS, "value": 0})
+    ticks = effect_file.TICKS_PER_SECOND / movie["fps"]
     if not cells:
+        if places_no_character(movie):
+            return rows_of_movie(row, playback, ticks, [], [], [], frames), []
         raise EffectMovieRefused("a DS effect movie draws nothing")
     places, pages = pack_cells(cells)
-    memory = sum(page.size for page in pages)
-    if memory > MOVIE_MEMORY_MOST:
-        raise EffectMovieRefused("a DS effect movie keeps %d bytes of pages loaded, more than %d" % (memory, MOVIE_MEMORY_MOST))
-    ticks = effect_file.TICKS_PER_SECOND / movie["fps"]
     lines = movie_lines(row, playback, ticks, cells, places, pages, frames)
+    for side in TILE_SIDES:
+        if memory_of(pages) <= MOVIE_MEMORY_MOST:
+            break
+        pages, piece_rows, spans = pack_tiles(cells, side)
+        lines = rows_of_movie(row, playback, ticks, pages, piece_rows, spans, frames)
+    if memory_of(pages) > MOVIE_MEMORY_MOST:
+        raise EffectMovieRefused("a DS effect movie keeps %d bytes of pages loaded, more than %d" % (memory_of(pages), MOVIE_MEMORY_MOST))
     return lines, [asset_writers.gtex_bytes(page.shape[1], page.shape[0], asset_writers.FORMAT_RGBA8888, page.tobytes()) for page in pages]
 
 

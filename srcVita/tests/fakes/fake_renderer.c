@@ -25,6 +25,7 @@ static unsigned char newest_texture_alphas[FAKE_KEPT_PIXELS];
 static int newest_texture_width;
 static int vblanks_per_frame = 1;
 static int vsync_is_on = 1;
+static fake_triangle_watcher triangle_watcher;
 
 static struct fake_draw *record_draw(renderer_texture texture, int is_filled_rect, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color);
 
@@ -45,6 +46,11 @@ void fake_renderer_reset(void)
     snapshot_is_open = 0;
     snapshots_taken = 0;
     snapshots_should_fail = 0;
+}
+
+void fake_renderer_watch_triangles(fake_triangle_watcher watcher)
+{
+    triangle_watcher = watcher;
 }
 
 void fake_renderer_clear_draws(void)
@@ -415,6 +421,9 @@ void renderer_draw_triangles(renderer_texture texture, const struct renderer_ver
     memset(&bounds, 0, sizeof(bounds));
     memset(&no_area, 0, sizeof(no_area));
     first_piece = no_area;
+    if (triangle_watcher != NULL) {
+        triangle_watcher(texture, corners, triangle_count, tint);
+    }
     if (triangle_count > 0) {
         first_piece.x = corners[0].x;
         first_piece.y = corners[0].y;

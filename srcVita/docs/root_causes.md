@@ -2069,7 +2069,9 @@ The class: effect art the cartridge keeps as SWF-like movies, which the converte
 
 Guard: `ds_effect_movies.py` reads the `bws.` movie, walks its timeline the way the remastered movies play (`effect_file.playback_of`, now shared by both sets), renders each frame from the cartridge textures and writes the same movie rows and pages for every spawned effect id of a sprite kind that has no row of its own; sounds come from `game.json` by id. Movies over 16 MB of pages, or drawing nothing at bake time, are left out and named. `tests/tools/test_ds_effect_movies.py` checks matrix order, colour, `setVertex` corners and nested playback on synthetic movies, and on the cartridge that every block 3 movie reads, that every spawned sprite-kind id gets a row and that the flower is four turned copies of one quarter.
 
-Not done: ids 42, 240, 248, 249 and 255 (full-screen, over the page limit) and 123, 141, 170 and 216 (driven by status labels the game sets). Branching frame scripts play as plain timelines. The built-in call ids are named from the remaster's records, not from the native interpreter. Not checked on the device; the pale band to a core in the capture may be `soul_beam` (root cause 265) rather than effect 84 or 91.
+Root 494 covers id 123, and root 540 covers ids 42, 141, 170, 216, 240, 248, 249 and 255.
+
+Not done: frame scripts that branch without a loop of their own play as plain timelines. The built-in call ids are named from the remaster's records, not from the native interpreter. Not checked on the device; the pale band to a core in the capture may be `soul_beam` (root cause 265) rather than effect 84 or 91.
 
 ### 272. DS mode listed languages it had no text or font for
 
@@ -4422,6 +4424,38 @@ The class: `bundle_text` skipped any animation with no file and reported nothing
 Sweep: the app places script objects in two places in `script_bridge.c`, one from motion rows and one from the light table. The bundle covers both sources. The two neon lights are the only animations logged as missing in all the logs in `checks`.
 
 Guard: `tests/tools/test_anim_bundles.py` converts a scene that makes both lights, checks that its bundle and the script pack hold them, and checks that a missing light or motion animation stops the step by name. The smoke test already fails on `animation missing`. Convert the DS set again, run `make read-ahead` for it, then check both van scenes on the Vita.
+
+### 540. Eight DS effect movies never drew
+
+The converter refused effects 170 (`denki`), 216 (`batibati`) and 141 for drawing nothing, and 42, 240, 248, 249 and 255 for needing more than 16 MiB of pages. Effects 248 and 249 are the meteorite in Chapter 17. There were three causes.
+
+**Scripts:** effects 170 and 216 (kinds 119 and 130) start their sprites from a script function named `mainLoop`, which waits on `Status` and on each sprite's `AnimFlag`. Root 271 assumed the game sets `Status`. It doesn't: `func_02052ad8` sets no movie variable, and `func_020670bc` writes a different one, `status`, only for kinds 176 and 188. The movie sets `Status` to 0 on its first frame and changes it from `mainLoop`. `func_0202d00c` runs the script entries with bit 0 set, and `mainLoop` has bit 2, so it runs only when a frame calls it. The converter had read it as a frame script. `ds_movie_states.py` now runs these scripts in the order `func_0202d06c` does and writes each state they reach as a frame. A roll becomes a `fxjump` row. Effect 170 loops through its three bursts with random waits, and effect 216 plays them once.
+
+**Size:** the converter stored every full-screen frame whole. A movie over the limit is now cut into 32-pixel tiles, or 16-pixel ones if it still doesn't fit. Each repeated tile is stored once, and every pixel is kept. The five movies now take 8.2, 0.2, 3.4, 3.2 and 1.6 MB. The limit is still 16 MiB.
+
+**Blank art:** effect 141 (kind 94) places character 0, but its shapes are 2 and 4. `func_0202dbec` leaves the root sprite out of the character table and `func_0202ce88` skips an item it can't find, so the DS draws nothing. It is now a blank movie, which stops the `effect_not_drawn` line.
+
+Sweep: all 151 effects that use cartridge movies now bake, and the 143 that baked before give the same rows and pages. Only kinds 53, 119 and 130 hold a named function. The movie, frame, piece and jump totals fit the limits in `script_tables.h`.
+
+Guard: `test_ds_movie_states.py` runs the scripts of effects 170 and 216 step by step and checks that the baked frames and jumps show the same pictures. `test_ds_effect_movies.py` rebuilds every cell of the five large movies from its tiles, and fails if any spawned effect is left out, if one other than 141 is blank, or if a table overflows. Convert the DS set again, then check these effects on the Vita.
+
+Lines between tiles: none appear. Seven places in six scripts spawn the five tiled effects, some of them more than once, and all use scale 1, no turn and no flip. No fade or scale op names them. Op 0xb7 in `st14_game033` shrinks every effect on screen, but that script spawns none of the five. `tests/tools/compare_effect_tiles.py` bakes each movie tiled and whole, draws both through the app at 960x544 with nearest sampling, and compares every pixel. It covers all 950 frames at five fractional positions, with exact corners and with corners rounded to 1/16 and 1/256 of a pixel. No pixel shows a gap or an overlap, including the 34 million see-through ones. In 1.6% of inked pixels the tile shows the texel beside the one the whole movie shows. That happens where a pixel centre falls on a texel's edge, which the 2.8125 scale makes common, and the pixel copied around each tile keeps that texel correct. The comparison follows a GPU's fill rule on the Mac, so it doesn't replace a look on the Vita.
+
+Guard: `tests/unit/test_tiled_effects_match_whole.c` makes the same comparison on a small see-through cell, also mirrored, faded, enlarged, shrunk and turned, and checks that a gap or an overlap of one texel fails it. Run `compare_effect_tiles.py` on the Mac after `make test-binaries` when the tile cutting or `draw_fx_frame` changes.
+
+### 543. The flashlight shone backwards and lines crossed the submarine's water
+
+On the Vita with DS art, the flashlight in `st14_game032` lit the floor behind it and shone back at Lynne from her hand (`chk-t7c16d-173554.mp4` at 0:18.7 and 0:28.7). Bright vertical lines crossed the water at 0:17.3.
+
+**Flashlight:** three lights take their direction from a second point. Native `func_0204cbd0` (chandelier) and `func_0204d2c4` (helmet) subtract the light from that point, so they aim at it. `func_0204dab0` (flashlight) subtracts them the other way round, so it shines away from it. The port aimed all three at the point.
+
+**Water:** native `func_0204b774` draws one strip whose points are 16 units apart and fixed to the room. It fades from (6, 22, 22) at the surface to (2, 8, 8) at the bottom of the screen. The port drew 17 flat columns fixed to the screen, each a pixel too wide, and the overlaps blended twice. It also started each ripple at twice the speed `func_0204b560` gives. The port now draws the native strip.
+
+**Order:** `func_0204b550` gives the water priority 0xa00 and the darkness has 0x610, so the DS draws the water in front of the darkness. On PC at 7:44:03.9 the water is darkened too, and its colours fit the same fade under the cover. Each set follows its own source.
+
+Sweep: those three are the only classes that read the second point (`func_02047250`). No other class effect draws see-through pieces that overlap by design, apart from the smoke puffs, which native overlaps as well.
+
+Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and the order in each set. Check both sets on the Vita.
 
 ## Still open
 

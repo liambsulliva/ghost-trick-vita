@@ -77,6 +77,11 @@ struct class_effect {
     struct class_effect_puff puffs[CLASS_EFFECT_SMOKE_PUFFS];
 };
 
+struct class_effect_water_point {
+    float x;
+    float y;
+};
+
 struct class_effect_view {
     float center_x;
     float center_y;
@@ -91,5 +96,6 @@ void class_effect_set_level(struct class_effect *effect, int level, int is_flipp
 void class_effect_step(struct class_effect *effect, int world_is_paused, int steps_while_paused);
 void class_effects_darken(struct dark_cover *cover, const struct class_effect *const *effects, int count, const struct class_effect_view *view);
 int class_effect_is_dark_or_light(const struct class_effect *effect);
+int class_effect_water_surface(const struct class_effect *effect, float screen_x, float screen_y, float pixels_per_unit, float screen_width, struct class_effect_water_point *points, int most);
 
 #endif
