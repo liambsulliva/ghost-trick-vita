@@ -281,7 +281,7 @@ static void on_soul_object_styled(const char *object_name, unsigned int class_id
         return;
     }
     scene_stage_clear_object_soul_tint(object_name);
-    if (script_class_is_gimmick(class_id) && script_class_draws_in_soul_view(class_id)) {
+    if (script_class_needs_a_ghost_view_look(class_id)) {
         log_once("gimmick_has_no_look", object_name);
     }
 }

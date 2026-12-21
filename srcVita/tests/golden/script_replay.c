@@ -317,7 +317,7 @@ static void on_soul_object_styled(const char *object_name, unsigned int class_id
     static int told_count;
     int index;
 
-    if (tables_for_the_size_check.soul_style_count == 0 || !script_class_is_gimmick(class_id) || !script_class_draws_in_soul_view(class_id)) {
+    if (tables_for_the_size_check.soul_style_count == 0 || !script_class_needs_a_ghost_view_look(class_id)) {
         return;
     }
     if (script_tables_ghost_view_style(&tables_for_the_size_check, class_id, has_core, look, is_dead, is_scripted_view) != NULL) {
