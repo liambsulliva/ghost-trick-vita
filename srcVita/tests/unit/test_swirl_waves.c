@@ -184,8 +184,73 @@ static void test_a_set_without_waves_keeps_its_swirl_whole(void)
     script_view_swirl_changed(0);
 }
 
+static void test_the_dots_fly_in_along_one_line_and_shrink(void)
+{
+    struct swirl_dot first;
+    struct swirl_dot next;
+    int shown[3] = { 0, 0, 0 };
+    int slow_dots;
+    unsigned int seed;
+    int index;
+
+    slow_dots = 0;
+    for (seed = 0; seed < 50; seed++) {
+        for (index = 0; index < SWIRL_DOT_COUNT; index++) {
+            unsigned int ticks;
+            unsigned int start;
+            int life;
+
+            for (start = 0; swirl_dot_at(index, seed, start, &first); start++) {
+            }
+            for (; !swirl_dot_at(index, seed, start, &first); start++) {
+            }
+            CHECK(near(hypotf(first.x, first.y), 157.0f) && near(first.size, 6.0f) && first.alpha == 1.0f);
+            for (ticks = start + 1, life = 1; swirl_dot_at(index, seed, ticks, &next); ticks++, life++) {
+                CHECK(hypotf(next.x, next.y) < hypotf(first.x, first.y) && next.size < first.size && next.alpha <= first.alpha);
+                CHECK(fabsf(next.x * first.y - next.y * first.x) < 0.1f && next.x * first.x + next.y * first.y > 0.0f);
+                first = next;
+            }
+            CHECK(life == 160 || life == 265 || life == 480);
+            CHECK(hypotf(first.x, first.y) > 30.0f && first.alpha < 0.06f);
+            shown[life == 160 ? 0 : (life == 265 ? 1 : 2)]++;
+            slow_dots = slow_dots + (life == 480 ? 1 : 0);
+        }
+    }
+    CHECK(shown[0] > 0 && shown[0] < shown[1] && shown[1] < shown[2]);
+    CHECK(slow_dots > 500 && slow_dots < 700);
+}
+
+static void test_the_picture_draws_the_dots_at_native_size(void)
+{
+    renderer_texture particle;
+    int count;
+    int index;
+
+    start_with_the_swirl_art(0);
+    (void)loaded("swirl_back");
+    particle = loaded("swirl_particle");
+    script_view_swirl_changed(1);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw;
+
+        draw = fake_renderer_draw(index);
+        if (draw->texture == particle) {
+            count = count + 1;
+            CHECK(draw->screen_area.width > 7.8f && draw->screen_area.width < 16.9f);
+            CHECK(near(draw->color.red, 24.0f / 31.0f));
+        }
+    }
+    CHECK(count > SWIRL_DOT_COUNT - 3 && count <= SWIRL_DOT_COUNT);
+    script_view_swirl_changed(0);
+}
+
 int main(void)
 {
+    test_the_dots_fly_in_along_one_line_and_shrink();
+    test_the_picture_draws_the_dots_at_native_size();
     test_the_waves_cycle_one_palette_frame_every_sixteen_ticks();
     test_the_waves_turn_a_whole_turn_in_2048_ticks();
     test_the_wrapped_tiles_cover_the_screen_at_every_angle();

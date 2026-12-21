@@ -168,11 +168,7 @@
 #define SWIRL_PARTICLE_TEXTURE "swirl_particle"
 #define SWIRL_SIZE 1200.0f
 #define SWIRL_TURN_PER_TICK 0.004f
-#define SWIRL_PARTICLE_COUNT 14
-#define SWIRL_PARTICLE_LIFE_TICKS 300.0f
-#define SWIRL_PARTICLE_REACH 560.0f
-#define SWIRL_PARTICLE_SIZE_LEAST 10.0f
-#define SWIRL_PARTICLE_SIZE_SPREAD 16.0f
+#define SWIRL_PARTICLE_LIGHT (24.0f / 31.0f)
 #define SWIRL_GLOW_ALPHA_OVER_WAVES 20
 #define SOUL_MOTION_DOT_COUNT 14
 #define SOUL_BEAM_TEXTURE "soul_beam"
@@ -1735,11 +1731,16 @@ static void draw_class_effects(int are_goggles)
     }
 }
 
-static void draw_script_effects(int are_on_the_screen)
+static void draw_script_effects(int are_on_the_screen, int are_over_the_beams)
 {
+    int soul_is_over_the_beams;
     int index;
 
+    soul_is_over_the_beams = scene_view_soul_is_over_the_beams(scene_stage_view());
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        if (effects[index].in_use && (soul_is_over_the_beams && script_effect_is_over_the_beams(effects[index].row->id)) != are_over_the_beams) {
+            continue;
+        }
         if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_on_the_screen(effects[index].row->id) != are_on_the_screen) {
             continue;
         }
@@ -1766,7 +1767,7 @@ static void draw_effects(void)
     }
     draw_free_units();
     draw_class_effects(0);
-    draw_script_effects(0);
+    draw_script_effects(0, 0);
     scene_view_draw_light_circles(scene_stage_view());
     draw_class_effects(1);
 }
@@ -2545,7 +2546,6 @@ static void draw_soul(void)
     if (!soul_is_on || swirl_is_on || tables == NULL) {
         return;
     }
-    soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     draw_core_marks();
     draw_hint_pulse();
     draw_the_waiting_flames();
@@ -2585,6 +2585,7 @@ static void draw_swirl(void)
     float center_x;
     float center_y;
     int index;
+    struct renderer_color dot_color;
     struct renderer_color glow;
 
     if (!swirl_is_on) {
@@ -2610,18 +2611,17 @@ static void draw_swirl(void)
     reach_x = cosf(angle) * SWIRL_SIZE / 2.0f;
     reach_y = sinf(angle) * SWIRL_SIZE / 2.0f;
     renderer_draw_beam(texture->texture, center_x - reach_x, center_y - reach_y, center_x + reach_x, center_y + reach_y, SWIRL_SIZE / 2.0f, glow);
-    for (index = 0; index < SWIRL_PARTICLE_COUNT; index++) {
-        float phase;
-        float direction;
-        float distance;
-        float size;
+    dot_color = white;
+    dot_color.red = SWIRL_PARTICLE_LIGHT;
+    dot_color.green = SWIRL_PARTICLE_LIGHT;
+    dot_color.blue = SWIRL_PARTICLE_LIGHT;
+    for (index = 0; index < SWIRL_DOT_COUNT; index++) {
+        struct swirl_dot dot;
 
-        phase = (float)age_ticks / SWIRL_PARTICLE_LIFE_TICKS + seeded_fraction((unsigned int)index, 9u);
-        phase = phase - floorf(phase);
-        direction = seeded_fraction((unsigned int)index, 10u) * SOUL_TWO_PI + (float)age_ticks * SWIRL_TURN_PER_TICK;
-        distance = phase * SWIRL_PARTICLE_REACH;
-        size = SWIRL_PARTICLE_SIZE_LEAST + seeded_fraction((unsigned int)index, 11u) * SWIRL_PARTICLE_SIZE_SPREAD;
-        draw_centered(SWIRL_PARTICLE_TEXTURE, center_x + cosf(direction) * distance, center_y + sinf(direction) * distance, size, white);
+        if (swirl_dot_at(index, swirl_started_at_tick, age_ticks - swirl_started_at_tick, &dot)) {
+            dot_color.alpha = dot.alpha;
+            draw_centered(SWIRL_PARTICLE_TEXTURE, center_x + dot.x * VITA_PIXELS_PER_DS_PIXEL, center_y + dot.y * VITA_PIXELS_PER_DS_PIXEL, dot.size * VITA_PIXELS_PER_DS_PIXEL, dot_color);
+        }
     }
 }
 
@@ -2913,11 +2913,19 @@ void script_view_draw_on_world(void)
     phone_split_layout(&split);
     draw_effects();
     draw_phone_split_under_the_film(&split);
-    draw_script_effects(1);
+    draw_script_effects(1, 0);
     draw_swirl();
     draw_film_frame();
     draw_phone_split_over_the_film(&split);
     draw_the_start_core();
+    if (soul_is_on && !swirl_is_on && tables != NULL) {
+        soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
+    }
+    if (scene_view_soul_is_over_the_beams(scene_stage_view())) {
+        soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
+        scene_view_draw_beams(scene_stage_view());
+        draw_script_effects(0, 1);
+    }
     draw_soul();
     draw_mark();
 }
@@ -3143,7 +3151,9 @@ void script_view_draw_on_covers(void)
         scene_view_draw_brightness(scene_stage_view());
     }
     draw_film_belts_over_the_light(script_ui_view_draw_clip_backdrops());
-    soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
+    if (!scene_view_soul_is_over_the_beams(scene_stage_view())) {
+        soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
+    }
     script_ui_view_draw_under_talk();
     draw_talk_plate();
     if (talk_is_showing && talk.page != NULL && talk.book != NULL) {

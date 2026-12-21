@@ -4469,6 +4469,28 @@ In the finale the water and its spray (effects 0xf4 and 0xf6) kept their living 
 
 Guard: `script_effect_takes_the_ghost_color` holds native's list, and `draw_fx_frame` draws those five from their grey art in the active ghost's colour. `tests/unit/test_effects_show_in_their_view.c` checks all five with each ghost, and that effects 1 and 13 keep their colours.
 
+### 546. A spotlight cut off the meteorite's arcs
+
+In the last spotlight (Chapter 18, `chk-r1c18-091815.mp4` at 39:18, PC 9:08:48) the blue arcs around the cat stopped at the edge of the light, and the red spokes of the opening ghost view covered the whole screen. On PC the arcs shine over the darkness and the spokes stay inside the light.
+
+Native sorts these by a key, and the higher one is in front. A beam's darkness has 0x560 (`func_02062e50`). The spokes have 0x490 (`func_0205da10`) and the spun picture has 0x480. The soul has 0x910 to 0x940, and `func_02066b80` gives effects 0x1e, 0x1f, 0x101, 0xce, 0xf4 to 0xf6 and 0x100 keys from 0x920 to 0x9a0. Effect 0x20 has 0x400 and stays under the darkness. The port drew the darkness after all of them except the spokes, which it drew last.
+
+The class: every beam that is open in a ghost view. `script_view_draw_on_world` now draws the lines, the spokes, the darkness, those effects and then the soul. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
+
+Not done: other effects start with key 0x800 (`func_02066af8`), which would put them over a beam in the living view too. No PC scene checked so far shows one crossing a beam's edge there.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam in the ghost view and checks the order for each of these ids, that the darkness is drawn once, and that the spokes come before it.
+
+### 547. The dots in the red vortex flew outwards
+
+In every talk with the dead (`chk-r1c18-091815.mp4` at 23:43, PC 8:52:27) 14 dots grew out of the middle of the vortex, and they were up to twice as big as on PC. PC shows small dots spread over the picture that move towards the middle.
+
+Native `func_0204e6ec` keeps the dots, and `func_0204e9c8`, `func_0204eaf4` and `func_0204eb30` give the place, alpha and size. Twenty dots start 157 DS pixels out at a random angle and fly in along one line. Three kinds live for 160, 265 and 480 ticks, in shares of 1, 3 and 6 in 10. They shrink from 6 pixels to about 3 and fade over their last 20 to 30 ticks. A dot starts again on the same line, because the clock wraps before the check that would pick a new one. The port had made up its own numbers.
+
+The class: the vortex is one picture for every talk and both sets, so one change covers them all. Native also runs 12 more dots whose angle and kind are never set, and the port leaves those out.
+
+Guard: `tests/unit/test_swirl_waves.c` follows 1,000 dots from start to end, and checks the number, size and colour in the drawn picture.
+
 ## Still open
 
 A player can see or hear these:

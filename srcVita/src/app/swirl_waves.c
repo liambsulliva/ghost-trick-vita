@@ -1,12 +1,68 @@
 #include <math.h>
 #include <stddef.h>
 #include "ds_units.h"
+#include "soul_chain.h"
 #include "swirl_waves.h"
 #include "texture_cache.h"
 
 #define NATIVE_TURN_STEPS 65536.0f
 #define NATIVE_TURN_PER_TICK 32.0f
 #define TWO_PI 6.2831853f
+#define DOT_KINDS 3
+
+//* native data_0209bda0 to data_0209bdf4, in DS pixels and ticks
+static const struct {
+    int full_until;
+    int gone_at;
+    float distance[3];
+    float size[3];
+} dot_kinds[DOT_KINDS] = {
+    { 140, 160, { 157.0f, 55.0f, 40.8f }, { 6.0f, 4.2f, 3.4f } },
+    { 240, 265, { 157.0f, 48.6f, 37.2f }, { 6.0f, 3.8f, 3.1f } },
+    { 450, 480, { 157.0f, 38.6f, 30.8f }, { 6.0f, 3.2f, 2.8f } },
+};
+
+static int dot_kind(unsigned int roll)
+{
+    if (roll < 6) {
+        return 2;
+    }
+    return roll < 9 ? 1 : 0;
+}
+
+static float between_keys(const float *keys, int time, int full_until, int gone_at)
+{
+    if (time < full_until) {
+        return keys[0] + (keys[1] - keys[0]) * (float)time / (float)full_until;
+    }
+    return keys[1] + (keys[2] - keys[1]) * (float)(time - full_until) / (float)(gone_at - full_until);
+}
+
+//* native func_0204e6ec wraps a dot's clock and keeps its path, so each dot flies in along one line again and again
+int swirl_dot_at(int index, unsigned int seed, unsigned int ticks_on, struct swirl_dot *dot)
+{
+    unsigned int salt;
+    float direction;
+    float distance;
+    int gone_at;
+    int kind;
+    int time;
+
+    salt = seed * (unsigned int)SWIRL_DOT_COUNT + (unsigned int)index;
+    kind = dot_kind((unsigned int)(soul_seeded_fraction(salt, 9u) * 9.99f));
+    gone_at = dot_kinds[kind].gone_at;
+    time = (int)(((unsigned int)(soul_seeded_fraction(salt, 10u) * (float)(gone_at - 1)) + ticks_on) % (unsigned int)(gone_at + 2));
+    if (time >= gone_at) {
+        return 0;
+    }
+    direction = soul_seeded_fraction(salt, 11u) * TWO_PI;
+    distance = between_keys(dot_kinds[kind].distance, time, dot_kinds[kind].full_until, gone_at);
+    dot->x = cosf(direction) * distance;
+    dot->y = sinf(direction) * distance;
+    dot->size = between_keys(dot_kinds[kind].size, time, dot_kinds[kind].full_until, gone_at);
+    dot->alpha = time < dot_kinds[kind].full_until ? 1.0f : (float)(gone_at - time) / (float)(gone_at - dot_kinds[kind].full_until);
+    return 1;
+}
 
 float swirl_waves_radians(unsigned int ticks_on)
 {

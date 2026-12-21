@@ -279,7 +279,7 @@ int scene_effects_beam_is_open(const struct scene_beam *beam)
     return beam->in_use && beam->half_width.value > 0.0f && beam->cover_alpha.value >= FAINTEST_COVER_ALPHA;
 }
 
-static int any_beam_is_open(const struct scene_effects *effects)
+int scene_effects_any_open_beam(const struct scene_effects *effects)
 {
     int index;
 
@@ -314,7 +314,7 @@ static float mask_cover_amount(const struct scene_effects *effects)
     if (scene_effects_any_iris(effects)) {
         return iris_cover_amount(effects);
     }
-    if (!effects->mask_is_on || any_beam_is_open(effects)) {
+    if (!effects->mask_is_on || scene_effects_any_open_beam(effects)) {
         return 0.0f;
     }
     if (!effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on)) {
