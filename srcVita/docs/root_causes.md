@@ -3493,6 +3493,18 @@ In the ghost view he keeps his usual place, because only his outline shows there
 
 Guard: `test_script_classes.c` holds the four human classes and the one class over the fades. `test_ds_ghost_looks.c` checks the orange in both kinds of ghost view, and `test_wipe_grey_and_scripted_view.c` checks the drawing order. Six mutations cover it.
 
+### 488. Plain objects lost their shading in the remastered ghost view
+
+Native `func_02059cac` checks for an enabled core with `func_020595cc`. Without one it uses the object's brightness. The remastered set gave plain classes a flat red silhouette, so the guitar head and the amp lost their shading. Both sets now give plain objects the `coreless` row in player and scripted views. The remastered tint turns green for Missile. The remastered set needs a fresh `soul.txt` and script pack.
+
+`test_ghost_plates.py` checks the baked paint mode and tint. `test_ds_ghost_looks.c` checks both views with and without a core.
+
+### 489. Broken objects kept the previous animation's cores
+
+The glass broke in the bar, but the shards stayed blue. The port skipped the core count in the third word of a motion table's 0xfffd header. Native `func_02008734` passes even a zero count to uGmkCommonSP. When the count changes, `func_02052f80` frees the old cores through `func_020590c0` before `func_0205910c` creates the new ones. Other gimmicks keep their cores at zero.
+
+`test_core_trick_info.c` checks that the same count keeps a disabled core, a zero count clears it on uGmkCommonSP and an ordinary gimmick keeps its core.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

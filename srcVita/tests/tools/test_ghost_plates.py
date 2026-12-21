@@ -68,8 +68,16 @@ class GhostTurnTest(unittest.TestCase):
             classes = json.load(source)["soul_view"]["classes"]
         for part in ("019fc802", "79aa254c"):
             self.assertEqual(classes[part], classes["4080f0cd"])
-        for plain in ("5a19ae45", "42ffa903"):
-            self.assertEqual(classes[plain], classes["789c5740"])
+
+    def test_a_plain_object_is_painted_by_its_brightness_in_both_sets(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
+            soul_view = json.load(source)["soul_view"]
+        for plain in ("789c5740", "5a19ae45", "42ffa903", "6309aa5a"):
+            self.assertNotIn(plain, soul_view["classes"])
+        coreless = [line.split() for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("object coreless ")][0]
+        self.assertEqual(coreless[6:], ["2", "1"])
+        self.assertGreaterEqual(float(coreless[2]), 0.95)
+        self.assertLessEqual(max(float(value) for value in coreless[3:5]), 0.12)
 
     def test_every_named_silhouette_of_the_game_is_flat_and_red_ones_turn(self):
         game_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")
@@ -80,7 +88,7 @@ class GhostTurnTest(unittest.TestCase):
         self.assertEqual(len(lines), len(soul_view["objects"]))
         for line in lines:
             red, green, blue = (float(value) for value in line[2:5])
-            self.assertEqual(line[6], "1", line[1])
+            self.assertEqual(line[6], "2" if line[1] == "coreless" else "1", line[1])
             self.assertEqual(line[7] == "1", red >= 2 * max(green, blue), line[1])
 
     def test_a_texture_with_ghost_variants_bakes_a_turned_copy_for_each_ghost(self):

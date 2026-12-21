@@ -416,6 +416,28 @@ static void find_the_start_frame(struct script_machine *machine, struct script_o
     actor->resumes_after_box = 1;
 }
 
+//* func_02008734 calls func_02052f80 even for zero cores on uGmkCommonSP
+static void reset_changed_cores(struct script_actor *actor)
+{
+    unsigned int word;
+    unsigned int count;
+
+    if (actor->class_id != SCRIPT_CLASS_GMK_COMMON_SP ||
+        script_file_read_word(&actor->table_source->file, actor->table_word, &word) != SCRIPT_FILE_OK || word != WORD_BEGIN ||
+        script_file_read_word(&actor->table_source->file, actor->table_word + 2, &count) != SCRIPT_FILE_OK ||
+        count == (unsigned int)(actor->has_core + actor->has_second_core)) {
+        return;
+    }
+    actor->has_core = count > 0;
+    actor->has_second_core = count > 1;
+    actor->disabled_cores = 0;
+    memset(actor->core_infos, 0, sizeof(actor->core_infos));
+    actor->core_x = 0;
+    actor->core_y = 0;
+    actor->second_core_x = 0;
+    actor->second_core_y = 0;
+}
+
 static void start_queued_table(struct script_machine *machine, struct script_object *object)
 {
     struct script_actor *actor;
@@ -435,6 +457,7 @@ static void start_queued_table(struct script_machine *machine, struct script_obj
     actor->loops_left = 0;
     actor->motion_is_done = 0;
     actor->resumes_after_box = 0;
+    reset_changed_cores(actor);
     if (actor->starts_at_frame) {
         actor->starts_at_frame = 0;
         find_the_start_frame(machine, object, actor->queued_keeps_point_zero);
