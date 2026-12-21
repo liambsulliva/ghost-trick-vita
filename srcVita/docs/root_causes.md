@@ -4275,6 +4275,14 @@ Native `func_0204fdc4` calls `func_0204fbfc` to choose a button for the active g
 
 `test_script_ui_view` checks the source position and width for every row with both sheet sizes. On Vita, check both ghosts and both press states with each set of pictures.
 
+### 524. The flashlight covered the submarine in white
+
+In `chk-r1c16-075930.mp4` at 24:08.9 and 27:33, only the white end near the bulb fits on screen. The port multiplied the two script dimensions by a second set of dimensions. This also made the triangles in root 522 much larger than the room.
+
+Native `func_0204dab0` uses the second dimension as the beam length. It passes the first dimension shifted right seven bits to `func_020632f0` as the radius. That leaves 32 units per pixel. `func_0206363c` takes three quarters of the radius for the horizontal projection. The helmet in `func_0204d2c4` passes a radius of 600 and a length of 40 pixels. Both use a scale of 0x800 for the rounded end.
+
+`test_class_effects` checks two flashlight sizes, the helmet and the pixels inside and beyond the beam. Compare the sweep across the floor with PC at 7:44:00 and check the glow on both Vita art sets.
+
 ## Still open
 
 A player can see or hear these:

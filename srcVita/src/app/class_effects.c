@@ -16,11 +16,11 @@
 #define CHANDELIER_SIDE_SHIFT 10.0f
 #define HELMET_LIGHT_LENGTH 40.0f
 #define HELMET_START_WIDTH 6.0f
-#define HELMET_END_WIDTH 32.0f
+#define HELMET_BEAM_RADIUS 600
+#define BEAM_UNITS_PER_PIXEL 32
+#define BEAM_END_SCALE 0.5f
 #define TORCH_GLOW_RADIUS 32.0f
-#define ELECTRIC_TORCH_LENGTH 76.0f
 #define ELECTRIC_TORCH_START_WIDTH 10.0f
-#define ELECTRIC_TORCH_END_WIDTH 54.0f
 #define DOOR_LIGHT_HEIGHT 104.0f
 #define SMOKE_SPAWN_PERIOD 8
 #define SMOKE_ALPHA_TOP 0x10000
@@ -526,6 +526,12 @@ static void add_lantern_shape(struct dark_cover *cover, const struct class_effec
     shape->sine = sinf(angle_rad);
 }
 
+static float beam_end_width(int radius, const struct class_effect_view *view)
+{
+    //* func_0206363c projects the radius onto the 256 by 192 screen
+    return (float)((radius * 3) >> 2) * view->pixels_per_unit / BEAM_UNITS_PER_PIXEL;
+}
+
 void class_effects_darken(struct dark_cover *cover, const struct class_effect *const *effects, int count, const struct class_effect_view *view)
 {
     float base_dark;
@@ -623,8 +629,8 @@ void class_effects_darken(struct dark_cover *cover, const struct class_effect *c
                 shape->sine = sinf(angle);
                 shape->length = HELMET_LIGHT_LENGTH * view->pixels_per_unit;
                 shape->start_width = HELMET_START_WIDTH * view->pixels_per_unit;
-                shape->end_width = HELMET_END_WIDTH * view->pixels_per_unit;
-                shape->end_roundness = 0.45f;
+                shape->end_width = beam_end_width(HELMET_BEAM_RADIUS, view);
+                shape->end_roundness = BEAM_END_SCALE;
             }
             break;
         case CLASS_EFFECT_TORCH_GLOW:
@@ -638,10 +644,10 @@ void class_effects_darken(struct dark_cover *cover, const struct class_effect *c
                 shape->y = cover_y_of(view, effect->y);
                 shape->cosine = cosf(angle);
                 shape->sine = sinf(angle);
-                shape->length = ELECTRIC_TORCH_LENGTH * effect->scale_x * view->pixels_per_unit;
+                shape->length = effect->scale_y * view->pixels_per_unit;
                 shape->start_width = ELECTRIC_TORCH_START_WIDTH * view->pixels_per_unit;
-                shape->end_width = ELECTRIC_TORCH_END_WIDTH * effect->scale_y * view->pixels_per_unit;
-                shape->end_roundness = 0.5f;
+                shape->end_width = beam_end_width((int)(effect->scale_x * BEAM_UNITS_PER_PIXEL), view);
+                shape->end_roundness = BEAM_END_SCALE;
                 shape->has_glow = 1;
             }
             break;
