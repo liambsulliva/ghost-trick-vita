@@ -8,7 +8,6 @@ sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(ASS
 import asset_writers
 import cpac_unpack
 import lz
-import texture_encoder
 
 PACK_PATH = "cpac_2d.bin"
 DS_TEXTURE_FOLDER = "textures"
@@ -19,6 +18,7 @@ PIXELS_OFFSET = 1024
 TILE_SIZE = 8
 METATILE_SIZE = 16
 TRANSPARENT_INDEX = 0
+GHOST_CHANNELS = {"cicel": 0, "missile": 1, "boss": 2}
 
 
 class PlateRefused(ValueError):
@@ -45,21 +45,27 @@ def plate_size(plate_bytes):
     return width, height
 
 
-def palette_rgba(plate_bytes):
+#* native func_0200ef08 gives the room one filter a ghost, func_0200d27c, func_0200d354 or func_0200d41c, which write the grey to one channel
+def seen_by(ghost, red, green, blue):
+    grey = min((red * 8 * 306 + green * 8 * 601 + blue * 8 * 117) >> 13, 31)
+    return tuple(grey if channel == GHOST_CHANNELS[ghost] else 0 for channel in range(3))
+
+
+def palette_rgba(plate_bytes, ghost=None):
     colors = []
     for index in range(PALETTE_COLORS):
         value = struct.unpack_from("<H", plate_bytes, PALETTE_OFFSET + index * 2)[0]
-        red = (value & 0x1f) * 255 // 31
-        green = ((value >> 5) & 0x1f) * 255 // 31
-        blue = ((value >> 10) & 0x1f) * 255 // 31
+        color = (value & 0x1f, (value >> 5) & 0x1f, (value >> 10) & 0x1f)
+        if ghost is not None:
+            color = seen_by(ghost, *color)
         alpha = 0 if index == TRANSPARENT_INDEX else 255
-        colors.append(bytes((red, green, blue, alpha)))
+        colors.append(bytes([part * 255 // 31 for part in color] + [alpha]))
     return colors
 
 
-def decode_plate(plate_bytes):
+def decode_plate(plate_bytes, ghost=None):
     width, height = plate_size(plate_bytes)
-    colors = palette_rgba(plate_bytes)
+    colors = palette_rgba(plate_bytes, ghost)
     pixels = plate_bytes[PIXELS_OFFSET:]
     rgba = bytearray(width * height * 4)
     tiles_per_metatile = METATILE_SIZE // TILE_SIZE
@@ -79,39 +85,24 @@ def decode_plate(plate_bytes):
     return width, height, bytes(rgba)
 
 
-def variants_of(plate, soul_ramp, ghost_ramps):
+def variants_of(plate):
     variants = [(plate["name"], None)]
     if "soul_plate" in plate:
-        variants.append((plate["soul_plate"], soul_ramp))
-    for ghost, name in plate.get("ghost_plates", {}).items():
-        variants.append((name, {key: value for key, value in (ghost_ramps or {})[ghost].items() if key != "commands"}))
-    return variants
+        variants.append((plate["soul_plate"], "cicel"))
+    return variants + [(name, ghost) for ghost, name in plate.get("ghost_plates", {}).items()]
 
 
-def ramped(work_folder, name, width, height, rgba, ramp):
-    path = os.path.join(work_folder, name + ".ds.rgba")
-    with open(path, "wb") as output:
-        output.write(rgba)
-    texture_encoder.apply_soul_ramp(path, width, height, ramp)
-    with open(path, "rb") as source:
-        result = source.read()
-    os.remove(path)
-    return result
-
-
-def bake_variant(work_folder, record, code, plate_bytes, name, ramp, folder=DS_TEXTURE_FOLDER):
+def bake_variant(record, code, plate_bytes, name, ghost, folder=DS_TEXTURE_FOLDER):
     relative_path = folder + "/" + name + ".gtex"
-    key = record.key_for(code, {"soul_ramp": ramp}, plate_bytes)
+    key = record.key_for(code, {"ghost": ghost}, plate_bytes)
     if record.read_if_current(relative_path, key) is not None:
         return relative_path
-    width, height, rgba = decode_plate(plate_bytes)
-    if ramp is not None:
-        rgba = ramped(work_folder, name, width, height, rgba, ramp)
+    width, height, rgba = decode_plate(plate_bytes, ghost)
     record.store(relative_path, key, asset_writers.gtex_bytes(width, height, asset_writers.FORMAT_RGBA8888, rgba))
     return relative_path
 
 
-def bake_plates(plates, pack_bytes, soul_ramp, ghost_ramps, work_folder, record, code, remaster_sizes=None, folder=DS_TEXTURE_FOLDER):
+def bake_plates(plates, pack_bytes, record, code, remaster_sizes=None, folder=DS_TEXTURE_FOLDER):
     entries = read_plate_entries(pack_bytes)
     paths = []
     names = []
@@ -121,7 +112,7 @@ def bake_plates(plates, pack_bytes, soul_ramp, ghost_ramps, work_folder, record,
         if plate_bytes is None or (remaster_sizes is not None and tuple(remaster_sizes.get(plate["name"], ())) != plate_size(plate_bytes)):
             missing.append(plate["name"])
             continue
-        for name, ramp in variants_of(plate, soul_ramp, ghost_ramps):
-            paths.append(bake_variant(work_folder, record, code, plate_bytes, name, ramp, folder))
+        for name, ghost in variants_of(plate):
+            paths.append(bake_variant(record, code, plate_bytes, name, ghost, folder))
             names.append(name)
     return paths, names, missing

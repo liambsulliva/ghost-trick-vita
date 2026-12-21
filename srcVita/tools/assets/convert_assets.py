@@ -51,7 +51,7 @@ import texture_encoder
 import timeline_file
 
 MOVIE_CODE_FILES = ["convert_assets.py", "texture_encoder.py"]
-DS_PLATE_CODE_FILES = ["asset_writers.py", "ds_rooms.py", "texture_encoder.py"]
+DS_PLATE_CODE_FILES = ["asset_writers.py", "ds_rooms.py"]
 DS_SET_TEXTURE_FOLDER = "textures"
 DS_SET_MUSIC_FOLDER = ds_music.MUSIC_FOLDER
 ASSET_TOOLS_FOLDER = os.path.dirname(os.path.abspath(__file__))
@@ -698,10 +698,9 @@ def convert_ds_set_description(set_description, output_folder, ds_rom_path=DEFAU
     record = bake_record.BakeRecord(output_folder)
     try:
         script_paths = script_assets.bake_or_keep_scripts(set_description, ds_rom_path, output_folder, record)
-        soul_view = set_description.get("soul_view", {})
         work_folder = tempfile.mkdtemp(prefix=WORK_FOLDER_PREFIX)
         try:
-            plate_paths, plate_names, _ = ds_rooms.bake_plates(set_description["plates"], cartridge.pack_bytes, soul_view.get("ramp"), soul_view.get("ghost_ramps"), work_folder, record, code_fingerprint_with_magick(DS_PLATE_CODE_FILES), None, DS_SET_TEXTURE_FOLDER)
+            plate_paths, plate_names, _ = ds_rooms.bake_plates(set_description["plates"], cartridge.pack_bytes, record, bake_record.code_fingerprint(DS_PLATE_CODE_FILES), None, DS_SET_TEXTURE_FOLDER)
             art = ds_set.bake_art(set_description, scripts, arm9, cartridge, ds_rom_path, record, work_folder)
             set_description, effect_paths = ds_effect_movies.add_to_set(set_description, scripts, arm9, cartridge, record)
             art["texture_paths"] = art["texture_paths"] + effect_paths
