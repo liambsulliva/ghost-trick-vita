@@ -3419,6 +3419,29 @@ The class is every rule taken from PC footage where native does something else. 
 
 Guard: `test_wipe_grey_and_scripted_view.c` and `test_colors_kept_under_the_gray_filter.c` check op 0x13 for each set, and `test_core_labels.c` checks the words for each set. Six new mutations cover it.
 
+### 483. The DS set's ghost view wore the PC version's colours
+
+Every object colour in the ghost view was measured on PC footage, and both sets used the same rows. An object whose class had no row kept its full colours. The DS bake now takes each look from the cartridge (`ds_ghost_looks.py`), and the remastered set keeps its own.
+
+| Look | Native | Colour, of 31 |
+| --- | --- | --- |
+| Possessed | `func_02058fbc`, palette 0x83 | 19, 22, 31 |
+| Has a core | `func_02059d20`, palette 0x84 | 3, 10, 16 |
+| Has a core, in a scripted view or the phone book | `func_02059d20`, palette 0x85 | 25, 2, 1 |
+| Dead | `func_02053010`, palette 0x86 | 8, 5, 31 |
+| Linked | `func_02034ac4`, palette 0x88 | 31, 31, 31 |
+| Human | `func_0205c7b8`, colour 0x0e9f at alpha 16 | 31, 20, 3 |
+| No core | `func_02059cac`, a filter over the object's own art | its brightness, in red alone |
+
+- **No core:** native works out each colour's brightness and keeps it in one channel: red for Sissel (`func_0200d27c`), green for Missile (`func_0200d354`) and blue for the boss (`func_0200d41c`). The port draws the grey copy of the art and tints it. While that copy loads, it tints the coloured art.
+- **Ghosts:** only that filter turns with the ghost. Palette 0x85 stays red for Missile and the boss, so the DS rows say so themselves.
+- **Shared parts:** the parts of the jungle globe are blue like an object with a core, and turn pale while the globe is possessed (`func_020530d4`). The port does this in the DS set only.
+- **Fine lines:** the lines over the view needed no change. Native `func_0205c484` builds them with alpha 5 of 31 and channels of 3 and 31, which are the port's numbers. Palette 0x84 shows on a dim row as 21, 73, 114 of 255 in both.
+
+uHumSoulVision (`func_02053cfc`) draws its own art under the orange, and the port shows the orange alone. No script uses uGmkCommonTrueBlue, so its rule for the phone book is left out.
+
+Guard: `tests/tools/test_ds_ghost_looks.py` holds each look to its palette. `tests/unit/test_ds_ghost_looks.c` checks which look each class takes, that an object with no core is drawn from its grey copy in one channel, and that the remastered set's rows still pick what they did.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

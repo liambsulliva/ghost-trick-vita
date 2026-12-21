@@ -471,6 +471,11 @@ static void report_the_flames(struct script_machine *machine)
     }
 }
 
+static int shares_the_look_of(const struct script_machine *machine, int object_index, int lit_object)
+{
+    return lit_object != NO_CORE && script_machine_shows_ds_art(machine) && script_class_is_a_shared_part_of(machine->objects[object_index].actor.class_id, machine->objects[lit_object].actor.class_id);
+}
+
 static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -551,7 +556,7 @@ static void report_soul_view(struct script_machine *machine)
             enum script_soul_look look;
 
             look = script_exchange_look(machine, index);
-            if (look == SCRIPT_SOUL_LOOK_PLAIN && soul->is_on && index == lit_object) {
+            if (look == SCRIPT_SOUL_LOOK_PLAIN && soul->is_on && (index == lit_object || shares_the_look_of(machine, index, lit_object))) {
                 look = SCRIPT_SOUL_LOOK_ACTIVE;
             }
             machine->outputs->soul_object_styled(machine->objects[index].name, actor->class_id, actor->has_core && !actor->has_lost_its_core_color, look, object_wears_the_dead_look(machine, index), is_scripted_view);

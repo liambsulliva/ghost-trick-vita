@@ -276,12 +276,12 @@ static void on_soul_object_styled(const char *object_name, unsigned int class_id
     const struct script_soul_style *style;
 
     if (is_scripted_view && !is_dead && !script_class_is_human(class_id)) {
-        style = script_tables_phone_view_style(tables);
+        style = script_tables_phone_view_style(tables, class_id, has_core);
     } else {
         style = script_tables_soul_style(tables, script_class_of_soul_style(class_id), script_class_is_human(class_id), has_core, look, is_dead);
     }
     if (style != NULL) {
-        scene_stage_set_object_soul_tint(object_name, style->red, style->green, style->blue, style->alpha, style->is_flat, style->turns_with_ghost);
+        scene_stage_set_object_soul_tint(object_name, style->red, style->green, style->blue, style->alpha, style->paint, style->turns_with_ghost);
     }
 }
 

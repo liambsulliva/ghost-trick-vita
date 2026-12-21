@@ -12,11 +12,16 @@
 #define SCRIPT_CLASS_HUM_PAST_DEAD_MISSILE 0x6dafaf53u
 #define SCRIPT_CLASS_GMK_SOUL_DEAD 0x239ff6e5u
 #define SCRIPT_CLASS_GMK_SOUL_DEAD_MISSILE 0x1d2e0ed8u
+#define SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER 0x7321cb17u
+#define SCRIPT_CLASS_GMK_COLOR_SHARED_SLAVE 0x79aa254cu
+#define SCRIPT_CLASS_GMK_GLOBE_JUNGLE 0x601aee47u
+#define SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE 0x019fc802u
 #define SCRIPT_CLASS_EFFECT_NEON_A 0x18a69a8cu
 #define SCRIPT_CLASS_EFFECT_NEON_B 0x64b0a457u
 
 int script_class_is_human(unsigned int class_id);
 int script_class_is_gimmick(unsigned int class_id);
+int script_class_is_a_shared_part_of(unsigned int class_id, unsigned int master_class_id);
 int script_class_is_past_dead(unsigned int class_id);
 int script_class_is_soul_start(unsigned int class_id);
 int script_class_wears_the_dead_look(unsigned int class_id);

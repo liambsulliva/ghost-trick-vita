@@ -18,6 +18,7 @@ struct fake_draw {
     struct renderer_color color;
     int is_snapshot;
     int is_contrast;
+    int is_flat;
 };
 
 void fake_renderer_reset(void);

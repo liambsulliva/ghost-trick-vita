@@ -750,6 +750,17 @@ MUTATIONS = [
     ("src/app/scene_stage.c", "    if (!texture_cache_sharp_art_is_on() && scene_stage_grey_new_art_is_spared()) {\n", "    if (scene_stage_grey_new_art_is_spared()) {\n"),
     ("src/app/script_motion.c", "mode == 0 && !script_machine_shows_ds_art(machine);", "mode == 0;"),
     ("src/app/script_soul.c", "soul->view_change_ticks_left > 0 || script_machine_shows_ds_art(machine)) {", "soul->view_change_ticks_left > 0) {"),
+    ("src/app/script_tables.c", "return script_class_is_gimmick(class_id) ? soul_style_named(tables, SOUL_CORELESS_STYLE_NAME) : NULL;", "return NULL;"),
+    ("src/app/script_tables.c", "return script_class_is_gimmick(class_id) ? soul_style_named(", "return 1 ? soul_style_named("),
+    ("src/app/script_tables.c", "if (coreless != NULL && !script_class_is_gimmick(class_id)) {", "if (0) {"),
+    ("src/app/script_tables.c", "if (coreless != NULL && !has_core && own == NULL) {", "if (coreless != NULL && has_core < 2 && own == NULL) {"),
+    ("src/app/script_tables.c", "if (coreless != NULL && !has_core && own == NULL) {", "if (coreless != NULL && !has_core) {"),
+    ("src/app/script_soul.c", "lit_object != NO_CORE && script_machine_shows_ds_art(machine) && script_class", "lit_object != NO_CORE && script_class"),
+    ("src/app/script_soul.c", " || shares_the_look_of(machine, index, lit_object)", " || (0 && shares_the_look_of(machine, index, lit_object))"),
+    ("src/app/scene_view.c", "return stage->soul_mode_is_on && object->has_soul_tint && object->soul_paint", "return stage != NULL && object->has_soul_tint && object->soul_paint"),
+    ("src/app/scene_view.c", "object->soul_paint == SCENE_SOUL_PAINT_BRIGHTNESS &&", "object->soul_paint != SCENE_SOUL_PAINT_ART &&"),
+    ("src/app/scene_view.c", "    if (is_painted_by_its_brightness(stage, object) && draw_when_ready(", "    if (0 && draw_when_ready("),
+    ("src/app/scene_view.c", "*is_flat = object->soul_paint == SCENE_SOUL_PAINT_FLAT;", "*is_flat = object->soul_paint;"),
 ]
 
 PYTHON_MUTATIONS = [
@@ -1194,6 +1205,11 @@ PYTHON_MUTATIONS += [
     ("tools/assets/chapter_assets.py", "if paths_by_folder.get(name, path) != path:", "if 0:"),
     ("tools/assets/chapter_assets.py", "if lettered and lettered.group(1) + \"_000\" in folders:", "if 0:"),
     ("tools/route_check.py", '"hint_has_no_target", ', ""),
+    ("tools/assets/ds_ghost_looks.py", "LINKED_PALETTE = 0x88", "LINKED_PALETTE = 0x83"),
+    ("tools/assets/ds_ghost_looks.py", "(0, 5, 10)", "(10, 5, 0)"),
+    ("tools/assets/ds_ghost_looks.py", "if len(colors) != 1:", "if False:"),
+    ("tools/assets/ds_ghost_looks.py", "PAINT_BRIGHTNESS, True]", "PAINT_BRIGHTNESS, False]"),
+    ("tools/assets/script_assets.py", "turns = style[5] if len(style) > SOUL_STYLE_NUMBERS else is_soul_red(style)", "turns = is_soul_red(style)"),
 ]
 
 
