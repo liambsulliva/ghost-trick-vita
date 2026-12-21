@@ -21,7 +21,10 @@ struct fake_draw {
     int is_flat;
 };
 
+typedef void (*fake_triangle_watcher)(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint);
+
 void fake_renderer_reset(void);
+void fake_renderer_watch_triangles(fake_triangle_watcher watcher);
 void fake_renderer_clear_draws(void);
 int fake_renderer_draw_count(void);
 const struct fake_draw *fake_renderer_draw(int index);
