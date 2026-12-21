@@ -406,6 +406,7 @@ def rooms_text(section, plate_sizes, soul_plates, ghost_plates=None):
 
 
 SOUL_RED_DOMINANCE = 2.0
+SOUL_STYLE_NUMBERS = 5
 
 
 def is_soul_red(style):
@@ -413,14 +414,19 @@ def is_soul_red(style):
     return red >= SOUL_RED_DOMINANCE * max(green, blue)
 
 
+def soul_style_text(style):
+    turns = style[5] if len(style) > SOUL_STYLE_NUMBERS else is_soul_red(style)
+    return "%s %d" % (" ".join(asset_writers.format_number(value) for value in style[:SOUL_STYLE_NUMBERS]), 1 if turns else 0)
+
+
 def soul_text(soul_view):
     lines = ["owner " + soul_view["owner"]]
     lines.extend("core " + name for name in soul_view.get("cores", []))
     lines.extend("trickless %d" % info for info in soul_view.get("trickless_core_infos", []))
     for class_id, style in soul_view.get("classes", {}).items():
-        lines.append("class %s %s %d" % (class_id, " ".join(asset_writers.format_number(value) for value in style), 1 if is_soul_red(style) else 0))
+        lines.append("class %s %s" % (class_id, soul_style_text(style)))
     for object_name, style in soul_view.get("objects", {}).items():
-        lines.append("object %s %s %d" % (object_name, " ".join(asset_writers.format_number(value) for value in style), 1 if is_soul_red(style) else 0))
+        lines.append("object %s %s" % (object_name, soul_style_text(style)))
     return "\n".join(lines) + "\n"
 
 

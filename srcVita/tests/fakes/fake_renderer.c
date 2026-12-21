@@ -311,6 +311,7 @@ static struct fake_draw *record_draw(renderer_texture texture, int is_filled_rec
     draw->color = color;
     draw->is_snapshot = 0;
     draw->is_contrast = 0;
+    draw->is_flat = 0;
     return draw;
 }
 
@@ -332,7 +333,12 @@ void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, fl
 
 void renderer_draw_flat_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color)
 {
-    renderer_draw_sprite(texture, screen_area, texture_area, color);
+    struct fake_draw *draw;
+
+    draw = record_draw(texture, 0, screen_area, texture_area, color);
+    if (draw != NULL) {
+        draw->is_flat = 1;
+    }
 }
 
 void renderer_draw_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color tint)

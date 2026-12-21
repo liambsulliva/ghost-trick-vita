@@ -6,6 +6,7 @@ import bake_record
 import chapter_assets
 import ds_balloons
 import ds_core_labels
+import ds_ghost_looks
 import ds_pause
 import ds_people
 import ds_phone_book
@@ -76,7 +77,7 @@ def expand(set_description, rom_path, cartridge):
     expanded["plates"] = plates
     section["room_bands"] = {str(room): chapter_assets.read_room_bands(arm9, room) for room in chapter_assets.rooms_used(scripts)}
     if "soul_view" in set_description:
-        expanded["soul_view"] = dict(soul_view, trickless_core_infos=chapter_assets.trickless_core_infos(arm9, scripts))
+        expanded["soul_view"] = dict(soul_view, **ds_ghost_looks.looks(cartridge.sprites), trickless_core_infos=chapter_assets.trickless_core_infos(arm9, scripts))
     message_cues = ds_set_text.read_message_cues(rom_path, scripts, section.get("language", "en"))
     message_kinds, message_tracks = message_sounds.sounds_and_tracks(message_cues)
     section["music_ids"] = music_ids(scripts, message_tracks)

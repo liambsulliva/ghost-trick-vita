@@ -32,6 +32,13 @@ int script_class_is_gimmick(unsigned int class_id)
     return 0;
 }
 
+//* native func_020530d4 hands the master's active look to every part of its class
+int script_class_is_a_shared_part_of(unsigned int class_id, unsigned int master_class_id)
+{
+    return (class_id == SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE && master_class_id == SCRIPT_CLASS_GMK_GLOBE_JUNGLE)
+        || (class_id == SCRIPT_CLASS_GMK_COLOR_SHARED_SLAVE && master_class_id == SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER);
+}
+
 int script_class_is_past_dead(unsigned int class_id)
 {
     return class_id == SCRIPT_CLASS_HUM_PAST_DEAD || class_id == SCRIPT_CLASS_HUM_PAST_DEAD_MISSILE;

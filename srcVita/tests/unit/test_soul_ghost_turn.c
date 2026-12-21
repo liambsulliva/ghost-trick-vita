@@ -22,7 +22,7 @@ static void test_a_class_line_says_whether_its_tint_turns_with_the_ghost(void)
     CHECK(style_of(ORANGE_CLASS) != NULL);
     CHECK_INT(style_of(RED_CLASS)->turns_with_ghost, 1);
     CHECK_INT(style_of(ORANGE_CLASS)->turns_with_ghost, 0);
-    CHECK_INT(style_of(ORANGE_CLASS)->is_flat, 1);
+    CHECK_INT(style_of(ORANGE_CLASS)->paint, 1);
 }
 
 static void test_a_class_line_without_the_flag_keeps_its_tint(void)
@@ -39,9 +39,9 @@ static void test_the_phone_view_row_is_a_flat_silhouette_that_turns_with_the_gho
 
     memset(&tables, 0, sizeof(tables));
     CHECK(script_tables_read_soul(&tables, soul, sizeof(soul) - 1));
-    style = script_tables_phone_view_style(&tables);
+    style = script_tables_phone_view_style(&tables, RED_CLASS, 0);
     CHECK(style != NULL);
-    CHECK_INT(style->is_flat, 1);
+    CHECK_INT(style->paint, 1);
     CHECK_INT(style->turns_with_ghost, 1);
     CHECK(style_of(RED_CLASS) != style);
 }
@@ -52,7 +52,7 @@ static void test_no_phone_view_row_means_no_phone_view_style(void)
 
     memset(&tables, 0, sizeof(tables));
     CHECK(script_tables_read_soul(&tables, without, sizeof(without) - 1));
-    CHECK(script_tables_phone_view_style(&tables) == NULL);
+    CHECK(script_tables_phone_view_style(&tables, RED_CLASS, 0) == NULL);
 }
 
 static void test_a_linked_object_wears_its_own_look(void)
