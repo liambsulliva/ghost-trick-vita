@@ -9,6 +9,7 @@
 static char log_kept[LOG_KEPT];
 static int title_is_open;
 static int cursor_row;
+static const char *shown_talk_page;
 
 static void keep_line(const char *line)
 {
@@ -27,6 +28,9 @@ static int probe(const char *word, const char *argument)
     if (strcmp(word, "cursor") == 0) {
         return cursor_row == argument[0] - '0';
     }
+    if (strcmp(word, "shows") == 0 && strncmp(argument, "talk ", 5) == 0) {
+        return shown_talk_page != NULL && strcmp(shown_talk_page, argument + 5) == 0;
+    }
     return SMOKE_PROBE_UNKNOWN;
 }
 
@@ -35,6 +39,7 @@ static void begin(const char *text)
     log_kept[0] = '\0';
     title_is_open = 0;
     cursor_row = 0;
+    shown_talk_page = NULL;
     run_log_watch(keep_line);
     smoke_run_use_probe(probe);
     smoke_run_begin("flow_under_test", text, (unsigned int)strlen(text));
@@ -186,6 +191,22 @@ static void test_a_stall_fails_the_flow_long_before_its_until_runs_out(void)
     CHECK_HAS_TEXT(log_kept, "reason=timeout");
 }
 
+static void test_a_multi_word_shows_argument_reaches_the_probe_intact(void)
+{
+    char line[SMOKE_RUN_LINE_MAX];
+
+    begin("until 10 shows talk m01_0450#13\nexpect shows talk m01_0450#13\nexpect not shows talk m01_0460#9\npress 10\n");
+    smoke_run_note_frame();
+    CHECK(!smoke_run_next_command(line, sizeof(line)));
+    shown_talk_page = "m01_0450#12";
+    smoke_run_note_frame();
+    CHECK(!smoke_run_next_command(line, sizeof(line)));
+    shown_talk_page = "m01_0450#13";
+    smoke_run_note_frame();
+    CHECK(smoke_run_next_command(line, sizeof(line)));
+    CHECK_TEXT(line, "press 10");
+}
+
 static void test_the_smoke_command_carries_the_flow_name(void)
 {
     const char text[] = "smoke pause_and_resume\npress 10\nsmoke ../x\n";
@@ -212,6 +233,7 @@ int main(void)
     test_log_conditions_take_one_line_each();
     test_log_lines_before_the_flow_do_not_count();
     test_a_stall_fails_the_flow_long_before_its_until_runs_out();
+    test_a_multi_word_shows_argument_reaches_the_probe_intact();
     test_the_smoke_command_carries_the_flow_name();
     return test_finish("unit/smoke_run");
 }

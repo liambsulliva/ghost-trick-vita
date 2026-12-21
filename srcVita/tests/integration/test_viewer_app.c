@@ -29,6 +29,7 @@
 #include "script_player.h"
 #include "script_ui_view.h"
 #include "script_view.h"
+#include "smoke_run.h"
 #include "title_menu.h"
 #include "unlock_code.h"
 #include "viewer_app.h"
@@ -2946,6 +2947,151 @@ static void test_fast_forward_stops_on_the_requested_talk_page(void)
     viewer_app_stop();
 }
 
+static int probe_shows_for_smoke(const char *word, const char *argument)
+{
+    if (strcmp(word, "shows") == 0) {
+        return script_player_shows(argument);
+    }
+    return SMOKE_PROBE_UNKNOWN;
+}
+
+static void test_shows_talk_identifies_the_active_message_and_page(void)
+{
+    static struct script_assembler scene;
+    char line[SMOKE_RUN_LINE_MAX];
+    int frame;
+    int failed_before;
+
+    script_assembler_begin(&scene);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 2);
+    script_assembler_word(&scene, 0x37);
+    script_assembler_word(&scene, script_assembler_string(&scene, "m01"));
+    script_assembler_word(&scene, 0);
+    script_assembler_word(&scene, 0x39);
+    script_assembler_word(&scene, 0x37);
+    script_assembler_word(&scene, script_assembler_string(&scene, "m02"));
+    script_assembler_word(&scene, 0);
+    script_assembler_word(&scene, 0x39);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 600);
+    script_assembler_word(&scene, 0);
+    script_assembler_finish(&scene);
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\n");
+    add_text_file("assets/scripts/talk.txt",
+        TALK_BOOK_TEXT
+        "page - 0 1 0 0 1 0 0 0 0 0\nline 40 420 1 0\n"
+        "talk m02\npage - 0 0 0 0 1 0 0 0 0 0\nline 40 420 1 0\n");
+    add_texture("talk_font", 64, 64);
+    fake_files_add("assets/scripts/route.lmg", scene.file, scene.file_size);
+    CHECK_INT(script_player_shows("talk m01#0"), 0);
+    CHECK_INT(script_player_shows("talk "), SMOKE_PROBE_UNKNOWN);
+    CHECK_INT(script_player_shows("talk m01"), SMOKE_PROBE_UNKNOWN);
+    CHECK_INT(script_player_shows("talk #0"), SMOKE_PROBE_UNKNOWN);
+    CHECK_INT(script_player_shows("talk m01#"), SMOKE_PROBE_UNKNOWN);
+    CHECK_INT(script_player_shows("talk m01#-1"), SMOKE_PROBE_UNKNOWN);
+    CHECK_INT(script_player_shows("talk m01#0 extra"), SMOKE_PROBE_UNKNOWN);
+    CHECK_INT(script_player_shows("talk m01#abc"), SMOKE_PROBE_UNKNOWN);
+    viewer_app_start("assets");
+    CHECK(viewer_app_play_script("route"));
+    for (frame = 0; frame < 120 && script_player_status() != SCENE_PLAYER_RUNNING; frame++) {
+        run_frames(1);
+    }
+    CHECK_INT(script_player_status(), SCENE_PLAYER_RUNNING);
+    CHECK_INT(script_player_shows("talk"), 0);
+    CHECK_INT(script_player_shows("talk m01#0"), 0);
+
+    smoke_run_use_probe(probe_shows_for_smoke);
+    line[0] = '\0';
+    smoke_run_begin("wait_first_page", "until 30 shows talk m01#0\npress 10\n", (unsigned int)strlen("until 30 shows talk m01#0\npress 10\n"));
+    for (frame = 0; frame < 30; frame++) {
+        run_frames(1);
+        smoke_run_note_frame();
+        if (smoke_run_next_command(line, sizeof(line))) {
+            break;
+        }
+    }
+    CHECK(frame < 30);
+    CHECK_TEXT(line, "press 10");
+    CHECK_INT(script_player_shows("talk"), 1);
+    CHECK_INT(script_player_shows("talk m01#0"), 1);
+    CHECK_INT(script_player_shows("talk m01#1"), 0);
+    CHECK_INT(script_player_shows("talk m02#0"), 0);
+
+    failed_before = smoke_run_flows_failed();
+    smoke_run_begin("wrong_page", "expect shows talk m01#1\n", (unsigned int)strlen("expect shows talk m01#1\n"));
+    smoke_run_note_frame();
+    CHECK(!smoke_run_next_command(line, sizeof(line)));
+    CHECK(!smoke_run_is_active());
+    CHECK_INT(smoke_run_flows_failed(), failed_before + 1);
+    CHECK_HAS_TEXT(log_text(), "smoke fail name=wrong_page line=1 reason=expect");
+    CHECK_HAS_TEXT(log_text(), "text=expect shows talk m01#1");
+
+    run_frames(30);
+    CHECK_INT(script_player_shows("talk m01#0"), 1);
+    line[0] = '\0';
+    smoke_run_begin("wait_second_page", "until 60 shows talk m01#1\npress 10\n", (unsigned int)strlen("until 60 shows talk m01#1\npress 10\n"));
+    press(INPUT_CROSS);
+    run_frames(1);
+    CHECK_INT(script_player_shows("talk"), 1);
+    CHECK_INT(script_player_shows("talk m01#0"), 0);
+    CHECK_INT(script_player_shows("talk m01#1"), 0);
+    for (frame = 0; frame < 30; frame++) {
+        smoke_run_note_frame();
+        if (smoke_run_next_command(line, sizeof(line))) {
+            break;
+        }
+        run_frames(1);
+    }
+    CHECK(frame < 30);
+    CHECK_TEXT(line, "press 10");
+    CHECK_INT(script_player_shows("talk m01#0"), 0);
+    CHECK_INT(script_player_shows("talk m01#1"), 1);
+
+    run_frames(30);
+    CHECK_INT(script_player_shows("talk m01#1"), 1);
+    press(INPUT_CROSS);
+    run_frames(1);
+    CHECK_INT(script_player_shows("talk"), 1);
+    CHECK_INT(script_player_shows("talk m01#1"), 0);
+
+    for (frame = 0; frame < 40 && !script_player_shows("talk m02#0"); frame++) {
+        run_frames(1);
+    }
+    CHECK_INT(script_player_shows("talk"), 1);
+    CHECK_INT(script_player_shows("talk m01#1"), 0);
+    CHECK_INT(script_player_shows("talk m02#0"), 1);
+
+    failed_before = smoke_run_flows_failed();
+    smoke_run_begin("wrong_message", "expect shows talk m01#1\n", (unsigned int)strlen("expect shows talk m01#1\n"));
+    smoke_run_note_frame();
+    CHECK(!smoke_run_next_command(line, sizeof(line)));
+    CHECK(!smoke_run_is_active());
+    CHECK_INT(smoke_run_flows_failed(), failed_before + 1);
+    CHECK_HAS_TEXT(log_text(), "smoke fail name=wrong_message line=1 reason=expect");
+
+    failed_before = smoke_run_flows_failed();
+    smoke_run_begin("bad_spec", "expect shows talk m01\n", (unsigned int)strlen("expect shows talk m01\n"));
+    smoke_run_note_frame();
+    CHECK(!smoke_run_next_command(line, sizeof(line)));
+    CHECK(!smoke_run_is_active());
+    CHECK_INT(smoke_run_flows_failed(), failed_before + 1);
+    CHECK_HAS_TEXT(log_text(), "smoke fail name=bad_spec line=1 reason=unknown_condition");
+
+    failed_before = smoke_run_flows_failed();
+    smoke_run_begin("right_message", "expect shows talk m02#0\n", (unsigned int)strlen("expect shows talk m02#0\n"));
+    smoke_run_note_frame();
+    CHECK(!smoke_run_next_command(line, sizeof(line)));
+    CHECK(!smoke_run_is_active());
+    CHECK_INT(smoke_run_flows_failed(), failed_before);
+    CHECK_HAS_TEXT(log_text(), "smoke ok name=right_message");
+
+    smoke_run_use_probe(NULL);
+    viewer_app_stop();
+}
+
 static void test_a_chosen_language_reads_its_own_talk_book_and_menus(void)
 {
     set_up_a_two_script_chain();
@@ -3241,6 +3387,7 @@ int main(void)
     test_the_chain_is_read_off_the_frame();
     test_a_chosen_language_reads_its_own_talk_book_and_menus();
     test_fast_forward_stops_on_the_requested_talk_page();
+    test_shows_talk_identifies_the_active_message_and_page();
     test_the_chain_read_never_opens_a_file_the_folder_lacks();
     test_without_a_folder_listing_the_chain_still_loads();
     test_a_room_change_keeps_the_old_picture_until_the_script_runs_again();

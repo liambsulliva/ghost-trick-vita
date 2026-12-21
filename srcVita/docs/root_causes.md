@@ -4327,6 +4327,14 @@ Native `func_02053dd4` creates the copy when the body has a visible frame. Root 
 
 The view now keeps the disc and ring textures in use alongside the interface art between rescues. `test_start_core_pulse` gives the view eight ticks before the pulse, then checks that both textures are ready. The drawing check used to load each texture itself, hiding a late read.
 
+### 532. Dialogue hold checks passed on the wrong line
+
+In the Chapter 1 DS capture, Ray's good luck and memories lines vanished between presses. Both checks passed because a later page was open. The test only asked whether any dialogue was on screen.
+
+The debug command `expect shows talk <label>#<index>` checks the active message and zero-based page. Check it before and after a hold, then press Cross and wait for that page to close. Remastered skips three earlier pages of `m01_0460`, so the same line uses index 6 there and 9 on DS. Verify the indices against the baked dialogue.
+
+This check belongs to the debug player. `test_shows_talk_identifies_the_active_message_and_page` covers wrong pages, wrong messages, transitions and invalid input. The smoke runner test checks that the full argument reaches the player.
+
 ### 533. Autoplay repeated a trick after a manual press
 
 In `chk-r1c1r-105027.mp4` Cross left ghost view and unfolded the cot. Autoplay folded it again and waited for the open cot. The log shows two tricks at ticks 13474 and 13589. One more press at 16317 restored progress.

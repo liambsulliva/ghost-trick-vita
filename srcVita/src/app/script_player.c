@@ -48,6 +48,8 @@
 #define LONGEST_UPDATE_US 500000ULL
 #define LONGEST_AUDIO_PRELOAD_US 10000000ULL
 #define PRELOAD_PASS_MAX (TEXTURE_CACHE_ENTRY_MAX / BACKGROUND_READER_QUEUE_MAX)
+#define TALK_PAGE_PREFIX "talk "
+#define TALK_PAGE_INDEX_MOST 100000000u
 #define CHAIN_FILE_NAME "chain"
 #define ART_PLAN_FILE_NAME "art_plan"
 #define ANIMATION_BUNDLE_EXTENSION ".anims"
@@ -1012,6 +1014,45 @@ static int run_one_tick(void)
     return 1;
 }
 
+static int parse_talk_page_spec(const char *spec, const char **label, unsigned int *label_length, int *page_index)
+{
+    const char *hash;
+    const char *cursor;
+    unsigned int value;
+
+    hash = strchr(spec, '#');
+    if (hash == NULL || hash == spec || hash[1] == '\0') {
+        return 0;
+    }
+    for (cursor = spec; cursor < hash; cursor++) {
+        if (*cursor == ' ' || *cursor == '\t') {
+            return 0;
+        }
+    }
+    value = 0;
+    for (cursor = hash + 1; *cursor != '\0'; cursor++) {
+        if (*cursor < '0' || *cursor > '9' || value > TALK_PAGE_INDEX_MOST) {
+            return 0;
+        }
+        value = value * 10u + (unsigned int)(*cursor - '0');
+    }
+    *label = spec;
+    *label_length = (unsigned int)(hash - spec);
+    *page_index = (int)value;
+    return 1;
+}
+
+static int talk_shows_page(const struct script_machine *machine, const char *label, unsigned int label_length, int page_index)
+{
+    if (!machine->talk_is_open || machine->talk.message == NULL || machine->talk.close_was_asked_for) {
+        return 0;
+    }
+    if (machine->talk.phase == SCRIPT_TALK_CLOSED || machine->talk.phase == SCRIPT_TALK_CLOSING || machine->talk.phase == SCRIPT_TALK_SWITCHING_OUT) {
+        return 0;
+    }
+    return machine->talk.page_index == page_index && strlen(machine->talk.message->label) == label_length && memcmp(machine->talk.message->label, label, label_length) == 0;
+}
+
 static int reached_the_run_until_point(void)
 {
     if (run_until_kind[0] == '\0') {
@@ -1020,11 +1061,12 @@ static int reached_the_run_until_point(void)
     if (strcmp(run_until_kind, "tick") == 0) {
         return data->machine.tick >= run_until_tick;
     }
-    if (strcmp(run_until_kind, "page") == 0 && data->machine.talk.message != NULL) {
-        char mark[ASSET_NAME_MAX];
+    if (strcmp(run_until_kind, "page") == 0) {
+        const char *label;
+        unsigned int label_length;
+        int page_index;
 
-        snprintf(mark, sizeof(mark), "%s#%d", data->machine.talk.message->label, data->machine.talk.page_index);
-        return strcmp(mark, run_until_name) == 0;
+        return parse_talk_page_spec(run_until_name, &label, &label_length, &page_index) && talk_shows_page(&data->machine, label, label_length, page_index);
     }
     return strcmp(run_until_kind, "reached") == 0;
 }
@@ -1605,20 +1647,27 @@ int script_player_route_wait_holds(const char *wait)
 
 int script_player_shows(const char *what)
 {
-    if (data == NULL || phase != PHASE_RUNNING) {
-        return 0;
-    }
+    const char *label;
+    unsigned int label_length;
+    int page_index;
+
     if (strcmp(what, "talk") == 0) {
-        return data->machine.talk_is_open;
+        return data != NULL && phase == PHASE_RUNNING && data->machine.talk_is_open;
+    }
+    if (strncmp(what, TALK_PAGE_PREFIX, sizeof(TALK_PAGE_PREFIX) - 1) == 0) {
+        if (!parse_talk_page_spec(what + sizeof(TALK_PAGE_PREFIX) - 1, &label, &label_length, &page_index)) {
+            return -1;
+        }
+        return data != NULL && phase == PHASE_RUNNING && talk_shows_page(&data->machine, label, label_length, page_index);
     }
     if (strcmp(what, "narration") == 0) {
-        return data->machine.narration.is_running;
+        return data != NULL && phase == PHASE_RUNNING && data->machine.narration.is_running;
     }
     if (strcmp(what, "choice") == 0) {
-        return data->machine.choice.is_open;
+        return data != NULL && phase == PHASE_RUNNING && data->machine.choice.is_open;
     }
     if (strcmp(what, "ghost_view") == 0) {
-        return data->machine.soul.is_on;
+        return data != NULL && phase == PHASE_RUNNING && data->machine.soul.is_on;
     }
     return -1;
 }
