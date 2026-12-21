@@ -617,6 +617,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         label = script_machine_string(machine, vm, words[0]);
         if (label != NULL) {
             script_talk_open(machine, label);
+            machine->talk.leaves_the_mark_on = vm->kind == SCRIPT_VM_HANDLER && vm->asked_to_run_free;
         }
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x75:

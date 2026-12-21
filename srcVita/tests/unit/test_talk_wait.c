@@ -9,6 +9,7 @@
 
 #define WORD_MAX 40
 #define SHOWN_FLAG 7
+#define ADDRESS_OF(index) (SCRIPT_FILE_HEADER_SIZE + (index) * 2)
 #define TICKS_TO_REVEAL 120
 
 static struct script_machine machine;
@@ -16,7 +17,7 @@ static struct script_talk_book book;
 static int early_closes;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 256];
 
-static const char strings[] = "\0\0talk_paused_end\0talk_press_end\0talk_long\0talk_held_end\0talk_two_pages\0GameApp\0Message\0Forward\0*\0";
+static const char strings[] = "\0\0talk_paused_end\0talk_press_end\0talk_long\0talk_held_end\0talk_two_pages\0GameApp\0Message\0Forward\0*\0thing\0EVENT\0free\0held\0";
 
 static const struct script_outputs outputs = { 0 };
 
@@ -308,8 +309,49 @@ static void test_a_message_the_set_lacks_never_holds_the_script(void)
     }
 }
 
+static int talk_opened_by_event_leaves_the_mark_on(const char *event)
+{
+    script_machine_send(&machine, "thing", "EVENT", event);
+    run_ticks(10);
+    CHECK_INT(machine.talk_is_open, 1);
+    return machine.talk.leaves_the_mark_on;
+}
+
+//* st01_game001 switches to free running in the act that opens the cot lesson, the only talk that leaves the mark on
+static void test_only_an_act_that_asked_to_run_free_leaves_the_mark_on(void)
+{
+    const unsigned int words[] = {
+        0x16, 0x22, ADDRESS_OF(37), 0, offset_of("thing"),
+        0x81, 0x72, 0x5a39,
+        0x19, 0x22, ADDRESS_OF(35), 0, offset_of("thing"),
+        0x1a, 0x22, ADDRESS_OF(24), 0, offset_of("EVENT"), offset_of("free"),
+        0x20,
+        0x37, offset_of("talk_press_end"), 0,
+        0x113,
+        0x1a, 0x22, ADDRESS_OF(35), 0, offset_of("EVENT"), offset_of("held"),
+        0x37, offset_of("talk_two_pages"), 0,
+        0x20,
+        0x113,
+        0x112,
+        0x0,
+        0x0,
+    };
+
+    start_talk_then_set_a_flag("talk_press_end");
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.talk_book = &book;
+    CHECK(script_machine_add_source(&machine, "a", scene, make_script(words, sizeof(words) / sizeof(words[0])), NULL));
+    CHECK(script_machine_start(&machine, "a"));
+    run_ticks(10);
+    CHECK_INT(talk_opened_by_event_leaves_the_mark_on("free"), 1);
+    CHECK_INT(talk_opened_by_event_leaves_the_mark_on("held"), 0);
+    CHECK_INT(talk_opened_by_event_leaves_the_mark_on("held"), 0);
+    CHECK_INT(talk_opened_by_event_leaves_the_mark_on("free"), 1);
+}
+
 int main(void)
 {
+    test_only_an_act_that_asked_to_run_free_leaves_the_mark_on();
     test_a_message_paused_on_its_last_page_holds_the_script_until_it_closes();
     test_the_close_of_one_talk_leaves_the_next_one_open();
     test_a_talk_that_closes_before_its_last_page_is_marked();

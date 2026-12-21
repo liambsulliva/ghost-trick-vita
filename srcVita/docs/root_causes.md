@@ -2453,13 +2453,13 @@ In Chapter 1's ghost view tutorial (footage 621 to 641 s) Ray tells the player t
 
 Native: `func_02040570` runs every tick. It takes the possessed core's info row (`func_02058ab8`, the 8-byte rows at `data_0209c448`) and gives it to `func_020406e4` when the core or the row changes. The row holds an icon, a name picture and an action picture. Action 0x8000 is "no trick". The DS panel stays up, with no timer and no check for a talk. The port already kept each core's row for the Trick press (see 157) and never used its words. The ring belongs to the remaster, so its timing comes from the footage. There the label appears at frames 136, 396, 658, 916, 1177 and 1437 of a 60 fps clip, which is every 260 frames, with talk pages opening and closing over it. It starts when the soul reaches the core. The living world repeats it too: while the player idles on the Folding Umbrella (footage 3056 to 3097 s) the ring and label come back about every 4.3 seconds, with tap balloons open.
 
-The class: every core in every stage, and every state of a core. `report_soul_view` now sends the row with the mark, and `core_labels.txt` is keyed by row. In the ghost view the mark starts again every 260 ticks, talk or no talk. In the living world it does so in normal play, and a demo or a talk that holds the world ends it. Op 0x67 still starts a new mark when it runs between two cycles. The line rises from the core there even when the core has an action, as in the footage. Changing the language reads the labels again.
+The class: every core in every stage, and every state of a core. `report_soul_view` now sends the row with the mark, and `core_labels.txt` is keyed by row. In the ghost view the mark starts again every 260 ticks while the player may move, and under the one talk that leaves it on (see 466). In the living world it does so in normal play, and a demo or a talk that holds the world ends it. Op 0x67 still starts a new mark when it runs between two cycles. The line rises from the core there even when the core has an action, as in the footage. Changing the language reads the labels again.
 
 `tools/assets/core_labels.json` holds all 526 rows with their English words, read off the cartridge's own pictures. The DS set draws those pictures, in the cartridge's five languages. The remastered set takes the entry the package names for the row: its `iCoreInfo` symbols are in row order, so `ST01A_03_03_0_03` gives `st01_id_st01a_gn_03` and `st01_id_st01a_acn_03_0`. Those names and the cartridge's picture ids pair up the same way on all 526 rows. If that entry is missing or has other English words, the bake looks for the words in the `_id` file of the stage that uses the row, then in the shared files and the other stages. It reads that entry in each language. A row with no entry is left out and the bake prints its words.
 
 Both sets need a new bake. Without one, the app logs `script_table_invalid name=core_labels` and draws no label.
 
-Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under an open talk, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
+Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under the talk that leaves the mark on, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
 
 ### 312. A retry kept the failed attempt's story flags and fate level
 
@@ -3289,6 +3289,35 @@ Native: `func_020611b4` stores the object, clears the waiting bit at `+0x7d` and
 The class: every swap whose two scripts answer on different ticks, whichever end is late.
 
 Guard: `script_exchange_note_core` starts `ANSWER_WAIT_TICKS` at each answer. A new test in `test_exchange.c` answers for one end a tick after the other, with one mutation.
+
+### 466. The possessed core's ring and name kept pulsing while a scripted event held the soul
+
+Under a talk in the ghost view the ring and the core's name came back every 260 ticks. A replay of the whole game at normal pace had the mark up for 14,984 of the 212,924 ticks with a page open there, and scripts had the view in demo mode for 12,033 of those. Entry 311 had measured one scene, the cot lesson in Chapter 1, and took it for the rule.
+
+Native has no ring. `func_02040570` keeps the core's words on the lower panel whether a talk is open or not, so the PC version decides when the ring shows:
+
+| Talk in the ghost view | PC footage | Ring |
+| --- | --- | --- |
+| Cot lesson, `m01_0460` | 616 to 657 s | pulses under every page |
+| Crossing gate, "Try possessing a different core" | 241 to 245 s | shows, the player has control |
+| Guitar, "I see... A guitar, then, is it?" and the pages after it | 246 to 256 s | none |
+| Guitar, "Go ahead and possess your corpse" | 312 to 314 s | starts once the page gives control |
+| Corpse, "All right. Now we'll set time in motion" | 315 to 318 s | none |
+| Lamp, Ray's next lesson | 669 to 705 s | none |
+| Menu board, Sissel alone | 12925 to 12947 s | none, although the talk opens as the soul arrives |
+| Trunk in Chapter 7 | 17986 to 18012 s | none, also before the first page |
+| Two spirits, Missile and Sissel | 21460 s, and 21672 to 21728 s | none, also between balloons |
+| Seesaw and gyro | 21912 to 21932 s, and 27556 to 27568 s | none |
+
+So the ring waits until the player may move the soul. It doesn't return at once when the balloons close. It starts a new cycle, and the leaf's ring was first seen about 45 ticks after its last box began to slide out.
+
+`the_mark_waits_for_control` in `script_soul.c` asks `a_scripted_event_holds_the_soul`, which already decides whether the soul takes input. While that holds, the ring is off and its age stays at 0, so a new cycle starts when control returns and draws after its usual 30 ticks. Talks, the view's demo mode and a tutorial that holds input all pass through it, and so does any page in later chapters. The living world, view changes and the glow on the starting core keep their own rules.
+
+The cot lesson is the one exception. Its act runs op 0x20, which takes it out of the pause, and then opens the talk without waiting for it. No other act that opens a talk in the ghost view does that in the replay, so the port keeps the ring on that. This is read from one scene, because the PC program's own rule isn't known. The object's stored pause class can't be used, because the guitar, corpse and seesaw talks have the free class too and show no ring.
+
+After the change the replay has the mark up for 1,350 ticks under open pages: 845 in the cot lesson and 505 on four pages that give the player control. Both replays end on the same tick as before with no route problem, and they start the same 687 script marks.
+
+Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks that the ring is off, that a new cycle starts at the release, that a tutorial page with control shows it and that a script can still start it. `tests/unit/test_talk_wait.c` opens talks from acts that do and don't ask to run free. Six mutations cover the rule.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

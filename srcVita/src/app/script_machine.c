@@ -767,6 +767,7 @@ static void write_flag(struct script_machine *machine, struct script_vm *vm, con
 
 static void set_pause_class(struct script_vm *vm, int pause_class)
 {
+    vm->asked_to_run_free = pause_class == PAUSE_CLASS_FREE;
     if (vm->owner != NULL) {
         vm->owner->main_vm.pause_class = pause_class;
     } else {
@@ -791,6 +792,7 @@ static void reset_handler(struct script_handler *handler)
     handler->vm.wait_ticks = 0;
     handler->vm.call_depth = 0;
     handler->vm.has_ended = 0;
+    handler->vm.asked_to_run_free = 0;
     handler->vm.exit_is_requested = 0;
     handler->is_busy = 0;
 }
