@@ -2902,6 +2902,50 @@ static void test_the_chain_is_read_off_the_frame(void)
 #define TALK_BOOK_TEXT "font talk_font\nglyph 4 4 10 20 0 0 12\ntalk m01\npage - 0 0 0 0 1 0 0 0 0 0\nline 40 420 1 0\n"
 #define FRENCH_TALK_BOOK_TEXT "font talk_font_fr\nglyph 4 4 10 20 0 0 12\nglyph 20 4 10 20 0 0 12\ntalk m01\npage - 0 0 0 0 1 0 0 0 0 0\nline 40 420 2 0 1\n"
 
+static void test_fast_forward_stops_on_the_requested_talk_page(void)
+{
+    static struct script_assembler scene;
+    int frame;
+
+    script_assembler_begin(&scene);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 60);
+    script_assembler_word(&scene, 0x37);
+    script_assembler_word(&scene, script_assembler_string(&scene, "m01"));
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 600);
+    script_assembler_word(&scene, 0);
+    script_assembler_finish(&scene);
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\n");
+    add_text_file("assets/scripts/talk.txt", TALK_BOOK_TEXT "page - 0 0 0 0 1 0 0 0 0 0\nline 40 420 1 0\n");
+    add_texture("talk_font", 64, 64);
+    fake_files_add("assets/scripts/route.lmg", scene.file, scene.file_size);
+    viewer_app_start("assets");
+    CHECK(viewer_app_play_script("route"));
+    for (frame = 0; frame < 120 && script_player_status() != SCENE_PLAYER_RUNNING; frame++) {
+        run_frames(1);
+    }
+    script_player_set_auto_play(1);
+    script_player_run_until("page", "m01#0");
+    script_player_set_fast_forward(8);
+    for (frame = 0; frame < 120 && !script_player_is_paused(); frame++) {
+        run_frames(1);
+    }
+    CHECK(script_player_is_paused());
+    CHECK(script_player_shows("talk"));
+    script_player_run_until("page", "m01#1");
+    script_player_set_fast_forward(8);
+    for (frame = 0; frame < 120 && !script_player_is_paused(); frame++) {
+        run_frames(1);
+    }
+    CHECK(script_player_is_paused());
+    CHECK_HAS_TEXT(log_text(), "point=m01#1");
+    CHECK_INT(playback_speed_get(), PLAYBACK_SPEED_NORMAL);
+    viewer_app_stop();
+}
+
 static void test_a_chosen_language_reads_its_own_talk_book_and_menus(void)
 {
     set_up_a_two_script_chain();
@@ -3196,6 +3240,7 @@ int main(void)
     test_the_first_scene_after_a_root_is_parsed_while_the_chain_loads();
     test_the_chain_is_read_off_the_frame();
     test_a_chosen_language_reads_its_own_talk_book_and_menus();
+    test_fast_forward_stops_on_the_requested_talk_page();
     test_the_chain_read_never_opens_a_file_the_folder_lacks();
     test_without_a_folder_listing_the_chain_still_loads();
     test_a_room_change_keeps_the_old_picture_until_the_script_runs_again();

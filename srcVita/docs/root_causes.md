@@ -3051,6 +3051,8 @@ The class: 19 pages in 14 talks of the remastered set, all in `st01` and `st13` 
 
 Guard: the converter gives these pages ending 5, and `script_talk.c` shows the arrow and waits for a press once the Forward comes. A press during the pause does nothing, as native ignores it. `tests/unit/test_talk_page_pauses.c`, `tests/tools/test_talk_page_pauses.py` and `tests/tools/test_ds_set_text.py` cover it, and the whole-game replay still reaches the end.
 
+For a device check, `ff_until page m01_0450#13` pauses on the first tick of that page. Turn automatic play off before resuming. Wait for the arrow, leave the text on screen, then press Cross. `test_viewer_app` stops on two successive pages in the same talk and checks that normal speed returns.
+
 ### 371. Three message effects never reached the page
 
 On PC the "*bang!*" page flashes the picture white, fades it to black, shakes the box and then fades the word away before the box closes. The port kept the red vortex and a still box (4:53:11).

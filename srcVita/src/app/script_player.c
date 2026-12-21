@@ -1020,6 +1020,12 @@ static int reached_the_run_until_point(void)
     if (strcmp(run_until_kind, "tick") == 0) {
         return data->machine.tick >= run_until_tick;
     }
+    if (strcmp(run_until_kind, "page") == 0 && data->machine.talk.message != NULL) {
+        char mark[ASSET_NAME_MAX];
+
+        snprintf(mark, sizeof(mark), "%s#%d", data->machine.talk.message->label, data->machine.talk.page_index);
+        return strcmp(mark, run_until_name) == 0;
+    }
     return strcmp(run_until_kind, "reached") == 0;
 }
 

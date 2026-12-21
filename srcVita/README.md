@@ -351,6 +351,7 @@ It adds `-debug` to the build id and keeps its objects in `build/obj_debug`, so 
 | `ff <n>` | Run `n` script ticks per frame, pressing buttons by itself |
 | `ff_until script <name>`, `ff_until act <name>`, `ff_until tick <n>` | Fast forward until that point, then pause |
 | `ff_until ready <step>` | Fast forward until that route step is ready for its input, then pause |
+| `ff_until page <label>#<index>` | Pause as a dialogue page opens. The first page is 0. Use `auto_play off` before `resume` to check that a page waits for a press. |
 | `resume` | Carry on from a pause |
 | `smoke <name>` | Hand the rest of the commands file to the flow runner as the flow `name`; see the [smoke test](#smoke-test) |
 | `press <hex>` | Press a button mask for one frame |
