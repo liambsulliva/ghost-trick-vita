@@ -1,4 +1,7 @@
+#include <stdio.h>
 #include <string.h>
+#include "audio_thread.h"
+#include "fakes/fake_audio.h"
 #include "fakes/fake_platform.h"
 #include "fakes/fake_renderer.h"
 #include "fakes/fake_reader.h"
@@ -8,6 +11,7 @@
 #include "script_outputs.h"
 #include "script_tables.h"
 #include "script_view.h"
+#include "sound_engine.h"
 #include "texture_cache.h"
 #include "test_support.h"
 
@@ -48,6 +52,7 @@ static const struct script_outputs *start_with_a_class_movie(void)
     fake_files_reset();
     fake_renderer_reset();
     fake_reader_reset();
+    fake_audio_reset();
     run_log_open("run.log");
     texture_cache_init("tex", 1u << 20);
     script_tables_clear(&tables);
@@ -128,6 +133,53 @@ static void test_only_a_message_with_no_text_at_all_is_reported(void)
     CHECK_INT(count_in_log("no_text_lines name=m99_0000"), 1);
 }
 
+static void finish_movie_frame_reads(void)
+{
+    int round;
+
+    for (round = 0; round < 64; round++) {
+        fake_reader_release_reads(64);
+        texture_cache_upload_finished_reads(64);
+        texture_cache_begin_frame();
+    }
+}
+
+static void test_a_movie_prepares_its_own_sound_while_frames_load(void)
+{
+    const struct script_outputs *outputs;
+    char path[64];
+    unsigned int size;
+    int frame;
+
+    outputs = start_with_a_class_movie();
+    for (frame = 0; frame < 20; frame++) {
+        snprintf(path, sizeof(path), "tex/movie_final_jump_%03d.gtex", frame);
+        fake_files_add_rgba_texture(path, 2, 2);
+    }
+    sound_engine_init("sounds");
+    fake_reader_hold_reads(1);
+    CHECK(outputs->movie_of_class_started(0x11u) > 0);
+    CHECK(sound_prepare_is_done());
+    script_view_movie_stopped();
+    script_bridge_finish_tick();
+    CHECK(outputs->movie_of_class_started(0x22u) > 0);
+    CHECK(script_view_movie_is_waiting_for_frames());
+    script_bridge_finish_tick();
+    CHECK_INT(sounds_in_log(), 0);
+    CHECK(!sound_prepare_is_done());
+    fake_audio_thread_pump(AUDIO_THREAD_SOUND, 1);
+    CHECK(sound_prepare_is_done());
+    run_log_flush();
+    CHECK_HAS_TEXT((const char *)fake_files_contents("run.log", &size), "sound file_missing name=final_whoosh");
+    CHECK_INT(sounds_in_log(), 0);
+    fake_reader_hold_reads(0);
+    finish_movie_frame_reads();
+    CHECK(!script_view_movie_is_waiting_for_frames());
+    script_bridge_finish_tick();
+    CHECK_INT(count_in_log("kind=sound name=final_whoosh"), 1);
+    sound_shutdown();
+}
+
 int main(void)
 {
     test_only_a_message_with_no_text_at_all_is_reported();
@@ -135,6 +187,7 @@ int main(void)
     test_the_final_movie_plays_its_own_sound_over_quieter_music();
     test_the_same_tick_duplicate_waits_for_the_frames();
     test_a_later_sound_of_that_kind_still_plays();
+    test_a_movie_prepares_its_own_sound_while_frames_load();
     fake_files_reset();
     return test_finish("unit/movie_sound_guard");
 }
