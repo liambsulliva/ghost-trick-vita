@@ -3235,6 +3235,20 @@ The class: every rewind clock that `Timeleap SELECT` or `RESTART` starts, in eve
 
 Guard: `script_soul_step_the_time_jump` holds the whole tick while the clock plays and sends `timeleap jump` when it ends, as the retry's rewind already did. A press on Rewind fades the music over 30 ticks, except after `RESTART FINAL`. `test_the_room_stands_still_while_the_rewind_clock_plays` in `tests/unit/test_movie_ends.c` and `test_the_final_rewind_keeps_the_music` and the rewind press test in `tests/unit/test_route_pad.c` cover it, with three mutations.
 
+### 462. Dead bodies with no op 0xe1 lost their blue in the ghost view
+
+When the crash is replayed while Lynne asks about the Temsik fragments (`st14_game050`, video 7:28:11.5 to 7:28:23.5, PC 7:59:17.0), Missile's body stayed orange under his blue core. PC draws it as a blue silhouette, and so does the first telling.
+
+The body is `st13_121_demohum1`, a `uGmkCommonDead` whose core sits on a separate `onlycore_121` docked to it. The scene opens the view from the script (`CustomSoulVision DemoModeOn`).
+
+Native: `func_02033800` calls slot 14 on every gimmick in a scripted view. The player's own view (`func_02059128`) calls it on every gimmick with cores, except the active one. For most gimmicks slot 14 puts the plain look back (`func_02059cac`). `uGmkCommonDead` and `uGmkCommonDeadSV` override it with `func_02053010`, which sets the dead look (sprite style 0x86). The class alone decides it.
+
+The port gave the dead look only to objects that had run op 0xe1, plus the dead-talk gimmick. In the scripted view any other gimmick got the plain red style, and in the player's view a body with a core got the core's style.
+
+The class: every `uGmkCommonDead` or `uGmkCommonDeadSV` that never runs op 0xe1. A sweep of the scripts finds Missile's bodies (`pome` in `st13_game012` and `st14_game000`, `st13_121_demohum1` in `st14_game050`) and `demohum1` and `demohum5` in `st13_game022`. Every other dead body runs op 0xe1 in its own block.
+
+Guard: `script_class_wears_the_dead_look` names the two classes. `script_soul.c` gives them the dead look wherever native calls slot 14: on every gimmick in a scripted view, and on a gimmick with cores in the player's view. `test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core` and `test_the_player_s_view_gives_the_dead_look_to_a_dead_body_with_a_core` in `tests/unit/test_demo_soul_view_styles.c` cover it, with three mutations.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

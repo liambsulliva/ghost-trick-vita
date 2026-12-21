@@ -159,6 +159,15 @@ static int core_is_for_the_dead(const struct script_machine *machine, int object
     return machine->objects[object_index].is_dead || machine->objects[object_index].actor.class_id == DEAD_TALK_GIMMICK_CLASS_ID;
 }
 
+//* native calls slot 14 on every gimmick in a scripted view (func_02033800) but only on one with cores in the player's (func_02059128)
+static int object_wears_the_dead_look(const struct script_machine *machine, int object_index, int is_scripted_view)
+{
+    if (core_is_for_the_dead(machine, object_index)) {
+        return 1;
+    }
+    return script_class_wears_the_dead_look(machine->objects[object_index].actor.class_id) && (is_scripted_view || machine->objects[object_index].actor.has_core);
+}
+
 static int core_is_a_dead_talk_gimmick(const struct script_machine *machine, int object_index)
 {
     return machine->objects[object_index].actor.class_id == DEAD_TALK_GIMMICK_CLASS_ID;
@@ -424,7 +433,7 @@ static void report_soul_view(struct script_machine *machine)
     }
     for (index = 0; index < machine->object_count; index++) {
         if (machine->outputs->soul_object_styled != NULL && machine->objects[index].actor.exists) {
-            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, soul->is_on && index == soul->active_object, core_is_for_the_dead(machine, index), is_scripted_view);
+            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, soul->is_on && index == soul->active_object, object_wears_the_dead_look(machine, index, is_scripted_view), is_scripted_view);
         }
         if (!soul->is_on || machine->outputs->soul_core_marked == NULL) {
             continue;
