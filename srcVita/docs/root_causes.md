@@ -3241,13 +3241,26 @@ When the crash is replayed while Lynne asks about the Temsik fragments (`st14_ga
 
 The body is `st13_121_demohum1`, a `uGmkCommonDead` whose core sits on a separate `onlycore_121` docked to it. The scene opens the view from the script (`CustomSoulVision DemoModeOn`).
 
-Native: `func_02033800` calls slot 14 on every gimmick in a scripted view. The player's own view (`func_02059128`) calls it on every gimmick with cores, except the active one. For most gimmicks slot 14 puts the plain look back (`func_02059cac`). `uGmkCommonDead` and `uGmkCommonDeadSV` override it with `func_02053010`, which sets the dead look (sprite style 0x86). The class alone decides it.
+Native: `func_02033800` calls slot 14 on every gimmick in a scripted view. The player's own view (`func_02059128`) calls it on every visible gimmick (`func_02010b54` reads the visible bit), except the one whose core the soul is in. For most gimmicks slot 14 puts the plain look back (`func_02059cac`). `uGmkCommonDead` and `uGmkCommonDeadSV` override it with `func_02053010`, which sets the dead look (sprite style 0x86). The class alone decides it.
 
-The port gave the dead look only to objects that had run op 0xe1, plus the dead-talk gimmick. In the scripted view any other gimmick got the plain red style, and in the player's view a body with a core got the core's style.
+The port gave the dead look only to objects that had run op 0xe1, plus the dead-talk gimmick. In the scripted view any other gimmick got the plain red style. In the player's view a body with a core got the core's style, and one with no core kept its own colours.
 
 The class: every `uGmkCommonDead` or `uGmkCommonDeadSV` that never runs op 0xe1. A sweep of the scripts finds Missile's bodies (`pome` in `st13_game012` and `st14_game000`, `st13_121_demohum1` in `st14_game050`) and `demohum1` and `demohum5` in `st13_game022`. Every other dead body runs op 0xe1 in its own block.
 
-Guard: `script_class_wears_the_dead_look` names the two classes. `script_soul.c` gives them the dead look wherever native calls slot 14: on every gimmick in a scripted view, and on a gimmick with cores in the player's view. `test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core` and `test_the_player_s_view_gives_the_dead_look_to_a_dead_body_with_a_core` in `tests/unit/test_demo_soul_view_styles.c` cover it, with three mutations.
+Guard: `script_class_wears_the_dead_look` names the two classes. `script_soul.c` gives them the dead look in both views. `test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core` and `test_the_player_s_view_gives_every_dead_body_the_dead_look_too` in `tests/unit/test_demo_soul_view_styles.c` cover it, with two mutations.
+
+### 463. The light that gathers on a corpse was drawn at zero size
+
+When the chain connected to a corpse, the white flash cleared to a small yellow light, with the flame, the other cores and Back still up (14 connections, first at video 0:10:38.6, PC 0:12:39.1). PC turns the body white, hides the rest and draws streaks that gather into a large blue orb.
+
+There were two causes.
+
+- The orb is the movie `deadtricklight`. `draw_possession_sparks` built its own zeroed `view_effect`, and `draw_fx_frame` multiplies each corner by the effect's scale. A spawned effect starts with a scale of 1, but this one had 0, so all 78 frames had no size.
+- Native: at tick 0x46 of the connection `func_0206001c` puts the soul on the corpse (`func_020100f4`), which gives the corpse the active look through slot 13 (`func_020589e0`). `func_02032914` then sees the new core (`func_020333e4`) and starts the time leap. In that step it turns off the tentacle, which draws the flame and the chain (`func_02061138`). It clears the visible bit of the soul background, which its cores need to draw (`func_02033110`, `func_0205d0d4`), and hides every button (`func_02010ef4` with 0xff). The port kept all of it on screen until the leap's swirl.
+
+The class: every connection to a corpse, in every chapter, and any effect the view builds outside `script_view_effect_spawned`.
+
+Guard: `start_effect_at` in `script_view.c` gives every effect its starting values, and the spawn and the sparks both use it. `script_soul_is_joined_to_a_corpse` is true from the connection until the view closes. While it holds, the corpse alone has the active look, and the flame, the chain, the cores, the core's label and the buttons are hidden. The soul still stays on its own core for the scripts, as root cause 301 records. `test_the_corpse_lights_up_alone_from_the_connection_until_the_view_closes` in `tests/unit/test_dead_core_holds_the_tip.c` and `test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out` in `tests/unit/test_effects_placed_on_the_screen.c` cover it, with seven mutations.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

@@ -581,6 +581,19 @@ static int rain_is_alive(void)
     return 0;
 }
 
+//* every effect the view draws starts here, so none can miss a value the drawing multiplies by
+static void start_effect_at(struct view_effect *effect, const struct script_effect_row *row, float x, float y)
+{
+    memset(effect, 0, sizeof(*effect));
+    effect->in_use = 1;
+    effect->row = row;
+    effect->x = x;
+    effect->y = y;
+    effect->scale_x = 1.0f;
+    effect->scale_y = 1.0f;
+    fx_playhead_start(&effect->playhead);
+}
+
 void script_view_effect_spawned(const struct script_effect_row *row, const char *name, float x, float y)
 {
     struct view_effect *effect;
@@ -589,23 +602,9 @@ void script_view_effect_spawned(const struct script_effect_row *row, const char 
     if (effect == NULL) {
         return;
     }
-    effect->in_use = 1;
+    start_effect_at(effect, row, x, y);
     snprintf(effect->name, sizeof(effect->name), "%s", name);
-    effect->row = row;
     effect->fx_movie = row->kind == SCRIPT_EFFECT_MOVIE ? script_tables_find_fx_movie(tables, row->texture_name) : NULL;
-    effect->x = x;
-    effect->y = y;
-    effect->degrees = 0.0f;
-    effect->is_mirrored = 0;
-    effect->age_ticks = 0;
-    effect->is_stopped = 0;
-    effect->fade_ticks = 0;
-    effect->fade_ticks_left = 0;
-    effect->scale_x = 1.0f;
-    effect->scale_y = 1.0f;
-    effect->ramp_ticks = 0;
-    effect->ramp_tick = 0;
-    fx_playhead_start(&effect->playhead);
     if (row->kind == SCRIPT_EFFECT_RAIN) {
         float center_x;
         float top_y;
@@ -2203,11 +2202,7 @@ static void draw_possession_sparks(void)
     if (sparks_elapsed_ticks <= 0 || sparks_movie == NULL) {
         return;
     }
-    memset(&sparks, 0, sizeof(sparks));
-    sparks.row = &sparks_row;
-    sparks.in_use = 1;
-    sparks.x = sparks_x;
-    sparks.y = sparks_y;
+    start_effect_at(&sparks, &sparks_row, sparks_x, sparks_y);
     frame = fx_playhead_frame_at_age(sparks_movie, tables->fx_jumps, sparks_elapsed_ticks - 1, &is_over);
     if (!is_over) {
         draw_fx_movie_frame(&sparks, sparks_movie, frame);
@@ -2244,17 +2239,16 @@ static void draw_soul(void)
     soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     draw_core_marks();
     draw_hint_pulse();
-    if (!cursor_is_shown) {
-        return;
-    }
-    scene_view_world_to_screen(scene_stage_view(), cursor_x, cursor_y, &screen_x, &screen_y);
-    draw_soul_motion(screen_x, screen_y);
-    if (texture_cache_sharp_art_is_on()) {
-        draw_ds_soul_cloud();
-        draw_core_orb(screen_x, screen_y, 0, 1.0f);
-    } else {
-        draw_soul_body(screen_x, screen_y);
-        draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, SOUL_ORB_SIZE, orb);
+    if (cursor_is_shown) {
+        scene_view_world_to_screen(scene_stage_view(), cursor_x, cursor_y, &screen_x, &screen_y);
+        draw_soul_motion(screen_x, screen_y);
+        if (texture_cache_sharp_art_is_on()) {
+            draw_ds_soul_cloud();
+            draw_core_orb(screen_x, screen_y, 0, 1.0f);
+        } else {
+            draw_soul_body(screen_x, screen_y);
+            draw_centered(SOUL_ORB_TEXTURE, screen_x, screen_y, SOUL_ORB_SIZE, orb);
+        }
     }
     draw_possession_sparks();
     if (flash_alpha > 0.0f) {

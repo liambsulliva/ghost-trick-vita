@@ -896,6 +896,7 @@ int script_soul_route_dead_talk_core(const struct script_machine *machine, const
 int script_soul_route_step_has_begun(const struct script_machine *machine);
 int script_soul_route_hop(const struct script_machine *machine, int target_object, int target_slot, int *hop_object, int *hop_slot);
 void script_soul_travel_to_core(struct script_machine *machine, int object_index, int slot);
+int script_soul_is_joined_to_a_corpse(const struct script_machine *machine);
 int script_soul_core_the_scripts_see(const struct script_machine *machine, int *slot);
 int script_soul_route_camera_push(const struct script_machine *machine, int *push_x, int *push_y);
 int script_soul_route_hop_aim(const struct script_machine *machine, int target_object, int target_slot, float *aim_x, float *aim_y);

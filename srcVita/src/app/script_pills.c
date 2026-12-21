@@ -131,7 +131,7 @@ static enum pill_group current_group(const struct script_machine *machine)
     if (machine->pause_bit && machine->talk.phase != SCRIPT_TALK_CLOSED) {
         return GROUP_NONE;
     }
-    if (soul->question_is_open) {
+    if (soul->question_is_open || script_soul_is_joined_to_a_corpse(machine)) {
         return GROUP_NONE;
     }
     if (soul->is_on) {

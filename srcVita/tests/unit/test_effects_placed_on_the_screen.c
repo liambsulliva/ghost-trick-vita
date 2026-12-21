@@ -131,8 +131,26 @@ static void test_static_covers_the_old_room_of_a_call(void)
     CHECK(index < page);
 }
 
+static void test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out(void)
+{
+    static const char movie[] = "fxmovie deadtricklight 1 1 0 -1 1\nfxjump 0 0 0 0\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\n";
+
+    spawn(IN_THE_WORLD, "0 0 8 0 8 8 0 8", 120.0f, 112.0f);
+    fake_files_add_rgba_texture("assets/textures/fx_deadtricklight_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    texture_cache_load_now("fx_deadtricklight_00");
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, movie, (unsigned int)strlen(movie)));
+    script_view_start(&tables);
+    script_view_soul_changed(1, 0);
+    script_view_cursor_moved(0, 0.0f, 0.0f, 0.0f, 0.0f, 0);
+    script_view_soul_sparks_changed(1, 120.0f, 112.0f);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.height * 10.0f), 225);
+}
+
 int main(void)
 {
+    test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out();
     test_static_fills_the_screen_wherever_the_camera_is();
     test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle();
     test_an_effect_turns_over_and_round();
