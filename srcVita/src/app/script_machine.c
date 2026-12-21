@@ -163,9 +163,10 @@ static void begin_script(struct script_machine *machine, const struct script_sou
         script_flags_clear_chapter(&machine->flags);
     }
     clear_what_the_earlier_scene_left(machine);
-    if (machine->retry_fades_in_from_black) {
+    if (!machine->scene_is_being_retried) {
         machine->retry_fades_in_from_black = 0;
-        script_fades_open_a_retry(machine);
+    } else if (machine->retry_fades_in_from_black) {
+        script_machine_start_from_black(machine);
     }
     note_scene_began(machine, source->name);
     begin_vm(&machine->runner, SCRIPT_VM_RUNNER, source, NULL, 0);
@@ -487,19 +488,50 @@ static int handler_key_matches(const struct script_handler *handler, const char 
     return strcmp(handler->verb, verb) == 0 && (handler->arg[0] == '\0' || strcmp(handler->arg, arg) == 0);
 }
 
-int script_machine_handles(const struct script_machine *machine, const char *verb, const char *arg)
+static int has_handler(const struct script_machine *machine, const char *verb, const char *arg, int busy_only)
 {
     int object;
     int handler;
 
     for (object = 0; object < machine->object_count; object++) {
-        for (handler = 0; handler < machine->objects[object].handler_count; handler++) {
-            if (handler_key_matches(&machine->objects[object].handlers[handler], verb, arg)) {
+        const struct script_object *owner = &machine->objects[object];
+
+        if (busy_only && (owner->is_deleted || owner->is_sleeping)) {
+            continue;
+        }
+        for (handler = 0; handler < owner->handler_count; handler++) {
+            const struct script_handler *entry = &owner->handlers[handler];
+
+            if ((!busy_only || entry->is_busy) && handler_key_matches(entry, verb, arg)) {
                 return 1;
             }
         }
     }
     return 0;
+}
+
+int script_machine_handles(const struct script_machine *machine, const char *verb, const char *arg)
+{
+    return has_handler(machine, verb, arg, 0);
+}
+
+static void open_the_retry_after_setup(struct script_machine *machine)
+{
+    if (!machine->retry_fades_in_from_black || machine->scene_is_being_retried) {
+        return;
+    }
+    if (machine->fade_count != 0 || machine->brightness != -NATIVE_BRIGHTNESS_SCALE) {
+        machine->retry_fades_in_from_black = 0;
+        return;
+    }
+    if (machine->game_start_at != NEVER) {
+        return;
+    }
+    if (machine->mode_byte == SCRIPT_MODE_DEMO && !machine->talk_is_open && has_handler(machine, "SYSTEM", "GAME START", 1)) {
+        return;
+    }
+    machine->retry_fades_in_from_black = 0;
+    script_fades_open_a_retry(machine);
 }
 
 static int deliver(struct script_handler *handler, const char *verb, const char *arg)
@@ -2216,6 +2248,7 @@ void script_machine_tick(struct script_machine *machine)
     now_us = clock_now_us();
     machine->phase_us[SCRIPT_TICK_PHASE_MOTION] = now_us - phase_started_us;
     phase_started_us = now_us;
+    open_the_retry_after_setup(machine);
     script_fades_update(machine);
     script_machine_move_anchored_effects(machine);
     script_machine_move_lights(machine);

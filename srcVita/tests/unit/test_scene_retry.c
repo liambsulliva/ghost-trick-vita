@@ -347,6 +347,8 @@ static void check_the_scene_fades_in_from_black(void)
     int tick;
     int earlier;
 
+    CHECK_INT(shown_brightness, -SHOWN_WHITE);
+    run_ticks(3);
     CHECK_INT(machine.fade_count, 1);
     CHECK(shown_brightness < -10);
     earlier = shown_brightness;
@@ -357,6 +359,42 @@ static void check_the_scene_fades_in_from_black(void)
         earlier = shown_brightness;
     }
     run_ticks(4);
+    CHECK_INT(shown_brightness, 0);
+}
+
+static void test_a_retry_stays_black_until_the_start_handler_fades_in(void)
+{
+    static const char names[] = "\0\0thing\0SYSTEM\0GAME START\0";
+    static const unsigned int words[] = {
+        0x16, 0x22, SCRIPT_FILE_HEADER_SIZE + 26 * 2, 0, 2,
+        0x81, 0x72, 0x5a39,
+        0x19, 0x22, SCRIPT_FILE_HEADER_SIZE + 24 * 2, 0, 2,
+        0x1a, 0x22, SCRIPT_FILE_HEADER_SIZE + 24 * 2, 0, 8, 15,
+        0x2f, 5, 0xb, 60, 0x113, 0x112, 0, 0
+    };
+    static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + sizeof(words) + sizeof(names)];
+    unsigned int size;
+    int tick;
+    int earlier;
+
+    size = make_script(scene, sizeof(scene), words, sizeof(words) / sizeof(words[0]), names, sizeof(names));
+    script_machine_init(&machine, &outputs_with_movies, SCRIPT_TIMING_REMASTER, NULL);
+    CHECK(script_machine_add_source(&machine, "opening", scene, size, NULL));
+    machine.scene_is_being_retried = 1;
+    machine.retry_fades_in_from_black = 1;
+    CHECK(script_machine_start(&machine, "opening"));
+    earlier = -SHOWN_WHITE;
+    for (tick = 0; tick < 75; tick++) {
+        run_ticks(1);
+        CHECK(shown_brightness >= earlier);
+        if (tick < 7) {
+            CHECK_INT(shown_brightness, -SHOWN_WHITE);
+        }
+        if (tick == 30) {
+            CHECK(shown_brightness < 0 && shown_brightness > -SHOWN_WHITE);
+        }
+        earlier = shown_brightness;
+    }
     CHECK_INT(shown_brightness, 0);
 }
 
@@ -406,6 +444,7 @@ static void test_a_set_without_the_rewind_still_starts_the_scene_again(void)
 int main(void)
 {
     test_a_retry_plays_the_short_rewind_then_fades_the_scene_in();
+    test_a_retry_stays_black_until_the_start_handler_fades_in();
     test_a_skipped_rewind_starts_the_scene_at_once();
     test_a_set_without_the_rewind_still_starts_the_scene_again();
     test_a_retry_after_a_game_over_resumes_the_route_at_its_step();

@@ -4105,6 +4105,14 @@ Native `func_0204ba14` and `func_ov003_020d58e8` select texture `0x417 + 5 * cha
 
 `tests/tools/test_closing_card.py` checks all 18 effect rows and decodes their cards in all five languages. The DS set needs a new bake.
 
+### 504. A retry showed the room twice
+
+In Chapters 4 and 5 the port started a 15-tick fade as soon as it loaded the checkpoint. The camera moved while the room was visible. The start handler then took the screen back to black for its own 60-tick fade.
+
+Native `func_02031e30` starts the transition from black. After setup, `func_02032018` calls `func_020521d4` for the short fade only if brightness is still at the black limit. The port now waits for GAME START and lets the script take over if it starts a fade. A scene that reaches dialogue or finishes setup in black still gets the short fade.
+
+`test_scene_retry` checks both paths and fails if the picture darkens again during the opening fade. In the paced remastered replay the camera settles at ticks 349804 and 468254. The first visible frames follow at 349810 and 468258.
+
 ## Still open
 
 A player can see or hear these:
