@@ -21,12 +21,14 @@
 static struct script_machine machine;
 static struct script_tables tables;
 static float opacity_told;
+static int pulse_calls;
 
 static void on_pulse(float x, float y, float opacity)
 {
     (void)x;
     (void)y;
     opacity_told = opacity;
+    pulse_calls = pulse_calls + 1;
 }
 
 static const struct script_outputs outputs = { .soul_start_pulsed = on_pulse };
@@ -157,6 +159,44 @@ static void test_it_glows_with_the_body_before_the_soul_core_is_assigned(void)
     CHECK_INT(script_ghost_copy_shown_level(&machine.objects[2].actor.ghost_copy), 0);
 }
 
+static void test_it_starts_at_full_after_init_and_keeps_pulsing_through_trick(void)
+{
+    int banner_ticks;
+
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.object_count = 3;
+    place(START_CORE, "carcass", SCRIPT_CLASS_GMK_SOUL_DEAD);
+    place(LAMP, "lamp", SCRIPT_CLASS_GMK_COMMON_DEAD);
+    place(2, "carcass_silhouette", SCRIPT_CLASS_HUM_PAST_DEAD);
+    machine.objects[START_CORE].actor.is_visible = 0;
+    machine.game_start_at = 3;
+    opacity_told = -1.0f;
+    tick();
+    CHECK_NEAR(opacity_told, 0.0f, 0.01f);
+    machine.objects[START_CORE].actor.is_visible = 1;
+    tick();
+    CHECK_NEAR(opacity_told, 0.0f, 0.01f);
+
+    machine.game_start_at = -1;
+    script_soul_set_first_core(&machine, START_CORE, 0);
+    tick();
+    CHECK_INT(machine.objects[START_CORE].actor.ghost_copy.is_fading_in, 0);
+    CHECK_INT(script_ghost_copy_shown_level(&machine.objects[START_CORE].actor.ghost_copy), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_INT(script_ghost_copy_shown_level(&machine.objects[2].actor.ghost_copy), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    CHECK_NEAR(opacity_told, 1.0f, 0.01f);
+
+    script_soul_run_command(&machine, "EyeCatch", "Trick");
+    CHECK(machine.eyecatch_ticks_left > 0);
+    banner_ticks = machine.eyecatch_ticks_left;
+    pulse_calls = 0;
+    while (machine.eyecatch_ticks_left > 0) {
+        opacity_told = -1.0f;
+        tick();
+        CHECK_NEAR(opacity_told, 1.0f, 0.01f);
+    }
+    CHECK_INT(pulse_calls, banner_ticks);
+}
+
 static float width_drawn(const char *name)
 {
     const struct cached_texture *entry;
@@ -230,6 +270,7 @@ int main(void)
     test_it_fades_once_the_soul_leaves();
     test_a_start_core_the_soul_never_held_stays_dark();
     test_it_glows_with_the_body_before_the_soul_core_is_assigned();
+    test_it_starts_at_full_after_init_and_keeps_pulsing_through_trick();
     test_it_swells_and_sends_out_a_ring();
     fake_files_reset();
     return test_finish("unit/start_core_pulse");

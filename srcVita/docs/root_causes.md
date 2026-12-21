@@ -4395,6 +4395,14 @@ The cache started reading when it could evict even one small texture. Once the h
 Before evicting anything for a read-ahead upload, the cache now checks how much memory it can reclaim. It remembers the name and size of dropped pages so a smaller page can load while a larger one waits. A draw request still takes priority.
 
 Guard: `test_a_failed_guess_keeps_smaller_textures_and_waits_for_room` in `tests/unit/test_read_ahead_room.c` gives a 4 MiB page just 16 bytes to reclaim. It checks that the small texture survives, a different small page loads and the large page gets another chance when the room is free.
+### 539. The start core pulse froze during Trick Time after a spurious fade-in on df24fdbd
+
+In `chk-r1c2o-111459.mp4` on `df24fdbd`, the purple dog in `st06_game001` appeared at log 846.49 s while no visible blue pulse appeared through `TRICK` until 848.56 s, even though `soul_blob` loaded at 838.533 s. On `df24fdbd`, `script_ghost_copies_update` ran before `script_motion_update_all` and created `carcass`'s copy on tick 48385 while `carcass.is_visible` was still 0 before `onlycore_000` started. `step_the_copy` cleared `was_visible` and `level`, started a 60-tick fade-in on tick 48386, and reached only level 2 of 31 by tick 48390 when `TRICK` began. Pixel samples at 214, 240 confirm the orb sat at that 2 of 31 tint during `TRICK` at RGB 196, 161, 125 over bare floor RGB 222, 165, 121 until tick 48391 ended `TRICK` and `script_ghost_copies_show_for_a_moment` snapped the level to 31 at RGB 0, 142, 217. The `no_motion_row` log on `carcass` did not block `is_visible` or `has_core`. Commit `176962e4` already fixed that fade-in by stepping motion before `script_ghost_copies_update`, waiting for `actor->is_visible` and waiting for `GAME START`.
+
+One shared gap remained in `176962e4`. Native `pGameMainEyeCatch` in `func_020318c4` and `func_02031924` spawns the banner on layer 7 and does not pause layer-7 effects, so `uSoulDeadEffectCicel` and `uSoulDeadEffectMissile` keep advancing through `func_02067474` and `func_020660c4` during `TRICK`. In the port, `script_machine_tick` returned early from `script_soul_step_eyecatch` without calling `script_soul_report_start_core`, freezing `start_pulse_ticks` for the full 117-tick banner in every rescue.
+
+`script_soul_step_eyecatch` now calls `script_soul_report_start_core` on each banner tick so the blue orb keeps swelling and emitting its ring through `TRICK` and reports the refreshed level on the closing tick. `test_start_core_pulse.c` checks both a start core that becomes visible during loading before `GAME START` and continuous pulse reporting across `EyeCatch Trick`. Re-run the Mac unit tests and re-check Rescue 2 on Vita.
+
 ## Still open
 
 A player can see or hear these:
