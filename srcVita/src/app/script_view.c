@@ -243,6 +243,7 @@ static const struct renderer_color movie_black = { 0.0f, 0.0f, 0.0f, 1.0f };
 static int film_scroll_is_paused;
 static float film_scroll;
 static int still_is_wanted;
+static int still_follows_shake;
 static int still_is_ready;
 static float still_alpha = 1.0f;
 static int still_holds_a_fade;
@@ -544,9 +545,10 @@ void script_view_film_scroll_paused(int is_paused)
     film_scroll_is_paused = is_paused;
 }
 
-void script_view_screen_still_changed(int is_on)
+void script_view_screen_still_changed(int is_on, int follows_shake)
 {
     still_is_wanted = is_on;
+    still_follows_shake = follows_shake;
     still_is_ready = 0;
     still_alpha = 1.0f;
 }
@@ -2914,8 +2916,8 @@ static void draw_screen_still(void)
     if (!still_is_ready) {
         return;
     }
-    whole_screen.x = 0.0f;
-    whole_screen.y = 0.0f;
+    whole_screen.x = still_follows_shake ? -scene_stage_view()->shake_x * VITA_PIXELS_PER_DS_PIXEL : 0.0f;
+    whole_screen.y = still_follows_shake ? -scene_stage_view()->shake_y * VITA_PIXELS_PER_DS_PIXEL : 0.0f;
     whole_screen.width = (float)RENDERER_WIDTH;
     whole_screen.height = (float)RENDERER_HEIGHT;
     renderer_draw_snapshot(whole_screen, still_alpha);

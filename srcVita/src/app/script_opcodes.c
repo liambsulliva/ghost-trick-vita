@@ -266,6 +266,7 @@ static const unsigned char families[SCRIPT_OPCODE_COUNT] = {
     [0xdf] = SCRIPT_OP_CONTROL,
     [0xe0] = SCRIPT_OP_CONTROL,
     [0xf3] = SCRIPT_OP_CONTROL,
+    [0xf4] = SCRIPT_OP_CONTROL,
     [0xf5] = SCRIPT_OP_CONTROL,
     [0xf6] = SCRIPT_OP_CONTROL,
     [0xe1] = SCRIPT_OP_CONTROL,

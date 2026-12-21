@@ -1214,13 +1214,13 @@ static void step_staff_roll(struct script_machine *machine)
     report_staff_roll(machine);
 }
 
-static void set_screen_still(struct script_machine *machine, int is_on)
+static void set_screen_still(struct script_machine *machine, int is_on, int follows_shake)
 {
     machine->screen_still_is_on = is_on;
     machine->still_fade_total = STILL_DOES_NOT_FADE;
     machine->still_fade_left = STILL_DOES_NOT_FADE;
     if (machine->outputs->screen_still_changed != NULL) {
-        machine->outputs->screen_still_changed(is_on);
+        machine->outputs->screen_still_changed(is_on, follows_shake);
     }
 }
 
@@ -1240,7 +1240,7 @@ static void step_the_screen_still_fade(struct script_machine *machine)
     }
     machine->still_fade_left = machine->still_fade_left - 1;
     if (machine->still_fade_left <= 0) {
-        set_screen_still(machine, 0);
+        set_screen_still(machine, 0, 0);
         return;
     }
     if (machine->outputs->screen_still_faded != NULL) {
@@ -1387,13 +1387,13 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         script_machine_set_swirl_with_effect(machine, op == 0xe0, words[0] != 0);
         return SCRIPT_STEP_NEXT;
     case 0xf3:
+    case 0xf4:
+        set_screen_still(machine, 1, op == 0xf4);
+        machine->screen_still_hold = 1;
+        return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0xf5:
-        set_screen_still(machine, op == 0xf3);
-        if (op == 0xf3) {
-            //* native func_0202682c holds later handlers and objects for this tick
-            machine->screen_still_hold = 1;
-        }
-        return op == 0xf3 ? SCRIPT_STEP_NEXT_THEN_YIELD : SCRIPT_STEP_NEXT;
+        set_screen_still(machine, 0, 0);
+        return SCRIPT_STEP_NEXT;
     case 0xf6:
         fade_the_screen_still(machine, (int)(short)words[0]);
         return SCRIPT_STEP_NEXT;

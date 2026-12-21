@@ -23,7 +23,7 @@ void script_view_soul_flash_changed(float alpha);
 void script_view_film_frame_changed(int is_on, int with_slide);
 void script_view_film_frame_cleared(void);
 void script_view_film_scroll_paused(int is_paused);
-void script_view_screen_still_changed(int is_on);
+void script_view_screen_still_changed(int is_on, int follows_shake);
 void script_view_screen_still_faded(float alpha);
 void script_view_swirl_changed(int is_on);
 void script_view_swirl_effect_played(int is_on);

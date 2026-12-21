@@ -247,7 +247,7 @@ struct script_outputs {
     void (*soul_flash_changed)(float alpha);
     void (*film_frame_changed)(int is_on, int with_slide);
     void (*film_scroll_paused)(int is_paused);
-    void (*screen_still_changed)(int is_on);
+    void (*screen_still_changed)(int is_on, int follows_shake);
     void (*screen_still_faded)(float alpha);
     void (*swirl_changed)(int is_on);
     void (*swirl_effect_played)(int is_on);

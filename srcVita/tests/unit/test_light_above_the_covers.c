@@ -1,4 +1,5 @@
 #include <string.h>
+#include "ds_units.h"
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
 #include "fakes/fake_renderer.h"
@@ -90,9 +91,24 @@ static void test_the_transition_respects_the_mask_after_the_card(void)
 
 static void take_the_still(void)
 {
-    script_view_screen_still_changed(1);
+    script_view_screen_still_changed(1, 0);
     CHECK(script_view_wants_snapshot());
     script_view_snapshot_taken();
+}
+
+static void test_only_shaking_stills_follow_the_camera_shake(void)
+{
+    start();
+    script_view_screen_still_changed(1, 1);
+    script_view_snapshot_taken();
+    scene_stage_shake_camera(2.0f, -3.0f);
+    CHECK_INT(draws_above_the_covers(), 1);
+    CHECK(fake_renderer_draw(0)->screen_area.x == -2.0f * VITA_PIXELS_PER_DS_PIXEL);
+    CHECK(fake_renderer_draw(0)->screen_area.y == 3.0f * VITA_PIXELS_PER_DS_PIXEL);
+    take_the_still();
+    CHECK_INT(draws_above_the_covers(), 1);
+    CHECK(fake_renderer_draw(0)->screen_area.x == 0.0f);
+    CHECK(fake_renderer_draw(0)->screen_area.y == 0.0f);
 }
 
 static void test_a_still_goes_white_and_black_with_the_screen(void)
@@ -128,7 +144,7 @@ static void test_scripted_black_covers_a_still(void)
     scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 1.0f, 0);
     CHECK_INT(draws_above_the_covers(), 2);
     CHECK(fake_renderer_draw(1)->color.red == 0.0f && fake_renderer_draw(1)->color.alpha == 1.0f);
-    script_view_screen_still_changed(1);
+    script_view_screen_still_changed(1, 0);
     CHECK(script_view_screen_still_is_waiting());
     script_view_snapshot_taken();
     CHECK_INT(draws_above_the_covers(), 1);
@@ -234,6 +250,7 @@ int main(void)
     test_the_ghost_view_opens_unseen_behind_black_and_a_title();
     test_the_transition_respects_the_mask_after_the_card();
     test_a_still_goes_white_and_black_with_the_screen();
+    test_only_shaking_stills_follow_the_camera_shake();
     test_a_still_that_holds_a_fade_is_not_faded_twice();
     fake_files_reset();
     return test_finish("unit/light_above_the_covers");

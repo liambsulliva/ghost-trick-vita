@@ -259,7 +259,7 @@ static void test_the_phone_split_leaves_belts_it_did_not_open(void)
 static void test_the_belts_slide_over_a_still(void)
 {
     start();
-    script_view_screen_still_changed(1);
+    script_view_screen_still_changed(1, 0);
     script_view_film_frame_changed(1, 1);
     run_ticks(1);
     CHECK_INT(offset_on_the_world(), HIDDEN);

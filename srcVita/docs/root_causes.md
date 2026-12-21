@@ -4361,6 +4361,14 @@ The class is every `op_0f3` across 81 scripts, 186 calls in total, whenever para
 
 Guard: `test_screen_still_holds_later_handlers_and_objects_for_the_tick` in `tests/unit/test_colors_kept_under_the_gray_filter.c` runs two `op_0f3` stills before `ObjColorModeReset` with a sibling handler and a later `PAUSE_CLASS_FREE` object reloading actors on the aligned tick, and checks that both stay grey until that tick and return to colour on it while another actor stays grey.
 
+### 536. A still that follows camera shake never appeared
+
+The script sweep found 186 ordinary captures and one shaking capture. In `st04_game003`, the `cicel_talk_demo` handler takes a still at 0x2e02 before it hides actors, then releases the still at 0x2ec0. The port skipped the capture. The usual replay misses this handler.
+
+Native `func_02023fdc` holds the tick for both 0xf3 and 0xf4. Only 0xf4 calls `func_0202681c`. Its flag at +0xc9 tells `func_02063cac` to follow the shake offsets from `func_0200f384`. The port draws that still with the same displacement as the room. A regular still stays fixed.
+
+Guard: `test_screen_still_fade.c` checks that 0xf4 captures and holds for one tick before 0xf5 releases it. `test_light_above_the_covers.c` checks both axes and the switch back to a fixed still.
+
 ## Still open
 
 A player can see or hear these:
