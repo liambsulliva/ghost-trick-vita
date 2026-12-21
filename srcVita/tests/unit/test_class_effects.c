@@ -91,6 +91,42 @@ static void test_aligned_light_matches_a_quarter_turn_with_swapped_radii(void)
     CHECK_INT(memcmp(aligned, cover.rgba, sizeof(aligned)), 0);
 }
 
+static void test_light_spans_include_the_edges_and_clip_at_the_screen(void)
+{
+    struct dark_shape *light;
+    int x;
+    int y;
+
+    dark_cover_begin(&cover);
+    light = dark_cover_add(&cover, DARK_SHAPE_DOOR, DARK_COVER_FULL_LEVEL);
+    light->x = 24.5f;
+    light->y = 20.5f;
+    light->length = 32.0f;
+    light->radius_x = -32.0f;
+    CHECK_INT(dark_cover_finish(&cover), 1);
+    for (y = 0; y <= 21; y++) {
+        for (x = 0; x <= 25; x++) {
+            CHECK_INT(cover.is_lit[y * DARK_COVER_WIDTH + x], x <= 24 && y <= 20 && x + y >= 12);
+        }
+    }
+    dark_cover_begin(&cover);
+    light = dark_cover_add(&cover, DARK_SHAPE_CONE, DARK_COVER_FULL_LEVEL);
+    light->x = 450.5f;
+    light->y = 242.5f;
+    light->sine = 0.6f;
+    light->cosine = 0.8f;
+    light->length = 76.0f;
+    light->start_width = 10.0f;
+    light->end_width = 54.0f;
+    light->end_roundness = 0.5f;
+    CHECK_INT(dark_cover_finish(&cover), 1);
+    for (x = 1; x < 30; x++) {
+        y = 242 + (3 * x) / 4;
+        CHECK(cover.is_lit[y * DARK_COVER_WIDTH + 450 + x]);
+    }
+    CHECK(!cover.is_lit[242 * DARK_COVER_WIDTH + 440]);
+}
+
 static void test_smoke_and_door_light_finish_after_signal(void)
 {
     struct class_effect smoke;
@@ -152,6 +188,7 @@ int main(void)
     test_every_undrawn_effect_id_has_a_spec();
     test_dark_cover_lights_a_circle_inside_darkness();
     test_aligned_light_matches_a_quarter_turn_with_swapped_radii();
+    test_light_spans_include_the_edges_and_clip_at_the_screen();
     test_smoke_and_door_light_finish_after_signal();
     test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color();
     return test_finish("unit/class_effects");

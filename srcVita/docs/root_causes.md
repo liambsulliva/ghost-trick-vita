@@ -4259,6 +4259,14 @@ The converter now reads Arranged sources from the set description. Both 28 and 3
 
 `test_native_sound_kinds` checks all three music opcodes, both sequence numbers and a missing source. After baking the remastered set, check the starts in `st04_game010` and `st13_game014`, the volume rise after the meteor and the 90-tick fade in `st09_game021` on Vita with both soundtracks.
 
+### 522. The submarine slowed to 5 fps when Lynne moved the light
+
+In Chapter 16 with DS art, step 1561 turns the light in room 123. At 1487.288 s in `r1c16.log`, after fast forward ended, drawing one frame took 302 ms. Texture loads and evictions stayed flat. The room returned to 30 fps when the light stopped moving.
+
+Native `func_0204d2c4` positions a beam between two points and `func_0204ddac` draws the door light as a triangle. The port draws a beam with 32 narrow triangles. For a diagonal beam their bounding rectangles overlap across most of its length. Each triangle now tests only the span between its edges on each row. The original triangle test still decides which boundary pixels to light.
+
+`test_class_effects` checks a clipped door, both ends of its horizontal edge and a diagonal beam that runs off screen. A separate comparison found identical colours and coverage on 720 masks. Repeat the light, valve and lever tricks in `st14_game032` on Vita with each art set and time the draw calls.
+
 ## Still open
 
 A player can see or hear these:

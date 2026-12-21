@@ -187,6 +187,22 @@ static float door_alpha(float share)
     return share < DOOR_LIT_SHARE ? 1.0f - share / DOOR_LIT_SHARE : 0.0f;
 }
 
+static void include_light_edge(const struct corner *a, const struct corner *b, float y, float *left, float *right)
+{
+    float x;
+
+    if ((y < a->y && y < b->y) || (y > a->y && y > b->y) || a->y == b->y) {
+        return;
+    }
+    x = a->x + (b->x - a->x) * ((y - a->y) / (b->y - a->y));
+    if (x < *left) {
+        *left = x;
+    }
+    if (x > *right) {
+        *right = x;
+    }
+}
+
 static void light_triangle(struct dark_cover *cover, const struct dark_shape *shape, const struct corner *a, const struct corner *b, const struct corner *c)
 {
     float area;
@@ -200,13 +216,23 @@ static void light_triangle(struct dark_cover *cover, const struct dark_shape *sh
     if (fabsf(area) < LENGTH_LEAST) {
         return;
     }
-    left = clamped(fminf(a->x, fminf(b->x, c->x)), DARK_COVER_WIDTH);
-    right = clamped(fmaxf(a->x, fmaxf(b->x, c->x)) + 1.0f, DARK_COVER_WIDTH);
     bottom = clamped(fmaxf(a->y, fmaxf(b->y, c->y)) + 1.0f, DARK_COVER_HEIGHT);
     for (y = clamped(fminf(a->y, fminf(b->y, c->y)), DARK_COVER_HEIGHT); y < bottom; y++) {
+        float center_y;
+        float first;
+        float last;
+
+        center_y = (float)y + 0.5f;
+        first = DARK_COVER_WIDTH;
+        last = 0.0f;
+        include_light_edge(a, b, center_y, &first, &last);
+        include_light_edge(b, c, center_y, &first, &last);
+        include_light_edge(c, a, center_y, &first, &last);
+        //* leave the boundary pixels to the triangle test
+        left = clamped(first - 1.0f, DARK_COVER_WIDTH);
+        right = clamped(last + 2.0f, DARK_COVER_WIDTH);
         for (x = left; x < right; x++) {
             float center_x;
-            float center_y;
             float share_b;
             float share_c;
             float value;
@@ -214,7 +240,6 @@ static void light_triangle(struct dark_cover *cover, const struct dark_shape *sh
             float white;
 
             center_x = (float)x + 0.5f;
-            center_y = (float)y + 0.5f;
             share_b = ((center_x - a->x) * (c->y - a->y) - (center_y - a->y) * (c->x - a->x)) / area;
             share_c = ((b->x - a->x) * (center_y - a->y) - (b->y - a->y) * (center_x - a->x)) / area;
             if (share_b < 0.0f || share_c < 0.0f || share_b + share_c > 1.0f) {
