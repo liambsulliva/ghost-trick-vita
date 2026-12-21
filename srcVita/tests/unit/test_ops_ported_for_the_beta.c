@@ -379,6 +379,7 @@ static void test_a_checkpoint_outlives_the_scene_when_its_flag_is_set(void)
     static const unsigned int words[] = { 0xfd, 0 };
 
     run_a_scene_of(words, 2);
+    script_soul_run_command(&machine, "Exception", "SoulFireDisp:Off");
     script_flags_write(&machine.flags, SCRIPT_FLAG_CHECKPOINT_OUTLIVES_THE_SCENE, 1);
     script_flags_write(&machine.flags, 0x1020, 1);
     memcpy(machine.checkpoint_game_flags, machine.flags.game, sizeof(machine.checkpoint_game_flags));
@@ -389,6 +390,7 @@ static void test_a_checkpoint_outlives_the_scene_when_its_flag_is_set(void)
     CHECK(script_machine_go_back_to_the_checkpoint(&machine));
     CHECK(script_flags_read(&machine.flags, 0x1020));
     CHECK(!script_flags_read(&machine.flags, 0x1021));
+    CHECK(!machine.ghost_rules.active_flame_is_off);
     CHECK(machine.pending_script != NULL && strcmp(machine.pending_script, "a") == 0);
 }
 

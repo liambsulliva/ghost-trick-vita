@@ -317,7 +317,7 @@ struct held_pose {
 //* the slopes of native func_0200d3a0 with its small offsets averaged in, for a security camera's picture
 struct renderer_color scene_view_color_of_art(const char *texture_name, struct renderer_color color)
 {
-    if (scene_stage_view()->camera_tone_is_on && texture_cache_name_asks_for_grayscale(texture_name)) {
+    if (scene_stage_view()->camera_tone_is_on && !scene_stage_view()->soul_mode_is_on && texture_cache_name_asks_for_grayscale(texture_name)) {
         color.red = color.red * CAMERA_TONE_RED;
         color.green = color.green * CAMERA_TONE_GREEN;
     }
@@ -388,7 +388,7 @@ static struct renderer_color object_paint(const struct scene_stage *stage, const
         if (object->soul_turns_with_ghost) {
             color = ghost_tint_turned(color, scene_stage_soul_ghost());
         }
-        *is_flat = object->soul_is_flat;
+        *is_flat = object->soul_paint == SCENE_SOUL_PAINT_FLAT;
         return color;
     }
     color = color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : object->color_level);
@@ -431,8 +431,16 @@ static void draw_the_grey_coming_in(const struct scene_stage *stage, const char 
     draw_when_ready(name_of_the_grey_art(texture_name, grayscale_name), screen_area, texture_area, color, 0);
 }
 
+static int is_painted_by_its_brightness(const struct scene_stage *stage, const struct scene_object *object)
+{
+    return stage->soul_mode_is_on && object->has_soul_tint && object->soul_paint == SCENE_SOUL_PAINT_BRIGHTNESS && object->ghost_copy_level == SCENE_NO_GHOST_COPY;
+}
+
 static const char *object_art_name(const struct scene_stage *stage, const struct scene_object *object, const char *texture_name, char *grayscale_name)
 {
+    if (is_painted_by_its_brightness(stage, object)) {
+        return name_of_the_grey_art(texture_name, grayscale_name);
+    }
     return object->keeps_its_colors ? texture_name : art_under_the_screen_filter(stage, texture_name, grayscale_name);
 }
 
@@ -579,6 +587,9 @@ static void draw_object_once(const struct scene_stage *stage, const struct scree
     }
     read_art_ahead(stage, object);
     wanted = object_art_name(stage, object, frame->texture_name, grayscale_name);
+    if (is_painted_by_its_brightness(stage, object)) {
+        texture_cache_keep_or_start_reading_ahead(frame->texture_name);
+    }
     if (draw_when_ready(wanted, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint, paint_is_flat)) {
         if (!paint_is_flat && !object->keeps_its_colors) {
             draw_the_grey_coming_in(stage, frame->texture_name, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint);
@@ -604,6 +615,9 @@ static void draw_object_once(const struct scene_stage *stage, const struct scree
         held->width = frame->width;
         held->height = frame->height;
         held->texture_area = texture_area;
+        return;
+    }
+    if (is_painted_by_its_brightness(stage, object) && draw_when_ready(frame->texture_name, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint, 0)) {
         return;
     }
     if (strcmp(held->object_name, object->name) == 0) {

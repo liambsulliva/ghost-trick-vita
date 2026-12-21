@@ -28,6 +28,13 @@ struct scene_plate {
 #define SCENE_NO_GHOST_COPY (-1)
 #define SCENE_GHOST_COPY_LEVEL_FULL 31
 
+//* the numbers soul.txt gives a look
+enum scene_soul_paint {
+    SCENE_SOUL_PAINT_ART,
+    SCENE_SOUL_PAINT_FLAT,
+    SCENE_SOUL_PAINT_BRIGHTNESS
+};
+
 struct scene_object {
     char name[ASSET_NAME_MAX];
     struct animation_player player;
@@ -43,7 +50,7 @@ struct scene_object {
     float soul_green;
     float soul_blue;
     float soul_alpha;
-    int soul_is_flat;
+    int soul_paint;
     int soul_turns_with_ghost;
     int color_level;
     int color_filter;
@@ -100,7 +107,7 @@ int scene_stage_grey_new_art_is_spared(void);
 void scene_stage_end_the_spared_grey(void);
 void scene_stage_set_world_covered(int is_on);
 void scene_stage_set_object_flipped(const char *object_name, int is_flipped);
-void scene_stage_set_object_soul_tint(const char *object_name, float red, float green, float blue, float alpha, int is_flat, int turns_with_ghost);
+void scene_stage_set_object_soul_tint(const char *object_name, float red, float green, float blue, float alpha, int paint, int turns_with_ghost);
 void scene_stage_set_object_color_level(const char *object_name, int level);
 void scene_stage_set_object_color_filter(const char *object_name, int filter);
 void scene_stage_set_object_keeps_its_colors(const char *object_name, int is_on);

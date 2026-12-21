@@ -1,0 +1,209 @@
+#include <string.h>
+#include "animation_library.h"
+#include "fakes/fake_platform.h"
+#include "fakes/fake_reader.h"
+#include "fakes/fake_renderer.h"
+#include "fakes/fake_texture_files.h"
+#include "scene_stage.h"
+#include "scene_view.h"
+#include "script_classes.h"
+#include "script_machine.h"
+#include "script_tables.h"
+#include "texture_cache.h"
+#include "test_support.h"
+
+#define PLAIN_GIMMICK 0x789c5740u
+#define FORCE_BLUE 0x4080f0cdu
+#define GHOST_VIEW_ONLY_HUMAN 0x4da5dd31u
+#define UNKNOWN_CLASS 0x11110001u
+
+static const char ds_soul[] =
+    "owner a\n"
+    "class 4da5dd31 1 0.6 0.1 0.5 1 0\n"
+    "class 4080f0cd 0.1 0.3 0.5 1 1 0\n"
+    "class 019fc802 0.1 0.3 0.5 1 1 0\n"
+    "object active 0.6 0.7 1 1 1 0\n"
+    "object dead 0.2 0.1 1 1 1 0\n"
+    "object phone_view 0.8 0.1 0.1 1 1 0\n"
+    "object coreless 1 0 0 1 2 1\n";
+static const char remastered_soul[] = "owner a\nclass 4080f0cd 0.17 0.41 0.66 1 1 0\nobject phone_view 0.85 0.12 0.07 1 1 1\n";
+
+static struct script_tables tables;
+static struct script_machine machine;
+static int ds_art;
+static enum script_soul_look look_of[3];
+
+static int ds_art_is_on(void) { return ds_art; }
+
+static void on_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
+{
+    (void)class_id;
+    (void)has_core;
+    (void)is_dead;
+    (void)is_scripted_view;
+    look_of[object_name[0] - 'a'] = look;
+}
+
+static const struct script_outputs outputs = { .ds_art_is_on = ds_art_is_on, .soul_object_styled = on_styled };
+
+static void read_soul(const char *text)
+{
+    memset(&tables, 0, sizeof(tables));
+    CHECK(script_tables_read_soul(&tables, text, strlen(text)));
+}
+
+static const char *plain_look(unsigned int class_id, int has_core)
+{
+    const struct script_soul_style *style;
+
+    style = script_tables_soul_style(&tables, class_id, 0, has_core, SCRIPT_SOUL_LOOK_PLAIN, 0);
+    return style == NULL ? "none" : (style->object_name[0] == '\0' ? "class" : style->object_name);
+}
+
+static const char *phone_look(unsigned int class_id, int has_core)
+{
+    const struct script_soul_style *style;
+
+    style = script_tables_phone_view_style(&tables, class_id, has_core);
+    return style == NULL ? "none" : (style->object_name[0] == '\0' ? "class" : style->object_name);
+}
+
+static void test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set(void)
+{
+    read_soul(ds_soul);
+    CHECK(strcmp(plain_look(PLAIN_GIMMICK, 0), "coreless") == 0);
+    CHECK(strcmp(plain_look(PLAIN_GIMMICK, 1), "class") == 0);
+    CHECK(strcmp(plain_look(FORCE_BLUE, 0), "class") == 0);
+    CHECK(strcmp(plain_look(SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE, 0), "class") == 0);
+    CHECK(strcmp(plain_look(UNKNOWN_CLASS, 0), "none") == 0);
+    CHECK(strcmp(phone_look(PLAIN_GIMMICK, 0), "coreless") == 0);
+    CHECK(strcmp(phone_look(PLAIN_GIMMICK, 1), "phone_view") == 0);
+    CHECK(strcmp(phone_look(FORCE_BLUE, 0), "phone_view") == 0);
+    CHECK(strcmp(phone_look(GHOST_VIEW_ONLY_HUMAN, 0), "class") == 0);
+    CHECK(strcmp(phone_look(UNKNOWN_CLASS, 0), "none") == 0);
+    CHECK_INT(script_tables_soul_style(&tables, PLAIN_GIMMICK, 0, 0, SCRIPT_SOUL_LOOK_PLAIN, 0)->paint, SCENE_SOUL_PAINT_BRIGHTNESS);
+    CHECK_INT(script_tables_soul_style(&tables, PLAIN_GIMMICK, 0, 0, SCRIPT_SOUL_LOOK_PLAIN, 0)->turns_with_ghost, 1);
+}
+
+static void test_the_remastered_set_keeps_its_looks(void)
+{
+    read_soul(remastered_soul);
+    CHECK(strcmp(plain_look(PLAIN_GIMMICK, 0), "none") == 0);
+    CHECK(strcmp(plain_look(PLAIN_GIMMICK, 1), "class") == 0);
+    CHECK(strcmp(phone_look(PLAIN_GIMMICK, 0), "phone_view") == 0);
+    CHECK(strcmp(phone_look(UNKNOWN_CLASS, 0), "phone_view") == 0);
+}
+
+static void place(int index, const char *name, unsigned int class_id)
+{
+    machine.objects[index].name = name;
+    machine.objects[index].actor.exists = 1;
+    machine.objects[index].actor.has_core = index == 0;
+    machine.objects[index].actor.class_id = class_id;
+}
+
+static void test_the_parts_of_a_shared_object_take_its_active_look_in_the_ds_set(void)
+{
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    machine.object_count = 3;
+    place(0, "a", SCRIPT_CLASS_GMK_GLOBE_JUNGLE);
+    place(1, "b", SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE);
+    place(2, "c", PLAIN_GIMMICK);
+    script_soul_set_first_core(&machine, 0, 0);
+    machine.soul.is_on = 1;
+    ds_art = 1;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(look_of[0], SCRIPT_SOUL_LOOK_ACTIVE);
+    CHECK_INT(look_of[1], SCRIPT_SOUL_LOOK_ACTIVE);
+    CHECK_INT(look_of[2], SCRIPT_SOUL_LOOK_PLAIN);
+    ds_art = 0;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(look_of[1], SCRIPT_SOUL_LOOK_PLAIN);
+    CHECK(!script_class_is_a_shared_part_of(SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE, SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER));
+    CHECK(script_class_is_a_shared_part_of(SCRIPT_CLASS_GMK_COLOR_SHARED_SLAVE, SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER));
+}
+
+static const char vase_animation[] =
+    "animation t_vase\n"
+    "loops 0\n"
+    "frame vase_00 4 -8 -8 16 16 0 0 1 1\n";
+
+static void finish_every_read(void)
+{
+    int round;
+
+    for (round = 0; round < 64; round++) {
+        fake_reader_release_reads(64);
+        texture_cache_upload_finished_reads(64);
+        texture_cache_begin_frame();
+    }
+}
+
+static const struct fake_draw *first_draw(void)
+{
+    fake_renderer_clear_draws();
+    scene_view_draw_world(scene_stage_view());
+    CHECK(fake_renderer_draw_count() > 0);
+    return fake_renderer_draw(0);
+}
+
+static renderer_texture loaded(const char *name)
+{
+    const struct cached_texture *texture;
+
+    texture = texture_cache_use_or_start_loading(name);
+    finish_every_read();
+    CHECK(texture != NULL && texture->state == CACHED_TEXTURE_READY);
+    return texture->texture;
+}
+
+static void test_the_brightness_paint_draws_the_grey_copy_in_one_channel(void)
+{
+    renderer_texture in_color;
+    renderer_texture in_grey;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/vase_00.gtex", 2, 2);
+    fake_files_add("anims/t_vase.anim", (const unsigned char *)vase_animation, sizeof(vase_animation) - 1);
+    texture_cache_init("tex", 1u << 20);
+    animation_library_init("anims");
+    scene_stage_reset();
+    scene_view_forget_held_poses();
+    scene_stage_set_camera(128.0f, 96.0f);
+    scene_stage_place_object("vase", "t_vase", 120.0f, 120.0f, 1, 0);
+    in_color = loaded("vase_00");
+    scene_stage_set_object_soul_tint("vase", 1.0f, 0.0f, 0.0f, 1.0f, SCENE_SOUL_PAINT_BRIGHTNESS, 1);
+    CHECK(first_draw()->texture == in_color);
+    CHECK(first_draw()->color.green == 1.0f);
+    scene_stage_set_soul_mode(1);
+    scene_view_forget_held_poses();
+    CHECK(first_draw()->texture == in_color);
+    CHECK(first_draw()->color.red == 1.0f && first_draw()->color.green == 0.0f);
+    in_grey = loaded("vase_00-mono");
+    CHECK(in_grey != in_color);
+    CHECK(first_draw()->texture == in_grey);
+    CHECK_INT(first_draw()->is_flat, 0);
+    scene_stage_set_soul_mode(0);
+    CHECK(first_draw()->texture == in_color);
+    scene_stage_set_soul_mode(1);
+    scene_stage_set_soul_ghost(SCENE_GHOST_MISSILE);
+    CHECK(first_draw()->color.red == 0.0f && first_draw()->color.green == 1.0f && first_draw()->color.blue == 0.0f);
+    scene_stage_set_soul_ghost(SCENE_GHOST_CICEL);
+    scene_stage_set_object_soul_tint("vase", 0.8f, 0.1f, 0.1f, 1.0f, SCENE_SOUL_PAINT_FLAT, 0);
+    CHECK(first_draw()->texture == in_color);
+    CHECK_INT(first_draw()->is_flat, 1);
+    scene_stage_set_soul_mode(0);
+    animation_library_clear();
+}
+
+int main(void)
+{
+    test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set();
+    test_the_remastered_set_keeps_its_looks();
+    test_the_parts_of_a_shared_object_take_its_active_look_in_the_ds_set();
+    test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
+    fake_files_reset();
+    return test_finish("unit/ds_ghost_looks");
+}

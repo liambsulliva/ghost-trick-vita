@@ -1,9 +1,11 @@
 #include <string.h>
+#include "game_save.h"
 #include "script_file.h"
 #include "script_machine.h"
 #include "test_support.h"
 
 #define TICKS_BEFORE_THE_TEARDOWN 1
+#define TICKS_THAT_COVER_THE_CHANGE 60
 #define WORD_MAX 32
 #define FLAG_WHEN_NOTHING_IS_PENDING 9
 
@@ -47,9 +49,15 @@ static unsigned int add_flag_set_unless_a_change_is_pending(unsigned int *words,
     return at + 5;
 }
 
-static void start_scene(int with_script_change_first)
+static void add_the_scene_that_only_waits(void)
 {
     static const unsigned int idle_words[] = { 0x2f, 6000, 0x0 };
+
+    CHECK(script_machine_add_source(&machine, "b", next_scene, make_script(next_scene, idle_words, 3), NULL));
+}
+
+static void start_scene(int with_script_change_first)
+{
     unsigned int words[WORD_MAX];
     unsigned int count;
 
@@ -64,7 +72,7 @@ static void start_scene(int with_script_change_first)
     words[count++] = 0x0;
     script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
     CHECK(script_machine_add_source(&machine, "a", scene, make_script(scene, words, count), NULL));
-    CHECK(script_machine_add_source(&machine, "b", next_scene, make_script(next_scene, idle_words, 3), NULL));
+    add_the_scene_that_only_waits();
     CHECK(script_machine_start(&machine, "a"));
 }
 
@@ -98,8 +106,74 @@ static void test_a_requested_script_change_sets_the_condition(void)
     CHECK(!flag_is_set(FLAG_WHEN_NOTHING_IS_PENDING));
 }
 
+static void test_the_ghosts_flames_and_long_hands_last_into_the_next_script(void)
+{
+    static const char *const commands[] = { "SoulFireDisp:Off", "MissileFireDisp:Off", "BossFireDisp:Off", "SoulFireColorActive:On", "BossFireColorActive:On", "CicelHandLong:On", "MissileHandLong:On", "BossHandLong:On", "CoreHoseiOff" };
+    const struct script_ghost_rules *rules;
+    unsigned int index;
+    int ghost;
+
+    start_scene(1);
+    for (index = 0; index < sizeof(commands) / sizeof(commands[0]); index++) {
+        script_soul_run_command(&machine, "Exception", commands[index]);
+    }
+    CHECK(machine.soul.camera_follow_is_off);
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+    CHECK(machine.has_runner && strcmp(machine.runner.source->name, "b") == 0);
+    rules = &machine.ghost_rules;
+    CHECK(rules->active_flame_is_off && rules->missile_flame_is_off && rules->boss_flame_is_off);
+    CHECK(rules->waiting_flames_are_bright && rules->boss_flame_is_bright);
+    for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
+        CHECK(rules->hand_is_long[ghost]);
+    }
+    CHECK(!machine.soul.camera_follow_is_off);
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    CHECK(!rules->active_flame_is_off && !rules->waiting_flames_are_bright && !rules->hand_is_long[SCRIPT_GHOST_CICEL]);
+}
+
+static void load_into_a_new_machine(const char *text, unsigned int size)
+{
+    static struct game_save save;
+
+    CHECK_INT(game_save_read_text(&save, text, size), 1);
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    add_the_scene_that_only_waits();
+    game_save_apply_before_start(&save, &machine);
+    CHECK(script_machine_start(&machine, save.script));
+    game_save_apply_after_start(&save, &machine);
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+}
+
+static void test_a_game_saved_in_the_next_script_loads_with_the_flags_it_was_given(void)
+{
+    static struct game_save save;
+    static char text[GAME_SAVE_TEXT_MAX];
+    static char old_text[GAME_SAVE_TEXT_MAX];
+    unsigned int size;
+
+    start_scene(1);
+    script_soul_run_command(&machine, "Exception", "CicelHandLong:On");
+    script_soul_run_command(&machine, "Exception", "SoulFireColorActive:On");
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+    game_save_capture(&save, &machine, "b");
+    size = game_save_write_text(&save, text, sizeof(text));
+    memset(&save.ghost_rules, 0, sizeof(save.ghost_rules));
+    load_into_a_new_machine(old_text, game_save_write_text(&save, old_text, sizeof(old_text)));
+    CHECK(!machine.ghost_rules.hand_is_long[SCRIPT_GHOST_CICEL] && !machine.ghost_rules.waiting_flames_are_bright);
+    CHECK(script_soul_reach(&machine) == SCRIPT_CICEL_REACH_DS_PIXELS);
+    load_into_a_new_machine(text, size);
+    CHECK(machine.ghost_rules.waiting_flames_are_bright && !machine.ghost_rules.boss_flame_is_bright);
+    CHECK(script_soul_reach(&machine) == SCRIPT_LONG_HAND_REACH_DS_PIXELS);
+    start_scene(1);
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+    CHECK(!machine.ghost_rules.waiting_flames_are_bright);
+    CHECK(script_soul_reach(&machine) == SCRIPT_CICEL_REACH_DS_PIXELS);
+}
+
 int main(void)
 {
+    test_a_game_saved_in_the_next_script_loads_with_the_flags_it_was_given();
+    test_the_ghosts_flames_and_long_hands_last_into_the_next_script();
     test_with_no_change_pending_the_condition_is_clear();
     test_a_requested_script_change_sets_the_condition();
     return test_finish("unit/script_change_pending");

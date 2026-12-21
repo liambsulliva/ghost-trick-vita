@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "crc32.h"
+#include "script_classes.h"
 #include "script_tables.h"
 #include "text_lines.h"
 
@@ -12,6 +13,7 @@
 #define SOUL_LINKED_STYLE_NAME "linked"
 #define SOUL_DEAD_STYLE_NAME "dead"
 #define SOUL_PHONE_VIEW_STYLE_NAME "phone_view"
+#define SOUL_CORELESS_STYLE_NAME "coreless"
 #define TABLE_LINE_MAX 320
 #define NAME_SCAN ASSET_NAME_SCAN
 #define NO_LABEL "-"
@@ -617,7 +619,7 @@ static int read_soul_line(struct script_tables *tables, const char *line)
     style = &tables->soul_styles[tables->soul_style_count];
     memset(style, 0, sizeof(*style));
     style->turns_with_ghost = 0;
-    if (sscanf(line, "class %x %f %f %f %f %d %d", &style->class_id, &style->red, &style->green, &style->blue, &style->alpha, &style->is_flat, &style->turns_with_ghost) >= 6 || sscanf(line, "object " NAME_SCAN " %f %f %f %f %d %d", style->object_name, &style->red, &style->green, &style->blue, &style->alpha, &style->is_flat, &style->turns_with_ghost) >= 6) {
+    if (sscanf(line, "class %x %f %f %f %f %d %d", &style->class_id, &style->red, &style->green, &style->blue, &style->alpha, &style->paint, &style->turns_with_ghost) >= 6 || sscanf(line, "object " NAME_SCAN " %f %f %f %f %d %d", style->object_name, &style->red, &style->green, &style->blue, &style->alpha, &style->paint, &style->turns_with_ghost) >= 6) {
         tables->soul_style_count = tables->soul_style_count + 1;
     }
     return 1;
@@ -677,6 +679,30 @@ int script_tables_read_route_pacing(struct script_tables *tables, const char *te
     return script_route_read_pacing(&tables->route, text, text_size);
 }
 
+static const struct script_soul_style *soul_style_named(const struct script_tables *tables, const char *name)
+{
+    int index;
+
+    for (index = 0; index < tables->soul_style_count; index++) {
+        if (strcmp(tables->soul_styles[index].object_name, name) == 0) {
+            return &tables->soul_styles[index];
+        }
+    }
+    return NULL;
+}
+
+static const struct script_soul_style *soul_style_of_class(const struct script_tables *tables, unsigned int class_id)
+{
+    int index;
+
+    for (index = 0; index < tables->soul_style_count; index++) {
+        if (tables->soul_styles[index].object_name[0] == '\0' && tables->soul_styles[index].class_id == class_id) {
+            return &tables->soul_styles[index];
+        }
+    }
+    return NULL;
+}
+
 const struct script_soul_style *script_tables_soul_style(const struct script_tables *tables, unsigned int class_id, int is_human, int has_core, enum script_soul_look look, int is_dead)
 {
     unsigned int wanted_class;
@@ -697,19 +723,24 @@ const struct script_soul_style *script_tables_soul_style(const struct script_tab
             return style;
         }
     }
-    return NULL;
+    return script_class_is_gimmick(class_id) ? soul_style_named(tables, SOUL_CORELESS_STYLE_NAME) : NULL;
 }
 
-const struct script_soul_style *script_tables_phone_view_style(const struct script_tables *tables)
+//* native func_02059cac paints an object with no core by its brightness, and func_02059d20 gives the others the red of the scripted view
+const struct script_soul_style *script_tables_phone_view_style(const struct script_tables *tables, unsigned int class_id, int has_core)
 {
-    int index;
+    const struct script_soul_style *coreless;
+    const struct script_soul_style *own;
 
-    for (index = 0; index < tables->soul_style_count; index++) {
-        if (strcmp(tables->soul_styles[index].object_name, SOUL_PHONE_VIEW_STYLE_NAME) == 0) {
-            return &tables->soul_styles[index];
-        }
+    coreless = soul_style_named(tables, SOUL_CORELESS_STYLE_NAME);
+    own = soul_style_of_class(tables, class_id);
+    if (coreless != NULL && !script_class_is_gimmick(class_id)) {
+        return own;
     }
-    return NULL;
+    if (coreless != NULL && !has_core && own == NULL) {
+        return coreless;
+    }
+    return soul_style_named(tables, SOUL_PHONE_VIEW_STYLE_NAME);
 }
 
 //* native func_02066b80 marks the light of the meteorite for the ghost view alone and these others for both views, and func_0206705c leaves the rest to the living world

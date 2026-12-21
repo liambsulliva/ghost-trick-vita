@@ -57,6 +57,22 @@ class DsRoomsTests(unittest.TestCase):
         self.assertEqual(rgba[3], 0)
         self.assertEqual(rgba[8 * 4 + 3], 255)
 
+    def test_each_ghost_sees_the_room_in_one_channel_at_full_strength(self):
+        grey = [(index * 8 * 306 + (31 - index) * 8 * 117) >> 13 for index in range(32)]
+        for ghost, channel in (("cicel", 0), ("missile", 1), ("boss", 2)):
+            colors = ds_rooms.palette_rgba(synthetic_plate(16, 16, pattern), ghost)
+            for index in range(1, 32):
+                wanted = [0, 0, 0, 255]
+                wanted[channel] = grey[index] * 255 // 31
+                self.assertEqual(list(colors[index]), wanted, (ghost, index))
+            self.assertEqual(colors[0][3], 0)
+            self.assertEqual(ds_rooms.seen_by(ghost, 31, 31, 31)[channel], 31)
+
+    def test_a_plate_bakes_one_copy_for_each_ghost_that_sees_it(self):
+        plate = {"name": "room", "soul_plate": "room-soul", "ghost_plates": {"missile": "room-soul-missile", "boss": "room-soul-boss"}}
+        self.assertEqual(ds_rooms.variants_of(plate), [("room", None), ("room-soul", "cicel"), ("room-soul-missile", "missile"), ("room-soul-boss", "boss")])
+        self.assertEqual(ds_rooms.variants_of({"name": "hall"}), [("hall", None)])
+
     def test_a_plate_whose_size_does_not_match_its_bytes_is_refused(self):
         plate = synthetic_plate(16, 16, pattern)
         with self.assertRaises(ds_rooms.PlateRefused):
@@ -70,7 +86,7 @@ class DsRoomsTests(unittest.TestCase):
         original = ds_rooms.read_plate_entries
         ds_rooms.read_plate_entries = lambda pack_bytes: {3: synthetic_plate(16, 16, pattern), 4: synthetic_plate(32, 16, pattern)}
         try:
-            paths, names, missing = ds_rooms.bake_plates(plates, b"", None, None, "unused", record, "code")
+            paths, names, missing = ds_rooms.bake_plates(plates, b"", record, "code")
         finally:
             ds_rooms.read_plate_entries = original
         self.assertEqual(paths, ["textures/ds_plate_3.gtex", "textures/ds_plate_4.gtex"])

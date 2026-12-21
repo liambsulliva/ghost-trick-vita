@@ -320,7 +320,7 @@ void scene_stage_set_world_covered(int is_on)
     stage.world_is_covered = is_on != 0;
 }
 
-void scene_stage_set_object_soul_tint(const char *object_name, float red, float green, float blue, float alpha, int is_flat, int turns_with_ghost)
+void scene_stage_set_object_soul_tint(const char *object_name, float red, float green, float blue, float alpha, int paint, int turns_with_ghost)
 {
     struct scene_object *object;
 
@@ -331,7 +331,7 @@ void scene_stage_set_object_soul_tint(const char *object_name, float red, float 
         object->soul_green = green;
         object->soul_blue = blue;
         object->soul_alpha = alpha;
-        object->soul_is_flat = is_flat;
+        object->soul_paint = paint;
         object->soul_turns_with_ghost = turns_with_ghost;
     }
 }

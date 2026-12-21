@@ -142,7 +142,7 @@ struct script_soul_style {
     float green;
     float blue;
     float alpha;
-    int is_flat;
+    int paint;
     int turns_with_ghost;
 };
 
@@ -299,7 +299,7 @@ int script_tables_read_ui_clips(struct script_tables *tables, const char *text, 
 int script_tables_read_core_labels(struct script_tables *tables, const char *text, unsigned int text_size);
 const struct script_core_label *script_tables_find_core_label(const struct script_tables *tables, int core_info);
 const struct script_soul_style *script_tables_soul_style(const struct script_tables *tables, unsigned int class_id, int is_human, int has_core, enum script_soul_look look, int is_dead);
-const struct script_soul_style *script_tables_phone_view_style(const struct script_tables *tables);
+const struct script_soul_style *script_tables_phone_view_style(const struct script_tables *tables, unsigned int class_id, int has_core);
 int script_effect_shows_in(int effect_id, int soul_is_on);
 int script_effect_is_on_the_screen(int effect_id);
 int script_effect_turns_over(int effect_id);
