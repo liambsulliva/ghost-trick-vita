@@ -184,7 +184,8 @@ static void on_screen_filter_changed(int mode)
         scene_stage_set_camera_tone();
         return;
     }
-    if (mode == SCREEN_FILTER_NONE) {
+    //* native func_0200e930 gives every color back on 0, but not to the still picture a grey effect holds, so only the remaster keeps the grey
+    if (mode == SCREEN_FILTER_NONE && (!texture_cache_sharp_art_is_on() || grey_world_effect[0] != '\0')) {
         scene_stage_spare_new_art_from_grey();
         return;
     }
@@ -1226,6 +1227,7 @@ static const struct script_outputs bridge_outputs = {
     .soul_exchange_changed = script_view_exchange_changed,
     .soul_core_marked = timed_soul_core_marked,
     .soul_start_pulsed = script_view_soul_start_pulsed,
+    .ds_art_is_on = texture_cache_sharp_art_is_on,
     .soul_mark_changed = timed_soul_mark_changed,
     .soul_flash_changed = script_view_soul_flash_changed,
     .film_frame_changed = script_view_film_frame_changed,

@@ -3294,7 +3294,7 @@ Guard: `script_exchange_note_core` starts `ANSWER_WAIT_TICKS` at each answer. A 
 
 Under a talk in the ghost view the ring and the core's name came back every 260 ticks. A replay of the whole game at normal pace had the mark up for 14,984 of the 212,924 ticks with a page open there, and scripts had the view in demo mode for 12,033 of those. Entry 311 had measured one scene, the cot lesson in Chapter 1, and took it for the rule.
 
-Native has no ring. `func_02040570` keeps the core's words on the lower panel whether a talk is open or not, so the PC version decides when the ring shows:
+Native has no ring. `func_02040570` keeps the core's words on the lower panel whether a talk is open or not, so the PC version decides when the ring shows. The DS set has no ring and follows native (root cause 482). On PC:
 
 | Talk in the ghost view | PC footage | Ring |
 | --- | --- | --- |
@@ -3323,7 +3323,7 @@ Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks t
 
 Many grey memories end with op 0x13 and the value 0 while the picture stays up. The port turned the whole room back to colour on that tick, so the last lines of those scenes played in full colour.
 
-Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one. Its picture was compared in these places:
+Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one for the remastered set, and the DS set follows native (root cause 482). The PC picture was compared in these places:
 
 | PC time | Scene | What the frame shows |
 | --- | --- | --- |
@@ -3396,6 +3396,28 @@ The whole route was then measured on every tick where the player has the control
 Native has no hints.
 
 Guard: `route_check.py` and the smoke test now fail on `hint_has_no_target`. `tests/tools/test_route_check.py` checks it, and one mutation covers it.
+
+### 482. The DS set followed two rules that only the PC version has
+
+Root causes 466 and 467 came from PC footage, but the port applied them to both sets. Native decides for the DS set.
+
+| | Native | DS set before | DS set now |
+| --- | --- | --- | --- |
+| Op 0x13 with 0 | `func_0200e930` clears the mode table and restores every palette | the room stayed grey | the room gets its colours back on that tick |
+| The possessed core's words | `func_02040570` keeps them on the panel, with no check for a talk or a script | hidden while a script held the soul | they stay in their usual cycle |
+| A linked pair | `func_02034ac4` gives both objects palette 0x88, which is pure white | near white, 250 of 255 | the same |
+
+The pale colour of a linked pair needed no change. Palette 0x88 in `cpac_2d.bin` has every colour at 31, 31, 31, so both versions turn the pair pale.
+
+The ring of root cause 466 was never drawn in the DS set, because its art, `ui_mark`, is on the list of art the cartridge doesn't have. Only the core's words and their line show there. A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
+
+Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it in the DS set either.
+
+Another way this could have gone wrong was checked too. An actor that keeps its colours after op 0x13 could have stayed in colour under a later grey effect. The whole-game replay starts 15 of these effects, and no actor had that mark at any of them.
+
+The class is every rule taken from PC footage where native does something else. The script code now asks `script_machine_shows_ds_art` before it uses one.
+
+Guard: `test_wipe_grey_and_scripted_view.c` and `test_colors_kept_under_the_gray_filter.c` check op 0x13 for each set, and `test_core_labels.c` checks the words for each set. Six new mutations cover it.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

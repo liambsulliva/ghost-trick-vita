@@ -363,13 +363,13 @@ static int another_picture_hides_the_mark(const struct script_machine *machine)
 
 static int a_scripted_event_holds_the_soul(const struct script_machine *machine);
 
-//* the ring is the remaster's own, and there it shows in the ghost view only while the player may move
+//* native func_02040570 keeps the core's words up whatever holds the soul, and the remaster shows its ring in the ghost view only while the player may move
 static int the_mark_waits_for_control(const struct script_machine *machine)
 {
     const struct script_soul *soul;
 
     soul = &machine->soul;
-    if (!soul->is_on || soul->view_change_ticks_left > 0) {
+    if (!soul->is_on || soul->view_change_ticks_left > 0 || script_machine_shows_ds_art(machine)) {
         return 0;
     }
     if (machine->talk.phase != SCRIPT_TALK_CLOSED && machine->talk.leaves_the_mark_on) {

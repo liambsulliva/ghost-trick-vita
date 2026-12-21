@@ -55,6 +55,11 @@ void script_machine_start_from_black(struct script_machine *machine)
     machine->brightness = -NATIVE_BRIGHTNESS_SCALE;
 }
 
+int script_machine_shows_ds_art(const struct script_machine *machine)
+{
+    return machine->outputs != NULL && machine->outputs->ds_art_is_on != NULL && machine->outputs->ds_art_is_on();
+}
+
 void script_machine_init(struct script_machine *machine, const struct script_outputs *outputs, enum script_timing timing, const char *stop_act)
 {
     memset(machine, 0, sizeof(*machine));

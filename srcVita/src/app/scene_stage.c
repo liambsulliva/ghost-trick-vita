@@ -298,10 +298,10 @@ int scene_stage_grey_new_art_is_spared(void)
     return stage.mono_mode_is_on && stage.new_art_keeps_its_colors ? stage.greys_begun : 0;
 }
 
-//* a new room and the ghost view both load the room's colors again
+//* a new room and the ghost view both load the room's colors again in the remaster, and in the DS set only the script ends the grey
 void scene_stage_end_the_spared_grey(void)
 {
-    if (scene_stage_grey_new_art_is_spared()) {
+    if (!texture_cache_sharp_art_is_on() && scene_stage_grey_new_art_is_spared()) {
         scene_stage_set_mono_mode(0);
     }
 }
