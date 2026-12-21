@@ -30,6 +30,7 @@ struct game_save {
     unsigned int pills_registered;
     int trick_is_on;
     int rollback_is_on;
+    struct script_ghost_rules ghost_rules;
     int has_soul_state;
     int game_cleared;
     int is_chapter_select;
