@@ -4337,6 +4337,16 @@ Only the debug build runs smoke flows, so there is no native function to follow.
 
 Guard: `test_shows_talk_identifies_the_active_message_and_page` in `tests/integration/test_viewer_app.c` checks wrong pages, wrong messages, transitions while switching out or closing, and malformed specifiers through `smoke_run`. `test_smoke_run.c` checks multi-word arguments passed to `shows`.
 
+### 534. Screen stills let later handlers reload the man in red two ticks early
+
+In `chk-r1c17-083400.mp4` at 4:18, the man in red stayed grey under the third spotlight in `st14_game050`. Root 525 in `63fa3ceb` made `ObjColorModeReset` run immediately so same-tick `op_0af` reloads saw colour, aligning Jowd at tick 291 and both officers at tick 251. In `st02_demo510`, handler `0xbc9a` runs two `op_0f3` stills at `0xbd76` and `0xbde6` and two `op_037` talks at `0xbd86` and `0xbdf6` before the second `ObjColorModeReset` at `0xbe18`. Meanwhile handler `0xbfa0` waits 1,102 unpaused ticks across five `op_02f` waits before reloading `st02_demohum3` with `op_0af 2549` at `0xbffe`. In `tmp/dev/out/r1c17.log`, `st02_demo510` starts at tick 16309, Talk 1 pauses 188 ticks and Talk 2 pauses 177 ticks, placing `ObjColorModeReset` and `spot3` at tick 17778. Because `op_0f3` did not pause sibling handlers on its tick, handler `0xbfa0` ran `op_0af 2549` at tick 17776, two ticks before the reset, while `op_013 1` from tick 17170 still held grey mode.
+
+Native `func_02023fdc` handles `op_0f3` and `op_0f4` by calling `func_0202682c`, which sets bit 18 of `game + 0x10`, and returning 0. Both `func_02027db8` and `func_02051358` check bit 18 through `func_02027ea4` before checking pause class or stepping any handler, so every remaining handler and object skips that tick until `func_02063cac` clears bit 18 through `func_020322b4`. With both `op_0f3` ticks holding handler `0xbfa0`, its reload moves from tick 17776 to tick 17778, on the same tick and after `0xbe18 ObjColorModeReset`. The port only stopped `run_ticks` from running a second tick in the same frame for the capture and never held the remaining handlers or objects on the `op_0f3` tick itself.
+
+The class is every `op_0f3` across 81 scripts, 186 calls in total, whenever parallel handlers or later objects share the tick. `script_machine` now sets `screen_still_hold` on `op_0f3` and clears it at the start of the next tick. `script_machine_vm_is_paused` returns 1 and `update_object` skips remaining handlers and objects while `screen_still_hold` is set.
+
+Guard: `test_screen_still_holds_later_handlers_and_objects_for_the_tick` in `tests/unit/test_colors_kept_under_the_gray_filter.c` runs two `op_0f3` stills before `ObjColorModeReset` with a sibling handler and a later `PAUSE_CLASS_FREE` object reloading actors on the aligned tick, and checks that both stay grey until that tick and return to colour on it while another actor stays grey.
+
 ## Still open
 
 A player can see or hear these:

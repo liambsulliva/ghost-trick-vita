@@ -125,6 +125,108 @@ static void test_a_palette_reload_in_the_same_tick_sees_the_reset(void)
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
 }
 
+static void test_screen_still_holds_later_handlers_and_objects_for_the_tick(void)
+{
+    static const unsigned char strings[] = "GameApp\0Exception\0ObjColorModeReset\0killer\0other";
+    enum {
+        exception = sizeof("GameApp"),
+        reset = exception + sizeof("Exception"),
+        actor_killer = reset + sizeof("ObjColorModeReset"),
+        actor_other = actor_killer + sizeof("killer"),
+        handler_1_pc = 15,
+        handler_2_pc = 20
+    };
+    static unsigned char code[] = {
+        0x2f, 0, 2, 0,
+        0xf3, 0, 1, 0,
+        0x2f, 0, 2, 0,
+        0xf3, 0, 1, 0,
+        0x2f, 0, 2, 0,
+        0x1d, 0, 0, 0, exception, 0, reset, 0,
+        0x13, 0x01,
+        0x2f, 0, 8, 0,
+        0xaf, 0, actor_killer, 0,
+        0x13, 0x01,
+        0x2f, 0, 8, 0,
+        0xaf, 0, actor_other, 0,
+        0x13, 0x01
+    };
+    struct script_file *file;
+    int tick;
+
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    file = &machine.sources[0].file;
+    file->code = code;
+    file->word_count = sizeof(code) / SCRIPT_FILE_BYTES_PER_WORD;
+    file->strings = strings;
+    file->string_size = sizeof(strings);
+    machine.object_count = 4;
+
+    machine.objects[0].name = "stage";
+    machine.objects[0].main_vm.has_ended = 1;
+    machine.objects[0].idle_handler = SCRIPT_NO_SELECTION;
+    machine.objects[0].handler_count = 2;
+    machine.objects[0].handlers[0].is_busy = 1;
+    machine.objects[0].handlers[0].vm.kind = SCRIPT_VM_HANDLER;
+    machine.objects[0].handlers[0].vm.owner = &machine.objects[0];
+    machine.objects[0].handlers[0].vm.source = &machine.sources[0];
+    machine.objects[0].handlers[0].vm.selected_object = SCRIPT_NO_SELECTION;
+    machine.objects[0].handlers[0].vm.pc = 0;
+    machine.objects[0].handlers[0].vm.start_pc = 0;
+    machine.objects[0].handlers[1].is_busy = 1;
+    machine.objects[0].handlers[1].vm.kind = SCRIPT_VM_HANDLER;
+    machine.objects[0].handlers[1].vm.owner = &machine.objects[0];
+    machine.objects[0].handlers[1].vm.source = &machine.sources[0];
+    machine.objects[0].handlers[1].vm.selected_object = SCRIPT_NO_SELECTION;
+    machine.objects[0].handlers[1].vm.pc = handler_1_pc;
+    machine.objects[0].handlers[1].vm.start_pc = handler_1_pc;
+
+    machine.objects[1].name = "killer";
+    machine.objects[1].actor.exists = 1;
+    machine.objects[1].is_sleeping = 1;
+
+    machine.objects[2].name = "other";
+    machine.objects[2].actor.exists = 1;
+    machine.objects[2].main_vm.has_ended = 1;
+    machine.objects[2].main_vm.pause_class = PAUSE_CLASS_FREE;
+    machine.objects[2].idle_handler = SCRIPT_NO_SELECTION;
+    machine.objects[2].handler_count = 1;
+    machine.objects[2].handlers[0].is_busy = 1;
+    machine.objects[2].handlers[0].vm.kind = SCRIPT_VM_HANDLER;
+    machine.objects[2].handlers[0].vm.owner = &machine.objects[2];
+    machine.objects[2].handlers[0].vm.source = &machine.sources[0];
+    machine.objects[2].handlers[0].vm.selected_object = SCRIPT_NO_SELECTION;
+    machine.objects[2].handlers[0].vm.pc = handler_2_pc;
+    machine.objects[2].handlers[0].vm.start_pc = handler_2_pc;
+
+    machine.objects[3].name = "bystander";
+    machine.objects[3].actor.exists = 1;
+    machine.objects[3].is_sleeping = 1;
+
+    set_filter(GRAY);
+    for (tick = 0; tick < 4; tick++) {
+        script_machine_tick(&machine);
+    }
+    CHECK_INT(machine.screen_still_hold, 1);
+    CHECK_INT(script_machine_vm_is_paused(&machine, &machine.objects[0].handlers[1].vm), 1);
+    CHECK_INT(script_machine_vm_is_paused(&machine, &machine.objects[2].handlers[0].vm), 1);
+    script_machine_tick(&machine);
+    CHECK_INT(machine.screen_still_hold, 0);
+    for (tick = 5; tick < 11; tick++) {
+        script_machine_tick(&machine);
+    }
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
+    CHECK_INT(machine.objects[2].actor.keeps_its_colors, 0);
+    CHECK_INT(machine.objects[0].handlers[1].is_busy, 1);
+    CHECK_INT(machine.objects[2].handlers[0].is_busy, 1);
+    script_machine_tick(&machine);
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 1);
+    CHECK_INT(machine.objects[2].actor.keeps_its_colors, 1);
+    CHECK_INT(machine.objects[3].actor.keeps_its_colors, 0);
+    CHECK_INT(machine.objects[0].handlers[1].is_busy, 0);
+    CHECK_INT(machine.objects[2].handlers[0].is_busy, 0);
+}
+
 static void finish_every_read(void)
 {
     int round;
@@ -177,6 +279,7 @@ int main(void)
     test_the_ds_set_spares_nothing_once_the_filter_is_off();
     test_an_actor_reloads_in_color_only_after_the_mode_reset();
     test_a_palette_reload_in_the_same_tick_sees_the_reset();
+    test_screen_still_holds_later_handlers_and_objects_for_the_tick();
     test_the_stage_draws_the_kept_colors();
     fake_files_reset();
     return test_finish("unit/colors_kept_under_the_gray_filter");
