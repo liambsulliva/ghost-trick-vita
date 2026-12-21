@@ -4463,6 +4463,12 @@ Native's ghost view update (`func_02032914`) moves the camera 4 pixels a tick to
 
 Guard: `follow_point_in_ghost_view` has no wait of its own; what stops it is a busy core, `CoreHoseiOff` or `HoseiOff`, as in native. `tests/unit/test_ghost_view_camera_follow.c` checks that the camera moves on the first tick of an opening and keeps moving through it, and that a scripted view moves exactly one step before `HoseiOff`.
 
+### 545. The fountain's water stayed blue in the ghost view
+
+In the finale the water and its spray (effects 0xf4 and 0xf6) kept their living colours over the red, green and blue rooms. PC paints them by their brightness in the ghost's colour (PC 8:38:58), like the room. Native's `func_02066b80` gives five effects a mark no other effect gets (+0xd4 bit 6): 0xce, 0xf4 to 0xf6 and 0x100. The code that reads the mark isn't in the decompiled source, so the colour comes from the footage. Effects 1 to 13 show in both views too, but they have no such mark and keep their colours.
+
+Guard: `script_effect_takes_the_ghost_color` holds native's list, and `draw_fx_frame` draws those five from their grey art in the active ghost's colour. `tests/unit/test_effects_show_in_their_view.c` checks all five with each ghost, and that effects 1 and 13 keep their colours.
+
 ## Still open
 
 A player can see or hear these:

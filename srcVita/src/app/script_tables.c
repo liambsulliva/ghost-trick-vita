@@ -776,6 +776,12 @@ int script_effect_shows_in(int effect_id, int soul_is_on)
     }
 }
 
+//* native func_02066b80 gives these a mark of their own, and PC paints them by their brightness like the room
+int script_effect_takes_the_ghost_color(int effect_id)
+{
+    return effect_id == 0xce || (effect_id >= 0xf4 && effect_id <= 0xf6) || effect_id == 0x100;
+}
+
 //* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the DS screen with y pointing up and leaves the camera out
 int script_effect_is_on_the_screen(int effect_id)
 {

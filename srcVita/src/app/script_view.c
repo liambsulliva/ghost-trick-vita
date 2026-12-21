@@ -5,6 +5,7 @@
 #include "dark_cover.h"
 #include "film_belts.h"
 #include "fx_playhead.h"
+#include "ghost_tint.h"
 #include "phone_split.h"
 #include "rain_field.h"
 #include "renderer.h"
@@ -252,6 +253,8 @@ static float still_alpha = 1.0f;
 static int still_holds_a_fade;
 static int still_holds_a_cover;
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+//* measured on the fountain water in the PC footage
+static const struct renderer_color room_red = { 1.0f, 0.1f, 0.0f, 1.0f };
 static const struct renderer_color soul_orb = { 0.73f, 0.74f, 0.94f, 1.0f };
 static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
     { 0.0f, 0.0f, 0.0f, 1.0f },
@@ -1254,14 +1257,21 @@ static void turn_grey_with_the_room(char *name, int spared_from_grey)
     }
 }
 
-static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page, int spared_from_grey)
+static int is_painted_by_its_brightness(const struct view_effect *effect)
+{
+    return soul_is_on && script_effect_takes_the_ghost_color(effect->row->id);
+}
+
+static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page, const struct view_effect *effect)
 {
     char name[ASSET_NAME_MAX];
     const struct cached_texture *texture;
 
     fx_page_name(movie, page, name);
-    if (!scene_stage_view()->camera_tone_is_on) {
-        turn_grey_with_the_room(name, spared_from_grey);
+    if (is_painted_by_its_brightness(effect)) {
+        strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
+    } else if (!scene_stage_view()->camera_tone_is_on) {
+        turn_grey_with_the_room(name, effect->spared_from_grey);
     }
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
@@ -1335,7 +1345,7 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
         screen_corners[index * 2] = screen_x + (x * cosine - y * sine) * pixels;
         screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * pixels;
     }
-    tint = white;
+    tint = is_painted_by_its_brightness(effect) ? ghost_tint_turned(room_red, scene_stage_soul_ghost()) : white;
     tint.alpha = frame->alpha;
     if (effect->fade_ticks > 0) {
         tint.alpha = frame->alpha * (float)effect->fade_ticks_left / (float)effect->fade_ticks;
@@ -1351,7 +1361,7 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
             batched = 0;
         }
         if (batched == 0) {
-            texture = fx_page_texture(movie, piece->page, effect->spared_from_grey);
+            texture = fx_page_texture(movie, piece->page, effect);
         }
         add_fx_piece(piece, screen_corners, &corners[batched * 6]);
         batched = batched + 1;

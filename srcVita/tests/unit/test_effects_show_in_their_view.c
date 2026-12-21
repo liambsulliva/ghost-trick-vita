@@ -41,8 +41,10 @@ static int views_that_draw(int effect_id)
     fake_renderer_reset();
     fake_reader_reset();
     fake_files_add_rgba_texture("assets/textures/fx_light_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_files_add_rgba_texture("assets/textures/fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX ".gtex", PAGE_SIDE, PAGE_SIDE);
     texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
     texture_cache_load_now("fx_light_00");
+    texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX);
     scene_stage_reset();
     scene_stage_set_camera(0.0f, 0.0f);
     scene_view_start();
@@ -54,7 +56,7 @@ static int views_that_draw(int effect_id)
     return (the_page_is_drawn(0) ? LIVING_WORLD : 0) + (the_page_is_drawn(1) ? GHOST_VIEW : 0);
 }
 
-static renderer_texture page_drawn(void)
+static const struct fake_draw *page_draw(void)
 {
     int index;
 
@@ -62,10 +64,60 @@ static renderer_texture page_drawn(void)
     script_view_draw_on_world();
     for (index = 0; index < fake_renderer_draw_count(); index++) {
         if (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == PAGE_SIDE) {
-            return fake_renderer_draw(index)->texture;
+            return fake_renderer_draw(index);
         }
     }
-    return 0;
+    return NULL;
+}
+
+static renderer_texture page_drawn(void)
+{
+    const struct fake_draw *draw;
+
+    draw = page_draw();
+    return draw != NULL ? draw->texture : 0;
+}
+
+static void check_the_paint_in_the_ghost_view(int effect_id, int takes_the_ghost_color)
+{
+    static const int ghosts[] = { SCENE_GHOST_CICEL, SCENE_GHOST_MISSILE, SCENE_GHOST_BOSS };
+    renderer_texture in_color;
+    renderer_texture in_grey;
+    int index;
+
+    CHECK_INT(views_that_draw(effect_id), BOTH_VIEWS);
+    in_color = texture_cache_load_now("fx_light_00")->texture;
+    in_grey = texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX)->texture;
+    script_view_soul_changed(0, 0);
+    CHECK(page_drawn() == in_color);
+    script_view_soul_changed(1, 0);
+    for (index = 0; index < 3; index++) {
+        const struct fake_draw *draw;
+        float strongest;
+
+        scene_stage_set_soul_ghost(ghosts[index]);
+        draw = page_draw();
+        CHECK(draw != NULL && draw->texture == (takes_the_ghost_color ? in_grey : in_color));
+        if (draw == NULL) {
+            continue;
+        }
+        strongest = index == 0 ? draw->color.red : (index == 1 ? draw->color.green : draw->color.blue);
+        CHECK(strongest == 1.0f);
+        CHECK((draw->color.red + draw->color.green + draw->color.blue < 1.5f) == takes_the_ghost_color);
+    }
+    scene_stage_set_soul_ghost(SCENE_GHOST_CICEL);
+}
+
+static void test_the_marked_effects_take_the_color_of_the_ghost(void)
+{
+    static const int marked[] = { 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(marked) / sizeof(marked[0]); index++) {
+        check_the_paint_in_the_ghost_view(marked[index], 1);
+    }
+    check_the_paint_in_the_ghost_view(1, 0);
+    check_the_paint_in_the_ghost_view(13, 0);
 }
 
 static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
@@ -74,7 +126,6 @@ static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
     renderer_texture in_grey;
 
     CHECK_INT(views_that_draw(1), BOTH_VIEWS);
-    fake_files_add_rgba_texture("assets/textures/fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX ".gtex", PAGE_SIDE, PAGE_SIDE);
     in_color = texture_cache_load_now("fx_light_00")->texture;
     in_grey = texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX)->texture;
     script_view_soul_changed(0, 0);
@@ -106,6 +157,7 @@ int main(void)
     for (index = 0; index < sizeof(living_only) / sizeof(living_only[0]); index++) {
         CHECK_INT(views_that_draw(living_only[index]), LIVING_WORLD);
     }
+    test_the_marked_effects_take_the_color_of_the_ghost();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");
