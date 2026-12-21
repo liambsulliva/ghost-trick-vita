@@ -25,7 +25,7 @@ static unsigned char next_scene[SCRIPT_FILE_HEADER_SIZE + 64];
 
 static const char strings[] = "\0\0b\0";
 
-static void on_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
+static void on_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
 {
     int index;
 
@@ -38,7 +38,7 @@ static void on_styled(const char *object_name, unsigned int class_id, int has_co
     }
     scripted_view_count = scripted_view_count + is_scripted_view;
     styled_count = styled_count + 1;
-    active_count = active_count + is_active;
+    active_count = active_count + (look == SCRIPT_SOUL_LOOK_ACTIVE);
 }
 
 static void on_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)

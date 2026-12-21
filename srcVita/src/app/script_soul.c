@@ -152,6 +152,11 @@ static void core_position(const struct script_machine *machine, int object_index
     }
 }
 
+void script_soul_core_position(const struct script_machine *machine, int object_index, int slot, float *x, float *y)
+{
+    core_position(machine, object_index, slot, x, y);
+}
+
 #define DEAD_TALK_GIMMICK_CLASS_ID 0x2981d97eu
 
 static int core_is_for_the_dead(const struct script_machine *machine, int object_index)
@@ -380,12 +385,14 @@ static void report_soul_view(struct script_machine *machine)
     struct script_soul *soul;
     int index;
     int is_joined;
+    int is_swapping;
     int is_scripted_view;
     int lit_object;
     int slot;
 
     soul = &machine->soul;
     is_joined = script_soul_is_joined_to_a_corpse(machine);
+    is_swapping = script_exchange_draws_the_strands(machine);
     lit_object = is_joined ? script_soul_core_the_scripts_see(machine, &slot) : soul->active_object;
     report_the_start_core(machine);
     if (machine->outputs->soul_cursor_moved != NULL) {
@@ -404,7 +411,7 @@ static void report_soul_view(struct script_machine *machine)
                 along = 1.0f - (float)soul->drag_ticks_left / (float)soul->drag_stream_ticks;
                 machine->outputs->soul_cursor_moved(1, soul->drag_from_x + (target_x - soul->drag_from_x) * along, soul->drag_from_y + (target_y - soul->drag_from_y) * along, soul->drag_from_x, soul->drag_from_y, SCRIPT_SOUL_STREAM);
             }
-        } else if (soul->is_on && !is_joined && soul->active_object != NO_CORE) {
+        } else if (soul->is_on && !is_joined && !is_swapping && soul->active_object != NO_CORE) {
             float flame_x;
             float flame_y;
 
@@ -420,8 +427,9 @@ static void report_soul_view(struct script_machine *machine)
         }
     }
     if (machine->outputs->soul_chain_moved != NULL) {
-        machine->outputs->soul_chain_moved(soul->chain.x, soul->chain.y, soul->is_on && !is_joined && soul->tip_is_out && soul->drag_ticks_left == 0);
+        machine->outputs->soul_chain_moved(soul->chain.x, soul->chain.y, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
+    script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
         if (soul->mark_age_ticks >= 0 && !is_joined && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine)) {
             float x;
@@ -440,7 +448,13 @@ static void report_soul_view(struct script_machine *machine)
     }
     for (index = 0; index < machine->object_count; index++) {
         if (machine->outputs->soul_object_styled != NULL && machine->objects[index].actor.exists) {
-            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, soul->is_on && index == lit_object, object_wears_the_dead_look(machine, index), is_scripted_view);
+            enum script_soul_look look;
+
+            look = script_exchange_look(machine, index);
+            if (look == SCRIPT_SOUL_LOOK_PLAIN && soul->is_on && index == lit_object) {
+                look = SCRIPT_SOUL_LOOK_ACTIVE;
+            }
+            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, look, object_wears_the_dead_look(machine, index), is_scripted_view);
         }
         if (!soul->is_on || is_joined || machine->outputs->soul_core_marked == NULL) {
             continue;
@@ -449,7 +463,7 @@ static void report_soul_view(struct script_machine *machine)
             float x;
             float y;
 
-            if ((index == soul->active_object && slot == soul->active_slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
+            if ((index == soul->active_object && slot == soul->active_slot) || script_exchange_draws_the_core(machine, index, slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
                 continue;
             }
             core_position(machine, index, slot, &x, &y);

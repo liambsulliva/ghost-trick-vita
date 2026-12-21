@@ -9,6 +9,7 @@
 #define LAST_EFFECT_IN_BOTH_VIEWS 13
 #define SOUL_CORE_CLASS_ID 0x4080f0cdu
 #define SOUL_ACTIVE_STYLE_NAME "active"
+#define SOUL_LINKED_STYLE_NAME "linked"
 #define SOUL_DEAD_STYLE_NAME "dead"
 #define SOUL_PHONE_VIEW_STYLE_NAME "phone_view"
 #define TABLE_LINE_MAX 320
@@ -676,7 +677,7 @@ int script_tables_read_route_pacing(struct script_tables *tables, const char *te
     return script_route_read_pacing(&tables->route, text, text_size);
 }
 
-const struct script_soul_style *script_tables_soul_style(const struct script_tables *tables, unsigned int class_id, int is_human, int has_core, int is_active, int is_dead)
+const struct script_soul_style *script_tables_soul_style(const struct script_tables *tables, unsigned int class_id, int is_human, int has_core, enum script_soul_look look, int is_dead)
 {
     unsigned int wanted_class;
     int index;
@@ -686,13 +687,13 @@ const struct script_soul_style *script_tables_soul_style(const struct script_tab
         const struct script_soul_style *style;
 
         style = &tables->soul_styles[index];
-        if (is_active && strcmp(style->object_name, SOUL_ACTIVE_STYLE_NAME) == 0) {
+        if (look != SCRIPT_SOUL_LOOK_PLAIN && strcmp(style->object_name, look == SCRIPT_SOUL_LOOK_LINKED ? SOUL_LINKED_STYLE_NAME : SOUL_ACTIVE_STYLE_NAME) == 0) {
             return style;
         }
-        if (!is_active && is_dead && strcmp(style->object_name, SOUL_DEAD_STYLE_NAME) == 0) {
+        if (look == SCRIPT_SOUL_LOOK_PLAIN && is_dead && strcmp(style->object_name, SOUL_DEAD_STYLE_NAME) == 0) {
             return style;
         }
-        if (!is_active && !is_dead && style->object_name[0] == '\0' && style->class_id == wanted_class) {
+        if (look == SCRIPT_SOUL_LOOK_PLAIN && !is_dead && style->object_name[0] == '\0' && style->class_id == wanted_class) {
             return style;
         }
     }

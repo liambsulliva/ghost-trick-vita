@@ -60,13 +60,13 @@ static void on_core_marked(int object_index, int slot, float x, float y, int is_
     cores_marked = cores_marked + 1;
 }
 
-static void on_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
+static void on_object_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
 {
     (void)class_id;
     (void)has_core;
     (void)is_dead;
     (void)is_scripted_view;
-    if (is_active) {
+    if (look == SCRIPT_SOUL_LOOK_ACTIVE) {
         lit_object = object_name;
     }
 }
@@ -183,6 +183,23 @@ static void test_the_corpse_lights_up_alone_from_the_connection_until_the_view_c
     CHECK_INT(machine.soul.pills[SCRIPT_PILL_BACK].state, 0);
 }
 
+static void test_a_swap_hides_the_flame_and_leaves_both_linked_cores_to_the_strands(void)
+{
+    start_in_the_ghost_view_beside_a_corpse();
+    machine.objects[CORPSE].is_dead = 0;
+    machine.objects[BODY].actor.shape = 1;
+    machine.objects[CORPSE].actor.shape = 1;
+    hold(0.0f, 1);
+    script_soul_make_ghost_active(&machine, SCRIPT_GHOST_MISSILE);
+    script_soul_set_first_core(&machine, BODY, 0);
+    CHECK(script_exchange_link(&machine, CORPSE, 0));
+    cores_marked = 0;
+    hold(0.0f, 1);
+    CHECK(script_exchange_is_on(&machine));
+    CHECK(!flame_is_shown);
+    CHECK_INT(cores_marked, 1);
+}
+
 static void test_the_stick_moves_the_soul_again_once_the_view_reopens(void)
 {
     start_in_the_ghost_view_beside_a_corpse();
@@ -216,6 +233,7 @@ int main(void)
     test_the_corpse_lights_up_alone_from_the_connection_until_the_view_closes();
     test_the_leap_takes_its_ghost_colors_off_even_when_the_view_closed_first();
     test_the_stick_cannot_pull_the_chain_out_while_the_corpse_holds_it();
+    test_a_swap_hides_the_flame_and_leaves_both_linked_cores_to_the_strands();
     test_the_stick_moves_the_soul_again_once_the_view_reopens();
     return test_finish("unit/dead_core_holds_the_tip");
 }
