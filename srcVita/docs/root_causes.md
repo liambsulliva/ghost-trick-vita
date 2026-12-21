@@ -3529,6 +3529,18 @@ The class: every talk a script opens with ops 0x37, 0x5c and 0xdb, because all t
 
 Guard: `tests/unit/test_talk_wait.c` calls a missing message with no talk open and on top of four kinds of talk.
 
+### 470. Half of the mutation run never started
+
+The full mutation run stopped before its Python half with "baseline python tests fail". The C half had 8 survivors and 3 entries that didn't compile.
+
+`mutation_check.py` tests a copy of `srcVita` and copies the tools it imports from the root `tools/` folder by a fixed list. The converter later imported `nds_unpack.py`, `cell_resources.py` and `cpac_unpack.py`, and the list didn't have them. The three broken entries named `draw_stage_layers`, a function that has a new name.
+
+An entry changes only the first place where its text is found. Newer code above the old place had the same text in four of the surviving entries, so the run changed code that no test covered. The other four changed code whose tests had never checked that value.
+
+The class: every tool the tests import, and every entry whose text is found more than once. The entries that moved now have a second entry with more text around it for the old place. This is a fault in the tests, so there is no native function to follow.
+
+Guard: `tests/tools/test_mutation_check.py` works out which root tools `srcVita` imports and compares them with the list. New tests in `test_viewer_app.c`, `test_texture_cache.c` and `test_vita_renderer.c` catch the eight survivors.
+
 ## Still open
 
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are DS art in `cpac_2d.bin` that no set bakes yet; the remastered set uses the remaster's title art, and the DS set draws none. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown, and the title plays no music.
