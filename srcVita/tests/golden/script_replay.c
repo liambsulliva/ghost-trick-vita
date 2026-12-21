@@ -636,6 +636,8 @@ int main(int argument_count, char **arguments)
     int press;
     int auto_press;
     const char *state_load_path;
+    int stop_at_control = 0;
+    int ordinary_start = 0;
     const char *start_override;
     int chapter_mark_override;
     unsigned int flag_changes[SCRIPT_FLAG_CHANGE_MAX];
@@ -662,6 +664,10 @@ int main(int argument_count, char **arguments)
             traced_core_name = arguments[++index];
         } else if (strcmp(arguments[index], "--watch") == 0) {
             watched_actor_names = arguments[++index];
+        } else if (strcmp(arguments[index], "--ordinary-start") == 0) {
+            ordinary_start = 1;
+        } else if (strcmp(arguments[index], "--stop-at-control") == 0) {
+            stop_at_control = 1;
         } else if (strcmp(arguments[index], "--stop-tick") == 0) {
             stop_tick = (unsigned int)atoi(arguments[++index]);
         } else if (strcmp(arguments[index], "--press-at") == 0) {
@@ -730,6 +736,9 @@ int main(int argument_count, char **arguments)
         printf("cannot read state %s\n", state_load_path);
         return 1;
     }
+    if (ordinary_start) {
+        machine.pending_start_event = NULL;
+    }
     if (chapter_mark_override >= 0) {
         machine.chapter_mark = chapter_mark_override;
     }
@@ -767,6 +776,10 @@ int main(int argument_count, char **arguments)
             script_input_frame(&route_input, &machine, &frame);
         }
         script_machine_tick(&machine);
+        if (stop_at_control && script_soul_player_has_control(&machine)) {
+            printf("control %s tick=%u\n", machine.scene_name, machine.tick);
+            break;
+        }
         note_traced_core();
         note_watched_actors();
     }

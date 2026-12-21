@@ -3727,13 +3727,11 @@ Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sisse
 
 ### 453. The guitar's sparks stopped after a few bursts
 
-After the O pad trick (video 2:28:33), the prisoner played on with no blue and gold sparks, while the PC kept them. The script spawns effect 123, `st03_onnpu_00`, on every beat. Each burst in the remaster's movie jumps to its blank last frame, labelled `end`. The movie's first frame picks a burst from a roll the converter cannot read, so the converter dropped every jump and looped the movie on that blank frame. Each spark stayed alive and drew nothing, and after sixteen of them `script_view` had no slot for the next.
+After the O pad trick at 2:28:33, the prisoner played on after the blue and gold sparks stopped. The script starts effect 123 on every beat. The converter looped each burst on its blank last frame, so sixteen invisible effects filled every slot.
 
-`movie_jumps` now skips the pick it cannot read, so the movie plays its first burst. A movie that sends every branch to its last frame ends there and frees its slot.
+A movie whose branches all end on the last frame now frees its slot there. Root cause 494 covers how the first frame picks a burst.
 
-The class: every movie whose jumps all reach its last frame, and every movie that loops on frames that draw nothing. Only `st03_onnpu_00` is either. It needs a bake of the remastered set.
-
-Guard: `tests/tools/test_effect_loops.py` checks the skipped pick and the end. `check_effect_scripts.py` fails for any movie that loops on frames that draw nothing.
+`test_effect_loops.py` checks the end of the movie. `check_effect_scripts.py` rejects loops that draw nothing.
 
 ### 454. A single dock ended an earlier follow
 
@@ -4018,7 +4016,33 @@ Root 403 drew the strips again after a brightness flash or mask. The gunshot use
 
 Guard: `tests/unit/test_light_above_the_covers.c` starts effect 14 through the script bridge and checks the draw order through the rise, hold and fade. `tests/unit/test_script_ui_view.c` checks that the label and the rest of the clip stay above the backdrop.
 
-### 491. The first portrait slid past its place and showed an empty box
+### 491. Continue played the scene's opening again
+
+Native `func_02032328` sends `GAME START`, then consumes flag 0x1004 for `LOAD START` or 0x1005 for `CHAPTER SELECT START`. The port sent only the first message. A save now supplies the second message once, before countdown carry over. A chapter replay keeps its identity even when the player loads a baked start.
+
+`test_game_save.c` checks both slots and chapter saves. `test_viewer_app.c` presses Continue with each slot and reaches a scene that only the load handler can open. `test_script_change_pending.c` checks the handlers on entry and again in the next scene. Replay with `--load-state` and `--stop-at-control`, then add `--ordinary-start` to compare. All 42 routed scenes with a load handler returned control. The timing changed in 16, including `st13_game014` at tick 72 instead of 9,635.
+
+### 492. A pan waited for the ghost view to close
+
+`func_0200f7b0` records the pause bit on each new pan through `func_0200f910`. `func_0205a694` lets those pans move during the pause. The port checked only the current pause bit, so 59 pans on the route started 12 or 13 ticks late.
+
+The camera now remembers whether the pan began during a pause. `test_camera_waits_after_control_returns.c` checks that a new pan moves on its first tick and that the next pan starts with its own pause setting.
+
+### 493. Unlock drew the chain back too fast
+
+The port used the short retraction for a missed grab when Missile broke a link. In state 6, `func_0206001c` moves the tip from its last position toward the active core over 48 ticks. The joints follow the line between them.
+
+Every cancelled link now starts that motion. `test_exchange.c` steps the soul through all 48 ticks and checks the halfway positions of the tip and a joint, then the tick when the chain disappears.
+
+### 494. The guitar repeated one burst in the remaster and drew none on DS
+
+`func_0202e470` rolls once and follows the movie's comparisons and jumps. `func_02066574` supplies `flipH` even when `func_02066b80` lets the movie draw its own mirror. The guitar has four patterns in two directions. The remaster jumps to a label in the main movie. The DS starts a named sprite on frame 1 and can start a second one on frame 5. Both sprites wait on blank frames until the script starts them.
+
+The converter follows each roll with both values of `flipH`. It writes pairs of jump rows in roll order, with the unflipped side first. The player draws once per burst from a separate random sequence using `func_02020df4` and `func_01ff80b8`. Seeking keeps the same roll. Both sets need a bake.
+
+`check_effect_scripts.py` checks every remastered movie for missing branches. `test_ds_effect_movies.py` checks that all eight paths draw distinct bursts and end together. `test_fx_playhead.c` checks the native rolls and both sides. `test_effects_placed_on_the_screen.c` checks the side before and after a seek. In the prison after the O pad trick, watch for single and paired bursts on successive beats.
+
+### 495. The first portrait slid past its place and showed an empty box
 
 Before "What's this?" in Chapter 1, the flame crossed the screen and snapped back. The opening lasted 30 ticks for the fade, but the slide kept moving for the whole fade. The page had no glyphs and its window flag still allowed the box.
 
@@ -4041,13 +4065,13 @@ The DS set has 96 more. Each waits for a press.
 - `m09_1580` 1 to 7, `m09_1600` 1 to 15, `m13_1300` 1, `m13_1310` 1
 - `m14_3110` 1 and 2, `m14_5340` 1 and 2, `m14_5350` 1 to 3, `m14_5370` 1 and 2
 
-### 492. The rescue core appeared after the body
+### 496. The rescue core appeared after the body
 
 Native `func_02053dd4` makes the copy when the body is visible and has a frame. The port reported the core before the scripts ran and the body afterwards. The pulse test ran them in the opposite order, so it missed the delay.
 
 The machine now reports the pulse after it updates the copies and their positions. `test_start_core_pulse.c` runs the real tick for both start classes. In the Chapter 1 replay the body changes and the pulse starts on tick 56258. Whether both should appear earlier in the pan still needs a device check.
 
-### 493. The remastered set skipped the shared core name
+### 497. The remastered set skipped the shared core name
 
 Native `func_02040570` reads the possessed core's row through `func_02058ab8`. The DS set had row 1, but the remastered converter looked for the shared message files under an extra directory. Its test put the file in the same wrong place. With no row, the ring had neither a line nor a name.
 
@@ -4057,13 +4081,9 @@ The converter now looks in each shared file's own folder. `test_core_labels.py` 
 
 A player can see or hear these:
 
-- A game loaded from a save starts its scene the wrong way. Native `func_02032328` sends `*` `SYSTEM|LOAD START` after `GAME START` when `func_02032018` set flag 0x1004, and 60 scripts handle it. Most set a flag that their `GAME START` handler reads to fade in instead of playing the ghost's arrival by phone. The port never sends it. Of the 42 of those scenes on the route, 16 start differently. The longest is `st13_game014`, which plays its film for 9,635 ticks before the player gets control, where native gives it at tick 72. No script handles `CHAPTER SELECT START`, the event a chapter replay sends (flag 0x1005).
 - The ghost view draws no icon before an action. The PC version draws a red cross there, and a button while a swap link is up. During the link its action word is `Swap`, where the port shows the core's own action.
 - The line of a core's label takes one of 14 shapes in the PC version. The port uses the rising line in the ghost view and for a core with no action, the flat line in the living world for a core with one, and the side with more room. The footage fits none of that. The umbrella and the desk lamp are flat in both views, and the cot rises in the ghost view. The desk lamp's `???` rises to the left from the left half of the screen. The DS keeps the words on its panel, so native has no rule for it, and where the remaster keeps the choice is not found.
 - The Swap pill has no flame icon, which the PC version draws at its left end.
-- After Unlock the swap chain disappears at once. Native `func_0206001c` (soul state 6) draws it back to the core over 0x30 ticks.
-- The camera waits for the ghost view to finish closing. `script_machine_update_camera` holds every pan while the world is paused. Native `func_0205a694` holds only a pan that began before the pause (the byte `func_0200f910` stores), so one that starts as the view closes moves at once. The whole route has 59 such pans, and each starts 12 or 13 ticks late.
-- `st03_onnpu_00`, the guitar's sparks, picks one of eight bursts from a roll and a second variable the game sets. The converter cannot describe that, so it always plays the first (`PLAYS_ITS_FIRST_BRANCH` in `check_effect_scripts.py`, root cause 453).
 - The rollback menu after a failed rescue or an hourglass press is not drawn. Native `func_0203b72c` offers a cancel, the retry, and a return to the op 0xfd checkpoint (`func_02011c80`). The port asks one Yes/No question at an hourglass press (root cause 223) and retries without asking after a game over (root cause 51).
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are in `cpac_2d.bin` and which no set bakes. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown. The title plays no music, and `func_ov005_020d3b08` asks for none.
 

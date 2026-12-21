@@ -183,8 +183,41 @@ static void test_a_finish_stops_the_loop_and_ends_on_its_last_frame(void)
     CHECK(!fx_playhead_finish(&playhead, movie));
 }
 
+static void test_a_burst_rolls_once_and_keeps_its_side_when_rewound(void)
+{
+    static const int native_rolls[] = { 2, 2, 2, 0, 2, 2, 3, 0, 0, 1, 0, 1, 0, 1, 0, 1 };
+    const struct script_fx_movie *movie;
+    struct fx_playhead playhead;
+    int seen = 0;
+
+    movie = movie_of("fxmovie burst 1 0 0 -1 0\n"
+        "fxjump 0 1 3 0\nfxjump 0 2 3 1\nfxjump 0 3 3 2\nfxjump 0 4 3 3\n"
+        "fxjump 0 5 3 4\nfxjump 0 6 3 5\nfxjump 0 7 3 6\nfxjump 0 8 3 7\n"
+        BLANK_FRAME FOUR_FRAMES FOUR_FRAMES, "burst");
+    for (unsigned int i = 0; i < sizeof(native_rolls) / sizeof(native_rolls[0]); i++) {
+        fx_playhead_start(&playhead);
+        playhead.flip_h = i % 2;
+        for (int pass = 0; pass < 2; pass++) {
+            fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+            CHECK_INT(playhead.frame, 1 + native_rolls[i] * 2 + (int)(i % 2));
+            fx_playhead_rewind(&playhead);
+        }
+        playhead.flip_h = 0;
+        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+        CHECK_INT(playhead.frame, 1 + native_rolls[i] * 2);
+        seen |= 1 << (playhead.frame - 1);
+        fx_playhead_rewind(&playhead);
+        playhead.flip_h = 1;
+        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+        CHECK_INT(playhead.frame, 2 + native_rolls[i] * 2);
+        seen |= 1 << (playhead.frame - 1);
+    }
+    CHECK_INT(seen, 0xff);
+}
+
 int main(void)
 {
+    test_a_burst_rolls_once_and_keeps_its_side_when_rewound();
     test_a_movie_with_no_jumps_plays_as_its_age_says();
     test_the_table_keeps_each_movie_s_jumps_and_status_frames();
     test_a_movie_that_reads_status_loops_until_the_game_changes_it();

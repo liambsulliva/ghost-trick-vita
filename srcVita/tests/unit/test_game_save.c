@@ -118,6 +118,15 @@ static void test_the_newest_slot_wins_and_each_store_counts_up(void)
     CHECK_INT(game_save_store_as_newest(&save, GAME_SAVE_AUTO), 1);
     CHECK_INT(game_save_load_newest(&read_back), 1);
     CHECK_TEXT(read_back.script, "second");
+    game_save_apply_before_start(&read_back, &machine);
+    CHECK_TEXT(machine.pending_start_event, "LOAD START");
+    CHECK(game_save_load(&read_back, GAME_SAVE_AUTO));
+    game_save_apply_before_start(&read_back, &machine);
+    CHECK_TEXT(machine.pending_start_event, "LOAD START");
+    CHECK(game_save_load(&read_back, GAME_SAVE_MANUAL));
+    game_save_apply_before_start(&read_back, &machine);
+    CHECK_TEXT(machine.pending_start_event, "LOAD START");
+    CHECK(game_save_load_newest(&read_back));
     CHECK_INT((int)read_back.serial, 2);
     game_save_capture(&save, &machine, "third");
     CHECK_INT(game_save_store_as_newest(&save, GAME_SAVE_MANUAL), 1);
@@ -200,6 +209,8 @@ static void test_chapter_slots_store_by_number_and_erase_with_the_rest(void)
     CHECK_INT(game_save_store_chapter(&save, 19), 0);
     CHECK_INT(game_save_load_chapter(&read_back, 4), 1);
     CHECK_TEXT(read_back.script, "st02-st02_root");
+    game_save_apply_before_start(&read_back, &machine);
+    CHECK_TEXT(machine.pending_start_event, "CHAPTER SELECT START");
     CHECK_INT(game_save_load_chapter(&read_back, 3), 0);
     CHECK_INT(game_save_erase_all(), 1);
     CHECK_INT(game_save_load_chapter(&read_back, 4), 0);

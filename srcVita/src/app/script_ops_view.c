@@ -688,6 +688,7 @@ static void begin_pan_that_ends_with(struct script_machine *machine, int target_
         ticks = 1;
     }
     machine->pan_is_active = 1;
+    machine->pan_began_during_pause = machine->pause_bit;
     machine->pan_ticks_left = ticks;
     machine->pan_x_fixed = machine->camera_x * NATIVE_FIXED_ONE;
     machine->pan_y_fixed = machine->camera_y * NATIVE_FIXED_ONE;
@@ -1007,7 +1008,7 @@ void script_machine_update_camera(struct script_machine *machine)
     if (shake_moved && machine->outputs->talk_window_shaken != NULL) {
         machine->outputs->talk_window_shaken(machine->shake_moves_the_window ? machine->shake_offset_x : 0, machine->shake_moves_the_window ? machine->shake_offset_y : 0);
     }
-    if (!machine->pan_is_active || (machine->pause_bit && !machine->soul.is_on)) {
+    if (!machine->pan_is_active || (machine->pause_bit && !machine->pan_began_during_pause && !machine->soul.is_on)) {
         if (shake_moved) {
             show_camera(machine);
         }

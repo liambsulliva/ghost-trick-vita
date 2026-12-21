@@ -42,7 +42,9 @@ OP_GET_VARIABLE = 0x1C
 OP_SET_VARIABLE = 0x1D
 OP_RANDOM = 0x30
 OP_CALL_FUNCTION = 0x3D
+OP_LESS = 0x48
 OP_EQUALS = 0x49
+OP_GREATER = 0x67
 OP_CALL_METHOD = 0x52
 OP_GOTO_LABEL = 0x8C
 OP_PUSH = 0x96
@@ -50,6 +52,7 @@ OP_JUMP = 0x99
 OP_IF = 0x9D
 ARG_KIND_NAME = 4
 STATUS_LABEL = re.compile(r"^status(\d+)$")
+JUMP_ROLL_AND_SIDE = "roll_and_side"
 JUMP_ALWAYS = "always"
 JUMP_WHEN_EQUAL = "equal"
 JUMP_ONE_TIME_IN = "one_time_in"
@@ -393,10 +396,10 @@ def values_are_equal(first, second, outside_value, roll_value, facts):
     return first == second
 
 
-def frame_script_outcome(records, do_action, outside_value, roll_value, facts):
+def frame_script_outcome(records, do_action, outside_value, roll_value, facts, variables=None):
     actions = do_action["actions"]
     stack = []
-    set_here = {}
+    set_here = {} if variables is None else variables
     is_stopped = False
     previous_text = ""
     index = 0
@@ -424,7 +427,22 @@ def frame_script_outcome(records, do_action, outside_value, roll_value, facts):
             value = pop()
             set_here[pop()] = value
         elif op == OP_RANDOM:
-            stack.append(RandomRoll(pop()))
+            sides = pop()
+            if variables is None:
+                stack.append(RandomRoll(sides))
+            else:
+                facts.compared_roll_sides.add(sides)
+                stack.append(roll_value)
+        elif variables is not None and op in (OP_LESS, OP_GREATER):
+            second, first = pop(), pop()
+            if not isinstance(first, int) or not isinstance(second, int):
+                return UNRESOLVED
+            stack.append(first < second if op == OP_LESS else first > second)
+        elif variables is not None and op == OP_CALL_METHOD:
+            method, target, count, label = pop(), pop(), pop(), pop()
+            if method != "gotoAndPlay" or count != 1 or not isinstance(target, OutsideVariable):
+                return UNRESOLVED
+            return OUTCOME_GOTO, label, target.name
         elif op == OP_EQUALS:
             second = pop()
             stack.append(values_are_equal(pop(), second, outside_value, roll_value, facts))
@@ -447,10 +465,43 @@ def frame_script_outcome(records, do_action, outside_value, roll_value, facts):
     return (OUTCOME_STOP, None) if is_stopped else NO_JUMP
 
 
+def rolled_paths(scripts):
+    actions = [(records, records[ref]) for _, records, script in scripts for ref in script["actions"]]
+    ops = [action["op"] for _, action in actions]
+    if ops.count(OP_RANDOM) != 1 or OP_CALL_METHOD not in ops or set(ops) - OPS_A_BRANCHING_SCRIPT_MAY_USE - {OP_CALL_METHOD, OP_LESS, OP_GREATER}:
+        return []
+    if any(skip_count_of(records, action) < 0 for records, action in actions if action["op"] in BRANCH_OPS):
+        return []
+    facts = ScriptFacts()
+
+    def path(roll, side):
+        variables = {"flipH": side}
+        calls = {}
+        for frame, records, script in scripts:
+            outcome = frame_script_outcome(records, script, A_VALUE_NO_SCRIPT_COMPARES, roll, facts, variables)
+            if outcome is not None:
+                if outcome == UNRESOLVED or len(outcome) != 3:
+                    return None
+                calls[frame] = outcome
+        return calls
+
+    first = path(0, 0)
+    if first is None or len(facts.compared_roll_sides) != 1:
+        return []
+    sides = next(iter(facts.compared_roll_sides))
+    if not isinstance(sides, int) or not 1 <= sides <= 32:
+        return []
+    paths = [path(roll, side) for roll in range(sides) for side in (0, 1)]
+    return paths if None not in paths else []
+
+
 def frame_script_rows(records, do_action):
     ops = set(records[ref]["op"] for ref in do_action["actions"])
     if ops & BRANCH_OPS and ops - OPS_A_BRANCHING_SCRIPT_MAY_USE:
-        return UNRESOLVED
+        paths = rolled_paths([(0, records, do_action)])
+        if not paths or not all(0 in path and path[0][2] == "this" for path in paths):
+            return UNRESOLVED
+        return [(JUMP_ROLL_AND_SIDE, index, path[0][:2]) for index, path in enumerate(paths)]
     facts = ScriptFacts()
     otherwise = frame_script_outcome(records, do_action, A_VALUE_NO_SCRIPT_COMPARES, A_VALUE_NO_SCRIPT_COMPARES, facts)
     if len(facts.compared_variables) > 1 or len(facts.compared_roll_sides) > 1 or (facts.compared_variables and facts.compared_roll_sides):
@@ -603,7 +654,7 @@ def movie_jumps(scripts, labels, baked_per_movie_frame, baked_frames):
 
 def jumps_only_reach_the_last_frame(jumps, last_frame_start):
     """A movie that sends every branch to its last frame has ended there."""
-    targets = [row["target"] for row in jumps if row["target"] != FALL_THROUGH]
+    targets = [row["target"] for row in jumps if row["target"] != FALL_THROUGH and row["condition"] != JUMP_ROLL_AND_SIDE]
     return bool(targets) and all(target >= last_frame_start for target in targets)
 
 

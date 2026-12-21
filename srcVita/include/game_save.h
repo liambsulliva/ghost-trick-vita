@@ -34,6 +34,7 @@ struct game_save {
     int has_soul_state;
     int game_cleared;
     int is_chapter_select;
+    int needs_baked_start;
     unsigned char game_flags[SCRIPT_FLAG_BYTES];
     unsigned char chapter_flags[SCRIPT_FLAG_BYTES];
     unsigned char game_bank_saved[SCRIPT_GAME_FLAG_BANK_BYTES];

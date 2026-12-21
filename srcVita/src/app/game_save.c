@@ -230,6 +230,7 @@ int game_save_read_text(struct game_save *save, const char *text, unsigned int t
 
 void game_save_apply_before_start(const struct game_save *save, struct script_machine *machine)
 {
+    machine->pending_start_event = save->is_chapter_select ? "CHAPTER SELECT START" : "LOAD START";
     machine->chapter_mark = save->chapter_mark;
     machine->phone_book_place = save->phone_book_place;
     script_soul_set_fate_level(machine, save->fate_level);
@@ -423,7 +424,11 @@ int game_save_load_chapter(struct game_save *save, int chapter)
     }
     chapter_path(path, sizeof(path), chapter);
     work_queue_wait();
-    return load_from(save, path);
+    if (!load_from(save, path)) {
+        return 0;
+    }
+    save->is_chapter_select = 1;
+    return 1;
 }
 
 int game_save_for_chapter_select(struct game_save *save, int chapter)
@@ -434,6 +439,7 @@ int game_save_for_chapter_select(struct game_save *save, int chapter)
     }
     snprintf(save->script, sizeof(save->script), "%s", GAME_SAVE_CHAPTER_SELECT_SCRIPT);
     save->chapter_mark = chapter - 1;
+    save->needs_baked_start = 1;
     save->is_chapter_select = 1;
     return 1;
 }

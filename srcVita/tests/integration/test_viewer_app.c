@@ -2608,6 +2608,53 @@ static void test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot(v
     viewer_app_stop();
 }
 
+static void check_continue_runs_the_load_handler(enum game_save_slot slot)
+{
+    static struct game_save save;
+    static struct script_assembler scene;
+    static const unsigned int words[] = {
+        0x16, 0x22, SCRIPT_FILE_HEADER_SIZE + 24 * 2, 0, 2,
+        0x81, 0x72, 0x5a39,
+        0x19, 0x22, SCRIPT_FILE_HEADER_SIZE + 22 * 2, 0, 2,
+        0x1a, 0x22, SCRIPT_FILE_HEADER_SIZE + 22 * 2, 0, 4, 11,
+        0x24, 22, 0x113, 0x112, 0, 0
+    };
+
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\nfile saved\n");
+    script_assembler_begin(&scene);
+    script_assembler_string(&scene, "*");
+    script_assembler_string(&scene, "a");
+    script_assembler_string(&scene, "SYSTEM");
+    script_assembler_string(&scene, "LOAD START");
+    script_assembler_string(&scene, "route");
+    for (unsigned int index = 0; index < sizeof(words) / sizeof(words[0]); index++) {
+        script_assembler_word(&scene, words[index]);
+    }
+    script_assembler_finish(&scene);
+    fake_files_add("assets/scripts/saved.lmg", scene.file, scene.file_size);
+    script_assembler_begin(&scene);
+    script_assembler_string(&scene, "*");
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 6000);
+    script_assembler_word(&scene, 0);
+    script_assembler_finish(&scene);
+    fake_files_add("assets/scripts/route.lmg", scene.file, scene.file_size);
+    memset(&save, 0, sizeof(save));
+    snprintf(save.script, sizeof(save.script), "%s", "saved");
+    CHECK(game_save_store_as_newest(&save, slot));
+    viewer_app_start("assets");
+    run_frames_until_the_title_shows();
+    CHECK_INT(title_menu_cursor(), TITLE_ITEM_CONTINUE);
+    press(INPUT_CROSS);
+    run_frames(400);
+    CHECK_HAS_TEXT(log_text(), "save resumed script=saved");
+    CHECK_HAS_TEXT(log_text(), "script_begun name=saved");
+    CHECK_TEXT(script_player_script_name(), "route");
+    viewer_app_stop();
+}
+
 static void test_without_title_art_the_app_plays_the_opening(void)
 {
     set_up_platform();
@@ -3144,6 +3191,8 @@ int main(void)
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();
+    check_continue_runs_the_load_handler(GAME_SAVE_AUTO);
+    check_continue_runs_the_load_handler(GAME_SAVE_MANUAL);
     test_without_title_art_the_app_plays_the_opening();
     test_the_game_waits_for_a_draw_once_a_still_is_asked_for();
     test_fast_forward_that_stops_at_a_tick_goes_back_to_normal_speed();

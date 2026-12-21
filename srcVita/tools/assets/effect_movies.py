@@ -5,7 +5,7 @@ import effect_file
 
 USER_PATH = "natives/android/charfiles/3d/05_effect/%s/23_%s.user.2"
 AFTER_LAST_CODES = {"end": 0, "loop": 1, "hold": 2}
-JUMP_CONDITION_CODES = {effect_file.JUMP_ALWAYS: 0, effect_file.JUMP_WHEN_EQUAL: 1, effect_file.JUMP_ONE_TIME_IN: 2}
+JUMP_CONDITION_CODES = {effect_file.JUMP_ALWAYS: 0, effect_file.JUMP_WHEN_EQUAL: 1, effect_file.JUMP_ONE_TIME_IN: 2, effect_file.JUMP_ROLL_AND_SIDE: 3}
 
 
 def header_rows(row, effect):

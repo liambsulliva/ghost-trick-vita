@@ -13,7 +13,6 @@ import pack_files
 APK = os.path.join(SRC_VITA, "..", "extracted", "remaster_apk")
 RESOURCE_LIST = os.path.join(APK, "GTPD_ANDROID_Release.list")
 TABLES_HEADER = os.path.join(SRC_VITA, "include", "script_tables.h")
-PLAYS_ITS_FIRST_BRANCH = {"st03_onnpu_00"}
 MOVIE_PATH = re.compile(r"charfiles/3d/05_effect/([^/]+)/23_\1\.user\.2$")
 
 
@@ -47,10 +46,14 @@ def main():
         main_sprite = next(sprite for sprite in timeline["sprites"] if sprite["sprite_id"] == 0)
         frame_count = len(effect["frames"])
         frames_not_described = [script["frame"] for script in main_sprite["scripts"] if script["rows"] is effect_file.UNRESOLVED]
-        if frames_not_described and name not in PLAYS_ITS_FIRST_BRANCH:
+        if frames_not_described:
             failures.append("%s: the scripts on movie frames %r branch in a way the converter cannot describe" % (name, frames_not_described))
-        if not frames_not_described and name in PLAYS_ITS_FIRST_BRANCH:
-            failures.append("%s is described now, so take it out of PLAYS_ITS_FIRST_BRANCH" % name)
+        for script in main_sprite["scripts"]:
+            rows = script["rows"]
+            if rows and rows != effect_file.UNRESOLVED and rows[0][0] == effect_file.JUMP_ROLL_AND_SIDE:
+                targets = {row["target"] for row in effect["jumps"] if row["condition"] == effect_file.JUMP_ROLL_AND_SIDE}
+                if len(targets) != len(rows) or effect["after_last"] != "end":
+                    failures.append("%s lost a burst or loops after its last burst" % name)
         for jump in effect["jumps"]:
             if not 0 <= jump["frame"] < frame_count or not (jump["target"] == effect_file.FALL_THROUGH or 0 <= jump["target"] < frame_count):
                 failures.append("%s: jump %r points outside its %d frames" % (name, jump, frame_count))

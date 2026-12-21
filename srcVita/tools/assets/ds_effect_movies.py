@@ -29,6 +29,7 @@ TEXTURE_ITEM_AFTER_SCRIPT = 1
 ARG_KIND_NAME = 4
 NAME_TABLE_THIS = 1
 NAME_TABLE_ROOT = 2
+NAME_TABLE_INSTANCE = 4
 NAME_TABLE_BUILT_IN = 5
 NAME_TABLE_OWN = 6
 BUILT_IN_NAMES = {0x8000: "gotoAndPlay", 0x8003: "fscommand2", 0x8005: "removeMovieClip", 0x8006: "setVertex"}
@@ -90,14 +91,14 @@ def read_shape(reader, offset):
     return shape_id, {"rect": rect, "fills": fills}
 
 
-def read_item(reader, offset):
+def read_item(reader, offset, names):
     slot, character = reader.halves(offset)
-    depth = reader.halves(offset + 4)[0]
+    depth, name = reader.halves(offset + 4)
     first = reader.word(offset + 8)
     matrix = reader.matrix(offset + 12)
     red, green, blue = reader.data[offset + 36:offset + 39]
     alpha = reader.word(offset + 40) / FIXED_ONE / ALPHA_FULL
-    return {"slot": slot, "character": character, "depth": depth, "first": first, "matrix": matrix, "rgba": (red / COLOR_LEVELS, green / COLOR_LEVELS, blue / COLOR_LEVELS, alpha)}
+    return {"slot": slot, "name": names[name] if name < len(names) else "", "character": character, "depth": depth, "first": first, "matrix": matrix, "rgba": (red / COLOR_LEVELS, green / COLOR_LEVELS, blue / COLOR_LEVELS, alpha)}
 
 
 def read_frame(reader, offset, names):
@@ -106,7 +107,7 @@ def read_frame(reader, offset, names):
         raise EffectMovieRefused("a DS effect movie frame has a negative item count")
     if label != NO_LABEL and not 0 <= label < len(names):
         raise EffectMovieRefused("a DS effect movie frame names label %d past its name table" % label)
-    items = [read_item(reader, offset + 8 + ITEM_SIZE * index) for index in range(count)]
+    items = [read_item(reader, offset + 8 + ITEM_SIZE * index, names) for index in range(count)]
     return {"label": names[label] if label != NO_LABEL else "", "items": items}
 
 
@@ -134,7 +135,7 @@ def arg_text(op, arg, names):
         return names[arg["value"]] if 0 <= arg["value"] < len(names) else ""
     if arg["kind"] != ARG_KIND_NAME:
         return ""
-    if arg["index"] == NAME_TABLE_OWN:
+    if arg["index"] in (NAME_TABLE_OWN, NAME_TABLE_INSTANCE):
         return names[arg["value"]] if 0 <= arg["value"] < len(names) else ""
     if arg["index"] == NAME_TABLE_BUILT_IN:
         return BUILT_IN_NAMES.get(arg["value"], "built_in_%x" % arg["value"])
@@ -158,7 +159,7 @@ def script_of(frame, actions):
     records, do_action = script_records(actions)
     ops = set(action["op"] for action in actions)
     rows = effect_file.UNRESOLVED if ops & effect_file.BRANCH_OPS else effect_file.frame_script_rows(records, do_action)
-    return {"frame": frame, "calls": effect_file.run_script(records, do_action), "rows": rows}
+    return {"frame": frame, "calls": effect_file.run_script(records, do_action), "rows": rows, "records": records, "action": do_action}
 
 
 def read_sprite(reader, offset, names, fps):
@@ -258,7 +259,7 @@ def draws_of_frame(movie, sprite, frame_index, entered, path, transform, tint, s
         elif character in sprites:
             inner = sprites[character]
             if inner["frames"]:
-                inner_frame = frame_at_age(inner, age)
+                inner_frame = item.get("play_frame", frame_at_age(inner, age))
                 inner_entered = age == 0 or frame_at_age(inner, age - 1) != inner_frame
                 draws.extend(draws_of_frame(movie, inner, inner_frame, inner_entered, key, placed, color, state, depth_limit - 1))
         elif character in movie["bitmap_ids"]:
@@ -461,13 +462,64 @@ def movie_lines(row, playback, ticks, cells, places, pages, frames):
     return lines
 
 
+def frames_for_path(root, sprites, calls):
+    playing = {}
+    frames = []
+    for index, frame in enumerate(root["frames"]):
+        if index in calls:
+            _, label, target = calls[index]
+            item = next((item for item in frame["items"] if item["name"] == target), None)
+            if item is None or item["character"] not in sprites:
+                raise EffectMovieRefused("a movie starts an unknown sprite %s" % target)
+            sprite = sprites[item["character"]]
+            start = next((i for i, child in enumerate(sprite["frames"]) if child["label"] == label), None)
+            if start is None:
+                raise EffectMovieRefused("sprite %s has no label %s" % (target, label))
+            stop = next((i for i in calls_of(sprite, "stop") if i >= start), len(sprite["frames"]) - 1)
+            playing[target] = (index, start, stop)
+        items = []
+        for item in frame["items"]:
+            if item["name"] in playing:
+                began, start, stop = playing[item["name"]]
+                item = dict(item, play_frame=min(stop, start + index - began))
+            items.append(item)
+        frames.append(dict(frame, items=items))
+    return frames
+
+
+def expand_rolled_sprites(movie, playback):
+    sprites = {sprite["sprite_id"]: sprite for sprite in movie["sprites"]}
+    root = sprites[ROOT_SPRITE]
+    scripts = [(script["frame"], script["records"], script["action"]) for script in root["scripts"]]
+    paths = effect_file.rolled_paths(scripts)
+    if not paths or not any(paths):
+        return
+    first = min(frame for path in paths for frame in path)
+    if first == 0:
+        raise EffectMovieRefused("a rolled sprite needs a frame before its first jump")
+    frames = root["frames"][:first]
+    jumps = []
+    for index, path in enumerate(paths):
+        jumps.append({"frame": first - 1, "target": len(frames), "condition": effect_file.JUMP_ROLL_AND_SIDE, "value": index})
+        frames.extend(frames_for_path(root, sprites, path)[first:])
+    root["frames"] = frames
+    playback.update(frame_count=len(frames), jumps=jumps, after_last="end", loop_start=None)
+
+
 def bake_movie(row, effect_bytes, language):
     items = ds_effects.item_offsets(effect_bytes)
     start, end = items[ds_effects.SCRIPT_ITEM]
     movie = read_movie(effect_bytes[start + ds_effects.ITEM_HEADER_SIZE:end])
     textures = movie_textures(effect_bytes, movie["bitmap_ids"], language)
     playback = playback_of_movie(movie)
+    expand_rolled_sprites(movie, playback)
     cells, frames = frames_of(movie, textures, playback["vertices"], playback["frame_count"])
+    starts = [jump["target"] for jump in playback["jumps"] if jump["condition"] == effect_file.JUMP_ROLL_AND_SIDE]
+    for start in starts[1:]:
+        last = start - 1
+        if frames[last] is None and frames[-1] is None:
+            last -= 1
+        playback["jumps"].append({"frame": last, "target": len(frames) - 1, "condition": effect_file.JUMP_ALWAYS, "value": 0})
     if not cells:
         raise EffectMovieRefused("a DS effect movie draws nothing")
     places, pages = pack_cells(cells)

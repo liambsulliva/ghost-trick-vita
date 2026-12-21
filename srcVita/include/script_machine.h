@@ -659,6 +659,7 @@ struct script_machine {
     long long teardown_at;
     long long load_at;
     long long game_start_at;
+    const char *pending_start_event;
     long long pause_clear_at;
     long long soul_vision_message_at;
     long long soul_sound_at;
@@ -706,6 +707,7 @@ struct script_machine {
     int room_was_just_loaded;
     struct script_room_bounds room_bounds[SCRIPT_ROOM_ID_MAX];
     int pan_is_active;
+    int pan_began_during_pause;
     int pan_ticks_left;
     int pan_x_fixed;
     int pan_y_fixed;

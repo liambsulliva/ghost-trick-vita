@@ -255,6 +255,7 @@ void script_exchange_cancel(struct script_machine *machine)
         machine->outputs->marked("exchange_cancelled", machine->objects[exchange_of(machine)->target_object].name);
     }
     tell_both_ends(machine, "CANCEL", "CANCEL");
+    soul_chain_unlock(&machine->soul.chain);
     end_the_link(machine);
 }
 

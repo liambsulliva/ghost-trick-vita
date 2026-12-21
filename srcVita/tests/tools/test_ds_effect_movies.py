@@ -15,6 +15,8 @@ SRC_VITA = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__fil
 GAME_DESCRIPTION = os.path.join(SRC_VITA, "tools", "assets", "game.json")
 VIEW_SOURCE = os.path.join(SRC_VITA, "src", "app", "script_view.c")
 ROM_PATH = os.path.join(os.path.dirname(SRC_VITA), "extracted", "ds_rom", "game.nds")
+if not os.path.isfile(ROM_PATH):
+    ROM_PATH = os.path.join(os.path.dirname(SRC_VITA), "extracted", "rebuilt.nds")
 FIXED = 4096
 RAW_HEADER = bytes([0x80]) + bytes(7)
 SOUL_FLOWER_EFFECT = 31
@@ -205,6 +207,19 @@ class CartridgeMovieTests(unittest.TestCase):
         turned = set(zip(columns - centre_column, rows - centre_row))
         quarter_turned = set((-(y + 1), x) for x, y in turned)
         self.assertGreater(len(turned & quarter_turned), 0.95 * len(turned))
+
+    def test_a_roll_can_start_a_second_sprite_while_the_first_is_still_playing(self):
+        lines, _ = self.baked(123)
+        picks = [line.split() for line in lines if line.startswith("fxjump ") and line.split()[3] == "3"]
+        self.assertEqual([int(row[4]) for row in picks], list(range(8)))
+        frames = [line for line in lines if line.startswith("fxframe ")]
+        starts = [int(row[2]) for row in picks] + [len(frames)]
+        bursts = [tuple(frames[start:end]) for start, end in zip(starts, starts[1:])]
+        self.assertEqual(len(set(bursts)), 8)
+        exits = [tuple(map(int, line.split()[1:3])) for line in lines if line.startswith("fxjump ") and line.split()[3] == "0"]
+        self.assertEqual(exits, [(start - 2, len(frames) - 1) for start in starts[1:-1]])
+        self.assertTrue(all(any(frame.split()[2] == "1" for frame in burst) for burst in bursts))
+        self.assertEqual(lines[0].split()[3], "0")
 
     def test_rays_light_draws_from_cartridge_art(self):
         for effect_id in RAY_LIGHT_EFFECTS:

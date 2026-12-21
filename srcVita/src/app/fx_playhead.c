@@ -9,6 +9,33 @@
 void fx_playhead_start(struct fx_playhead *playhead)
 {
     memset(playhead, 0, sizeof(*playhead));
+    playhead->pattern = -1;
+}
+
+void fx_playhead_rewind(struct fx_playhead *playhead)
+{
+    int flip_h = playhead->flip_h;
+    int pattern = playhead->pattern;
+
+    fx_playhead_start(playhead);
+    playhead->flip_h = flip_h;
+    playhead->pattern = pattern;
+}
+
+static unsigned int next_movie_roll(void)
+{
+    static unsigned int x = 0x075bcd15u;
+    static unsigned int y = 0x159a55e5u;
+    static unsigned int z = 0x1f123bb5u;
+    static unsigned int w = 0x05491333u;
+    unsigned int mixed;
+
+    mixed = x ^ (x << 11);
+    x = y;
+    y = z;
+    z = w;
+    w = w ^ (w >> 19) ^ mixed ^ (mixed >> 8);
+    return w;
 }
 
 static int movie_reads_status(const struct script_fx_movie *movie, const struct script_fx_jump *jumps)
@@ -32,6 +59,8 @@ static int roll(struct fx_playhead *playhead, int sides)
 static int jump_applies(struct fx_playhead *playhead, const struct script_fx_jump *jump)
 {
     switch (jump->condition) {
+    case SCRIPT_FX_JUMP_ROLL_AND_SIDE:
+        return jump->value == playhead->pattern * 2 + (playhead->flip_h != 0);
     case SCRIPT_FX_JUMP_WHEN_STATUS_IS:
         return playhead->status == jump->value;
     case SCRIPT_FX_JUMP_ONE_TIME_IN:
@@ -54,7 +83,21 @@ static void step_one_frame(struct fx_playhead *playhead, const struct script_fx_
         const struct script_fx_jump *jump;
 
         jump = &jumps[movie->first_jump + index];
-        if (jump->frame == playhead->frame && jump_applies(playhead, jump)) {
+        if (jump->frame != playhead->frame) {
+            continue;
+        }
+        if (jump->condition == SCRIPT_FX_JUMP_ROLL_AND_SIDE && playhead->pattern < 0) {
+            int count = 0;
+
+            while (index + count < movie->jump_count && jump[count].frame == jump->frame && jump[count].condition == jump->condition) {
+                count++;
+            }
+            if (count < 2 || count % 2 != 0) {
+                break;
+            }
+            playhead->pattern = (int)(next_movie_roll() % (unsigned int)(count / 2));
+        }
+        if (jump_applies(playhead, jump)) {
             if (jump->target != SCRIPT_FX_NO_FRAME) {
                 playhead->frame = jump->target;
                 return;
