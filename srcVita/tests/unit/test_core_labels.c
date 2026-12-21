@@ -25,6 +25,8 @@
 
 #define PHONE_SPLIT_EFFECT 48
 #define COVER_KINDS 4
+#define HOLD_KINDS 3
+#define TUTORIAL_WITH_CONTROL 1
 
 static struct script_machine machine;
 static struct script_tables tables;
@@ -81,7 +83,7 @@ static void test_a_core_with_no_info_table_names_no_label(void)
     CHECK_INT(mark_info, -1);
 }
 
-static void test_the_ghost_view_repeats_the_mark_under_an_open_talk(void)
+static void test_the_ghost_view_repeats_the_mark_under_a_talk_that_leaves_it_on(void)
 {
     int tick;
     int first_age;
@@ -91,6 +93,8 @@ static void test_the_ghost_view_repeats_the_mark_under_an_open_talk(void)
     set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
     machine.pause_bit = 1;
     machine.talk.phase = SCRIPT_TALK_WAITING;
+    machine.talk.leaves_the_mark_on = 1;
+    machine.soul.view_demo_is_on = 1;
     script_soul_step_before_tasks(&machine);
     first_age = mark_age;
     last_age = mark_age;
@@ -105,6 +109,60 @@ static void test_the_ghost_view_repeats_the_mark_under_an_open_talk(void)
     }
     CHECK_INT(restarts, CYCLES);
     CHECK_INT(mark_age, first_age);
+}
+
+static void hold_the_soul(int hold, int is_on)
+{
+    if (hold == 0) {
+        machine.pause_bit = is_on;
+        machine.talk.phase = is_on ? SCRIPT_TALK_WAITING : SCRIPT_TALK_CLOSED;
+    } else if (hold == 1) {
+        machine.soul.view_demo_is_on = is_on;
+    } else {
+        machine.soul.tutorial_holds_input = is_on;
+    }
+}
+
+static void test_the_mark_waits_until_the_player_may_move_the_soul(void)
+{
+    int hold;
+    int tick;
+
+    for (hold = 0; hold < HOLD_KINDS; hold++) {
+        set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+        machine.soul.mark_age_ticks = SHOWN_AGE;
+        hold_the_soul(hold, 1);
+        for (tick = 0; tick < CYCLE_TICKS * CYCLES; tick++) {
+            script_soul_step_before_tasks(&machine);
+            CHECK_INT(mark_is_shown, 0);
+        }
+        hold_the_soul(hold, 0);
+        for (tick = 1; tick <= ARRIVAL_AGE; tick++) {
+            script_soul_step_before_tasks(&machine);
+            CHECK_INT(mark_is_shown, 1);
+            CHECK_INT(mark_age, tick);
+        }
+    }
+}
+
+static void test_a_tutorial_page_that_gives_control_shows_the_mark(void)
+{
+    set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+    machine.pause_bit = 1;
+    machine.talk.phase = SCRIPT_TALK_WAITING;
+    machine.soul.tutorial_mode = TUTORIAL_WITH_CONTROL;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(mark_is_shown, 1);
+}
+
+static void test_a_script_can_start_the_mark_while_it_holds_the_soul(void)
+{
+    set_up_a_core_in_the_ghost_view(GMK_COMMON_CLASS);
+    machine.soul.view_demo_is_on = 1;
+    script_soul_step_before_tasks(&machine);
+    CHECK(!script_soul_mark_is_showing(&machine));
+    machine.soul.view_demo_is_on = 0;
+    CHECK(script_soul_mark_is_showing(&machine));
 }
 
 static int cycles_shown_in_the_living_world(int mode_byte)
@@ -254,7 +312,10 @@ int main(void)
     test_the_mark_waits_while_another_picture_covers_the_world();
     test_the_label_follows_the_core_state_and_slot();
     test_a_core_with_no_info_table_names_no_label();
-    test_the_ghost_view_repeats_the_mark_under_an_open_talk();
+    test_the_ghost_view_repeats_the_mark_under_a_talk_that_leaves_it_on();
+    test_the_mark_waits_until_the_player_may_move_the_soul();
+    test_a_tutorial_page_that_gives_control_shows_the_mark();
+    test_a_script_can_start_the_mark_while_it_holds_the_soul();
     test_the_living_world_repeats_the_mark_in_play_only();
     test_the_gap_between_cycles_counts_as_not_showing();
     test_the_view_draws_the_row_of_the_core_state();

@@ -17,7 +17,7 @@ void script_background_loop_report_light(struct script_machine *machine, int uni
 
     light = &machine->free_units[unit];
     if (machine->outputs != NULL && machine->outputs->free_unit_changed != NULL) {
-        machine->outputs->free_unit_changed(unit, light->in_use && !light->is_hidden, light->actor.class_id, (float)light->scroll, 0.0f);
+        machine->outputs->free_unit_changed(unit, light->in_use && !light->is_hidden, light->actor.class_id, (float)light->scroll, 0.0f, 0.0f);
     }
 }
 

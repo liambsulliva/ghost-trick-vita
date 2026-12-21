@@ -56,6 +56,7 @@ fail script audio_wait_gave_up
 fail script does_not_fit_in_cache
 fail script hint_ahead_of_route
 fail script hint_behind_route
+fail script hint_has_no_target
 fail script load_now_gave_up
 fail script log_once_full
 fail script path_too_long
@@ -210,7 +211,6 @@ ok script game_over_retry
 ok script ghost
 ok script header
 ok script hint_done
-ok script hint_has_no_target
 ok script hint_offered
 ok script hint_used
 ok script pack_read

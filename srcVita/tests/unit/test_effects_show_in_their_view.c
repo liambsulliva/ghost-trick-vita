@@ -54,6 +54,42 @@ static int views_that_draw(int effect_id)
     return (the_page_is_drawn(0) ? LIVING_WORLD : 0) + (the_page_is_drawn(1) ? GHOST_VIEW : 0);
 }
 
+static renderer_texture page_drawn(void)
+{
+    int index;
+
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == PAGE_SIDE) {
+            return fake_renderer_draw(index)->texture;
+        }
+    }
+    return 0;
+}
+
+static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
+{
+    renderer_texture in_color;
+    renderer_texture in_grey;
+
+    CHECK_INT(views_that_draw(1), BOTH_VIEWS);
+    fake_files_add_rgba_texture("assets/textures/fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX ".gtex", PAGE_SIDE, PAGE_SIDE);
+    in_color = texture_cache_load_now("fx_light_00")->texture;
+    in_grey = texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX)->texture;
+    script_view_soul_changed(0, 0);
+    scene_stage_set_mono_mode(1);
+    scene_stage_spare_new_art_from_grey();
+    CHECK(page_drawn() == in_grey);
+    script_view_effect_deleted("light");
+    script_view_effect_spawned(script_tables_find_effect(&tables, 1), "light", 120.0f, 112.0f);
+    CHECK(page_drawn() == in_color);
+    scene_stage_set_mono_mode(1);
+    CHECK(page_drawn() == in_grey);
+    scene_stage_spare_new_art_from_grey();
+    CHECK(page_drawn() == in_grey);
+}
+
 int main(void)
 {
     static const int ghost_only[] = { 0x1e, 0x1f, 0x20, 0x101 };
@@ -70,6 +106,7 @@ int main(void)
     for (index = 0; index < sizeof(living_only) / sizeof(living_only[0]); index++) {
         CHECK_INT(views_that_draw(living_only[index]), LIVING_WORLD);
     }
+    test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");
 }

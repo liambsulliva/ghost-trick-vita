@@ -2453,13 +2453,13 @@ In Chapter 1's ghost view tutorial (footage 621 to 641 s) Ray tells the player t
 
 Native: `func_02040570` runs every tick. It takes the possessed core's info row (`func_02058ab8`, the 8-byte rows at `data_0209c448`) and gives it to `func_020406e4` when the core or the row changes. The row holds an icon, a name picture and an action picture. Action 0x8000 is "no trick". The DS panel stays up, with no timer and no check for a talk. The port already kept each core's row for the Trick press (see 157) and never used its words. The ring belongs to the remaster, so its timing comes from the footage. There the label appears at frames 136, 396, 658, 916, 1177 and 1437 of a 60 fps clip, which is every 260 frames, with talk pages opening and closing over it. It starts when the soul reaches the core. The living world repeats it too: while the player idles on the Folding Umbrella (footage 3056 to 3097 s) the ring and label come back about every 4.3 seconds, with tap balloons open.
 
-The class: every core in every stage, and every state of a core. `report_soul_view` now sends the row with the mark, and `core_labels.txt` is keyed by row. In the ghost view the mark starts again every 260 ticks, talk or no talk. In the living world it does so in normal play, and a demo or a talk that holds the world ends it. Op 0x67 still starts a new mark when it runs between two cycles. The line rises from the core there even when the core has an action, as in the footage. Changing the language reads the labels again.
+The class: every core in every stage, and every state of a core. `report_soul_view` now sends the row with the mark, and `core_labels.txt` is keyed by row. In the ghost view the mark starts again every 260 ticks while the player may move, and under the one talk that leaves it on (see 466). In the living world it does so in normal play, and a demo or a talk that holds the world ends it. Op 0x67 still starts a new mark when it runs between two cycles. The line rises from the core there even when the core has an action, as in the footage. Changing the language reads the labels again.
 
 `tools/assets/core_labels.json` holds all 526 rows with their English words, read off the cartridge's own pictures. The DS set draws those pictures, in the cartridge's five languages. The remastered set takes the entry the package names for the row: its `iCoreInfo` symbols are in row order, so `ST01A_03_03_0_03` gives `st01_id_st01a_gn_03` and `st01_id_st01a_acn_03_0`. Those names and the cartridge's picture ids pair up the same way on all 526 rows. If that entry is missing or has other English words, the bake looks for the words in the `_id` file of the stage that uses the row, then in the shared files and the other stages. It reads that entry in each language. A row with no entry is left out and the bake prints its words.
 
 Both sets need a new bake. Without one, the app logs `script_table_invalid name=core_labels` and draws no label.
 
-Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under an open talk, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
+Guard: `tests/unit/test_core_labels.c` changes a core's state and slot, runs three cycles under the talk that leaves the mark on, checks that the living world repeats the mark in normal play and shows it once in a demo, and keeps wide labels on the screen. `tests/tools/test_core_labels.py` covers the search for message entries. `tests/tools/check_core_labels.py` compares every row with the cartridge and bakes the DS labels of all 12 stages. 396 rows are in use and each has a label in all five languages. The remastered search has run on made-up message files only, because the text key on the Mac is readable by its owner alone. Run the check with `--apk-folder` there to list any row with no entry.
 
 ### 312. A retry kept the failed attempt's story flags and fate level
 
@@ -2656,7 +2656,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
+Not done: the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -3290,6 +3290,113 @@ The class: every swap whose two scripts answer on different ticks, whichever end
 
 Guard: `script_exchange_note_core` starts `ANSWER_WAIT_TICKS` at each answer. A new test in `test_exchange.c` answers for one end a tick after the other, with one mutation.
 
+### 466. The possessed core's ring and name kept pulsing while a scripted event held the soul
+
+Under a talk in the ghost view the ring and the core's name came back every 260 ticks. A replay of the whole game at normal pace had the mark up for 14,984 of the 212,924 ticks with a page open there, and scripts had the view in demo mode for 12,033 of those. Entry 311 had measured one scene, the cot lesson in Chapter 1, and took it for the rule.
+
+Native has no ring. `func_02040570` keeps the core's words on the lower panel whether a talk is open or not, so the PC version decides when the ring shows:
+
+| Talk in the ghost view | PC footage | Ring |
+| --- | --- | --- |
+| Cot lesson, `m01_0460` | 616 to 657 s | pulses under every page |
+| Crossing gate, "Try possessing a different core" | 241 to 245 s | shows, the player has control |
+| Guitar, "I see... A guitar, then, is it?" and the pages after it | 246 to 256 s | none |
+| Guitar, "Go ahead and possess your corpse" | 312 to 314 s | starts once the page gives control |
+| Corpse, "All right. Now we'll set time in motion" | 315 to 318 s | none |
+| Lamp, Ray's next lesson | 669 to 705 s | none |
+| Menu board, Sissel alone | 12925 to 12947 s | none, although the talk opens as the soul arrives |
+| Trunk in Chapter 7 | 17986 to 18012 s | none, also before the first page |
+| Two spirits, Missile and Sissel | 21460 s, and 21672 to 21728 s | none, also between balloons |
+| Seesaw and gyro | 21912 to 21932 s, and 27556 to 27568 s | none |
+
+So the ring waits until the player may move the soul. It doesn't return at once when the balloons close. It starts a new cycle, and the leaf's ring was first seen about 45 ticks after its last box began to slide out.
+
+`the_mark_waits_for_control` in `script_soul.c` asks `a_scripted_event_holds_the_soul`, which already decides whether the soul takes input. While that holds, the ring is off and its age stays at 0, so a new cycle starts when control returns and draws after its usual 30 ticks. Talks, the view's demo mode and a tutorial that holds input all pass through it, and so does any page in later chapters. The living world, view changes and the glow on the starting core keep their own rules.
+
+The cot lesson is the one exception. Its act runs op 0x20, which takes it out of the pause, and then opens the talk without waiting for it. No other act that opens a talk in the ghost view does that in the replay, so the port keeps the ring on that. This is read from one scene, because the PC program's own rule isn't known. The object's stored pause class can't be used, because the guitar, corpse and seesaw talks have the free class too and show no ring.
+
+After the change the replay has the mark up for 1,350 ticks under open pages: 845 in the cot lesson and 505 on four pages that give the player control. Both replays end on the same tick as before with no route problem, and they start the same 687 script marks.
+
+Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks that the ring is off, that a new cycle starts at the release, that a tutorial page with control shows it and that a script can still start it. `tests/unit/test_talk_wait.c` opens talks from acts that do and don't ask to run free. Six mutations cover the rule.
+
+### 467. The room got its colours back as soon as a script turned the grey filter off
+
+Many grey memories end with op 0x13 and the value 0 while the picture stays up. The port turned the whole room back to colour on that tick, so the last lines of those scenes played in full colour.
+
+Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one. Its picture was compared in these places:
+
+| PC time | Scene | What the frame shows |
+| --- | --- | --- |
+| 0:13:11 | "Come to think of it" | grey room |
+| 0:13:17 | "When I came to" | grey room, Sissel's body in red |
+| 3:25:12 | "ladybug" | grey room |
+| 6:19:35 | the birthday, "If you remove the picture" | grey room, portraits in colour |
+| 7:21:00 | "The bullet" | grey room |
+| 8:49:46 | the junkyard | grey room |
+| 8:50:30 | "It was the only corpse" | colour, because the ghost view came between |
+
+Effects 50, 53 and 54 grey the world the same way, and portraits that load over them keep their colours at 3:24:38 and 8:26:12.
+
+So op 0x13 with 0 only marks new art as spared. The room, its actors and any effect already playing stay grey. Portraits, effects and actors made later have colours. A room load and a change of the ghost view load the room's colours again, and either one ends the grey. A later op 0x13 with 1 greys everything as before.
+
+The class is every script that ends a filter this way, 96 places in the game. They all pass through `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter`.
+
+Guard: `test_wipe_grey_and_scripted_view.c` runs the filter through the bridge and checks what ends it. `test_portraits_and_marks_turn_grey.c`, `test_effects_show_in_their_view.c` and `test_colors_kept_under_the_gray_filter.c` check portraits, effects and actors on both sides of the op. Ten mutations cover the rule.
+
+### 468. The light that runs into a phone was a bare line
+
+A call lit a cyan line at the height of the phone and nothing else. The standing lines of the ghost view went the wrong way. They ran from the phone straight to the edge of the screen, with no turn.
+
+Native has one class for the call and one for each of the four lines.
+
+- **The call** (`uTelephoneCore`, `func_02049df4` and `func_02049f40`). A ball starts 24 pixels past the right edge and runs left along the floor at 5 pixels a tick. The row is 191 minus the unit's third coordinate. Under the phone it turns up at the same speed. At the phone the ball plays its second animation, a ring that opens, and both lines lose 3 of 31 alpha levels a tick.
+- **The lines** (`func_0204a228`). They show in the ghost view only. The third coordinate is the length of the first part, and the second part runs from its end to the edge of the screen. Two classes go down first and two go across first. The colour moves between level 16 and level 31, red for Sissel and green for Missile. A trail of 15 dots runs from the edge to the phone.
+
+The port dropped the third coordinate of op 0x87 for free units, so it could draw neither. The ball is cartridge movie 32. The Android package has it as `cmn_tell_coreeff01`, with the ball in frames 0 to 9 and the ring in frames 10 to 29. No script names it, so the converter never baked it. It needs a bake, and without one the lines are right but the ball is missing.
+
+PC frames at 0:35:18, 1:29:00, 4:31:41 and 4:50:51 show the same shapes. The Vita picture is wider than the DS one, so there the ball starts 24 pixels past its own right edge and reaches the phone about 0.14 seconds later.
+
+The class is every phone. 75 scripts make 206 of these units.
+
+Guard: `telephone_lights.c` holds the motion and `tests/unit/test_telephone_lights.c` checks every class, both views and both ghosts. `tests/unit/test_free_unit.c` checks the third coordinate. `tests/tools/test_ds_effect_movies.py` reads the movies `script_view.c` starts by name and fails when `game.json` doesn't bake one. Fourteen mutations cover it.
+
+### 469. A phone line stayed on the screen after its script ended
+
+At the kidnapper's desk a short red bar stood under the floor. It was the phone line of the script before, drawn at the old room's coordinates.
+
+A script change ends every unit the old script made. The port cleared the machine's list without telling the view, and the view kept its own copy until the same slot was used again. Effects and balloons were already cleared in `on_stage_cleared`, and free units were the only kind left out.
+
+Guard: `on_stage_cleared` clears them too, for every script change. `tests/unit/test_telephone_lights.c` makes a light through the bridge, clears the stage and checks that nothing is drawn. One mutation covers it.
+
+### 480. The switch lamps in the submarine stayed dark
+
+The green and yellow lamps beside the submarine's levers never lit. PC shows them at 8:10:19, and the port had dark panels.
+
+The converter found no art for some tables and left them out without a word. It had two gaps in how it matches a table to a folder of the Android package.
+
+- **A letter on the variant.** `st14_levlamp_00a`, `00b` and `00c` are variants of `st14_levlamp_000`. The converter only knew number variants with three digits before them.
+- **Two folders with one name.** `st04_nabe_000` is under `nabe/` with art and under `2d/` with none. The empty one won, so the kitchen pot in `st04_game003` had no art. The room picture already shows the pot, so nothing looked wrong.
+
+The converter picks the folders, so there is no native code to follow. PC and the Android scripts decide.
+
+Every table in every script was compared with the Android scripts. 16 other names have no art, and the Android package gives them none either. It needs a bake of the remastered set. The DS set draws from the cartridge and was never affected.
+
+Guard: `check_undrawn_effects.py`, which `make read-ahead` runs on the baked set, fails when a table has no art and isn't on the list of names the Android package leaves out. It fails on the old set and passes on the new one. `tests/tools/test_undrawn_effects.py` covers both ways of matching. Two mutations cover them.
+
+### 481. Whether a hint can have nothing to point at
+
+The recording logged 42 `hint_has_no_target` lines (U04). None can happen in play. The log checks each step as auto-play begins it, and a player's hint waits for the player to have the controls. The lines were 19 balloons to tap, 16 talks with the dead that had already begun, 5 character buttons and 2 phone calls. A balloon or button is on the screen already, and a talk that has begun needs no hint. Root cause 333 limited the check to steps that need a target, and the whole-game replay now logs none.
+
+The whole route was then measured on every tick where the player has the controls and the "?" balloon could show. Three cases came up.
+
+- **No balloon while a scripted ride or a cut runs its course.** The longest is 1,316 ticks in `st03_game010`. The next target is in a room the camera can't reach yet. The ride ends by itself and the hint works again.
+- **No balloon while the player has to move first.** In `st02_game035` the next target can't be pointed at until the soul gets closer. Scenes that end with a chain of moves, such as `st03_game031` and `st14_game022`, have no step left that a hint can point at. The hint is missing there and never wrong. The README lists both limits.
+- **A hint for the step after a balloon.** While a balloon waits to be tapped, the hint passes it over and points at the next object. That is the documented rule, and the mark stays until that object is used.
+
+Native has no hints.
+
+Guard: `route_check.py` and the smoke test now fail on `hint_has_no_target`. `tests/tools/test_route_check.py` checks it, and one mutation covers it.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
@@ -3716,6 +3823,16 @@ The Python half also had 2 survivors. An entry changes the first place where its
 The class: every timed-out entry, and every entry whose text is found more than once. There were 22 of those outside `mutation_check.py`, and each now has enough text around it to name one place. This is a fault in the tests, so there is no native function to follow.
 
 Guard: the tool now has the Makefile stop a stuck program after 30 seconds. That entry counts as "caught by a hang", and the summary names it. A timeout is its own outcome, and the run fails while any remain. `tests/tools/test_mutation_check.py` checks this and fails when an entry's text is found in more than one place. `tests/tools/test_narration.py` checks that joined bubble lines skip blank ones, which no test had covered.
+
+### 472. The sound stayed fast after `ff_until`
+
+The debug command `ff_until` fast-forwards to a point and pauses there. It set the sound back to normal speed, but the same frame then worked out the sound speed again from the ticks it had just run. Nothing changed it after that, so music and effects played too fast from `resume` until the next `ff`. Recordings made that way had music at up to four times its speed.
+
+The stop also left the read-ahead scale as it was. The game went on reading art up to eight times further ahead than in normal play, so checks of late art made after a stop were not like the real game either.
+
+The class: every setting that fast-forward changes, at every place where it ends. `ff` and the stop now set them all in `set_ticks_per_frame_when_fast`, and the sound follows the tick rate only while fast-forward is on. Only the debug build has these commands, so there is no native function to follow.
+
+Guard: `test_viewer_app.c` fast-forwards to a tick, resumes, and checks the sound speed and which art gets read. Two entries in `mutation_check.py` put the two faults back.
 
 ## Still open
 

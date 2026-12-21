@@ -396,6 +396,23 @@ static int another_picture_hides_the_mark(const struct script_machine *machine)
     return machine->swirl_is_on || machine->soul.dead_talk_is_on || machine->film_frame_is_on || machine->soul.phone_split_name[0] != '\0';
 }
 
+static int a_scripted_event_holds_the_soul(const struct script_machine *machine);
+
+//* the ring is the remaster's own, and there it shows in the ghost view only while the player may move
+static int the_mark_waits_for_control(const struct script_machine *machine)
+{
+    const struct script_soul *soul;
+
+    soul = &machine->soul;
+    if (!soul->is_on || soul->view_change_ticks_left > 0) {
+        return 0;
+    }
+    if (machine->talk.phase != SCRIPT_TALK_CLOSED && machine->talk.leaves_the_mark_on) {
+        return 0;
+    }
+    return a_scripted_event_holds_the_soul(machine);
+}
+
 static void report_the_start_core(struct script_machine *machine)
 {
     float x;
@@ -505,7 +522,7 @@ static void report_soul_view(struct script_machine *machine)
     }
     script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
-        if (soul->mark_age_ticks >= 0 && !is_joined && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine)) {
+        if (soul->mark_age_ticks >= 0 && !is_joined && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine) && !the_mark_waits_for_control(machine)) {
             float x;
             float y;
 
@@ -1611,7 +1628,7 @@ void script_soul_start_player_mark(struct script_machine *machine)
 
 int script_soul_mark_is_showing(const struct script_machine *machine)
 {
-    return machine->soul.mark_age_ticks >= 0 && machine->soul.mark_age_ticks <= MARK_LAST_TICK;
+    return machine->soul.mark_age_ticks >= 0 && machine->soul.mark_age_ticks <= MARK_LAST_TICK && !the_mark_waits_for_control(machine);
 }
 
 static void age_the_player_mark(struct script_machine *machine)
@@ -1628,6 +1645,10 @@ static void age_the_player_mark(struct script_machine *machine)
     }
     if (another_picture_hides_the_mark(machine)) {
         soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS + MARK_REPEAT_TICKS - 1;
+        return;
+    }
+    if (the_mark_waits_for_control(machine)) {
+        soul->mark_age_ticks = 0;
         return;
     }
     soul->mark_age_ticks = soul->mark_age_ticks + 1;

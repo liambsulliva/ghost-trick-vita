@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import struct
 import unittest
 
@@ -12,6 +13,7 @@ import ds_textures
 
 SRC_VITA = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GAME_DESCRIPTION = os.path.join(SRC_VITA, "tools", "assets", "game.json")
+VIEW_SOURCE = os.path.join(SRC_VITA, "src", "app", "script_view.c")
 ROM_PATH = os.path.join(os.path.dirname(SRC_VITA), "extracted", "ds_rom", "game.nds")
 FIXED = 4096
 RAW_HEADER = bytes([0x80]) + bytes(7)
@@ -177,7 +179,15 @@ class CartridgeMovieTests(unittest.TestCase):
         with open(GAME_DESCRIPTION, encoding="utf-8") as source:
             description = json.load(source)
         rows = {row["effect"]: row for row in ds_effect_movies.movie_rows(description, {}, b"")}
-        self.assertEqual(rows, {"deadtricklight": {"kind": 45, "effect": "deadtricklight"}, "coreactionexchangecore": {"kind": 38, "effect": "coreactionexchangecore"}})
+        self.assertEqual(rows, {"deadtricklight": {"kind": 45, "effect": "deadtricklight"}, "coreactionexchangecore": {"kind": 38, "effect": "coreactionexchangecore"}, "cmn_tell_coreeff01": {"kind": 32, "effect": "cmn_tell_coreeff01"}})
+
+    def test_every_movie_the_view_starts_by_name_is_baked(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            baked = set(row["effect"] for row in json.load(source)["effect_movies"])
+        with open(VIEW_SOURCE, encoding="utf-8") as source:
+            named = set(re.findall(r'#define \w+_MOVIE "(\w+)"', source.read()))
+        self.assertIn("cmn_tell_coreeff01", named)
+        self.assertEqual(named - baked, set())
 
     def test_the_soul_flower_is_four_turned_copies_of_one_quarter(self):
         lines, pages = self.baked(SOUL_FLOWER_EFFECT)

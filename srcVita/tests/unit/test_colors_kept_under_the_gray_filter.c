@@ -55,7 +55,13 @@ static void test_the_color_test_restores_only_sissel(void)
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 1);
     CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
     set_filter(NO_FILTER);
+    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 1);
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
+    script_motion_reload_the_colors(&machine, "killer");
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 1);
+    set_filter(GRAY);
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
+    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
 }
 
 static void test_an_actor_reloads_in_color_only_after_the_mode_reset(void)

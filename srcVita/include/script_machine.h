@@ -107,6 +107,7 @@ struct script_vm {
     unsigned int wait_ticks;
     int condition;
     int pause_class;
+    int asked_to_run_free;
     int selected_object;
     int holds_free_unit;
     int free_unit;
@@ -241,6 +242,7 @@ struct script_free_unit {
     int in_use;
     int is_hidden;
     int scroll;
+    int depth;
     struct script_actor actor;
 };
 

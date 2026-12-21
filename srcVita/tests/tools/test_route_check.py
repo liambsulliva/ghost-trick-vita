@@ -26,6 +26,10 @@ class TracedCallTests(unittest.TestCase):
         marks = [("route_step_done", "0:phone_call:tel:4"), ("talk_closed_early", "m01_0130")]
         self.assertEqual(route_check.route_problems(marks, self.route_path, 0), ["talk_closed_early m01_0130"])
 
+    def test_a_step_a_hint_cannot_point_at_fails(self):
+        marks = [("route_step_done", "0:phone_call:tel:4"), ("hint_has_no_target", "576:trick:bell")]
+        self.assertEqual(route_check.route_problems(marks, self.route_path, 0), ["hint_has_no_target 576:trick:bell"])
+
 
 if __name__ == "__main__":
     unittest.main()
