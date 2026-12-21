@@ -1086,13 +1086,20 @@ static void set_ticks_per_frame_when_fast(int ticks_per_frame)
     fast_forward_budget_us = FAST_FORWARD_LEAST_BUDGET_US;
 }
 
-static void stop_at_the_run_until_point(void)
+static int stop_if_the_target_was_reached(void)
 {
+    if (!reached_the_run_until_point()) {
+        return 0;
+    }
     run_log_write("script reached tick=%u point=%s", data->machine.tick, run_until_name);
-    texture_cache_drop_waiting_reads();
+    if (ticks_per_frame_when_fast > 0) {
+        texture_cache_drop_waiting_reads();
+        set_ticks_per_frame_when_fast(0);
+    }
     run_until_kind[0] = '\0';
-    set_ticks_per_frame_when_fast(0);
+    time_owed_us = 0;
     is_paused = 1;
+    return 1;
 }
 
 static int fast_ticks_the_art_allows(void)
@@ -1164,8 +1171,7 @@ static void run_ticks_as_fast_as_the_frame_allows(unsigned long long frame_us)
             break;
         }
         ticks_run = ticks_run + 1;
-        if (reached_the_run_until_point()) {
-            stop_at_the_run_until_point();
+        if (stop_if_the_target_was_reached()) {
             break;
         }
         if (script_view_screen_still_is_waiting()) {
@@ -1194,7 +1200,7 @@ static void run_ticks(unsigned long long elapsed_us)
     }
     while (time_owed_us >= MICROSECONDS_PER_VM_TICK) {
         time_owed_us = time_owed_us - MICROSECONDS_PER_VM_TICK;
-        if (!run_one_tick()) {
+        if (!run_one_tick() || stop_if_the_target_was_reached()) {
             return;
         }
         //* func_0202682c holds the game until the still has its picture

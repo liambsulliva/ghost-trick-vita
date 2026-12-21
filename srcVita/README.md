@@ -349,8 +349,8 @@ It adds `-debug` to the build id and keeps its objects in `build/obj_debug`, so 
 |---|---|
 | `auto_play`, `auto_play off` | Play by itself at normal speed, following the baked route in `route_steps.txt` with the same inputs a player has, and pausing long enough to read each page |
 | `ff <n>` | Run `n` script ticks per frame, pressing buttons by itself |
-| `ff_until script <name>`, `ff_until act <name>`, `ff_until tick <n>` | Fast forward until that point, then pause |
-| `ff_until ready <step>` | Fast forward until that route step is ready for its input, then pause |
+| `ff_until script <name>`, `ff_until act <name>`, `ff_until tick <n>` | Pause at that point at the current speed. Use `ff <n>` to speed up the run. |
+| `ff_until ready <step>` | Pause when that route step is ready for input, even at normal speed. |
 | `ff_until page <label>#<index>` | Pause as a dialogue page opens. The first page is 0. Use `auto_play off` before `resume` to check that a page waits for a press. |
 | `resume` | Carry on from a pause |
 | `smoke <name>` | Hand the rest of the commands file to the flow runner as the flow `name`; see the [smoke test](#smoke-test) |

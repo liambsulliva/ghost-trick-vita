@@ -2733,7 +2733,7 @@ static void test_the_game_waits_for_a_draw_once_a_still_is_asked_for(void)
     CHECK_INT(ticks_in_the_frame_that_asks_for_a_still(30) + ticks_in_the_frame_that_asks_for_a_still(31), 3);
 }
 
-static void test_fast_forward_that_stops_at_a_tick_goes_back_to_normal_speed(void)
+static void test_stops_at_a_fast_tick_and_a_normal_speed_route_step(void)
 {
     static struct script_assembler scene;
     int frame;
@@ -2772,6 +2772,13 @@ static void test_fast_forward_that_stops_at_a_tick_goes_back_to_normal_speed(voi
     CHECK_INT(script_player_tick(), 100);
     CHECK_INT(playback_speed_get(), PLAYBACK_SPEED_NORMAL);
     fake_files_watch_reads_under("assets/textures/far_art");
+    script_player_run_until("ready", "187");
+    script_player_note_mark("route_step_ready", "187:ghost_on:tree:0");
+    script_player_set_paused(0);
+    run_frames(6);
+    CHECK(script_player_is_paused());
+    CHECK_INT(script_player_tick(), 101);
+    CHECK_HAS_TEXT(log_text(), "script reached tick=101 point=187");
     script_player_set_paused(0);
     run_frames(60);
     CHECK(script_player_tick() > 120);
@@ -3408,7 +3415,7 @@ int main(void)
     check_continue_runs_the_load_handler(GAME_SAVE_MANUAL);
     test_without_title_art_the_app_plays_the_opening();
     test_the_game_waits_for_a_draw_once_a_still_is_asked_for();
-    test_fast_forward_that_stops_at_a_tick_goes_back_to_normal_speed();
+    test_stops_at_a_fast_tick_and_a_normal_speed_route_step();
     test_the_play_script_command_leaves_the_title_and_starts_the_opening();
     test_a_game_started_from_the_title_shows_no_debug_text_and_takes_no_debug_controls();
     test_cross_after_the_end_plays_the_opening_again();

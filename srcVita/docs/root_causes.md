@@ -4403,6 +4403,14 @@ One shared gap remained in `176962e4`. Native `pGameMainEyeCatch` in `func_02031
 
 `script_soul_step_eyecatch` now calls `script_soul_report_start_core` on each banner tick so the blue orb keeps swelling and emitting its ring through `TRICK` and reports the refreshed level on the closing tick. `test_start_core_pulse.c` checks both a start core that becomes visible during loading before `GAME START` and continuous pulse reporting across `EyeCatch Trick`. Re-run the Mac unit tests and re-check Rescue 2 on Vita.
 
+### 542. The debugger ran past a stop at normal speed
+
+In `r1c2d.log`, the DS route reached step 187 at tick 80345 and took the first action before the manual check could start. The command `ff_until ready 187` set the target at normal speed. Only the fast-forward loop checked for it.
+
+Both loops now check the target after each script tick. A stop clears any time owed for the frame. Only a stop from fast-forward drops pending reads and resets playback speed. This control belongs to the Vita debugger.
+
+Guard: `test_stops_at_a_fast_tick_and_a_normal_speed_route_step` in `test_viewer_app.c` checks the fast stop at tick 100, the route stop at tick 101 and normal play after both.
+
 ## Still open
 
 A player can see or hear these:
