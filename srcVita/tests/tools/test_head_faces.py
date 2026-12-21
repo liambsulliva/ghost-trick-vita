@@ -1,7 +1,10 @@
 import json
 import os
+import struct
 import unittest
 
+import ds_set_text
+import ds_text
 import talk_assets
 
 SET_PATH = os.path.join(os.path.dirname(os.path.abspath(talk_assets.__file__)), "game.json")
@@ -34,6 +37,20 @@ class HeadFaceTests(unittest.TestCase):
         section = talk_section()
         self.assertEqual(set(section["head_sounds"]), set(section["head_faces"]) | {"14"})
         self.assertEqual({value for value, sound in section["head_sounds"].items() if sound == 7}, {"3", "14"})
+
+    def test_both_sets_take_the_sound_from_the_same_row_as_the_head(self):
+        section = talk_section()
+        arm9 = bytearray(0x02099cac - ds_text.ARM9_LOAD_ADDRESS + 15 * 6)
+        for head, icon in NATIVE_HEAD_TEXTURES.items():
+            struct.pack_into("<HH", arm9, 0x02099cac - ds_text.ARM9_LOAD_ADDRESS + head * 6, icon, 7 if head == 3 else 6)
+        faces = ds_set_text.Faces({}, ds_set_text.read_head_textures(arm9), ds_set_text.read_head_sounds(arm9))
+        for head, icon in NATIVE_HEAD_TEXTURES.items():
+            with self.subTest(head=head):
+                entry = {"code": talk_assets.HEAD_CODE, "value": head, "frames": 0, "sound_follows": False}
+                self.assertEqual(faces.of_layout(entry)[0], "ds_face_%d" % icon)
+                actual = talk_assets.layout_of_entry(section, entry, "test")
+                self.assertEqual(faces.fade_and_sound(entry), (0, actual["sound"]))
+                self.assertEqual(actual["sound"], 7 if head == 3 else 6)
 
     def test_an_unknown_head_stops_the_bake(self):
         section = {"head_faces": {"1": "a.user"}, "heads_without_a_picture": [5]}

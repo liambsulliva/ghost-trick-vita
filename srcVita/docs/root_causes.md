@@ -3137,9 +3137,9 @@ Guard: `layouts_of_sections` gives each step of a page its own portrait, and the
 
 ### 379. Every portrait arrived with the same sound
 
-The portrait table (`data_02085724`) names a sound for each portrait, and the head table (`data_02099cac`) one for each head. Sissel's own portraits and head have sound 7 and the others 6. The port played 6 for all of them. Native also leaves the portrait's sound out when the message names a sound right after it (`func_02018078` and `func_02015e78` test for code 0x0d), so the port played two sounds on about 1,800 pages. A fade with a count of its own has no portrait sound.
+The portrait table (`data_02085724`) names a sound for each portrait, and the head table (`data_02099cac`) one for each head. Full portraits and small heads have separate numbers. For small heads, `func_02055c28` reads the icon and sound from the same six-byte row. `func_02055ea8` plays that sound. Head 1 uses sound 6 and head 3 uses sound 7. The port played 6 for all of them. Native also leaves the portrait's sound out when the message names a sound right after it (`func_02018078` and `func_02015e78` test for code 0x0d), so the port played two sounds on about 1,800 pages. A fade with a count of its own has no portrait sound.
 
-Guard: the `page` row carries the portrait's sound, or 0. `test_a_sound_named_next_takes_the_portrait_sound_s_place` checks both sets, `tests/tools/test_head_faces.py` the heads and `tests/unit/test_talk_portraits.c` the engine. PC's recording has no audio, so this comes from native code alone.
+Guard: the `page` row carries the portrait's sound, or 0. `test_a_sound_named_next_takes_the_portrait_sound_s_place` checks both sets, `tests/tools/test_head_faces.py` the icon and sound together in both sets and `tests/unit/test_talk_portraits.c` the engine. PC's recording has no audio, so this comes from native code alone.
 
 ### 420. Seven talks lost their speakers
 
