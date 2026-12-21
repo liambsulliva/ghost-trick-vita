@@ -4008,6 +4008,16 @@ The same count shows that the window's sounds always fit: at most 34 of 128 clip
 
 Guard: sounds are asked for every 15 frames, and at once when the scene changes. `test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene` in `test_read_ahead.c` checks both.
 
+### 478. The gunshot turned both film strips white
+
+At tick 37706 in the Chapter 1 Vita run, the shot in `st01_game010` covered both strips for 77 frames. The PC version keeps the black strips and white holes visible at 0:16:43.5. Native `func_02066b80` puts effect 14 on the screen and `func_02066574` positions it independently of the camera. The DS version has no film strips.
+
+Root 403 drew the strips again after a brightness flash or mask. The gunshot uses effect 14, which plays the `WHITE_FILTER` clip. Its first rectangle filled the screen after the strips had drawn. The countdown clips use the same kind of backdrop.
+
+`script_view_draw_on_covers` now draws all clip backdrops before it redraws the strips. A transparent backdrop needs no redraw. The countdown digits and side label still draw above the flash.
+
+Guard: `tests/unit/test_light_above_the_covers.c` starts effect 14 through the script bridge and checks the draw order through the rise, hold and fade. `tests/unit/test_script_ui_view.c` checks that the label and the rest of the clip stay above the backdrop.
+
 ### 491. The first portrait slid past its place and showed an empty box
 
 Before "What's this?" in Chapter 1, the flame crossed the screen and snapped back. The opening lasted 30 ticks for the fade, but the slide kept moving for the whole fade. The page had no glyphs and its window flag still allowed the box.

@@ -763,7 +763,7 @@ static int name_card_part(const char *part, const struct playing_clip *clip, cha
     return 0;
 }
 
-static void draw_element(const struct ui_element *element, const struct playing_clip *clip)
+static int draw_element(const struct ui_element *element, const struct playing_clip *clip)
 {
     const struct ui_clips *clips;
     struct renderer_color tint;
@@ -786,13 +786,13 @@ static void draw_element(const struct ui_element *element, const struct playing_
     texture_name = element->texture_name;
     if (element->kind == UI_ELEMENT_CARD_PART) {
         if (!name_card_part(element->texture_name, clip, card_part_name, sizeof(card_part_name))) {
-            return;
+            return 0;
         }
         texture_name = card_part_name;
         (void)texture_cache_use_or_start_loading(texture_name);
     }
     if (tint.alpha <= 0.0f) {
-        return;
+        return 0;
     }
     x = ui_element_value(clips, element, UI_PROP_X, frame, 0.0f);
     y = ui_element_value(clips, element, UI_PROP_Y, frame, 0.0f);
@@ -811,14 +811,15 @@ static void draw_element(const struct ui_element *element, const struct playing_
         break;
     case UI_ELEMENT_REVEAL:
         texture = ready_texture(element->texture_name);
-        if (texture != NULL) {
-            draw_reveal(texture, x, y, width, height, ui_element_value(clips, element, UI_PROP_WINDOW, frame, 0.0f), tint.alpha);
+        if (texture == NULL) {
+            return 0;
         }
+        draw_reveal(texture, x, y, width, height, ui_element_value(clips, element, UI_PROP_WINDOW, frame, 0.0f), tint.alpha);
         break;
     default:
         texture = ready_texture(texture_name);
         if (texture == NULL) {
-            break;
+            return 0;
         }
         if (rotation != 0.0f) {
             draw_turned_sprite(texture->texture, x, y, width, height, rotation, tint);
@@ -827,6 +828,7 @@ static void draw_element(const struct ui_element *element, const struct playing_
         }
         break;
     }
+    return 1;
 }
 
 static void draw_side_hud(void)
@@ -1557,15 +1559,26 @@ static int clip_opens_with_a_backdrop(const struct ui_clip *clip)
     return element->kind == UI_ELEMENT_RECT && ui_element_value(&tables->ui_clips, element, UI_PROP_WIDTH, 0.0f, 0.0f) >= (float)RENDERER_WIDTH && ui_element_value(&tables->ui_clips, element, UI_PROP_HEIGHT, 0.0f, 0.0f) >= (float)RENDERER_HEIGHT;
 }
 
-static void draw_clip_backdrops(void)
+int script_ui_view_draw_clip_backdrops(void)
 {
     int index;
+    int is_seen;
 
+    is_seen = 0;
+    if (tables == NULL) {
+        return 0;
+    }
     for (index = 0; index < PLAYING_CLIP_MAX; index++) {
         if (playing[index].clip != NULL && clip_opens_with_a_backdrop(playing[index].clip)) {
-            draw_element(&tables->ui_clips.elements[playing[index].clip->first_element], &playing[index]);
+            const struct ui_element *backdrop;
+
+            backdrop = &tables->ui_clips.elements[playing[index].clip->first_element];
+            if (draw_element(backdrop, &playing[index])) {
+                is_seen = 1;
+            }
         }
     }
+    return is_seen;
 }
 
 void script_ui_view_draw_under_talk(void)
@@ -1573,7 +1586,6 @@ void script_ui_view_draw_under_talk(void)
     if (tables == NULL) {
         return;
     }
-    draw_clip_backdrops();
     if (hud.is_hidden_for_movie && !hud.a_call_splits_the_screen) {
         return;
     }

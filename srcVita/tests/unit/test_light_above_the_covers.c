@@ -5,6 +5,7 @@
 #include "fakes/fake_texture_files.h"
 #include "scene_effects.h"
 #include "scene_stage.h"
+#include "script_bridge.h"
 #include "script_tables.h"
 #include "script_view.h"
 #include "soul_transition.h"
@@ -123,13 +124,8 @@ static int film_draws_above_the_covers(float *light)
     return count;
 }
 
-static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)
+static void show_film_strips(void)
 {
-    struct scene_effects *effects;
-    float light;
-
-    start();
-    effects = scene_stage_effects();
     fake_files_add_rgba_texture("tex/film_strip.gtex", 4, 4);
     texture_cache_use_or_start_loading("film_strip");
     fake_reader_release_reads(64);
@@ -137,6 +133,43 @@ static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)
     texture_cache_begin_frame();
     script_view_film_frame_changed(1, 0);
     script_view_advance();
+}
+
+static void test_a_scripted_flash_draws_between_the_picture_and_the_strips(void)
+{
+    static const char effects[] = "effect 14 ui_clip WHITE_FILTER 0 1 0 0\n";
+    static const char clips[] = "clip WHITE_FILTER 177\nelement rect - 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 960\ntrack h 0 544\ntrack alpha 0 0 12 1 84 1 177 0\n";
+    int tick;
+    float light;
+
+    start();
+    CHECK(script_tables_read_effects(&tables, effects, sizeof(effects) - 1));
+    CHECK(script_tables_read_ui_clips(&tables, clips, sizeof(clips) - 1));
+    script_bridge_start(&tables);
+    show_film_strips();
+    script_bridge_outputs()->effect_spawned(14, "flash", 0.0f, 0.0f);
+    CHECK_INT(draws_above_the_covers(), 0);
+    for (tick = 1; tick < 177; tick++) {
+        script_view_advance();
+        CHECK(film_draws_above_the_covers(&light) > 0);
+        CHECK(fake_renderer_draw(0)->is_filled_rect);
+        CHECK(fake_renderer_draw(0)->screen_area.width == 960.0f);
+        CHECK(fake_renderer_draw(1)->texture == texture_cache_use_or_start_loading("film_strip")->texture);
+        CHECK(light == 1.0f);
+    }
+    script_view_advance();
+    CHECK_INT(draws_above_the_covers(), 0);
+    script_bridge_stop();
+}
+
+static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)
+{
+    struct scene_effects *effects;
+    float light;
+
+    start();
+    effects = scene_stage_effects();
+    show_film_strips();
     CHECK_INT(film_draws_above_the_covers(&light), 0);
     scene_effects_set_flash(effects, 1.0f);
     CHECK(film_draws_above_the_covers(&light) > 0);
@@ -161,6 +194,7 @@ static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)
 int main(void)
 {
     test_scripted_black_covers_a_still();
+    test_a_scripted_flash_draws_between_the_picture_and_the_strips();
     test_the_film_strips_stay_above_white_and_a_circle_of_light();
     test_the_ghost_view_opens_unseen_behind_black_and_a_title();
     test_a_still_goes_white_and_black_with_the_screen();

@@ -706,6 +706,7 @@ static void test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_l
     script_ui_view_hud_changed(&view);
     script_ui_view_clip_started("FLASH", 0, 0);
     fake_renderer_clear_draws();
+    CHECK(script_ui_view_draw_clip_backdrops());
     script_ui_view_draw_under_talk();
     CHECK(fake_renderer_draw_count() > 1);
     CHECK(fake_renderer_draw(0)->is_filled_rect);
