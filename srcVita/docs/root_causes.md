@@ -3325,27 +3325,24 @@ Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks t
 
 ### 467. The room got its colours back as soon as a script turned the grey filter off
 
-Many grey memories end with op 0x13 and the value 0 while the picture stays up. The port turned the whole room back to colour on that tick, so the last lines of those scenes played in full colour.
+Many grey memories end with op 0x13 and the value 0 while the picture stays grey. The port showed the last lines of those scenes in full colour.
 
-Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one for the remastered set, and the DS set follows native (root cause 482). The PC picture was compared in these places:
+Native `func_0200e930` with 0 copies the untouched palettes back, so everything has its colours again on that tick. The player doesn't see it, because the script asks for a still of the screen (op 0xf3) just before and lets it go (op 0xf5) after the talk. The still is grey, and the portraits over it have their colours. If the scene goes on, the script turns the filter on again before the still goes. `before_mescall` and `after_mescall` in st13_game021 are those two halves as shared steps.
+
+The PC version does the same. These frames all have a still up:
 
 | PC time | Scene | What the frame shows |
 | --- | --- | --- |
 | 0:13:11 | "Come to think of it" | grey room |
-| 0:13:17 | "When I came to" | grey room, Sissel's body in red |
+| 0:13:17 | "When I came to" | grey room, Sissel's body in red (`ColorTest` runs before the still) |
 | 3:25:12 | "ladybug" | grey room |
 | 6:19:35 | the birthday, "If you remove the picture" | grey room, portraits in colour |
 | 7:21:00 | "The bullet" | grey room |
 | 8:49:46 | the junkyard | grey room |
-| 8:50:30 | "It was the only corpse" | colour, because the ghost view came between |
 
-Effects 50, 53 and 54 grey the world the same way, and portraits that load over them keep their colours at 3:24:38 and 8:26:12.
+So the still has to hold the right picture, which is what root causes 396 and 534 fixed. A rule that kept the room itself grey hid the symptom and caused root cause 550.
 
-So op 0x13 with 0 only marks new art as spared. The room, its actors and any effect already playing stay grey. Portraits, effects and actors made later have colours. A room load and a change of the ghost view load the room's colours again, and either one ends the grey. A later op 0x13 with 1 greys everything as before.
-
-The class is every script that ends a filter this way, 96 places in the game. They all pass through `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter`.
-
-Guard: `test_wipe_grey_and_scripted_view.c` runs the filter through the bridge and checks what ends it. `test_portraits_and_marks_turn_grey.c`, `test_effects_show_in_their_view.c` and `test_colors_kept_under_the_gray_filter.c` check portraits, effects and actors on both sides of the op. Ten mutations cover the rule.
+Guard: the ones for root causes 396, 534 and 550.
 
 ### 468. The light that runs into a phone was a bare line
 
@@ -3405,7 +3402,7 @@ Guard: `route_check.py` and the smoke test now fail on `hint_has_no_target`. `te
 
 ### 482. The DS set followed two rules that only the PC version has
 
-Root causes 466 and 467 came from PC footage, but the port applied them to both sets. Native decides for the DS set.
+Root cause 466 and the first rule for the grey filter came from PC footage, but the port applied them to both sets. Native decides for the DS set. Root cause 550 later gave the remastered set the native filter too.
 
 | | Native | DS set before | DS set now |
 | --- | --- | --- | --- |
@@ -3417,13 +3414,13 @@ The pale colour of a linked pair needed no change. Palette 0x88 in `cpac_2d.bin`
 
 The ring of root cause 466 was never drawn in the DS set, because its art, `ui_mark`, is on the list of art the cartridge doesn't have. Only the core's words and their line show there. A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
 
-Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it in the DS set either.
+Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it either.
 
 Another way this could have gone wrong was checked too. An actor that keeps its colours after op 0x13 could have stayed in colour under a later grey effect. The whole-game replay starts 15 of these effects, and no actor had that mark at any of them.
 
 The class is every rule taken from PC footage where native does something else. The script code now asks `script_machine_shows_ds_art` before it uses one.
 
-Guard: `test_wipe_grey_and_scripted_view.c` and `test_colors_kept_under_the_gray_filter.c` check op 0x13 for each set, and `test_core_labels.c` checks the words for each set. Six new mutations cover it.
+Guard: `test_wipe_grey_and_scripted_view.c` and `test_colors_kept_under_the_gray_filter.c` check op 0x13, and `test_core_labels.c` checks the words for each set. Six new mutations cover it.
 
 ### 483. The DS set's ghost view wore the PC version's colours
 
@@ -4510,6 +4507,18 @@ The script is right: `containerAct000` in st01_game013 plays `container_wait` on
 The class: every table whose name doesn't name its art. 21 tables in 22 scripts drew another resource's art: the crane's hook, two balls, the lid, the shelf, a book, the phone stand, the ceiling door, the drums, two phones, the umbrella and eight parts of the cabin in st13_demo000. `resolve_tables` now uses the name that other scripts give the same resource. Without one, it guesses among the folders that no other table in the script names. The new art has as many frames as the DS resource in every case but the phone stand (37 against 22). These need a new bake of the remastered set.
 
 Guard: `tests/tools/test_table_art.py` checks both rules, then resolves every table in the game and fails when two resources share one art. Two pairs are listed there because their scripts list no art of their own: the lighter in the st02 scripts and the table in four st14 scripts.
+
+### 550. The junkyard stayed grey after a phone flashback
+
+After Lynne's phone call in Chapter 1 the junkyard stayed in black and white through "Once you've done that..." and the Trick Time banner, until the ghost view opened (19:11 to 19:19 in `chk-r1c1r-105027.mp4`). PC (0:31:24) flashes white and shows it in full colour.
+
+The script is `st01_game014`. It keeps a still, turns the filter off, plays the talk, goes white for a tick, lets the still go and starts `gameAct040` in the same room. Native `func_0200e930` has given the colours back by then. In the remastered set the port kept the room grey until a room load or a change of the ghost view, and this script does neither. The rule came from PC frames that show a still, not the room (root cause 467).
+
+The class is every place that turns the filter off, 92 in the game, in both sets. `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter` now follow native for both. Effects 50, 53 and 54 still outlast the op, because they grey a picture of their own (root cause 482).
+
+A PC frame can only prove a rule once the script shows what is on the screen at that moment. Look for a still or a cover first.
+
+Guard: `test_wipe_grey_and_scripted_view.c` turns the filter off in both sets and checks that the room has its colours, then checks that a grey effect outlasts the op, a new room and the ghost view. `test_colors_kept_under_the_gray_filter.c` checks the actors. Four mutations cover the rule.
 
 ## Still open
 

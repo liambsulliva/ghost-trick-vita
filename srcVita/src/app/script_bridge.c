@@ -184,8 +184,8 @@ static void on_screen_filter_changed(int mode)
         scene_stage_set_camera_tone();
         return;
     }
-    //* native func_0200e930 gives every color back on 0, but not to the still picture a grey effect holds, so only the remaster keeps the grey
-    if (mode == SCREEN_FILTER_NONE && (!texture_cache_sharp_art_is_on() || grey_world_effect[0] != '\0')) {
+    //* native func_0200e930 gives every color back on 0, but not to the still picture a grey effect holds
+    if (mode == SCREEN_FILTER_NONE && grey_world_effect[0] != '\0') {
         scene_stage_spare_new_art_from_grey();
         return;
     }
@@ -236,7 +236,6 @@ static void on_room_loaded(int room, int camera_x, int camera_y)
     snprintf(name, sizeof(name), "%d", room);
     write_cue("room", name);
     script_view_set_room(room);
-    scene_stage_end_the_spared_grey();
     scene_stage_clear_plates();
     found = 0;
     for (index = 0; index < tables->room_plate_count; index++) {
