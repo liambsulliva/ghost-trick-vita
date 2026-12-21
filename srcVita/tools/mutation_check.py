@@ -322,14 +322,16 @@ MUTATIONS = [
     ("src/app/script_view.c", "#define VIEW_CORE_MARK_MAX (SCRIPT_OBJECT_MAX * SCRIPT_CORE_SLOT_COUNT)", "#define VIEW_CORE_MARK_MAX SCRIPT_OBJECT_MAX"),
     ("src/app/script_view.c", "} else if (flame->is_shown) {", "} else if (flame->is_shown && flame->is_active) {"),
     ("src/app/script_view.c", "if (cursor_is_shown && !active_flame_is_hidden) {", "if (cursor_is_shown) {"),
-    ("src/app/script_soul.c", "is_off = soul->active_flame_is_off || script_exchange_draws_the_strands(machine) || ", "is_off = soul->active_flame_is_off || "),
+    ("src/app/script_soul.c", "is_off = rules->active_flame_is_off || script_exchange_draws_the_strands(machine) || ", "is_off = rules->active_flame_is_off || "),
     ("src/app/script_soul.c", "script_exchange_draws_the_strands(machine) || script_soul_is_joined_to_a_corpse(machine);", "script_exchange_draws_the_strands(machine);"),
     ("src/app/script_soul.c", " && !script_exchange_draws_the_core(machine, object, slot)", ""),
     ("src/app/script_soul.c", "draws_the_core(machine, object, slot) && !script_soul_is_joined_to_a_corpse(machine);", "draws_the_core(machine, object, slot);"),
     ("src/app/script_soul.c", "!object_shows_a_core(&machine->objects[object], slot);", "0;"),
-    ("src/app/script_soul.c", "(ghost == SCRIPT_GHOST_MISSILE && soul->missile_flame_is_off) || ", ""),
+    ("src/app/script_soul.c", "(ghost == SCRIPT_GHOST_MISSILE && rules->missile_flame_is_off) || ", ""),
     ("src/app/script_soul.c", "is_bright = soul->active_ghost == SCRIPT_GHOST_BOSS || (", "is_bright = ("),
-    ("src/app/script_soul.c", "slot == soul->active_slot && !soul->active_flame_is_off)", "slot == soul->active_slot)"),
+    ("src/app/script_soul.c", "slot == soul->active_slot && !machine->ghost_rules.active_flame_is_off)", "slot == soul->active_slot)"),
+    ("src/app/script_machine.c", "    memset(machine->anchored_effects, 0, sizeof(machine->anchored_effects));", "    memset(&machine->ghost_rules, 0, sizeof(machine->ghost_rules));\n    memset(machine->anchored_effects, 0, sizeof(machine->anchored_effects));"),
+    ("src/app/script_machine.c", "    machine->ghost_rules = machine->checkpoint_ghost_rules;\n", ""),
     ("src/app/script_motion.c", "        if (script_machine_name_matches_target(machine->objects[index].name, name)) {\n            set_cores_disabled(", "        if (strcmp(machine->objects[index].name, name) == 0) {\n            set_cores_disabled("),
     ("src/app/script_soul.c", "            machine->soul.time_leap_is_final = strcmp(arg, \"RESTART FINAL\") == 0;", "            machine->soul.time_leap_is_final = 0;"),
     ("src/app/script_soul.c", "\"timeleap\", \"jump\", ticks > 0 ? ticks : TIME_JUMP_AFTER_TICKS);", "\"timeleap\", \"jump\", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);"),
@@ -753,6 +755,8 @@ MUTATIONS = [
 ]
 
 PYTHON_MUTATIONS = [
+    ("tools/assets/ds_rooms.py", "\"missile\": 1, \"boss\": 2}", "\"missile\": 2, \"boss\": 1}"),
+    ("tools/assets/ds_rooms.py", " if channel == GHOST_CHANNELS[ghost] else 0", ""),
     ("tools/assets/cartridge_effects.py", "        if str(bitmap) in pictures:", "        if False:"),
     ("tools/assets/cartridge_effects.py", "\"after_last\": \"loop\"", "\"after_last\": \"hold\""),
     ("tools/assets/message_file.py", "ENTRY_COUNT_OFFSET = 16", "ENTRY_COUNT_OFFSET = 20"),

@@ -435,9 +435,11 @@ static void report_the_start_core(struct script_machine *machine)
 //* native func_020328f8 names the active ghost, and func_0205d534 gives each other ghost in a visible core a flame of its own
 static void report_the_flames(struct script_machine *machine)
 {
+    const struct script_ghost_rules *rules;
     const struct script_soul *soul;
     int ghost;
 
+    rules = &machine->ghost_rules;
     soul = &machine->soul;
     if (machine->outputs->soul_flame_changed == NULL) {
         return;
@@ -454,11 +456,11 @@ static void report_the_flames(struct script_machine *machine)
         flame.ghost = ghost;
         flame.is_active = ghost == soul->active_ghost;
         if (flame.is_active) {
-            is_off = soul->active_flame_is_off || script_exchange_draws_the_strands(machine) || script_soul_is_joined_to_a_corpse(machine);
-            is_bright = ghost != SCRIPT_GHOST_BOSS || soul->boss_flame_is_bright;
+            is_off = rules->active_flame_is_off || script_exchange_draws_the_strands(machine) || script_soul_is_joined_to_a_corpse(machine);
+            is_bright = ghost != SCRIPT_GHOST_BOSS || rules->boss_flame_is_bright;
         } else {
-            is_off = (ghost == SCRIPT_GHOST_MISSILE && soul->missile_flame_is_off) || (ghost == SCRIPT_GHOST_BOSS && soul->boss_flame_is_off) || object < 0 || object >= machine->object_count || !object_shows_a_core(&machine->objects[object], slot);
-            is_bright = soul->active_ghost == SCRIPT_GHOST_BOSS || (ghost == SCRIPT_GHOST_BOSS ? soul->boss_flame_is_bright : soul->waiting_flames_are_bright);
+            is_off = (ghost == SCRIPT_GHOST_MISSILE && rules->missile_flame_is_off) || (ghost == SCRIPT_GHOST_BOSS && rules->boss_flame_is_off) || object < 0 || object >= machine->object_count || !object_shows_a_core(&machine->objects[object], slot);
+            is_bright = soul->active_ghost == SCRIPT_GHOST_BOSS || (ghost == SCRIPT_GHOST_BOSS ? rules->boss_flame_is_bright : rules->waiting_flames_are_bright);
         }
         flame.is_shown = soul->is_on && !is_off;
         flame.is_dim = !is_bright;
@@ -563,7 +565,7 @@ static void report_soul_view(struct script_machine *machine)
             float x;
             float y;
 
-            if ((index == soul->active_object && slot == soul->active_slot && !soul->active_flame_is_off) || script_exchange_draws_the_core(machine, index, slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
+            if ((index == soul->active_object && slot == soul->active_slot && !machine->ghost_rules.active_flame_is_off) || script_exchange_draws_the_core(machine, index, slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
                 continue;
             }
             core_position(machine, index, slot, &x, &y);
@@ -1813,7 +1815,7 @@ float script_soul_reach(const struct script_machine *machine)
     int ghost;
 
     ghost = machine->soul.active_ghost;
-    if (ghost >= 0 && ghost < SCRIPT_GHOST_COUNT && machine->soul.ghost_hand_is_long[ghost]) {
+    if (ghost >= 0 && ghost < SCRIPT_GHOST_COUNT && machine->ghost_rules.hand_is_long[ghost]) {
         return SCRIPT_LONG_HAND_REACH_DS_PIXELS;
     }
     if (ghost == SCRIPT_GHOST_MISSILE) {
@@ -1825,23 +1827,23 @@ float script_soul_reach(const struct script_machine *machine)
     return SCRIPT_CICEL_REACH_DS_PIXELS;
 }
 
-static int set_flames(struct script_soul *soul, const char *arg)
+static int set_flames(struct script_ghost_rules *rules, const char *arg)
 {
     const struct {
         const char *command;
         int *flag;
         int value;
     } flame_commands[] = {
-        { "SoulFireDisp:On", &soul->active_flame_is_off, 0 },
-        { "SoulFireDisp:Off", &soul->active_flame_is_off, 1 },
-        { "MissileFireDisp:On", &soul->missile_flame_is_off, 0 },
-        { "MissileFireDisp:Off", &soul->missile_flame_is_off, 1 },
-        { "BossFireDisp:On", &soul->boss_flame_is_off, 0 },
-        { "BossFireDisp:Off", &soul->boss_flame_is_off, 1 },
-        { "SoulFireColorActive:On", &soul->waiting_flames_are_bright, 1 },
-        { "SoulFireColorActive:Off", &soul->waiting_flames_are_bright, 0 },
-        { "BossFireColorActive:On", &soul->boss_flame_is_bright, 1 },
-        { "BossFireColorActive:Off", &soul->boss_flame_is_bright, 0 },
+        { "SoulFireDisp:On", &rules->active_flame_is_off, 0 },
+        { "SoulFireDisp:Off", &rules->active_flame_is_off, 1 },
+        { "MissileFireDisp:On", &rules->missile_flame_is_off, 0 },
+        { "MissileFireDisp:Off", &rules->missile_flame_is_off, 1 },
+        { "BossFireDisp:On", &rules->boss_flame_is_off, 0 },
+        { "BossFireDisp:Off", &rules->boss_flame_is_off, 1 },
+        { "SoulFireColorActive:On", &rules->waiting_flames_are_bright, 1 },
+        { "SoulFireColorActive:Off", &rules->waiting_flames_are_bright, 0 },
+        { "BossFireColorActive:On", &rules->boss_flame_is_bright, 1 },
+        { "BossFireColorActive:Off", &rules->boss_flame_is_bright, 0 },
     };
     unsigned int index;
 
@@ -1872,7 +1874,7 @@ static int set_long_hand(struct script_machine *machine, const char *arg)
 
     for (index = 0; index < sizeof(long_hand_commands) / sizeof(long_hand_commands[0]); index++) {
         if (strcmp(arg, long_hand_commands[index].command) == 0) {
-            machine->soul.ghost_hand_is_long[long_hand_commands[index].ghost] = long_hand_commands[index].is_long;
+            machine->ghost_rules.hand_is_long[long_hand_commands[index].ghost] = long_hand_commands[index].is_long;
             return 1;
         }
     }
@@ -1881,7 +1883,7 @@ static int set_long_hand(struct script_machine *machine, const char *arg)
 
 static void run_exception_command(struct script_machine *machine, const char *arg)
 {
-    if (set_long_hand(machine, arg) || set_flames(&machine->soul, arg)) {
+    if (set_long_hand(machine, arg) || set_flames(&machine->ghost_rules, arg)) {
         return;
     }
     if (strcmp(arg, "BgLoopOn") == 0) {

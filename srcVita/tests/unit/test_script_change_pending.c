@@ -4,6 +4,7 @@
 #include "test_support.h"
 
 #define TICKS_BEFORE_THE_TEARDOWN 1
+#define TICKS_THAT_COVER_THE_CHANGE 60
 #define WORD_MAX 32
 #define FLAG_WHEN_NOTHING_IS_PENDING 9
 
@@ -98,8 +99,34 @@ static void test_a_requested_script_change_sets_the_condition(void)
     CHECK(!flag_is_set(FLAG_WHEN_NOTHING_IS_PENDING));
 }
 
+static void test_the_ghosts_flames_and_long_hands_last_into_the_next_script(void)
+{
+    static const char *const commands[] = { "SoulFireDisp:Off", "MissileFireDisp:Off", "BossFireDisp:Off", "SoulFireColorActive:On", "BossFireColorActive:On", "CicelHandLong:On", "MissileHandLong:On", "BossHandLong:On", "CoreHoseiOff" };
+    const struct script_ghost_rules *rules;
+    unsigned int index;
+    int ghost;
+
+    start_scene(1);
+    for (index = 0; index < sizeof(commands) / sizeof(commands[0]); index++) {
+        script_soul_run_command(&machine, "Exception", commands[index]);
+    }
+    CHECK(machine.soul.camera_follow_is_off);
+    run_ticks(TICKS_THAT_COVER_THE_CHANGE);
+    CHECK(machine.has_runner && strcmp(machine.runner.source->name, "b") == 0);
+    rules = &machine.ghost_rules;
+    CHECK(rules->active_flame_is_off && rules->missile_flame_is_off && rules->boss_flame_is_off);
+    CHECK(rules->waiting_flames_are_bright && rules->boss_flame_is_bright);
+    for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
+        CHECK(rules->hand_is_long[ghost]);
+    }
+    CHECK(!machine.soul.camera_follow_is_off);
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    CHECK(!rules->active_flame_is_off && !rules->waiting_flames_are_bright && !rules->hand_is_long[SCRIPT_GHOST_CICEL]);
+}
+
 int main(void)
 {
+    test_the_ghosts_flames_and_long_hands_last_into_the_next_script();
     test_with_no_change_pending_the_condition_is_clear();
     test_a_requested_script_change_sets_the_condition();
     return test_finish("unit/script_change_pending");
