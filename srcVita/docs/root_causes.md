@@ -4012,7 +4012,7 @@ Guard: sounds are asked for every 15 frames, and at once when the scene changes.
 
 Native `func_02032328` sends `GAME START`, then consumes flag 0x1004 for `LOAD START` or 0x1005 for `CHAPTER SELECT START`. The port sent only the first message. A save now supplies the second message once, before countdown carry over. A chapter replay keeps its identity even when the player loads a baked start.
 
-`test_game_save.c` checks both slots, Continue and chapter saves. `test_script_change_pending.c` checks the handlers on entry and again in the next scene. Replay with `--load-state` and `--stop-at-control`, then add `--ordinary-start` to compare. All 42 routed scenes with a load handler returned control. The timing changed in 16, including `st13_game014` at tick 72 instead of 9,635.
+`test_game_save.c` checks both slots and chapter saves. `test_viewer_app.c` presses Continue with each slot and reaches a scene that only the load handler can open. `test_script_change_pending.c` checks the handlers on entry and again in the next scene. Replay with `--load-state` and `--stop-at-control`, then add `--ordinary-start` to compare. All 42 routed scenes with a load handler returned control. The timing changed in 16, including `st13_game014` at tick 72 instead of 9,635.
 
 ### 492. A pan waited for the ghost view to close
 
