@@ -799,6 +799,7 @@ void script_view_effect_turned(const char *name, float degrees, int is_mirrored)
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effects[index].in_use && strcmp(effects[index].name, name) == 0) {
+            effects[index].playhead.flip_h = is_mirrored;
             effects[index].is_mirrored = is_mirrored && script_effect_turns_over(effects[index].row->id);
             effects[index].degrees = is_mirrored && !effects[index].is_mirrored ? -degrees : degrees;
         }
@@ -835,7 +836,7 @@ void script_view_effect_seeked(const char *name, int ticks)
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effect_is_named(&effects[index], name)) {
-            fx_playhead_start(&effects[index].playhead);
+            fx_playhead_rewind(&effects[index].playhead);
             for (tick = 0; tick < ticks; tick++) {
                 fx_playhead_advance(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps);
             }

@@ -11,9 +11,12 @@ struct fx_playhead {
     int is_over;
     int is_finishing;
     unsigned int rolls;
+    int flip_h;
+    int pattern;
 };
 
 void fx_playhead_start(struct fx_playhead *playhead);
+void fx_playhead_rewind(struct fx_playhead *playhead);
 void fx_playhead_advance(struct fx_playhead *playhead, const struct script_fx_movie *movie, const struct script_fx_jump *jumps);
 void fx_playhead_set_status(struct fx_playhead *playhead, const struct script_fx_movie *movie, const struct script_fx_jump *jumps, int status);
 int fx_playhead_finish(struct fx_playhead *playhead, const struct script_fx_movie *movie);

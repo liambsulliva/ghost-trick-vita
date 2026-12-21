@@ -108,6 +108,29 @@ static void test_the_notes_that_pick_their_own_side_stay_unmirrored(void)
     CHECK(fake_renderer_draw(place_of_the_page())->first_piece.width > 0.0f);
 }
 
+static void test_a_movie_reads_the_requested_side_even_when_it_draws_its_own_mirror(void)
+{
+    static const char text[] =
+        "fxmovie light 1 0 0 -1 1\n"
+        "fxjump 0 1 3 0\nfxjump 0 2 3 1\n"
+        "fxpiece 0 0 0 1 1 0 0 1 1\n"
+        "fxframe 0 0 0 0 0 0 0 0 0 0\n"
+        "fxframe 0 1 0 0 4 0 4 4 0 4\n"
+        "fxframe 0 1 0 0 8 0 8 4 0 4\n"
+        "effect 123 movie light 0 1 0 0\n";
+
+    spawn(0x7b, "0 0 8 0 8 4 0 4", 120.0f, 112.0f);
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, text, sizeof(text) - 1));
+    script_view_start(&tables);
+    script_view_effect_spawned(script_tables_find_effect(&tables, 0x7b), "light", 120.0f, 112.0f);
+    script_view_effect_turned("light", 0.0f, 1);
+    script_view_advance();
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
+    script_view_effect_seeked("light", 1);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
+}
+
 static void test_static_covers_the_old_room_of_a_call(void)
 {
     static struct script_effect_row row;
@@ -263,6 +286,7 @@ int main(void)
     test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle();
     test_an_effect_turns_over_and_round();
     test_the_notes_that_pick_their_own_side_stay_unmirrored();
+    test_a_movie_reads_the_requested_side_even_when_it_draws_its_own_mirror();
     test_static_covers_the_old_room_of_a_call();
     fake_files_reset();
     return test_finish("unit/effects_placed_on_the_screen");
