@@ -505,6 +505,7 @@ MUTATIONS = [
     ("src/app/script_exchange.c", "exchange->ticks < OUTLINE_TICKS ? SCRIPT_SOUL_LOOK_ACTIVE : SCRIPT_SOUL_LOOK_LINKED", "exchange->ticks < 0 ? SCRIPT_SOUL_LOOK_ACTIVE : SCRIPT_SOUL_LOOK_LINKED"),
     ("src/app/script_exchange.c", "machine->soul.exchange.ticks < SWAP_CHAIN_TICKS));", "machine->soul.exchange.ticks < 0));"),
     ("src/app/script_exchange.c", "target_x, target_y, exchange->ticks, &picture.x[0]", "root_x, root_y, exchange->ticks, &picture.x[0]"),
+    ("src/app/script_exchange.c", "        exchange->ticks = ANSWER_WAIT_TICKS;\n", ""),
     ("src/app/script_exchange.c", " * reach * ARC_FLATNESS;", " * reach * ARC_FLATNESS * 0.0f;"),
     ("src/app/script_exchange.c", "is_opening ? eased(radii[kind][0], radii[kind][1], tick, ticks)", "is_opening ? eased(radii[kind][1], radii[kind][0], tick, ticks)"),
     ("src/app/script_soul.c", "!is_joined && !is_swapping && soul->active_object != NO_CORE", "!is_joined && soul->active_object != NO_CORE"),

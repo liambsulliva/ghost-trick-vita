@@ -3278,6 +3278,18 @@ The class: everything the game's own code draws during a swap, at every swap. Mo
 
 Guard: `script_exchange_report` in `script_exchange.c` sends the strands, the arcs, the glow and the rings each tick, and `draw_the_swap` in `script_view.c` draws them. `game.json` has a `linked` look, and each movie the code starts carries its native number, which `movie_rows` in `ds_effect_movies.py` turns into a DS row. New tests in `test_exchange.c`, `test_effects_placed_on_the_screen.c`, `test_dead_core_holds_the_tip.c`, `test_soul_ghost_turn.c` and `test_ds_effect_movies.py` cover it, with 13 mutations.
 
+### 465. One end of a swapped pair stayed lavender when its script answered a tick late
+
+In the basketball swap on the playground (video 5:39:54.5, PC 6:06:30.0), the baseball turned pale during the arc and the basketball stayed lavender. On PC both are pale.
+
+A swap often hides both objects and shows two others in their places. Each script then names its new core with `0xa4` or `0xa5`. The two answers can come a tick apart. The port left its waiting phase at the first answer and ignored the second, so the hidden baseball stayed in the pair. The arc and the opening ring at that end took their place from the hidden object too.
+
+Native: `func_020611b4` stores the object, clears the waiting bit at `+0x7d` and sets the counter at `+0xb0` to 1. The tentacle's step at `0x0206032c` counts it down, and `func_0203447c` state 2 starts the arc only when both are zero. Each answer starts the count again.
+
+The class: every swap whose two scripts answer on different ticks, whichever end is late.
+
+Guard: `script_exchange_note_core` starts `ANSWER_WAIT_TICKS` at each answer. A new test in `test_exchange.c` answers for one end a tick after the other, with one mutation.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

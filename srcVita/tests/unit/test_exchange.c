@@ -10,6 +10,7 @@
 #define SAME_SHAPE 3
 #define OTHER_SHAPE 4
 #define OUTLINE_TICKS 0x18
+#define ANSWER_WAIT_TICKS 1
 #define SWAP_TICKS (0x19 + 0x20)
 #define FRAME_HOLD_SHIFT 10
 #define MARK_MAX 16
@@ -151,7 +152,7 @@ static void test_the_swap_waits_for_the_scripts_then_settles(void)
     CHECK_INT(machine.soul.ghost_core_objects[SCRIPT_GHOST_MISSILE], BARREL);
     CHECK_INT(machine.soul.exchange.root_object, BARREL);
     CHECK_INT(machine.soul.exchange.target_object, CRATE);
-    step_for(1);
+    step_for(1 + ANSWER_WAIT_TICKS);
     CHECK_INT(machine.soul.exchange.phase, SCRIPT_EXCHANGE_SETTLING);
     CHECK_INT(script_exchange_holds_the_chain_out(&machine), 0);
     step_for(SWAP_TICKS - 1);
@@ -212,7 +213,7 @@ static void test_the_cores_change_places_round_their_midpoint(void)
     CHECK_INT((int)picture.x[1], BARREL_X);
     run_core_op(0xa4, BARREL);
     run_core_op(0xa5, CRATE);
-    step_for(1);
+    step_for(1 + ANSWER_WAIT_TICKS);
     report();
     CHECK_INT((int)(picture.x[0] + 0.5f), CRATE_X);
     CHECK_INT((int)(picture.x[1] + 0.5f), BARREL_X);
@@ -241,6 +242,28 @@ static void test_the_cores_change_places_round_their_midpoint(void)
     step_for(1);
     report();
     CHECK(!picture.rings_are_out);
+}
+
+static void test_an_end_that_answers_a_tick_late_still_joins_the_pair(void)
+{
+    start_with_missile_on_the_crate();
+    script_exchange_link(&machine, BARREL, 0);
+    step_for(OUTLINE_TICKS);
+    script_exchange_confirm(&machine);
+    step_for(1);
+    run_core_op(0xa5, CRATE);
+    step_for(1);
+    CHECK_INT(machine.soul.exchange.phase, SCRIPT_EXCHANGE_ASKED);
+    run_core_op(0xa4, LAMP);
+    CHECK_INT(machine.soul.exchange.root_object, LAMP);
+    step_for(1);
+    CHECK_INT(machine.soul.exchange.phase, SCRIPT_EXCHANGE_ASKED);
+    step_for(1);
+    CHECK_INT(machine.soul.exchange.phase, SCRIPT_EXCHANGE_SETTLING);
+    CHECK_INT(machine.soul.exchange.ticks, 0);
+    CHECK_INT(script_exchange_look(&machine, LAMP), SCRIPT_SOUL_LOOK_LINKED);
+    CHECK_INT(script_exchange_look(&machine, CRATE), SCRIPT_SOUL_LOOK_LINKED);
+    CHECK_INT(script_exchange_look(&machine, BARREL), SCRIPT_SOUL_LOOK_PLAIN);
 }
 
 static void test_unlocking_tells_the_scripts_and_ends_the_link(void)
@@ -361,6 +384,7 @@ int main(void)
     test_the_swap_waits_for_the_scripts_then_settles();
     test_the_rings_close_on_both_cores_before_the_pair_turns_pale();
     test_the_cores_change_places_round_their_midpoint();
+    test_an_end_that_answers_a_tick_late_still_joins_the_pair();
     test_unlocking_tells_the_scripts_and_ends_the_link();
     test_a_swap_under_way_cannot_be_unlocked();
     test_leaving_the_ghost_view_drops_the_link();

@@ -5,6 +5,8 @@
 #define OUTLINE_TICKS 0x18
 #define SWAP_CHAIN_TICKS 0x19
 #define SWAP_SETTLE_TICKS 0x20
+//* native func_020611b4 starts this wait again at each answer, so the pair can answer a tick apart
+#define ANSWER_WAIT_TICKS 1
 #define NO_OBJECT -1
 #define ARC_TICKS 0x18
 #define ARC_HALF_TURN 0x8000
@@ -311,9 +313,10 @@ void script_exchange_step(struct script_machine *machine)
         script_motion_hard_hide(&machine->objects[exchange->target_object].actor);
         break;
     case SCRIPT_EXCHANGE_ASKED:
-        if (exchange->scripts_answered) {
+        if (exchange->ticks > 0) {
+            exchange->ticks = exchange->ticks - 1;
+        } else if (exchange->scripts_answered) {
             exchange->phase = SCRIPT_EXCHANGE_SETTLING;
-            exchange->ticks = 0;
         }
         break;
     case SCRIPT_EXCHANGE_SETTLING:
@@ -339,6 +342,7 @@ void script_exchange_note_core(struct script_machine *machine, int is_target, in
     }
     if (exchange->phase == SCRIPT_EXCHANGE_ASKED) {
         exchange->scripts_answered = 1;
+        exchange->ticks = ANSWER_WAIT_TICKS;
     }
     if (is_target) {
         exchange->target_object = object_index;
