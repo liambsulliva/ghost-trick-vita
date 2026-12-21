@@ -651,7 +651,7 @@ MUTATIONS = [
     ("src/app/scene_player.c", "scene_layers_hide_all_text(scene_stage_layers());", ""),
     ("src/app/scene_player.c", "scene_layers_hide_overlay(scene_stage_layers(), step->layer_item_id);", ""),
     ("src/app/scene_stage.c", "scene_layers_clear_overlays(&stage.layers);", ""),
-    ("src/app/scene_view.c", "area.x = line->center_x - (float)texture->width / 2.0f;", "area.x = line->center_x;"),
+    ("src/app/scene_view.c", "area.x = line->center_x + offset - (float)texture->width / 2.0f;", "area.x = line->center_x + offset;"),
     ("src/app/scene_view.c", "tint.alpha = line->alpha;", ""),
     ("src/app/scene_view.c", "stage->layers.text_lines[index].alpha > 0.0f", "1"),
     ("src/app/scene_view.c", "overlay->x + (overlay->width - width) / 2.0f", "overlay->x"),
