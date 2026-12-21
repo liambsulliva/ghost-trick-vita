@@ -4139,6 +4139,12 @@ The longer English string sets the span. Nine characters including spaces and pu
 
 Guard: `tests/unit/test_title_menu.c` checks the fades, that the title's art is ready before the logo ends, that a press or a tap ends it and picks nothing, and a set with no logo. `tests/integration/test_viewer_app.c` checks that boot shows it and a change of art set does not.
 
+### 507. Older sets stopped reading the preload list at the first sound
+
+Chapters 5 and 6 logged `script_table_invalid name=chain` just after reading `chain.preload`. The installed DS and Remastered sets both list sounds there. After the switch to scene audio in root 474, the reader rejected the first sound and skipped every row after it.
+
+Native `func_0202a0c0` takes sounds from the archive. The port still prepares them by scene. The preload reader skips each named sound in older lists and continues with the remaining art and music. The long chain read in `test_viewer_app` puts a sound before the music and checks that the music still holds the load without a table error.
+
 ## Still open
 
 A player can see or hear these:

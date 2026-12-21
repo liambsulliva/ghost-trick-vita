@@ -3034,7 +3034,7 @@ static void test_without_a_folder_listing_the_chain_still_loads(void)
 static void test_a_long_chain_read_leaves_the_audio_its_whole_wait(void)
 {
     set_up_a_two_script_chain();
-    add_text_file("assets/scripts/chain.preload", "music never_answers\n");
+    add_text_file("assets/scripts/chain.preload", "sound later_scene\nmusic never_answers\n");
     viewer_app_start("assets");
     fake_task_hold(1);
     CHECK(viewer_app_play_script("route"));
@@ -3042,6 +3042,7 @@ static void test_a_long_chain_read_leaves_the_audio_its_whole_wait(void)
     fake_clock_advance_us(20000000ULL);
     fake_task_run_pending();
     run_frames(3);
+    CHECK(strstr(log_text(), "script_table_invalid") == NULL);
     CHECK(strstr(log_text(), "script audio_wait_gave_up") == NULL);
     CHECK(script_player_status() == SCENE_PLAYER_PRELOADING);
     viewer_app_stop();
