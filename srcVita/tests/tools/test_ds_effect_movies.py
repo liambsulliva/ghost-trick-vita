@@ -112,12 +112,15 @@ def rebuilt(rows, span, pages, shape):
     """A cell put back together from its tiles, as the player draws them at the size they were drawn."""
     height, width = shape[:2]
     image = numpy.zeros(shape, dtype=numpy.uint8)
+    times_covered = numpy.zeros((height, width), dtype=numpy.uint8)
     for row in rows[span[0]:span[0] + span[1]]:
         page, *values = [float(value) for value in row.split()[1:]]
         page = pages[int(page)]
         u0, v0, u1, v1 = (int(round(value * side)) for value, side in zip(values[:4], (page.shape[1], page.shape[0]) * 2))
         left, top, right, bottom = (int(round(value * side)) for value, side in zip(values[4:], (width, height) * 2))
         image[top:bottom, left:right] = page[v0:v1, u0:u1]
+        times_covered[top:bottom, left:right] += 1
+    assert times_covered.max(initial=0) <= 1, "two tiles of a cell overlap"
     return image
 
 
