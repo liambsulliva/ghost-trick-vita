@@ -564,6 +564,7 @@ struct script_soul {
     int white_wipe_ticks;
     int white_wipe_out_ticks;
     int white_wipe_is_held;
+    int white_wipe_is_filter;
     int white_wipe_leave_ticks;
     int white_wipe_grey_delay_ticks;
     float white_wipe_x;

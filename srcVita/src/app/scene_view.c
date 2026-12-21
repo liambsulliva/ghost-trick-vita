@@ -24,8 +24,6 @@
 #define IRIS_TILE_PX 16.0f
 #define IRIS_COVER_RECT_MAX 1100
 #define WHITE_WIPE_TEXTURE_SIZE 128
-//* native's quarter is 64 DS pixels, and the port's view is 1.23 times as far from its middle to a corner as the DS screen
-#define WHITE_WIPE_DIAMETER_PX (128.0f * 1.23f * VITA_PIXELS_PER_DS_PIXEL)
 #define MASK_RECT_COUNT_WORTH_LOGGING 600
 #define MISSING_TEXT_MARKER_WIDTH 400.0f
 #define MISSING_TEXT_MARKER_HEIGHT 52.0f

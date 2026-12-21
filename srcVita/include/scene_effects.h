@@ -6,7 +6,6 @@
 
 #define SCENE_BEAM_MAX SPOTLIGHT_MASK_TRIANGLE_MAX
 #define SCENE_IRIS_MAX 16
-#define SCENE_WHITE_WIPE_FULL_SIZE 8.0f
 
 struct scene_ramp {
     float value;

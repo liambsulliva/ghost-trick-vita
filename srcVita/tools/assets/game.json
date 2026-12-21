@@ -198,8 +198,8 @@
     },
     {
       "id": 14,
-      "kind": "ui_clip",
-      "texture": "WHITE_FILTER",
+      "kind": "white_filter",
+      "texture": "-",
       "ticks": 0,
       "end_zoom": 1,
       "width": 0,

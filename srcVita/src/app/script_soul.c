@@ -1473,10 +1473,10 @@ static void step_the_white_wipe(struct script_machine *machine)
     if (soul->white_wipe_out_ticks == 0) {
         soul->white_wipe_ticks = soul->white_wipe_ticks + 1;
         grow_the_white_wipe(machine, soul->white_wipe_ticks);
-        if (soul->white_wipe_ticks == WHITE_WIPE_FULL_EVENT_TICK) {
+        if (!soul->white_wipe_is_filter && soul->white_wipe_ticks == WHITE_WIPE_FULL_EVENT_TICK) {
             script_machine_send(machine, "*", "SYSTEM", "TIMELIMIT W/I");
         }
-        if (soul->white_wipe_ticks >= WHITE_WIPE_READY_TO_LEAVE_TICK && !soul->white_wipe_is_held) {
+        if (soul->white_wipe_ticks >= WHITE_WIPE_READY_TO_LEAVE_TICK && (soul->white_wipe_is_filter || !soul->white_wipe_is_held)) {
             soul->white_wipe_out_ticks = 1;
         }
         return;
@@ -1484,6 +1484,10 @@ static void step_the_white_wipe(struct script_machine *machine)
     if (soul->white_wipe_out_ticks <= soul->white_wipe_leave_ticks) {
         set_the_white_wipe(machine, soul->white_wipe_size, (float)(soul->white_wipe_leave_ticks - soul->white_wipe_out_ticks) / (float)soul->white_wipe_leave_ticks);
         if (soul->white_wipe_out_ticks == soul->white_wipe_leave_ticks) {
+            if (soul->white_wipe_is_filter) {
+                soul->white_wipe_name[0] = '\0';
+                return;
+            }
             script_machine_send(machine, "*", "SYSTEM", "TIMELIMIT W/O");
         }
     }
@@ -1498,13 +1502,14 @@ static void step_the_white_wipe(struct script_machine *machine)
 void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name, float x, float y, int delay_ticks)
 {
     script_pills_effect_spawned(machine, effect_id, name);
-    if (effect_id == WHITE_WIPE_EFFECT) {
+    if (effect_id == WHITE_WIPE_EFFECT || effect_id == SCRIPT_WHITE_FILTER_EFFECT) {
+        machine->soul.white_wipe_is_filter = effect_id == SCRIPT_WHITE_FILTER_EFFECT;
         snprintf(machine->soul.white_wipe_name, sizeof(machine->soul.white_wipe_name), "%s", name);
         machine->soul.white_wipe_ticks = 0;
         machine->soul.white_wipe_out_ticks = 0;
         machine->soul.white_wipe_is_held = 0;
         machine->soul.white_wipe_x = x;
-        machine->soul.white_wipe_leave_ticks = y >= 1.0f ? (int)y : WHITE_WIPE_OUT_TICKS;
+        machine->soul.white_wipe_leave_ticks = effect_id == WHITE_WIPE_EFFECT && y >= 1.0f ? (int)y : WHITE_WIPE_OUT_TICKS;
         machine->soul.white_wipe_grey_delay_ticks = delay_ticks > 0 ? delay_ticks : 0;
     }
     if (is_phone_border_effect(effect_id)) {

@@ -1,6 +1,9 @@
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "animation.h"
+#include "iris_pattern.h"
+#include "renderer.h"
 #include "run_log.h"
 #include "scene_effects.h"
 
@@ -330,7 +333,7 @@ float scene_effects_cover_amount(const struct scene_effects *effects)
 {
     float wipe_cover;
 
-    wipe_cover = effects->white_wipe_size >= SCENE_WHITE_WIPE_FULL_SIZE ? effects->white_wipe_alpha : 0.0f;
+    wipe_cover = effects->white_wipe_alpha * white_wipe_cover_at(effects->white_wipe_size, hypotf(RENDERER_WIDTH, RENDERER_HEIGHT) / 2.0f);
     return 1.0f - (1.0f - mask_cover_amount(effects)) * (1.0f - script_fade_amount(effects)) * (1.0f - effects->flash_level.value) * (1.0f - wipe_cover);
 }
 

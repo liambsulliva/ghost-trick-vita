@@ -552,6 +552,7 @@ static void on_effect_spawned(int id, const char *name, float x, float y)
     case SCRIPT_EFFECT_DISSOLVE:
         start_dissolve(row, name);
         break;
+    case SCRIPT_EFFECT_WHITE_FILTER:
     case SCRIPT_EFFECT_PHONE_SPLIT:
         break;
     case SCRIPT_EFFECT_MOVIE:

@@ -67,6 +67,14 @@ static float wipe_alpha_at(float share_of_radius)
     return 0.0f;
 }
 
+float white_wipe_cover_at(float size, float distance_px)
+{
+    if (size <= 0.0f) {
+        return 0.0f;
+    }
+    return roundf(wipe_alpha_at(2.0f * distance_px / (size * WHITE_WIPE_DIAMETER_PX))) / 31.0f;
+}
+
 void white_wipe_pattern_fill(unsigned char *rgba_pixels, int size)
 {
     float middle;

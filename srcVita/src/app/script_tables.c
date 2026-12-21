@@ -479,6 +479,8 @@ static int read_effect_line(struct script_tables *tables, const char *line)
     }
     if (strcmp(kind, "card") == 0) {
         row->kind = SCRIPT_EFFECT_CARD;
+    } else if (strcmp(kind, "white_filter") == 0 || (row->id == SCRIPT_WHITE_FILTER_EFFECT && strcmp(kind, "ui_clip") == 0)) {
+        row->kind = SCRIPT_EFFECT_WHITE_FILTER;
     } else if (strcmp(kind, "ui_clip") == 0) {
         row->kind = SCRIPT_EFFECT_UI_CLIP;
     } else if (strcmp(kind, "dissolve") == 0) {

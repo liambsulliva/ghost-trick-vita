@@ -7,6 +7,7 @@
 #include "script_talk.h"
 
 #define SCRIPT_OPERAND_MAX 18
+#define SCRIPT_WHITE_FILTER_EFFECT 14
 
 struct script_fetch {
     unsigned int tick;

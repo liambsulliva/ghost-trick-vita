@@ -164,17 +164,22 @@ static void show_film_strips(void)
 
 static void test_a_scripted_flash_draws_between_the_picture_and_the_strips(void)
 {
-    static const char effects[] = "effect 14 ui_clip WHITE_FILTER 0 1 0 0\n";
-    static const char clips[] = "clip WHITE_FILTER 177\nelement rect - 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 960\ntrack h 0 544\ntrack alpha 0 0 12 1 84 1 177 0\n";
+    static const char filter[] = "effect 14 white_filter - 0 1 0 0\n";
+    static const char effects[] = "effect 14 ui_clip WHITE_FILTER 0 1 0 0\neffect 52 ui_clip countdown 0 1 0 0\n";
+    static const char clips[] = "clip countdown 177\nelement rect - 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 960\ntrack h 0 544\ntrack alpha 0 0 12 1 84 1 177 0\n";
     int tick;
     float light;
 
     start();
     CHECK(script_tables_read_effects(&tables, effects, sizeof(effects) - 1));
+    CHECK_INT(script_tables_find_effect(&tables, 14)->kind, SCRIPT_EFFECT_WHITE_FILTER);
     CHECK(script_tables_read_ui_clips(&tables, clips, sizeof(clips) - 1));
     script_bridge_start(&tables);
     show_film_strips();
     script_bridge_outputs()->effect_spawned(14, "flash", 0.0f, 0.0f);
+    script_view_advance();
+    CHECK_INT(draws_above_the_covers(), 0);
+    script_bridge_outputs()->effect_spawned(52, "countdown", 0.0f, 0.0f);
     CHECK_INT(draws_above_the_covers(), 0);
     for (tick = 1; tick < 177; tick++) {
         script_view_advance();
@@ -187,6 +192,9 @@ static void test_a_scripted_flash_draws_between_the_picture_and_the_strips(void)
     script_view_advance();
     CHECK_INT(draws_above_the_covers(), 0);
     script_bridge_stop();
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, filter, sizeof(filter) - 1));
+    CHECK_INT(script_tables_find_effect(&tables, 14)->kind, SCRIPT_EFFECT_WHITE_FILTER);
 }
 
 static void test_the_film_strips_stay_above_white_and_a_circle_of_light(void)

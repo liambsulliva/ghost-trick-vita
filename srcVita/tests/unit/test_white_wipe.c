@@ -143,6 +143,25 @@ static void test_a_script_can_hold_the_screen_white(void)
     CHECK(last_alpha == 0.0f);
 }
 
+static void test_the_standalone_filter_uses_the_disc_without_starting_grey(void)
+{
+    start_a_scene_with_the_white_wipe(0.0f, 0.0f, 0);
+    script_soul_effect_spawned(&machine, 14, "flash", 90.0f, 25.0f, 10);
+    run_ticks(20);
+    CHECK(last_size > 0.44f && last_size < 0.46f);
+    CHECK(last_alpha > 0.38f && last_alpha < 0.40f);
+    run_ticks(10);
+    CHECK(last_size == 1.0f && last_alpha == 1.0f);
+    run_ticks(80);
+    CHECK(last_size == FULL_SIZE && last_alpha == 1.0f);
+    run_ticks(45);
+    CHECK(last_alpha == 0.5f);
+    run_ticks(45);
+    CHECK(last_alpha == 0.0f);
+    run_ticks(100);
+    CHECK_INT(grey_spawns, 0);
+}
+
 static void test_deleting_the_effect_ends_the_wipe(void)
 {
     start_a_scene_with_the_white_wipe(0.0f, 0.0f, 0);
@@ -155,6 +174,7 @@ static void test_deleting_the_effect_ends_the_wipe(void)
 int main(void)
 {
     test_the_wipe_grows_from_the_middle_like_the_cartridge_movie();
+    test_the_standalone_filter_uses_the_disc_without_starting_grey();
     test_the_wipe_holds_then_fades_and_the_grey_follows();
     test_the_script_sets_the_fade_time_the_grey_time_and_the_wait_between();
     test_a_script_can_hold_the_screen_white();

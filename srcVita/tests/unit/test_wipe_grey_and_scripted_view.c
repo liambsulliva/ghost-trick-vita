@@ -262,6 +262,11 @@ static void test_the_wipe_grows_from_the_middle_of_the_screen(void)
         CHECK(wipe->color.alpha == 0.4f);
     }
     CHECK(scene_effects_cover_amount(scene_stage_effects()) == 0.0f);
+    outputs->white_wipe_changed(5.19f, 1.0f);
+    CHECK(scene_effects_cover_amount(scene_stage_effects()) > 0.7f);
+    CHECK(scene_effects_cover_amount(scene_stage_effects()) < 0.8f);
+    outputs->white_wipe_changed(7.99f, 1.0f);
+    CHECK(scene_effects_cover_amount(scene_stage_effects()) == 1.0f);
     outputs->white_wipe_changed(8.0f, 1.0f);
     CHECK(scene_effects_cover_amount(scene_stage_effects()) == 1.0f);
     outputs->stage_cleared();

@@ -4026,7 +4026,7 @@ Root 403 drew the strips again after a brightness flash or mask. The gunshot use
 
 `script_view_draw_on_covers` now draws all clip backdrops before it redraws the strips. A transparent backdrop needs no redraw. The countdown digits and side label still draw above the flash.
 
-Guard: `tests/unit/test_light_above_the_covers.c` starts effect 14 through the script bridge and checks the draw order through the rise, hold and fade. `tests/unit/test_script_ui_view.c` checks that the label and the rest of the clip stay above the backdrop.
+Guard: `tests/unit/test_light_above_the_covers.c` checks that effect 14 leaves the strips clear and that the countdown backdrop stays behind them through the rise, hold and fade. `tests/unit/test_script_ui_view.c` checks that the label and the rest of the clip stay above the backdrop.
 
 ### 491. Continue played the scene's opening again
 
@@ -4152,6 +4152,14 @@ Chapter 6 stayed black before its title, then showed red spokes at 0:09.9 in `ch
 Native `func_0205da10` draws the spokes and `func_0205db54` draws the spinning layers below the display cover. The port now changes ghost mode without starting a visible transition while a card is up. For a transition already in progress it takes the remaining light from `scene_stage_cover_amount`, which includes the scripted mask.
 
 `test_light_above_the_covers` closes the card on the opening tick, restores black one tick later and checks that the spokes stay hidden. It also checks the same transition in full light, through a partial mask and behind black.
+
+### 509. The gunshot whitened the whole room at once
+
+At 6:16.7 in `chk-r1c1-002637.mp4` the junkyard faded evenly. On PC at 0:16:42.4 a bright spot grows from the centre. Native `func_02066b80` starts effect 14 in screen space and `func_02066574` keeps it there. Cartridge animation 0x90 mirrors four quarters of a disc. It reaches scale 1 at tick 30 and 8 at tick 60, holds through tick 110 and fades out by tick 200.
+
+Both versions of the effect table now send the flash through the same disc renderer as the rescue in root 356. Only the rescue uses the time limit messages and the grey return in `func_0204748c` and `func_02047574`. The first Mac render exposed the side timer over white until scale 8. Its cover now follows the disc's opacity at the screen corners.
+
+`test_white_wipe` checks the flash timing and the absence of rescue events. `test_light_above_the_covers` checks both table formats. `test_wipe_grey_and_scripted_view` checks partial cover before full size.
 
 ## Still open
 
