@@ -300,7 +300,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "draw_mask(&stage->effects, &view);", ""),
     ("src/app/scene_view.c", "draw_dim(&stage->effects);", ""),
     ("src/app/scene_view.c", "{\n    draw_flash(&stage->effects);", "{\n    "),
-    ("src/app/scene_view.c", "    draw_objects_in_layer_order(stage, &objects_view);\n    draw_black_around_art(&view);", "    draw_black_around_art(&view);\n    draw_objects_in_layer_order(stage, &objects_view);"),
+    ("src/app/scene_view.c", "    draw_objects_in_layer_order(stage, &objects_view, LOWER_THAN_ANY_LAYER, last_layer_under_the_fades(stage));\n    draw_black_around_art(&view);", "    draw_black_around_art(&view);\n    draw_objects_in_layer_order(stage, &objects_view, LOWER_THAN_ANY_LAYER, last_layer_under_the_fades(stage));"),
     ("src/app/scene_view.c", "draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);\n    draw_text_lines(stage);\n    draw_flash(&stage->effects);", "draw_flash(&stage->effects);\n    draw_text_lines(stage);\n    draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);"),
     ("src/app/scene_view.c", "draw_flash(&stage->effects);\n    if (stage->card_texture[0] != '\\0') {\n        draw_card(stage->card_texture);\n    }", "if (stage->card_texture[0] != '\\0') {\n        draw_card(stage->card_texture);\n    }\n    draw_flash(&stage->effects);"),
     ("src/app/scene_view.c", "return (x - view->left) * VITA_PIXELS_PER_DS_PIXEL;", "return x * VITA_PIXELS_PER_DS_PIXEL;"),
@@ -652,7 +652,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "height = overlay->height * overlay->size_fraction;", "height = overlay->height;"),
     ("src/app/scene_view.c", "draw_overlays(stage, &view);\n", ""),
     ("src/app/scene_view.c", "draw_text_lines(stage);\n", ""),
-    ("src/app/scene_view.c", "    if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {\n        draw_mask(&stage->effects, &view);\n    }\n    if (stage->effects.ghost_view_is_up) {\n        draw_irises(&stage->effects, &view);\n    }\n    scene_view_draw_scripted_cover(&stage->effects);\n    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n", "    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n    if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {\n        draw_mask(&stage->effects, &view);\n    }\n    if (stage->effects.ghost_view_is_up) {\n        draw_irises(&stage->effects, &view);\n    }\n"),
+    ("src/app/scene_view.c", "    if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {\n        draw_mask(&stage->effects, &view);\n    }\n    if (stage->effects.ghost_view_is_up) {\n        draw_irises(&stage->effects, &view);\n    }\n    scene_view_draw_scripted_cover(&stage->effects);\n    if (!stage->world_is_covered) {\n        draw_objects_in_layer_order(stage, &view, last_layer_under_the_fades(stage), HIGHER_THAN_ANY_LAYER);\n    }\n    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n", "    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n    if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {\n        draw_mask(&stage->effects, &view);\n    }\n    if (stage->effects.ghost_view_is_up) {\n        draw_irises(&stage->effects, &view);\n    }\n    if (!stage->world_is_covered) {\n        draw_objects_in_layer_order(stage, &view, last_layer_under_the_fades(stage), HIGHER_THAN_ANY_LAYER);\n    }\n"),
     ("src/app/scene_view.c", "if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }\n    draw_white_wipe(&stage->effects);\n    draw_dim(&stage->effects);", "draw_dim(&stage->effects);\n    if (!stage->soul_mode_is_on) {\n        draw_overlays(stage, &view);\n    }"),
     ("src/app/scene_view.c", "draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);\n    draw_text_lines(stage);", "draw_text_lines(stage);\n    draw_layers_over_the_world(stage);\n    draw_dissolve(&stage->effects);"),
     ("src/app/scene_view.c", "draw_text_lines(stage);\n    draw_flash(&stage->effects);", "draw_flash(&stage->effects);\n    draw_text_lines(stage);"),
@@ -780,6 +780,12 @@ MUTATIONS = [
     ("src/app/script_classes.c", "found == NULL || found->views == VIEWS_BOTH || found->views == VIEWS_LIVING", "found == NULL || found->views != VIEWS_NONE"),
     ("src/app/script_bridge.c", "    scene_stage_clear_object_soul_tint(object_name);\n", ""),
     ("src/app/script_tables.c", "if (is_scripted_view && !is_dead && !is_human) {", "if (is_scripted_view && !is_human) {"),
+    ("src/app/script_classes.c", "found->family == FAMILY_HUMAN && found->views != VIEWS_NONE", "found->family == FAMILY_HUMAN"),
+    ("src/app/script_classes.c", "(script_class_is_gimmick(class_id) || script_class_is_human(class_id)) && ", "script_class_is_gimmick(class_id) && "),
+    ("src/app/script_classes.c", "class_id == SCRIPT_CLASS_HUM_FRONT ? SCENE_LAYER_OVER_THE_FADES : 0", "0"),
+    ("src/app/scene_view.c", "stage->soul_mode_is_on ? HIGHER_THAN_ANY_LAYER : SCENE_LAYER_OVER_THE_FADES - 1", "stage->soul_mode_is_on ? SCENE_LAYER_OVER_THE_FADES - 1 : SCENE_LAYER_OVER_THE_FADES - 1"),
+    ("src/app/scene_view.c", "&objects_view, LOWER_THAN_ANY_LAYER, last_layer_under_the_fades(stage)", "&objects_view, LOWER_THAN_ANY_LAYER, HIGHER_THAN_ANY_LAYER"),
+    ("src/app/scene_view.c", "    if (!stage->world_is_covered) {\n        draw_objects", "    {\n        draw_objects"),
 ]
 
 PYTHON_MUTATIONS = [

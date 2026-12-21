@@ -314,8 +314,60 @@ static void test_an_object_with_no_look_loses_the_tint_it_had(void)
     stop_the_room();
 }
 
+static int place_in_the_draws_of(renderer_texture texture)
+{
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_draw(index)->texture == texture) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static int place_of_the_fade(void)
+{
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_draw(index)->is_filled_rect && nearly(fake_renderer_draw(index)->color.alpha, 0.5f)) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static void test_an_object_over_the_fades_stays_solid_while_the_room_fades_in(void)
+{
+    renderer_texture lamp;
+
+    start_in_a_room();
+    fake_files_add_rgba_texture("tex/lamp_00.gtex", 4, 4);
+    lamp = loaded("lamp_00");
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 0.5f, 0);
+    scene_stage_place_object("lamp", "t_lamp", 128.0f, 96.0f, SCENE_LAYER_OVER_THE_FADES - 1, 0);
+    draw_the_world();
+    CHECK(place_of_the_fade() >= 0);
+    CHECK(place_in_the_draws_of(lamp) >= 0 && place_in_the_draws_of(lamp) < place_of_the_fade());
+    scene_stage_place_object("lamp", "t_lamp", 128.0f, 96.0f, SCENE_LAYER_OVER_THE_FADES, 0);
+    draw_the_world();
+    CHECK(place_in_the_draws_of(lamp) > place_of_the_fade());
+    CHECK_INT(draws_of(lamp), 1);
+    scene_stage_set_soul_mode(1);
+    draw_the_world();
+    CHECK(place_in_the_draws_of(lamp) >= 0 && place_in_the_draws_of(lamp) < place_of_the_fade());
+    CHECK_INT(draws_of(lamp), 1);
+    scene_stage_set_soul_mode(0);
+    scene_stage_set_world_covered(1);
+    draw_the_world();
+    CHECK_INT(draws_of(lamp), 0);
+    stop_the_room();
+}
+
 int main(void)
 {
+    test_an_object_over_the_fades_stays_solid_while_the_room_fades_in();
     test_an_object_with_no_look_loses_the_tint_it_had();
     test_the_grey_world_drains_the_color_over_time();
     test_the_room_stays_grey_until_its_colors_load_again();

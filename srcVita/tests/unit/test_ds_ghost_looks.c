@@ -26,7 +26,7 @@ static const char ds_soul[] =
     "object dead 0.2 0.1 1 1 1 0\n"
     "object phone_view 0.8 0.1 0.1 1 1 0\n"
     "object coreless 1 0 0 1 2 1\n";
-static const char remastered_soul[] = "owner a\nclass 4080f0cd 0.17 0.41 0.66 1 1 0\nobject phone_view 0.85 0.12 0.07 1 1 1\n";
+static const char remastered_soul[] = "owner a\nclass 4080f0cd 0.17 0.41 0.66 1 1 0\nclass 5a390072 0.7 0.38 0.03 1 1 0\nobject phone_view 0.85 0.12 0.07 1 1 1\n";
 
 static struct script_tables tables;
 static struct script_machine machine;
@@ -92,6 +92,20 @@ static void test_the_remastered_set_keeps_its_looks(void)
     CHECK(strcmp(plain_look(PLAIN_GIMMICK, 1), "class") == 0);
     CHECK(strcmp(phone_look(PLAIN_GIMMICK, 0), "phone_view") == 0);
     CHECK(strcmp(phone_look(UNKNOWN_CLASS, 0), "phone_view") == 0);
+}
+
+static void test_every_human_is_orange_in_both_ghost_views(void)
+{
+    static const unsigned int humans[] = { SCRIPT_CLASS_HUM_COMMON, SCRIPT_CLASS_HUMAN, SCRIPT_CLASS_HUM_FRONT, SCRIPT_CLASS_HUM_SOUL_VISION };
+    unsigned int index;
+
+    read_soul(remastered_soul);
+    for (index = 0; index < sizeof(humans) / sizeof(humans[0]) * 2; index++) {
+        const struct script_soul_style *style;
+
+        style = script_tables_ghost_view_style(&tables, humans[index / 2], 1, SCRIPT_SOUL_LOOK_PLAIN, 0, (int)(index % 2));
+        CHECK(style != NULL && style->object_name[0] == '\0' && style->class_id == SCRIPT_CLASS_HUM_COMMON);
+    }
 }
 
 static void place(int index, const char *name, unsigned int class_id)
@@ -208,6 +222,7 @@ int main(void)
 {
     test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set();
     test_the_remastered_set_keeps_its_looks();
+    test_every_human_is_orange_in_both_ghost_views();
     test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets();
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
     fake_files_reset();

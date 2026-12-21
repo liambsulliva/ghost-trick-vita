@@ -1,3 +1,4 @@
+#include "scene_stage.h"
 #include "script_classes.h"
 #include "test_support.h"
 
@@ -85,8 +86,37 @@ static void test_every_native_class_draws_in_the_views_its_draw_slot_names(void)
     }
 }
 
+static void test_every_human_with_a_ghost_view_wears_the_human_orange(void)
+{
+    static const unsigned int humans[] = { SCRIPT_CLASS_HUMAN, SCRIPT_CLASS_HUM_COMMON, SCRIPT_CLASS_HUM_FRONT, SCRIPT_CLASS_HUM_SOUL_VISION };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(humans) / sizeof(humans[0]); index++) {
+        CHECK(script_class_is_human(humans[index]));
+        CHECK(script_class_needs_a_ghost_view_look(humans[index]));
+        CHECK_INT((int)script_class_of_soul_style(humans[index]), (int)SCRIPT_CLASS_HUM_COMMON);
+    }
+    CHECK(!script_class_is_human(SCRIPT_CLASS_HUM_PAST_DEAD));
+    CHECK(!script_class_needs_a_ghost_view_look(SCRIPT_CLASS_HUM_PAST_DEAD));
+    CHECK(script_class_needs_a_ghost_view_look(SCRIPT_CLASS_GMK_SOUL_VISION));
+    CHECK(!script_class_needs_a_ghost_view_look(SCRIPT_CLASS_GMK_STEALTH));
+    CHECK(!script_class_needs_a_ghost_view_look(SCRIPT_CLASS_SCR_OBJ));
+}
+
+static void test_only_a_front_human_stands_over_the_fades(void)
+{
+    unsigned int index;
+
+    for (index = 0; index < sizeof(native_rows) / sizeof(native_rows[0]); index++) {
+        CHECK_INT(script_class_layer(native_rows[index].class_id, 0, 0) >= SCENE_LAYER_OVER_THE_FADES, native_rows[index].class_id == SCRIPT_CLASS_HUM_FRONT);
+    }
+    CHECK(script_class_layer(SCRIPT_CLASS_HUM_FRONT, 15, 255) >= SCENE_LAYER_OVER_THE_FADES);
+}
+
 int main(void)
 {
+    test_every_human_with_a_ghost_view_wears_the_human_orange();
+    test_only_a_front_human_stands_over_the_fades();
     test_every_native_class_draws_in_the_views_its_draw_slot_names();
     test_both_human_classes_are_human_and_share_the_orange_style();
     test_past_dead_bodies_never_draw_as_sprites();

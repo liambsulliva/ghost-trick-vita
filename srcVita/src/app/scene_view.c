@@ -19,6 +19,7 @@
 #define OFF_SCREEN_MARGIN_DS_PIXELS 120.0f
 #define READ_AHEAD_TICKS 120u
 #define LOWER_THAN_ANY_LAYER INT_MIN
+#define HIGHER_THAN_ANY_LAYER INT_MAX
 #define IRIS_TEXTURE_SIZE 256
 #define IRIS_TILE_PX 16.0f
 #define IRIS_COVER_RECT_MAX 1100
@@ -662,14 +663,14 @@ static int find_lowest_layer_above(const struct scene_stage *stage, int layer, i
     return found;
 }
 
-static void draw_objects_in_layer_order(const struct scene_stage *stage, const struct screen_view *view)
+static void draw_objects_in_layer_order(const struct scene_stage *stage, const struct screen_view *view, int above_layer, int last_layer)
 {
     int layer;
     int next_layer;
     int index;
 
-    layer = LOWER_THAN_ANY_LAYER;
-    while (find_lowest_layer_above(stage, layer, &next_layer)) {
+    layer = above_layer;
+    while (find_lowest_layer_above(stage, layer, &next_layer) && next_layer <= last_layer) {
         layer = next_layer;
         for (index = 0; index < SCENE_OBJECT_MAX; index++) {
             if (stage->objects[index].in_use && stage->objects[index].layer == layer) {
@@ -1226,6 +1227,12 @@ static void draw_text_lines(const struct scene_stage *stage)
     }
 }
 
+//* only the living view has objects over the fades
+static int last_layer_under_the_fades(const struct scene_stage *stage)
+{
+    return stage->soul_mode_is_on ? HIGHER_THAN_ANY_LAYER : SCENE_LAYER_OVER_THE_FADES - 1;
+}
+
 static void draw_world_layers(const struct scene_stage *stage)
 {
     struct screen_view view;
@@ -1239,7 +1246,7 @@ static void draw_world_layers(const struct scene_stage *stage)
     view = view_of_stage(stage);
     objects_view = view_for_objects(stage, &view);
     draw_background(stage, &view);
-    draw_objects_in_layer_order(stage, &objects_view);
+    draw_objects_in_layer_order(stage, &objects_view, LOWER_THAN_ANY_LAYER, last_layer_under_the_fades(stage));
     draw_black_around_art(&view);
 }
 
@@ -1255,6 +1262,9 @@ static void draw_layers_over_the_world(const struct scene_stage *stage)
         draw_irises(&stage->effects, &view);
     }
     scene_view_draw_scripted_cover(&stage->effects);
+    if (!stage->world_is_covered) {
+        draw_objects_in_layer_order(stage, &view, last_layer_under_the_fades(stage), HIGHER_THAN_ANY_LAYER);
+    }
     if (!stage->soul_mode_is_on) {
         draw_overlays(stage, &view);
     }

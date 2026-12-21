@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include "scene_stage.h"
 #include "script_classes.h"
 
 #define DEFAULT_LEVEL_FOR_HUMAN 6
@@ -8,11 +9,6 @@
 #define HIGHEST_LEVEL 15
 #define LEVEL_OVER_EVERY_OBJECT (-1)
 #define CREATION_INDEX_TOP 255
-
-int script_class_is_human(unsigned int class_id)
-{
-    return class_id == SCRIPT_CLASS_HUM_COMMON || class_id == SCRIPT_CLASS_HUMAN;
-}
 
 enum class_family {
     FAMILY_HUMAN,
@@ -77,6 +73,15 @@ static const struct native_class *find_native_class(unsigned int class_id)
     return NULL;
 }
 
+//* native func_0205c668 gives every uHuman the orange outline, and a past-dead body draws nothing of its own
+int script_class_is_human(unsigned int class_id)
+{
+    const struct native_class *found;
+
+    found = find_native_class(class_id);
+    return found != NULL && found->family == FAMILY_HUMAN && found->views != VIEWS_NONE;
+}
+
 int script_class_is_gimmick(unsigned int class_id)
 {
     const struct native_class *found;
@@ -127,6 +132,11 @@ int script_class_draws_in_soul_view(unsigned int class_id)
 
     found = find_native_class(class_id);
     return found == NULL || found->views == VIEWS_BOTH || found->views == VIEWS_GHOST;
+}
+
+int script_class_needs_a_ghost_view_look(unsigned int class_id)
+{
+    return (script_class_is_gimmick(class_id) || script_class_is_human(class_id)) && script_class_draws_in_soul_view(class_id);
 }
 
 struct passing_light {
@@ -188,8 +198,12 @@ int script_class_default_level(unsigned int class_id)
 //* native's uPastDeadSprite (func_0202966c) draws on the 3D layer with the soul, over every object whatever level its script gives it
 int script_class_layer(unsigned int class_id, int level, int creation_index)
 {
+    int front;
+
+    //* native func_02053ca8 gives uHumFront background priority 0, in front of the 3D layer that holds the fades
+    front = class_id == SCRIPT_CLASS_HUM_FRONT ? SCENE_LAYER_OVER_THE_FADES : 0;
     if (script_class_is_past_dead(class_id)) {
         level = LEVEL_OVER_EVERY_OBJECT;
     }
-    return (HIGHEST_LEVEL - level) * LAYER_PER_LEVEL + (CREATION_INDEX_TOP - creation_index);
+    return front + (HIGHEST_LEVEL - level) * LAYER_PER_LEVEL + (CREATION_INDEX_TOP - creation_index);
 }

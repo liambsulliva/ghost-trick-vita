@@ -31,6 +31,7 @@ int script_class_wears_the_dead_look(unsigned int class_id);
 unsigned int script_class_of_soul_style(unsigned int class_id);
 int script_class_draws_in_living_view(unsigned int class_id);
 int script_class_draws_in_soul_view(unsigned int class_id);
+int script_class_needs_a_ghost_view_look(unsigned int class_id);
 int script_class_default_level(unsigned int class_id);
 int script_class_light_pixels_per_tick(unsigned int class_id);
 const char *script_class_light_animation(unsigned int class_id);

@@ -11,6 +11,7 @@
 #define SCENE_GHOST_MISSILE 1
 #define SCENE_GHOST_BOSS 2
 #define SCENE_OBJECT_MAX 128
+#define SCENE_LAYER_OVER_THE_FADES 8192
 
 struct scene_plate {
     char texture_name[ASSET_NAME_MAX];

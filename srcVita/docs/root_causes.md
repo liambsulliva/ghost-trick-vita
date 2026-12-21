@@ -3481,6 +3481,18 @@ Guard: the whole-game replay and the game's own log both mark `gimmick_has_no_lo
 
 Guard: `test_script_classes.c`.
 
+### 487. Two human classes had no orange, and the examiner faded with the room
+
+**Orange.** In the remastered set the bartender's legs and `soul_waitress` (uHumSoulVision, 4da5dd31) were full purple in the ghost view. Native builds an orange outline (`uSoulBGHuman`, `func_0205c668`) for every uHuman. The port only knew uHuman and uHumCommon as human, so the other two classes looked for a colour row of their own, which only the DS set has. `script_class_is_human` now reads the family in the class table, so uHumSoulVision and uHumFront (2940cb39) take uHumCommon's row in both sets. No row was added, so nothing needs baking.
+
+**Check.** `gimmick_has_no_look` now covers humans too, in the replay and in the game's log. `script_class_needs_a_ghost_view_look` picks the classes for both.
+
+**Fade.** In st02_demo033 the medical examiner stands alone on black, and then the junkyard fades in around him over 150 ticks. He is `demo_hum1`, the only uHumFront in the game. Native `func_02053c94` and `func_02053ca8` give him background priority 0, where other objects have 2. That puts him in front of the 3D layer, which holds the fade (`uMask`, `func_02056bbc`), so he stays solid. The port drew the fade over him, so he went black and came back with the room. His layer is now past `SCENE_LAYER_OVER_THE_FADES`, and the view draws those objects after the scripted fade. The order among the objects in the scene was already right.
+
+In the ghost view he keeps his usual place, because only his outline shows there. Native also puts him back to priority 2 while one of its own menus is open. The port draws its menus over everything, so it needs no rule for that.
+
+Guard: `test_script_classes.c` holds the four human classes and the one class over the fades. `test_ds_ghost_looks.c` checks the orange in both kinds of ghost view, and `test_wipe_grey_and_scripted_view.c` checks the drawing order. Six mutations cover it.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
