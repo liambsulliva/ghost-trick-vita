@@ -63,6 +63,14 @@ class GhostTurnTest(unittest.TestCase):
             red, green, blue = (float(value) for value in line[2:5])
             self.assertEqual(line[-1] == "1", red >= 2 * max(green, blue), line[1])
 
+    def test_classes_native_draws_alike_have_the_same_look(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
+            classes = json.load(source)["soul_view"]["classes"]
+        for part in ("019fc802", "79aa254c"):
+            self.assertEqual(classes[part], classes["4080f0cd"])
+        for plain in ("5a19ae45", "42ffa903"):
+            self.assertEqual(classes[plain], classes["789c5740"])
+
     def test_every_named_silhouette_of_the_game_is_flat_and_red_ones_turn(self):
         game_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")
         with open(game_path) as source:

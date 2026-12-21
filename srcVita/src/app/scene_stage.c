@@ -336,6 +336,16 @@ void scene_stage_set_object_soul_tint(const char *object_name, float red, float 
     }
 }
 
+void scene_stage_clear_object_soul_tint(const char *object_name)
+{
+    struct scene_object *object;
+
+    object = find_object(object_name);
+    if (object != NULL) {
+        object->has_soul_tint = 0;
+    }
+}
+
 void scene_stage_set_last_plate_ghost_textures(const char *missile_texture_name, const char *boss_texture_name)
 {
     struct scene_plate *plate;

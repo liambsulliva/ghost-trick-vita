@@ -30,6 +30,10 @@ class TracedCallTests(unittest.TestCase):
         marks = [("route_step_done", "0:phone_call:tel:4"), ("hint_has_no_target", "576:trick:bell")]
         self.assertEqual(route_check.route_problems(marks, self.route_path, 0), ["hint_has_no_target 576:trick:bell"])
 
+    def test_a_gimmick_with_no_look_in_the_ghost_view_fails(self):
+        marks = [("route_step_done", "0:phone_call:tel:4"), ("gimmick_has_no_look", "globe2")]
+        self.assertEqual(route_check.route_problems(marks, self.route_path, 0), ["gimmick_has_no_look globe2"])
+
 
 if __name__ == "__main__":
     unittest.main()

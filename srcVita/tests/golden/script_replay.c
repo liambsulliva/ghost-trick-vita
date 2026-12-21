@@ -7,6 +7,7 @@
 #include "script_machine.h"
 #include "script_route_pad.h"
 #include "script_tables.h"
+#include "script_classes.h"
 #include "script_flags.h"
 
 #define FILE_NAME_MAX 512
@@ -30,6 +31,7 @@ static const char *state_save_paths[STATE_SAVE_MAX];
 static int state_was_saved[STATE_SAVE_MAX];
 static int state_save_count;
 static int soul_state_was_loaded;
+static struct script_tables tables_for_the_size_check;
 
 static void print_fetch(const struct script_fetch *fetch)
 {
@@ -309,6 +311,30 @@ static void on_film_frame(int is_on, int with_slide) { CUE("film_frame %d%s", is
 static void on_hud(const struct script_hud_view *view) { int mask = 0; int index; for (index = 0; index < SCRIPT_PILL_COUNT; index++) { if (view->pills[index].is_on_screen) { mask |= 1 << index; } } if (mask != pills_on_screen_before) { pills_on_screen_before = mask; CUE("pills_on_screen %d", mask); } }
 static void on_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity) { (void)x; (void)y; (void)is_dead; (void)opacity; if (slot == 1 && object_index >= 0 && object_index < SCRIPT_OBJECT_MAX && !second_core_was_marked[object_index]) { second_core_was_marked[object_index] = 1; CUE("second_core_marked %s", machine.objects[object_index].name); } }
 
+static void on_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
+{
+    static const char *told[SCRIPT_OBJECT_MAX];
+    static int told_count;
+    int index;
+
+    if (tables_for_the_size_check.soul_style_count == 0 || !script_class_is_gimmick(class_id) || !script_class_draws_in_soul_view(class_id)) {
+        return;
+    }
+    if (script_tables_ghost_view_style(&tables_for_the_size_check, class_id, has_core, look, is_dead, is_scripted_view) != NULL) {
+        return;
+    }
+    for (index = 0; index < told_count; index++) {
+        if (strcmp(told[index], object_name) == 0) {
+            return;
+        }
+    }
+    if (told_count < SCRIPT_OBJECT_MAX) {
+        told[told_count] = object_name;
+        told_count = told_count + 1;
+        on_marked("gimmick_has_no_look", object_name);
+    }
+}
+
 static const struct script_outputs recording_outputs = {
     .fetched = print_fetch,
     .stage_cleared = on_stage_cleared,
@@ -348,6 +374,7 @@ static const struct script_outputs recording_outputs = {
     .marked = on_marked,
     .talk_changed = on_talk,
     .soul_core_marked = on_core_marked,
+    .soul_object_styled = on_soul_object_styled,
     .film_frame_changed = on_film_frame,
     .hud_changed = on_hud
 };
@@ -470,7 +497,6 @@ static void read_route(const char *folder)
 
 #define MOTIONS_SUFFIX ".motions"
 
-static struct script_tables tables_for_the_size_check;
 
 static void read_table_for_the_size_check(const char *folder, const char *file_name, int (*reader)(struct script_tables *, const char *, unsigned int))
 {

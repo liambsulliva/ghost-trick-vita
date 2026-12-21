@@ -719,7 +719,6 @@ MUTATIONS = [
     ("src/app/script_file.c", "file->word_count = code_size / SCRIPT_FILE_BYTES_PER_WORD;", "file->word_count = code_size;"),
     ("src/app/script_file.c", "file->string_size = string_size;", "file->string_size = string_size + label_size;"),
     ("src/app/script_soul.c", "is_scripted_view = machine->phone_view_is_on || machine->demo_soul_is_on;", "is_scripted_view = machine->phone_view_is_on;"),
-    ("src/app/script_bridge.c", "if (is_scripted_view && !is_dead && ", "if (is_scripted_view && "),
     ("src/app/scene_view.c", "    draw_white_wipe(&stage->effects);\n", ""),
     ("src/app/script_bridge.c", "    scene_effects_set_white_wipe(scene_stage_effects(), white_wipe_size, white_wipe_alpha);\n", ""),
     ("src/app/scene_stage.c", "scene_effects_fade_to_grey(&stage.effects, ticks);", "scene_effects_set_grey(&stage.effects, 1.0f);"),
@@ -769,12 +768,18 @@ MUTATIONS = [
     ("src/app/script_tables.c", "if (coreless != NULL && !script_class_is_gimmick(class_id)) {", "if (0) {"),
     ("src/app/script_tables.c", "if (coreless != NULL && !has_core && own == NULL) {", "if (coreless != NULL && has_core < 2 && own == NULL) {"),
     ("src/app/script_tables.c", "if (coreless != NULL && !has_core && own == NULL) {", "if (coreless != NULL && !has_core) {"),
-    ("src/app/script_soul.c", "lit_object != NO_CORE && script_machine_shows_ds_art(machine) && script_class", "lit_object != NO_CORE && script_class"),
     ("src/app/script_soul.c", " || shares_the_look_of(machine, index, lit_object)", " || (0 && shares_the_look_of(machine, index, lit_object))"),
     ("src/app/scene_view.c", "return stage->soul_mode_is_on && object->has_soul_tint && object->soul_paint", "return stage != NULL && object->has_soul_tint && object->soul_paint"),
     ("src/app/scene_view.c", "object->soul_paint == SCENE_SOUL_PAINT_BRIGHTNESS &&", "object->soul_paint != SCENE_SOUL_PAINT_ART &&"),
     ("src/app/scene_view.c", "    if (is_painted_by_its_brightness(stage, object) && draw_when_ready(", "    if (0 && draw_when_ready("),
     ("src/app/scene_view.c", "*is_flat = object->soul_paint == SCENE_SOUL_PAINT_FLAT;", "*is_flat = object->soul_paint;"),
+    ("src/app/script_classes.c", "{ SCRIPT_CLASS_HUM_SOUL_VISION, FAMILY_HUMAN, VIEWS_GHOST }", "{ SCRIPT_CLASS_HUM_SOUL_VISION, FAMILY_HUMAN, VIEWS_BOTH }"),
+    ("src/app/script_classes.c", "{ SCRIPT_CLASS_GMK_STEALTH, FAMILY_GIMMICK, VIEWS_LIVING }", "{ SCRIPT_CLASS_GMK_STEALTH, FAMILY_GIMMICK, VIEWS_BOTH }"),
+    ("src/app/script_classes.c", "{ SCRIPT_CLASS_GIMMICK, FAMILY_GIMMICK, VIEWS_BOTH }", "{ SCRIPT_CLASS_GIMMICK, FAMILY_OTHER, VIEWS_BOTH }"),
+    ("src/app/script_classes.c", "if (found != NULL && found->family == FAMILY_HUMAN) {", "if (found != NULL && script_class_is_human(class_id)) {"),
+    ("src/app/script_classes.c", "found == NULL || found->views == VIEWS_BOTH || found->views == VIEWS_LIVING", "found == NULL || found->views != VIEWS_NONE"),
+    ("src/app/script_bridge.c", "    scene_stage_clear_object_soul_tint(object_name);\n", ""),
+    ("src/app/script_tables.c", "if (is_scripted_view && !is_dead && !is_human) {", "if (is_scripted_view && !is_human) {"),
 ]
 
 PYTHON_MUTATIONS = [
@@ -1227,6 +1232,7 @@ PYTHON_MUTATIONS += [
     ("tools/assets/ds_ghost_looks.py", "if len(colors) != 1:", "if False:"),
     ("tools/assets/ds_ghost_looks.py", "PAINT_BRIGHTNESS, True]", "PAINT_BRIGHTNESS, False]"),
     ("tools/assets/script_assets.py", "turns = style[5] if len(style) > SOUL_STYLE_NUMBERS else is_soul_red(style)", "turns = is_soul_red(style)"),
+    ("tools/route_check.py", "\"gimmick_has_no_look\", ", ""),
 ]
 
 

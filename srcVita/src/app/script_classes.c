@@ -14,22 +14,75 @@ int script_class_is_human(unsigned int class_id)
     return class_id == SCRIPT_CLASS_HUM_COMMON || class_id == SCRIPT_CLASS_HUMAN;
 }
 
-static const unsigned int gimmick_classes[] = {
-    0x789c5740u, 0x5984ef37u, 0x7321cb17u, 0x79aa254cu, 0x6743e879u, 0x5f599f93u, 0x4080f0cdu,
-    0x42ffa903u, 0x4d5b0354u, 0x12bdf673u, 0x2981d97eu, 0x601aee47u, 0x019fc802u, 0x488e7fabu,
-    0x07a51afeu, 0x2e49526bu, 0x6309aa5au, 0x44ffc5e2u, 0x239ff6e5u, 0x1d2e0ed8u,
+enum class_family {
+    FAMILY_HUMAN,
+    FAMILY_GIMMICK,
+    FAMILY_OTHER
 };
 
-int script_class_is_gimmick(unsigned int class_id)
+enum class_views {
+    VIEWS_NONE,
+    VIEWS_LIVING,
+    VIEWS_GHOST,
+    VIEWS_BOTH
+};
+
+struct native_class {
+    unsigned int class_id;
+    enum class_family family;
+    enum class_views views;
+};
+
+//* every class native builds on uScript2d, with the views its draw slot shows it in, and a human's ghost view picture is its orange outline (func_0205c668)
+static const struct native_class native_classes[] = {
+    { SCRIPT_CLASS_HUMAN, FAMILY_HUMAN, VIEWS_BOTH },
+    { SCRIPT_CLASS_HUM_COMMON, FAMILY_HUMAN, VIEWS_BOTH },
+    { SCRIPT_CLASS_HUM_FRONT, FAMILY_HUMAN, VIEWS_BOTH },
+    { SCRIPT_CLASS_HUM_SOUL_VISION, FAMILY_HUMAN, VIEWS_GHOST },
+    { SCRIPT_CLASS_HUM_PAST_DEAD, FAMILY_HUMAN, VIEWS_NONE },
+    { SCRIPT_CLASS_HUM_PAST_DEAD_MISSILE, FAMILY_HUMAN, VIEWS_NONE },
+    { SCRIPT_CLASS_GIMMICK, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x789c5740u, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x42ffa903u, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x4d5b0354u, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x07a51afeu, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x4080f0cdu, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x12bdf673u, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x5984ef37u, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_COLOR_SHARED_SLAVE, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_GLOBE_JUNGLE, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x2981d97eu, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x488e7fabu, FAMILY_GIMMICK, VIEWS_BOTH },
+    { 0x2e49526bu, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_SOUL_DEAD, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_SOUL_DEAD_MISSILE, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_COMMON_DEAD, FAMILY_GIMMICK, VIEWS_BOTH },
+    { SCRIPT_CLASS_GMK_COMMON_DEAD_SOUL_VIEW, FAMILY_GIMMICK, VIEWS_GHOST },
+    { SCRIPT_CLASS_GMK_SOUL_VISION, FAMILY_GIMMICK, VIEWS_GHOST },
+    { SCRIPT_CLASS_GMK_STEALTH, FAMILY_GIMMICK, VIEWS_LIVING },
+    { SCRIPT_CLASS_SCR_OBJ, FAMILY_OTHER, VIEWS_LIVING },
+};
+
+static const struct native_class *find_native_class(unsigned int class_id)
 {
     unsigned int index;
 
-    for (index = 0; index < sizeof(gimmick_classes) / sizeof(gimmick_classes[0]); index++) {
-        if (gimmick_classes[index] == class_id) {
-            return 1;
+    for (index = 0; index < sizeof(native_classes) / sizeof(native_classes[0]); index++) {
+        if (native_classes[index].class_id == class_id) {
+            return &native_classes[index];
         }
     }
-    return 0;
+    return NULL;
+}
+
+int script_class_is_gimmick(unsigned int class_id)
+{
+    const struct native_class *found;
+
+    found = find_native_class(class_id);
+    return found != NULL && found->family == FAMILY_GIMMICK;
 }
 
 //* native func_020530d4 hands the master's active look to every part of its class
@@ -62,12 +115,18 @@ unsigned int script_class_of_soul_style(unsigned int class_id)
 
 int script_class_draws_in_living_view(unsigned int class_id)
 {
-    return class_id != SCRIPT_CLASS_GMK_SOUL_VISION && class_id != SCRIPT_CLASS_GMK_COMMON_DEAD_SOUL_VIEW && !script_class_is_past_dead(class_id);
+    const struct native_class *found;
+
+    found = find_native_class(class_id);
+    return found == NULL || found->views == VIEWS_BOTH || found->views == VIEWS_LIVING;
 }
 
 int script_class_draws_in_soul_view(unsigned int class_id)
 {
-    return class_id != SCRIPT_CLASS_SCR_OBJ && class_id != SCRIPT_CLASS_GMK_STEALTH && !script_class_is_past_dead(class_id);
+    const struct native_class *found;
+
+    found = find_native_class(class_id);
+    return found == NULL || found->views == VIEWS_BOTH || found->views == VIEWS_GHOST;
 }
 
 struct passing_light {
@@ -111,12 +170,16 @@ const char *script_class_light_animation(unsigned int class_id)
     return light == NULL ? NULL : light->animation_name;
 }
 
+//* native func_02059c1c gives 6 to every class built on uHuman
 int script_class_default_level(unsigned int class_id)
 {
+    const struct native_class *found;
+
     if (find_passing_light(class_id) != NULL) {
         return find_passing_light(class_id)->level;
     }
-    if (script_class_is_human(class_id)) {
+    found = find_native_class(class_id);
+    if (found != NULL && found->family == FAMILY_HUMAN) {
         return DEFAULT_LEVEL_FOR_HUMAN;
     }
     return class_id == SCRIPT_CLASS_GMK_COMMON_DEAD ? DEFAULT_LEVEL_FOR_DEAD_GIMMICK : DEFAULT_LEVEL_FOR_GIMMICK;
