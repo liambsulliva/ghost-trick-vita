@@ -4227,6 +4227,14 @@ Native `func_0204c3a4` sends the two scales to the light object and `func_0204c4
 
 `test_class_effects` compares every channel of a clipped ellipse against the same ellipse turned 90 degrees with its radii exchanged. Repeat the split call from step 975 on the Vita.
 
+### 518. Changing Music Type left the previous soundtrack playing
+
+In `chk-r1c2sd-063651.mp4` the player chose Original at 0:11.62 and Arranged at 0:26.28. Song 21 played through both changes and looped at Arranged frame 3025025. Both folders use the same song names. Options changed the folder for future reads, and the player reused the loaded song by name alone.
+
+The DS has one soundtrack. Native `func_0202a080` sets the volume of the playing song. When the player switches soundtracks on Vita, fade out and restart the same song from the other folder at its requested volume. The loader reads the song and its loop points from the same folder even if the player switches again during the read.
+
+`test_music_engine` switches both ways at half volume, changes folders during a load, checks the prepared song and leaves a finished song silent. Repeat both switches on the Vita with each art set.
+
 ## Still open
 
 A player can see or hear these:

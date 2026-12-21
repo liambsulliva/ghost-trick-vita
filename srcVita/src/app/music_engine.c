@@ -38,6 +38,7 @@
 #define LOG_FOR_TOOLS_MUSIC_STOPPED "music stopped name=%s reason=%s submitted=%llu grains=%u crc_total=%08x late=%u"
 
 struct music_wish {
+    char folder[FILE_PATH_MAX];
     int volume_generation;
     int volume_generation_before_the_track;
     int volume_gain;
@@ -86,8 +87,7 @@ struct window_totals {
     unsigned long long period_us_max;
 };
 
-static char folders[2][FILE_PATH_MAX];
-static volatile int folder_in_use;
+static char loaded_folder[FILE_PATH_MAX];
 static int worker_is_running;
 
 static struct music_wish mailbox;
@@ -135,14 +135,26 @@ static void log_main_thread_facts(void)
 
 void music_engine_use_folder(const char *music_folder)
 {
-    int next;
-
-    if (strcmp(folders[folder_in_use], music_folder) == 0) {
+    if (!worker_is_running) {
         return;
     }
-    next = 1 - folder_in_use;
-    snprintf(folders[next], sizeof(folders[next]), "%s", music_folder);
-    folder_in_use = next;
+    audio_mailbox_lock();
+    if (strcmp(mailbox.folder, music_folder) == 0) {
+        audio_mailbox_unlock();
+        return;
+    }
+    snprintf(mailbox.folder, sizeof(mailbox.folder), "%s", music_folder);
+    if (mailbox.track_name[0] != '\0') {
+        mailbox.generation++;
+        mailbox.fade_ticks = MUSIC_QUICK_FADE_TICKS;
+        mailbox.fade_in_ticks = MUSIC_QUICK_FADE_TICKS;
+        if (mailbox.volume_generation != mailbox.volume_generation_before_the_track) {
+            mailbox.start_gain = mailbox.volume_gain;
+            mailbox.volume_generation_before_the_track = mailbox.volume_generation;
+        }
+        prepared_name[0] = '\0';
+    }
+    audio_mailbox_unlock();
     run_log_write("music folder=%s", music_folder);
 }
 
@@ -150,9 +162,8 @@ void music_engine_init(const char *music_folder)
 {
     int result;
 
-    folder_in_use = 0;
-    snprintf(folders[0], sizeof(folders[0]), "%s", music_folder);
     memset(&mailbox, 0, sizeof(mailbox));
+    snprintf(mailbox.folder, sizeof(mailbox.folder), "%s", music_folder);
     prepared_name[0] = '\0';
     track_data = NULL;
     loaded_name[0] = '\0';
@@ -293,7 +304,9 @@ static void read_mailbox(struct music_wish *wish)
 static void publish_prepared_name(const char *name)
 {
     audio_mailbox_lock();
-    snprintf(prepared_name, sizeof(prepared_name), "%s", name);
+    if (mailbox.generation == handled_generation) {
+        snprintf(prepared_name, sizeof(prepared_name), "%s", name);
+    }
     audio_mailbox_unlock();
 }
 
@@ -314,7 +327,7 @@ static void read_loop_points(const char *name)
     unsigned int loop_last;
     int result;
 
-    result = loop_file_read(folders[folder_in_use], name, source.stream.frame_count, &loop_start, &loop_last);
+    result = loop_file_read(wish_in_hand.folder, name, source.stream.frame_count, &loop_start, &loop_last);
     if (result == LOOP_FILE_OK) {
         music_source_set_loop_points(&source, loop_start, loop_last);
     } else if (result == LOOP_FILE_BAD) {
@@ -337,7 +350,7 @@ static int read_track_file(const char *name, unsigned int *size)
     char path[FILE_PATH_MAX];
     int result;
 
-    if (!file_path_join(path, folders[folder_in_use], name, ".ogg")) {
+    if (!file_path_join(path, wish_in_hand.folder, name, ".ogg")) {
         run_log_write("music path_too_long name=%s", name);
         return 0;
     }
@@ -386,6 +399,7 @@ static void load_track(const char *name)
         run_log_write("music loaded_after_retry name=%s tries=%d", name, memory_tries);
     }
     read_loop_points(name);
+    snprintf(loaded_folder, sizeof(loaded_folder), "%s", wish_in_hand.folder);
     snprintf(loaded_name, sizeof(loaded_name), "%s", name);
     run_log_write(LOG_FOR_TOOLS_MUSIC_LOADED, name, size, read_ended_us - started_us, clock_now_us() - read_ended_us, source.stream.frame_count, source.stream.sample_rate, source.stream.channel_count, logged_loop_start(), logged_loop_last(), source.stream.decoder_bytes);
 }
@@ -570,6 +584,12 @@ static void play_one_grain(void)
     }
     playback.decode_end_to_submit_us = playback.last_submit_started_us - decode_ended_us;
     if (source.has_ended) {
+        audio_mailbox_lock();
+        if (mailbox.generation == handled_generation) {
+            mailbox.track_name[0] = '\0';
+            mailbox.should_play = 0;
+        }
+        audio_mailbox_unlock();
         finish_playback("end");
     } else if (is_stopping && pcm_ramp_has_faded_out(&ramp)) {
         finish_playback("stop");
@@ -632,7 +652,7 @@ static void act_on_wish(const struct music_wish *wish)
     wish_in_hand = *wish;
     memory_tries = 0;
     track_ran_out_of_memory = 0;
-    if (track_is_loaded && strcmp(loaded_name, wish->track_name) != 0) {
+    if (track_is_loaded && (strcmp(loaded_name, wish->track_name) != 0 || strcmp(loaded_folder, wish->folder) != 0)) {
         release_track();
     }
     if (!track_is_loaded && wish->track_name[0] != '\0') {

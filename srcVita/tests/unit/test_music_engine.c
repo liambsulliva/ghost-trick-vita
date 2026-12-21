@@ -1205,9 +1205,80 @@ static void test_a_volume_order_given_while_the_track_loads_still_counts(void)
     finish();
 }
 
+static void add_other_soundtrack(void)
+{
+    static const unsigned char points[] = "11025 33074\n";
+
+    fake_files_add("other/song.ogg", sine_stereo_ogg, sizeof(sine_stereo_ogg));
+    fake_files_add("other/song.loop", points, sizeof(points) - 1);
+}
+
+static void test_switching_soundtracks_reloads_the_song_at_its_current_volume(void)
+{
+    set_up();
+    add_track("song");
+    add_other_soundtrack();
+    music_request_play("song", 1);
+    pump(3);
+    music_request_volume(MUSIC_VOLUME_FULL / 2, 1);
+    pump(2);
+    music_engine_use_folder("other");
+    pump(5);
+    CHECK_HAS_TEXT(log_text(), "music started name=song looping=1 loop_start=11025 loop_last=33074");
+    CHECK_HAS_TEXT(log_text(), "from=0 to=16384");
+    music_engine_use_folder("other");
+    pump(4);
+    music_engine_use_folder("music");
+    pump(5);
+    CHECK_INT(count_in_log("music started name=song "), 3);
+    CHECK_INT(count_in_log("music started name=song looping=1 loop_start=-1"), 2);
+    finish();
+}
+
+static void test_switching_during_prepare_keeps_each_song_with_its_loop_file(void)
+{
+    set_up();
+    add_track("song");
+    add_other_soundtrack();
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 1);
+    music_request_prepare("song");
+    pump(2);
+    music_engine_use_folder("other");
+    fake_audio_hold_loader(AUDIO_THREAD_MUSIC_LOADER, 0);
+    pump(5);
+    CHECK(music_prepare_is_done("song"));
+    CHECK_INT(count_in_log("music loaded name=song "), 2);
+    CHECK_HAS_TEXT(log_text(), "loop_start=-1 loop_last=-1");
+    CHECK_HAS_TEXT(log_text(), "loop_start=11025 loop_last=33074");
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    music_engine_use_folder("music");
+    CHECK(!music_prepare_is_done("song"));
+    pump(3);
+    CHECK(music_prepare_is_done("song"));
+    CHECK_INT(count_in_log("music loaded name=song "), 3);
+    finish();
+}
+
+static void test_switching_after_a_song_ends_stays_silent(void)
+{
+    set_up();
+    add_track("song");
+    add_other_soundtrack();
+    music_request_play("song", 0);
+    pump(16);
+    CHECK_HAS_TEXT(log_text(), "music stopped name=song reason=end");
+    music_engine_use_folder("other");
+    pump(4);
+    CHECK_INT(count_in_log("music started name=song "), 1);
+    finish();
+}
+
 int main(void)
 {
     decode_linear_reference();
+    test_switching_soundtracks_reloads_the_song_at_its_current_volume();
+    test_switching_during_prepare_keeps_each_song_with_its_loop_file();
+    test_switching_after_a_song_ends_stays_silent();
     test_music_turned_down_to_nothing_plays_on_and_comes_back();
     test_silent_music_still_stops_when_asked();
     test_a_new_track_is_not_muted_by_a_volume_order_from_before_it();
