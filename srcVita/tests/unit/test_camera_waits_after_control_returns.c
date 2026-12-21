@@ -94,8 +94,32 @@ static void test_the_camera_stays_under_the_swirl(void)
     check_the_camera_stays_then_follows();
 }
 
+static void test_only_a_pan_already_under_way_waits_for_the_pause(void)
+{
+    int left;
+
+    start_a_demo_with_a_far_core();
+    script_machine_pan_camera_back_to(&machine, 100, 0);
+    left = machine.pan_ticks_left;
+    machine.pause_bit = 1;
+    script_machine_update_camera(&machine);
+    CHECK_INT(machine.pan_ticks_left, left);
+    script_machine_pan_camera_back_to(&machine, 200, 0);
+    left = machine.pan_ticks_left;
+    script_machine_update_camera(&machine);
+    CHECK_INT(machine.pan_ticks_left, left - 1);
+    CHECK(machine.camera_x > 0);
+    machine.pause_bit = 0;
+    script_machine_pan_camera_back_to(&machine, 300, 0);
+    left = machine.pan_ticks_left;
+    machine.pause_bit = 1;
+    script_machine_update_camera(&machine);
+    CHECK_INT(machine.pan_ticks_left, left);
+}
+
 int main(void)
 {
+    test_only_a_pan_already_under_way_waits_for_the_pause();
     test_the_camera_stays_where_a_memory_film_put_it();
     test_the_camera_stays_under_the_swirl();
     test_the_camera_waits_when_a_demo_gives_control_back();

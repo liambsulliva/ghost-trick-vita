@@ -4014,6 +4014,12 @@ Native `func_02032328` sends `GAME START`, then consumes flag 0x1004 for `LOAD S
 
 `test_game_save.c` checks both slots, Continue and chapter saves. `test_script_change_pending.c` checks the handlers on entry and again in the next scene. Replay with `--load-state` and `--stop-at-control`, then add `--ordinary-start` to compare. All 42 routed scenes with a load handler returned control. The timing changed in 16, including `st13_game014` at tick 72 instead of 9,635.
 
+### 492. A pan waited for the ghost view to close
+
+`func_0200f7b0` records the pause bit on each new pan through `func_0200f910`. `func_0205a694` lets those pans move during the pause. The port checked only the current pause bit, so 59 pans on the route started 12 or 13 ticks late.
+
+The camera now remembers whether the pan began during a pause. `test_camera_waits_after_control_returns.c` checks that a new pan moves on its first tick and that the next pan starts with its own pause setting.
+
 ## Still open
 
 A player can see or hear these:
@@ -4022,7 +4028,6 @@ A player can see or hear these:
 - The line of a core's label takes one of 14 shapes in the PC version. The port uses the rising line in the ghost view and for a core with no action, the flat line in the living world for a core with one, and the side with more room. The footage fits none of that. The umbrella and the desk lamp are flat in both views, and the cot rises in the ghost view. The desk lamp's `???` rises to the left from the left half of the screen. The DS keeps the words on its panel, so native has no rule for it, and where the remaster keeps the choice is not found.
 - The Swap pill has no flame icon, which the PC version draws at its left end.
 - After Unlock the swap chain disappears at once. Native `func_0206001c` (soul state 6) draws it back to the core over 0x30 ticks.
-- The camera waits for the ghost view to finish closing. `script_machine_update_camera` holds every pan while the world is paused. Native `func_0205a694` holds only a pan that began before the pause (the byte `func_0200f910` stores), so one that starts as the view closes moves at once. The whole route has 59 such pans, and each starts 12 or 13 ticks late.
 - `st03_onnpu_00`, the guitar's sparks, picks one of eight bursts from a roll and a second variable the game sets. The converter cannot describe that, so it always plays the first (`PLAYS_ITS_FIRST_BRANCH` in `check_effect_scripts.py`, root cause 453).
 - The rollback menu after a failed rescue or an hourglass press is not drawn. Native `func_0203b72c` offers a cancel, the retry, and a return to the op 0xfd checkpoint (`func_02011c80`). The port asks one Yes/No question at an hourglass press (root cause 223) and retries without asking after a game over (root cause 51).
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are in `cpac_2d.bin` and which no set bakes. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown. The title plays no music, and `func_ov005_020d3b08` asks for none.
