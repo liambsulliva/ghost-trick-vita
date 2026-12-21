@@ -4327,6 +4327,14 @@ Native `func_02053dd4` creates the copy when the body has a visible frame. Root 
 
 The view now keeps the disc and ring textures in use alongside the interface art between rescues. `test_start_core_pulse` gives the view eight ticks before the pulse, then checks that both textures are ready. The drawing check used to load each texture itself, hiding a late read.
 
+### 531. The DS possession light was missing from the installed DS set and unguarded at bake time
+
+When the chain reached Lynne in `chk-r1c1d-101153.mp4` at 479.9 to 481.0 s, only the lit body appeared and the blue orb was missing. Native `func_02032914` case `0x14` allocates `data_020cfe64` through `func_02065b08`, which calls `func_02067150` and installs vtable `data_020b0c60`, and places it on the corpse core. On tick 0 `func_02067194` calls slot 65, `func_02066074`, with `0x2d` or 45, which reads `cpac_3d.bin` block 3 entry 45 through `func_0204235c` and `func_0201e888` behind the white flash `data_020cf724`. `game.json` maps `deadtricklight` to kind 45 and `34e350b2` added code-started movies to `ds_effect_movies.py`, but the DS set installed for `r1c1d.log` predates `34e350b2`, with 19 absent names, `chapter_card_00` absent, a 176 px `hud_pills` sheet and `title_junkyard` missing. At `core_reached name=linne` on tick 27321, `fx_deadtricklight_00` neither loaded nor logged missing, which shows `sparks_movie` was `NULL`.
+
+Two shared gaps left every code-started DS movie exposed. `ds_effect_movies.bake` swallowed errors for rows without a script id, covering `deadtricklight` 45, `coreactionexchangecore` 38 and `cmn_tell_coreeff01` 32, instead of raising as `effect_movies.py` does. In `script_view.c`, `draw_possession_sparks` did not call `keep_movie_pages_loaded` once connection hid the dead core marks, and `draw_the_swap` stopped calling it for `swap_glow_movie` once the strands cleared.
+
+`ds_effect_movies.bake` now raises on any failure in a code-started movie, and `draw_possession_sparks` and `draw_the_swap` keep all movie pages loaded while they play. `test_ds_effect_movies.py` checks `movie_rows` against every movie `script_view.c` names, checks that a broken code-started movie fails `bake`, and bakes all three code-started movies from the cartridge. `test_effects_placed_on_the_screen.c` checks DS multi-page keep-loaded and full-size drawing with no dead core marks. Re-run the Mac unit and tool tests, rebake and upload the DS set, and re-check V77 on Vita.
+
 ## Still open
 
 A player can see or hear these:

@@ -173,6 +173,42 @@ static void test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out(void
     CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.height * 10.0f), 225);
 }
 
+static void test_possession_sparks_keep_every_page_loaded_in_ds_mode_without_core_marks(void)
+{
+    static const char movie[] =
+        "fxmovie deadtricklight 1 0 0 -1 2\n"
+        "fxpiece 0 0 0 1 1 0 0 1 1\n"
+        "fxpiece 1 0 0 1 1 0 0 1 1\n"
+        "fxframe 0 0 0 0 0 0 0 0 0 0\n"
+        "fxframe 0 1 -4 -4 4 -4 4 4 -4 4\n"
+        "fxframe 1 1 -4 -4 4 -4 4 4 -4 4\n";
+
+    spawn(IN_THE_WORLD, "0 0 8 0 8 8 0 8", 120.0f, 112.0f);
+    texture_cache_use_sharp_art(1);
+    fake_files_add_rgba_texture("assets/textures/fx_deadtricklight_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_files_add_rgba_texture("assets/textures/fx_deadtricklight_01.gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_reader_hold_reads(1);
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, movie, (unsigned int)strlen(movie)));
+    script_view_start(&tables);
+    script_view_soul_changed(1, 0);
+    script_view_cursor_moved(0, 0.0f, 0.0f, 0.0f, 0.0f, 0);
+    script_view_soul_sparks_changed(1, 120.0f, 112.0f);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    CHECK_INT(fake_reader_pending_count(), 2);
+    CHECK_TEXT(fake_reader_pending_path(0), "assets/textures/fx_deadtricklight_00.gtex");
+    CHECK_TEXT(fake_reader_pending_path(1), "assets/textures/fx_deadtricklight_01.gtex");
+    fake_reader_release_reads(2);
+    texture_cache_upload_finished_reads(64);
+    fake_reader_hold_reads(0);
+    script_view_soul_sparks_changed(2, 120.0f, 112.0f);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
+    script_view_soul_sparks_changed(3, 120.0f, 112.0f);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.height * 10.0f), 225);
+    texture_cache_use_sharp_art(0);
+}
+
 static int count_draws_of(int texture_width)
 {
     int index;
@@ -282,6 +318,7 @@ int main(void)
 {
     test_a_linked_pair_is_joined_by_three_thin_strands_that_never_rest();
     test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out();
+    test_possession_sparks_keep_every_page_loaded_in_ds_mode_without_core_marks();
     test_static_fills_the_screen_wherever_the_camera_is();
     test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle();
     test_an_effect_turns_over_and_round();
