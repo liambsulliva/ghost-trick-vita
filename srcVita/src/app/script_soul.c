@@ -2787,9 +2787,7 @@ static void follow_point_in_ghost_view(struct script_machine *machine, float poi
     int step_x;
     int step_y;
 
-    if (machine->soul.view_change_ticks_left > 0) {
-        return;
-    }
+    //* native func_02032914 follows from its first update, while the opening spokes still play
     across = (int)point_x - (machine->camera_x - machine->world_origin_x);
     down = (int)point_y - (machine->camera_y - machine->world_origin_y);
     step_x = across < left ? -GHOST_FOLLOW_STEP : (across > right ? GHOST_FOLLOW_STEP : 0);

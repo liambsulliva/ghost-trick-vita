@@ -4457,6 +4457,12 @@ Sweep: those three are the only classes that read the second point (`func_020472
 
 Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and the order in each set. Check both sets on the Vita.
 
+### 544. The camera waited for the ghost view to finish opening
+
+Native's ghost view update (`func_02032914`) moves the camera 4 pixels a tick toward the soul's core from its first update. The 15 ticks it then counts down hold only the buttons. The port held the camera still for the 33 ticks of the opening, then slid it across the finished view. In every PC opening we stepped through, the picture is already centred when the spokes appear. The wait also lost the one step native takes before a scripted view's `SV_START` handler sends `HoseiOff`. In the finale (PC 8:37:57) that left the whole scripted view 4 pixels too far right and 4 too high.
+
+Guard: `follow_point_in_ghost_view` has no wait of its own; what stops it is a busy core, `CoreHoseiOff` or `HoseiOff`, as in native. `tests/unit/test_ghost_view_camera_follow.c` checks that the camera moves on the first tick of an opening and keeps moving through it, and that a scripted view moves exactly one step before `HoseiOff`.
+
 ## Still open
 
 A player can see or hear these:
