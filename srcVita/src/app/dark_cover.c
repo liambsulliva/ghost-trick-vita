@@ -111,11 +111,41 @@ static void darken_rect(struct dark_cover *cover, const struct dark_shape *shape
     }
 }
 
+static void light_aligned_circle(struct dark_cover *cover, const struct dark_shape *shape, int left, int right, int top, int bottom)
+{
+    float across_squared[DARK_COVER_WIDTH];
+    int x;
+    int y;
+
+    for (x = left; x < right; x++) {
+        float across;
+
+        across = ((float)x + 0.5f - shape->x) / shape->radius_x;
+        across_squared[x] = across * across;
+    }
+    for (y = top; y < bottom; y++) {
+        float down;
+        float down_squared;
+
+        down = ((float)y + 0.5f - shape->y) / shape->radius_y;
+        down_squared = down * down;
+        for (x = left; x < right; x++) {
+            float squared;
+
+            squared = across_squared[x] + down_squared;
+            if (squared <= 1.0f) {
+                light_pixel(cover, x, y, circle_share(sqrtf(squared), shape->level), 0.0f);
+            }
+        }
+    }
+}
+
 static void light_circle(struct dark_cover *cover, const struct dark_shape *shape)
 {
     float reach;
     int left;
     int right;
+    int top;
     int bottom;
     int x;
     int y;
@@ -126,8 +156,13 @@ static void light_circle(struct dark_cover *cover, const struct dark_shape *shap
     reach = shape->radius_x > shape->radius_y ? shape->radius_x : shape->radius_y;
     left = clamped(fmaxf(shape->x - reach, shape->left), DARK_COVER_WIDTH);
     right = clamped(fminf(shape->x + reach + 1.0f, shape->right), DARK_COVER_WIDTH);
+    top = clamped(fmaxf(shape->y - reach, shape->top), DARK_COVER_HEIGHT);
     bottom = clamped(fminf(shape->y + reach + 1.0f, shape->bottom), DARK_COVER_HEIGHT);
-    for (y = clamped(fmaxf(shape->y - reach, shape->top), DARK_COVER_HEIGHT); y < bottom; y++) {
+    if (shape->sine == 0.0f && shape->cosine == 1.0f) {
+        light_aligned_circle(cover, shape, left, right, top, bottom);
+        return;
+    }
+    for (y = top; y < bottom; y++) {
         for (x = left; x < right; x++) {
             float across;
             float down;

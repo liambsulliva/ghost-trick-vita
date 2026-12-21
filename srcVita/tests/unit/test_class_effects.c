@@ -1,3 +1,4 @@
+#include <string.h>
 #include "class_effects.h"
 #include "dark_cover.h"
 #include "script_machine.h"
@@ -67,6 +68,29 @@ static void test_dark_cover_lights_a_circle_inside_darkness(void)
     CHECK_INT(cover.rgba[center + 100 * 4 + 3], 0);
 }
 
+static void test_aligned_light_matches_a_quarter_turn_with_swapped_radii(void)
+{
+    static unsigned char aligned[sizeof(cover.rgba)];
+    struct dark_shape *light;
+
+    dark_cover_begin(&cover);
+    dark_cover_add(&cover, DARK_SHAPE_RECT, DARK_COVER_FULL_LEVEL);
+    light = dark_cover_add(&cover, DARK_SHAPE_CIRCLE, 24.0f);
+    light->x = 42.25f;
+    light->y = 233.5f;
+    light->radius_x = 84.5f;
+    light->radius_y = 49.75f;
+    light->left = 13.0f;
+    CHECK_INT(dark_cover_finish(&cover), 1);
+    memcpy(aligned, cover.rgba, sizeof(aligned));
+    light->sine = 1.0f;
+    light->cosine = 0.0f;
+    light->radius_x = 49.75f;
+    light->radius_y = 84.5f;
+    CHECK_INT(dark_cover_finish(&cover), 1);
+    CHECK_INT(memcmp(aligned, cover.rgba, sizeof(aligned)), 0);
+}
+
 static void test_smoke_and_door_light_finish_after_signal(void)
 {
     struct class_effect smoke;
@@ -127,6 +151,7 @@ int main(void)
 {
     test_every_undrawn_effect_id_has_a_spec();
     test_dark_cover_lights_a_circle_inside_darkness();
+    test_aligned_light_matches_a_quarter_turn_with_swapped_radii();
     test_smoke_and_door_light_finish_after_signal();
     test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color();
     return test_finish("unit/class_effects");

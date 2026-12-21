@@ -4217,6 +4217,14 @@ Native `func_02037274` prepares the book before `func_02037408` handles input. T
 
 `test_script_ui_view` approaches each end of a seven-place list and checks that the card at the other end has loaded before the cursor moves.
 
+### 517. Each pixel repeated the same light calculations
+
+The change in 515 saved about 2 ms per frame. The call still ran at 20 fps on DS. In `chk-r1c10q-055328.mp4` the light mask alone took 11.6–12.1 ms. A single lantern with a radius of 84 pixels covered about 28,000 pixels in its bounding box.
+
+Native `func_0204c3a4` sends the two scales to the light object and `func_0204c4b0` advances the pulse. For a light with no rotation, the horizontal distance depends only on the column and the vertical distance only on the row. Compute each once and use the same falloff as for a rotated light.
+
+`test_class_effects` compares every channel of a clipped ellipse against the same ellipse turned 90 degrees with its radii exchanged. Repeat the split call from step 975 on the Vita.
+
 ## Still open
 
 A player can see or hear these:
