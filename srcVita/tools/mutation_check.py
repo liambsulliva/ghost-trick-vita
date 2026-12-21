@@ -5,6 +5,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 SRC_VITA_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEST_TIME_LIMIT_SECONDS = 60
@@ -974,6 +975,10 @@ PYTHON_MUTATIONS = [
 ]
 
 
+class CommandTimedOut(Exception):
+    pass
+
+
 def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS):
     process = subprocess.Popen(command, cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try:
@@ -981,7 +986,7 @@ def command_succeeds(folder, command, time_limit_seconds=TEST_TIME_LIMIT_SECONDS
     except subprocess.TimeoutExpired:
         os.killpg(process.pid, signal.SIGKILL)
         process.wait()
-        return False
+        raise CommandTimedOut(" ".join(command)) from None
 
 
 def make_succeeds(folder, make_arguments):
@@ -1051,7 +1056,7 @@ def forget_test_object_of(folder, relative_path):
     shutil.rmtree(os.path.join(folder, "build", "tests"), ignore_errors=True)
 
 
-def run_mutations(folder, mutations, outcome_of, survivors, invalid, source_changed=lambda relative_path: None):
+def run_mutations(folder, mutations, outcome_of, survivors, invalid, timed_out, source_changed=lambda relative_path: None):
     for relative_path, old_text, new_text in mutations:
         path = os.path.join(folder, relative_path)
         with open(path, encoding="utf-8") as source:
@@ -1062,8 +1067,13 @@ def run_mutations(folder, mutations, outcome_of, survivors, invalid, source_chan
         with open(path, "w", encoding="utf-8") as output:
             output.write(original.replace(old_text, new_text, 1))
         source_changed(relative_path)
-        outcome = outcome_of(path)
-        print(outcome, relative_path, "|", old_text[:60].replace("\n", " "), flush=True)
+        started = time.monotonic()
+        try:
+            outcome = outcome_of(path)
+        except CommandTimedOut:
+            outcome = "timed out"
+            timed_out.append((relative_path, old_text))
+        print(outcome, "%.0fs" % (time.monotonic() - started), relative_path, "|", old_text[:60].replace("\n", " "), flush=True)
         if outcome == "survived":
             survivors.append((relative_path, old_text))
         if outcome == "invalid":
@@ -1087,6 +1097,8 @@ PYTHON_MUTATIONS += [
     ("tools/mutation_check.py", "if file_name in AUDIO_TOOL_FILES:", "if False:"),
     ("tools/mutation_check.py", '",".join(reversed(test_files))', '",".join(test_files)'),
     ("tools/mutation_check.py", "for command in (ALL_PYTHON_TEST_COMMAND, python_tests_in_reverse_order_command(folder)))", "for command in (ALL_PYTHON_TEST_COMMAND,))"),
+    ("tools/mutation_check.py", 'raise CommandTimedOut(" ".join(command)) from None', "return False"),
+    ("tools/mutation_check.py", "            timed_out.append((relative_path, old_text))\n", ""),
     ("tools/assets/talk_assets.py", "    if color & LARGE_TEXT:\n        alignment = ALIGNED_CENTER\n", ""),
     ("tools/assets/talk_assets.py", "COLOR_OF_TAG[verb] | color & LARGE_TEXT", "COLOR_OF_TAG[verb]"),
     ("tools/assets/ds_shouts.py", "        place = place - 1\n", "        pass\n"),
@@ -1102,9 +1114,10 @@ def copy_repository_tools(temporary_root):
         shutil.copyfile(os.path.join(os.path.dirname(SRC_VITA_FOLDER), "tools", file_name), os.path.join(folder, file_name))
 
 
-def main():
+def check_every_mutation():
     survivors = []
     invalid = []
+    timed_out = []
     with tempfile.TemporaryDirectory() as temporary_root:
         use_private_temp_folder(temporary_root)
         folder = os.path.join(temporary_root, "srcVita")
@@ -1114,15 +1127,24 @@ def main():
         if not make_succeeds(folder, BUILD_ARGUMENTS) or not make_succeeds(folder, TEST_ARGUMENTS):
             print("baseline tests fail; stopping")
             return 1
-        run_mutations(folder, MUTATIONS, lambda path: mutation_outcome(folder), survivors, invalid, lambda relative_path: forget_test_object_of(folder, relative_path))
+        run_mutations(folder, MUTATIONS, lambda path: mutation_outcome(folder), survivors, invalid, timed_out, lambda relative_path: forget_test_object_of(folder, relative_path))
         if not python_baseline_passes(folder):
             print("baseline python tests fail; stopping")
             return 1
-        run_mutations(folder, PYTHON_MUTATIONS, lambda path: python_mutation_outcome(folder, path), survivors, invalid)
-    print("mutations:", len(MUTATIONS) + len(PYTHON_MUTATIONS), "survivors:", len(survivors), "invalid:", len(invalid))
-    for entry in invalid:
-        print("invalid", entry[0], entry[1][:60])
-    return 1 if survivors or invalid else 0
+        run_mutations(folder, PYTHON_MUTATIONS, lambda path: python_mutation_outcome(folder, path), survivors, invalid, timed_out)
+    print("mutations:", len(MUTATIONS) + len(PYTHON_MUTATIONS), "survivors:", len(survivors), "invalid:", len(invalid), "timed out:", len(timed_out))
+    for outcome, entries in (("survived", survivors), ("invalid", invalid), ("timed out", timed_out)):
+        for relative_path, old_text in entries:
+            print(outcome, relative_path, "|", old_text.replace("\n", " "))
+    return 1 if survivors or invalid or timed_out else 0
+
+
+def main():
+    try:
+        return check_every_mutation()
+    except CommandTimedOut as error:
+        print("baseline timed out; stopping:", error)
+        return 1
 
 
 if __name__ == "__main__":

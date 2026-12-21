@@ -58,6 +58,44 @@ class MutationOutcomeTests(unittest.TestCase):
         self.assertEqual(self.outcome_when_make_gives([True, True]), "survived")
 
 
+class TimeoutTests(unittest.TestCase):
+    def test_a_command_past_its_limit_is_a_timeout_and_a_failing_one_is_not(self):
+        with self.assertRaises(mutation_check.CommandTimedOut):
+            mutation_check.command_succeeds(".", [sys.executable, "-I", "-c", "import time; time.sleep(60)"], 0.2)
+        self.assertFalse(mutation_check.command_succeeds(".", [sys.executable, "-I", "-c", "raise SystemExit(1)"]))
+
+    def test_a_timeout_is_listed_apart_and_the_source_is_put_back(self):
+        lists = ([], [], [])
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as output:
+            path = os.path.join(folder, "thing.c")
+            with open(path, "w", encoding="utf-8") as source:
+                source.write("int a = 1;\n")
+            mutation_check.run_mutations(folder, [("thing.c", "a = 1", "a = 2")], mock.Mock(side_effect=mutation_check.CommandTimedOut), *lists)
+            with open(path, encoding="utf-8") as source:
+                self.assertEqual(source.read(), "int a = 1;\n")
+        self.assertEqual(lists, ([], [], [("thing.c", "a = 1")]))
+        self.assertTrue(output.getvalue().startswith("timed out "))
+
+    def main_when(self, make_succeeds, run_mutations):
+        with mock.patch.object(mutation_check.shutil, "copytree"), \
+                mock.patch.object(mutation_check, "remove_werror_from_makefile"), \
+                mock.patch.object(mutation_check, "make_succeeds", side_effect=make_succeeds), \
+                mock.patch.object(mutation_check, "command_succeeds", return_value=True), \
+                mock.patch.object(mutation_check, "run_mutations", side_effect=run_mutations), \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            return mutation_check.main(), output.getvalue()
+
+    def test_a_timeout_fails_the_run_and_is_named_at_the_end(self):
+        result, output = self.main_when(lambda *arguments: True, lambda folder, mutations, outcome_of, survivors, invalid, timed_out, *rest: timed_out.append(("thing.c", "a = 1")))
+        self.assertEqual(result, 1)
+        self.assertIn("timed out thing.c | a = 1", output)
+
+    def test_a_baseline_that_times_out_stops_the_run(self):
+        result, output = self.main_when(mutation_check.CommandTimedOut("make"), None)
+        self.assertEqual(result, 1)
+        self.assertIn("baseline timed out; stopping: make", output)
+
+
 class PythonMutationOutcomeTests(unittest.TestCase):
     def outcome_for_source(self, file_name, source_text, tests_pass):
         with tempfile.TemporaryDirectory() as folder:
@@ -264,7 +302,7 @@ class SingleFileRebuildTests(unittest.TestCase):
 
     def run_one_mutation(self, outcome_of):
         with contextlib.redirect_stdout(io.StringIO()):
-            mutation_check.run_mutations(self.folder, [("src/app/thing.c", "a = 1", "a = 2")], outcome_of, [], [], lambda relative_path: mutation_check.forget_test_object_of(self.folder, relative_path))
+            mutation_check.run_mutations(self.folder, [("src/app/thing.c", "a = 1", "a = 2")], outcome_of, [], [], [], lambda relative_path: mutation_check.forget_test_object_of(self.folder, relative_path))
 
     def test_the_object_is_gone_before_the_mutated_source_is_built(self):
         seen = []
