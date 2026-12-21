@@ -4321,6 +4321,12 @@ The Final Chapter title lost the side label both after Chapter 17 and from Chapt
 
 The room mask covers the world before the card draws. The label used that mask too. While a card is up, the label now follows the fade over the card and the hourglass stays hidden. The fate flag still controls whether the label belongs on screen. `check_each_full_cover_hides_the_side_hud` checks the label over a masked room, its half and full fades and the mask after the card closes.
 
+### 530. The first pulse waited for a texture read
+
+Native `func_02053dd4` creates the copy when the body has a visible frame. Root 496 aligned the two updates. In the DS recording `chk-r1c1d-101153.mp4` the body still appeared one frame before the blue core at 12:17. The room opened at log time 759.504 and the core texture arrived at 759.570. The earlier Remastered log also shows a fresh read at the rescue, with a 147 ms wait.
+
+The view now keeps the disc and ring textures in use alongside the interface art between rescues. `test_start_core_pulse` gives the view eight ticks before the pulse, then checks that both textures are ready. The drawing check used to load each texture itself, hiding a late read.
+
 ## Still open
 
 A player can see or hear these:

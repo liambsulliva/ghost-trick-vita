@@ -1094,6 +1094,8 @@ void script_view_advance(void)
     soul_transition_advance();
     int index;
 
+    (void)texture_cache_use_or_start_loading(SOUL_BLOB_TEXTURE);
+    (void)texture_cache_use_or_start_loading(START_RING_TEXTURE);
     script_ui_view_advance();
     age_ticks = age_ticks + 1;
     if (movie_stops_at_the_next_tick) {

@@ -110,11 +110,17 @@ static void test_a_start_core_the_soul_never_held_stays_dark(void)
 
 static float width_drawn(const char *name)
 {
+    const struct cached_texture *entry;
     renderer_texture wanted;
     float widest;
     int index;
 
-    wanted = texture_cache_load_now(name)->texture;
+    entry = texture_cache_use_or_start_loading(name);
+    CHECK(entry != NULL && entry->state == CACHED_TEXTURE_READY);
+    if (entry == NULL || entry->state != CACHED_TEXTURE_READY) {
+        return 0.0f;
+    }
+    wanted = entry->texture;
     fake_renderer_clear_draws();
     script_view_draw_on_world();
     widest = 0.0f;
@@ -141,6 +147,11 @@ static void test_it_swells_and_sends_out_a_ring(void)
     scene_stage_reset();
     script_tables_clear(&tables);
     script_view_start(&tables);
+    for (index = 0; index < 8; index++) {
+        texture_cache_begin_frame();
+        script_view_advance();
+        texture_cache_upload_finished_reads(64);
+    }
     script_view_soul_start_pulsed(100.0f, 100.0f, 0.0f);
     CHECK_NEAR(width_drawn("soul_blob"), 0.0f, 0.01f);
     script_view_soul_start_pulsed(100.0f, 100.0f, 1.0f);
