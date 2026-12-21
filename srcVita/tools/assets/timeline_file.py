@@ -1,3 +1,4 @@
+import statistics
 import struct
 
 TYPE_SHEET = 147581786
@@ -16,6 +17,9 @@ SHORT_ORIGIN_Y = 4
 SHORT_POINT_X = 6
 SHORT_POINT_Y = 7
 UNUSED_RECORD_TAIL_VALUES = 3
+POSITION_UNITS_PER_ANCHOR_UNIT = 2
+CARRIED_RANGE_ANCHOR_UNITS = 16
+CARRIED_NOISE_ANCHOR_UNITS = 1
 
 
 class TimelineError(ValueError):
@@ -153,6 +157,32 @@ def has_frames(data):
     return root is not None and root["kind"] == "root" and root["ds_frame_count"] > 0 and bool(root["record_indices"])
 
 
+def point_leads(records, axis):
+    return [record["point"][axis] - record["anchor"][axis] for record in records]
+
+
+#* some movies' positions already move with the table's point, so adding the point's lead again would double it
+def position_carries_the_point(records, axis):
+    leads = point_leads(records, axis)
+    if len(leads) < 2 or max(leads) - min(leads) < CARRIED_RANGE_ANCHOR_UNITS:
+        return False
+    settled = [record["position"][axis] / POSITION_UNITS_PER_ANCHOR_UNIT - record["point"][axis] for record in records]
+    return statistics.pstdev(settled) <= CARRIED_NOISE_ANCHOR_UNITS
+
+
+def hold_first_lead_where_carried(records, records_per_ds_frame):
+    drawn_ds_frames = [record for record in records[::records_per_ds_frame] if not record["is_blank"]]
+    for axis in (0, 1):
+        if not position_carries_the_point(drawn_ds_frames, axis):
+            continue
+        first = drawn_ds_frames[0]
+        for record in records:
+            for key in ("anchor", "point"):
+                held = list(record[key])
+                held[axis] = first[key][axis]
+                record[key] = tuple(held)
+
+
 def build_timeline(objects):
     root = objects[-1]
     if root["kind"] != "root":
@@ -187,11 +217,14 @@ def build_timeline(objects):
             "point": (shorts[SHORT_POINT_X], shorts[SHORT_POINT_Y]),
             "is_blank": is_blank,
         })
+    records_per_ds_frame = len(record_indices) // ds_frame_count
+    if records_per_ds_frame > 0:
+        hold_first_lead_where_carried(records, records_per_ds_frame)
     return {
         "pages": sheet["pages"],
         "atlas_size": sheet["atlas_size"],
         "cell_size": sheet["cell_size"],
-        "records_per_ds_frame": len(record_indices) // ds_frame_count,
+        "records_per_ds_frame": records_per_ds_frame,
         "placement_shift": root["placement_shift"],
         "records": records,
         "records_without_art": records_without_art,

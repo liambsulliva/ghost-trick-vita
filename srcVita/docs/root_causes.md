@@ -3461,6 +3461,16 @@ The class: every op 0x86 on an actor already following. In a full replay, only t
 
 Guard: `tests/unit/test_dock_onto_core.c` checks that a single dock after a follow keeps following, and that a single dock alone places the actor once.
 
+## 455. The attaché case drifted out of Sissel's hand
+
+At 8:17:05 the case slid left of Sissel's hand as he walked, then snapped back when he stopped. The scripts and the actors were right to a pixel. The art was not. A remaster record gives each picture a position, the art's anchor and the motion table's point, and the converter adds the lead of the point over the anchor. In `st13_cbag_431` the position already moves with the point, so the converter added that motion twice. The case travelled 93 DS pixels where its table moves 58. Table 33336's point zero and the DS cells give the true path.
+
+`timeline_file.hold_first_lead_where_carried` now checks each axis of a movie. When the lead changes by 8 DS pixels or more and the position follows the point to within half a pixel, every record keeps the first record's lead.
+
+The class: any movie whose position already carries its table's motion. A sweep of all 4,033 movies the scripts list found one more, `st14_01ball_000` in the submarine. That ball dipped 11 DS pixels before it rose, and on the DS it only rises. The other 54 axes with a changing lead need it on every record. Sissel's own walk in `st13_cicel_431` is one of them, and its error against the DS cells goes from 21 pixels to 52 without it.
+
+Guard: `tests/tools/test_timeline_file.py` decodes a movie whose position follows the point and one whose position stays put, and checks the lead of each. The remastered set needs a rebake.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
