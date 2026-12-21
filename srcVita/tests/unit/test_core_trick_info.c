@@ -157,6 +157,28 @@ static void play_the_table(void)
     }
 }
 
+static void test_only_common_sp_replaces_cores_when_the_count_changes(void)
+{
+    struct script_actor *actor;
+
+    set_up_a_gimmick(SCRIPT_CLASS_GMK_COMMON_SP);
+    actor = &machine.objects[0].actor;
+    actor->disabled_cores = 1;
+    queue_a_table_that_names_a_core_info(0, CORE_INFO_WITH_A_TRICK);
+    put_u16(&bytes[SCRIPT_FILE_HEADER_SIZE + 4], 1);
+    play_the_table();
+    CHECK_INT(actor->has_core, 1);
+    CHECK_INT(actor->disabled_cores, 1);
+    queue_a_table_that_names_a_core_info(0, 0);
+    play_the_table();
+    CHECK_INT(actor->has_core, 0);
+    CHECK_INT(actor->disabled_cores, 0);
+    set_up_a_gimmick(GMK_COMMON_CLASS);
+    queue_a_table_that_names_a_core_info(0, 0);
+    play_the_table();
+    CHECK_INT(actor->has_core, 1);
+}
+
 static void test_a_motion_table_names_the_core_info_of_a_gimmick(void)
 {
     set_up_a_gimmick(GMK_COMMON_CLASS);
@@ -178,6 +200,7 @@ static void test_a_motion_table_leaves_the_core_info_of_a_human(void)
 
 int main(void)
 {
+    test_only_common_sp_replaces_cores_when_the_count_changes();
     test_a_motion_table_names_the_core_info_of_a_gimmick();
     test_a_motion_table_leaves_the_core_info_of_a_human();
     test_the_op_names_the_core_info_of_a_gimmick();

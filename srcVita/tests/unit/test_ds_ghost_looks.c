@@ -26,7 +26,7 @@ static const char ds_soul[] =
     "object dead 0.2 0.1 1 1 1 0\n"
     "object phone_view 0.8 0.1 0.1 1 1 0\n"
     "object coreless 1 0 0 1 2 1\n";
-static const char remastered_soul[] = "owner a\nclass 4080f0cd 0.17 0.41 0.66 1 1 0\nclass 5a390072 0.7 0.38 0.03 1 1 0\nobject phone_view 0.85 0.12 0.07 1 1 1\n";
+static const char remastered_soul[] = "owner a\nclass 4080f0cd 0.17 0.41 0.66 1 1 0\nclass 5a390072 0.7 0.38 0.03 1 1 0\nobject phone_view 0.85 0.12 0.07 1 1 1\nobject coreless 1 0.1 0.02 1 2 1\n";
 
 static struct script_tables tables;
 static struct script_machine machine;
@@ -85,13 +85,15 @@ static void test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_s
     CHECK_INT(script_tables_soul_style(&tables, PLAIN_GIMMICK, 0, 0, SCRIPT_SOUL_LOOK_PLAIN, 0)->turns_with_ghost, 1);
 }
 
-static void test_the_remastered_set_keeps_its_looks(void)
+static void test_the_remastered_set_paints_a_plain_object_by_its_brightness_too(void)
 {
     read_soul(remastered_soul);
-    CHECK(strcmp(plain_look(PLAIN_GIMMICK, 0), "none") == 0);
+    CHECK(strcmp(plain_look(PLAIN_GIMMICK, 0), "coreless") == 0);
+    CHECK(strcmp(plain_look(SCRIPT_CLASS_GMK_SOUL_VISION, 0), "coreless") == 0);
     CHECK(strcmp(plain_look(PLAIN_GIMMICK, 1), "class") == 0);
-    CHECK(strcmp(phone_look(PLAIN_GIMMICK, 0), "phone_view") == 0);
-    CHECK(strcmp(phone_look(UNKNOWN_CLASS, 0), "phone_view") == 0);
+    CHECK(strcmp(phone_look(PLAIN_GIMMICK, 0), "coreless") == 0);
+    CHECK(strcmp(phone_look(PLAIN_GIMMICK, 1), "phone_view") == 0);
+    CHECK(strcmp(phone_look(UNKNOWN_CLASS, 0), "none") == 0);
 }
 
 static void test_every_human_is_orange_in_both_ghost_views(void)
@@ -221,7 +223,7 @@ static void test_the_brightness_paint_draws_the_grey_copy_in_one_channel(void)
 int main(void)
 {
     test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set();
-    test_the_remastered_set_keeps_its_looks();
+    test_the_remastered_set_paints_a_plain_object_by_its_brightness_too();
     test_every_human_is_orange_in_both_ghost_views();
     test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets();
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
