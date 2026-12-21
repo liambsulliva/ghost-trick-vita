@@ -19,6 +19,7 @@ struct music_memory {
 void music_engine_init(const char *music_folder);
 void music_engine_use_folder(const char *music_folder);
 void music_request_prepare(const char *name);
+void music_read_ahead(const char *name);
 int music_prepare_is_done(const char *name);
 void music_request_play(const char *name, int is_looping);
 void music_request_play_at(const char *name, int is_looping, int volume_out_of_256, int fade_in_ticks);

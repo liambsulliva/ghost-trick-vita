@@ -238,13 +238,20 @@ void background_reader_wait_for_finished(struct finished_read *finished)
     pop_first_read(finished);
 }
 
-static void record_a_sound(const char *line)
+static void record_audio(const char *line)
 {
     struct art_name *sound;
     char name[ASSET_NAME_MAX];
     unsigned int tick;
 
-    if (!records_uses || !is_counting || sscanf(line, "cue tick=%u kind=sound name=%63s", &tick, name) != 2) {
+    if (!records_uses || !is_counting) {
+        return;
+    }
+    if (sscanf(line, "cue tick=%u kind=music name=%63s", &tick, name) == 2) {
+        printf("%u\tmusic %s\n", tick, name);
+        return;
+    }
+    if (sscanf(line, "cue tick=%u kind=sound name=%63s", &tick, name) != 2) {
         return;
     }
     sound = name_slot(name);
@@ -256,7 +263,7 @@ static void record_a_sound(const char *line)
 
 static void note_log_line(const char *line)
 {
-    record_a_sound(line);
+    record_audio(line);
     if (strncmp(line, "script problem", 14) == 0 || strncmp(line, "animation read_from_card", 24) == 0 || strncmp(line, "texture_cache", 13) == 0) {
         fprintf(stderr, "%u %s\n", script_player_tick(), line);
     }

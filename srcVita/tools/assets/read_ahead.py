@@ -36,7 +36,7 @@ def art_plan_text(timeline_paths):
                 visits.append([(int(tick), "scene", fields[2])])
             elif len(fields) == 3 and fields[0] == "mark" and visits:
                 visits[-1].append((int(tick), "act", fields[2]))
-            elif len(fields) == 2 and fields[0] in ("art", "sound") and visits:
+            elif len(fields) == 2 and fields[0] in ("art", "sound", "music") and visits:
                 visits[-1].append((int(tick), fields[0], fields[1]))
     lines = []
     for visit in visits:
@@ -155,7 +155,7 @@ def main():
     if arguments.timelines:
         plan = art_plan_text(arguments.timelines)
         bake_record.write_if_different(os.path.join(arguments.scripts_folder, ART_PLAN_NAME), plan.encode("ascii"))
-        print("art plan: %d scenes, %d acts, %d textures, %d sounds" % tuple(sum(line.startswith(kind) for line in plan.splitlines()) for kind in ("scene ", "act ", "art ", "sound ")))
+        print("art plan: %d scenes, %d acts, %d textures, %d sounds, %d songs" % tuple(sum(line.startswith(kind) for line in plan.splitlines()) for kind in ("scene ", "act ", "art ", "sound ", "music ")))
     script_pack.write_pack(arguments.scripts_folder)
     return 0
 

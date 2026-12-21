@@ -1273,9 +1273,52 @@ static void test_switching_after_a_song_ends_stays_silent(void)
     finish();
 }
 
+static void test_read_ahead_waits_for_the_fade_and_reuses_the_loaded_song(void)
+{
+    set_up();
+    add_track("song");
+    add_track("next");
+    music_request_play("song", 1);
+    pump(3);
+    music_read_ahead("next");
+    pump(3);
+    CHECK_INT(count_in_log("music stopped"), 0);
+    music_request_stop(30);
+    pump(1);
+    music_read_ahead("next");
+    pump(4);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK_INT(count_in_log("music loaded name=next"), 0);
+    pump(4);
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK(music_prepare_is_done("next"));
+    CHECK_INT(count_in_log("music ramp "), 2);
+    music_request_play("next", 1);
+    pump(1);
+    CHECK(fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK_INT(count_in_log("music loaded name=next"), 1);
+    finish();
+}
+
+static void test_the_script_has_priority_over_predicted_music(void)
+{
+    set_up();
+    add_track("song");
+    music_read_ahead("other");
+    music_request_prepare("song");
+    music_read_ahead("other");
+    pump(5);
+    CHECK(music_prepare_is_done("song"));
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    CHECK_INT(count_in_log("name=other"), 0);
+    finish();
+}
+
 int main(void)
 {
     decode_linear_reference();
+    test_read_ahead_waits_for_the_fade_and_reuses_the_loaded_song();
+    test_the_script_has_priority_over_predicted_music();
     test_switching_soundtracks_reloads_the_song_at_its_current_volume();
     test_switching_during_prepare_keeps_each_song_with_its_loop_file();
     test_switching_after_a_song_ends_stays_silent();

@@ -2,6 +2,7 @@
 #include <string.h>
 #include "asset_name.h"
 #include "crc32.h"
+#include "music_engine.h"
 #include "read_ahead.h"
 #include "run_log.h"
 #include "sound_engine.h"
@@ -15,6 +16,7 @@
 #define READ_AHEAD_NEXT_FOR_SCAN "next_for %d %47s"
 #define ART_LINE "art "
 #define SOUND_LINE "sound "
+#define MUSIC_LINE "music "
 #define NO_POINT -1
 #define NO_CHAPTER_MARK -1
 
@@ -120,7 +122,7 @@ int read_ahead_use_timeline(const char *text, unsigned int text_size)
         unsigned int name_length;
 
         line_end = end_of_line(line_start);
-        if (line_end - line_start < 5 || line_is(line_start, line_end, ART_LINE) || line_is(line_start, line_end, SOUND_LINE)) {
+        if (line_end - line_start < 5 || line_is(line_start, line_end, ART_LINE) || line_is(line_start, line_end, SOUND_LINE) || line_is(line_start, line_end, MUSIC_LINE)) {
             continue;
         }
         if (point_count >= READ_AHEAD_POINT_MAX) {
@@ -283,6 +285,7 @@ int read_ahead_step(unsigned int tick)
     unsigned int line_start;
     unsigned int line_end;
     int asks_for_sounds;
+    int asked_for_music = 0;
     int requested;
 
     if (current_point == NO_POINT) {
@@ -318,6 +321,9 @@ int read_ahead_step(unsigned int tick)
             texture_cache_keep_or_start_reading_ahead(asset_name);
         } else if (asks_for_sounds && line_is(line_start, line_end, SOUND_LINE)) {
             sound_request_prepare(asset_name);
+        } else if (asks_for_sounds && !asked_for_music && due_tick > planned_tick && line_is(line_start, line_end, MUSIC_LINE)) {
+            music_read_ahead(asset_name);
+            asked_for_music = 1;
         } else {
             continue;
         }

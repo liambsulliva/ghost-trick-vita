@@ -94,6 +94,7 @@ static struct music_wish mailbox;
 static int handled_volume_generation;
 static int playing_gain = PCM_RAMP_FULL_GAIN;
 static char prepared_name[ASSET_NAME_MAX];
+static char next_song[ASSET_NAME_MAX];
 
 static struct music_source source;
 static struct pcm_ramp ramp;
@@ -165,6 +166,7 @@ void music_engine_init(const char *music_folder)
     memset(&mailbox, 0, sizeof(mailbox));
     snprintf(mailbox.folder, sizeof(mailbox.folder), "%s", music_folder);
     prepared_name[0] = '\0';
+    next_song[0] = '\0';
     track_data = NULL;
     loaded_name[0] = '\0';
     track_is_loaded = 0;
@@ -208,6 +210,7 @@ static void post_wish(const char *name, int should_play, int is_looping, int fad
     mailbox.fade_ticks = fade_ticks;
     mailbox.fade_in_ticks = fade_in_ticks;
     mailbox.start_gain = gain_of_volume(volume_out_of_256);
+    next_song[0] = '\0';
     prepared_name[0] = '\0';
     audio_mailbox_unlock();
 }
@@ -215,6 +218,15 @@ static void post_wish(const char *name, int should_play, int is_looping, int fad
 void music_request_prepare(const char *name)
 {
     post_wish(name, 0, 0, MUSIC_QUICK_FADE_TICKS, 0, MUSIC_VOLUME_FULL);
+}
+
+void music_read_ahead(const char *name)
+{
+    audio_mailbox_lock();
+    if (mailbox.track_name[0] == '\0' && !mailbox.should_shut_down) {
+        snprintf(next_song, sizeof(next_song), "%s", name);
+    }
+    audio_mailbox_unlock();
 }
 
 int music_prepare_is_done(const char *name)
@@ -296,6 +308,12 @@ void music_shutdown(void)
 static void read_mailbox(struct music_wish *wish)
 {
     audio_mailbox_lock();
+    if (!is_playing && next_song[0] != '\0') {
+        snprintf(mailbox.track_name, sizeof(mailbox.track_name), "%s", next_song);
+        mailbox.generation++;
+        prepared_name[0] = '\0';
+        next_song[0] = '\0';
+    }
     *wish = mailbox;
     mailbox.starve_ms = 0;
     audio_mailbox_unlock();

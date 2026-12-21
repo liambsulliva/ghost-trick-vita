@@ -3,6 +3,7 @@
 #include "fakes/fake_audio.h"
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
+#include "music_engine.h"
 #include "read_ahead.h"
 #include "run_log.h"
 #include "sound_engine.h"
@@ -54,6 +55,23 @@ static void test_pages_due_soon_after_the_act_are_read_ahead(void)
     CHECK(pending_path_mentions("page_a"));
     CHECK(!pending_path_mentions("page_b"));
     CHECK(!pending_path_mentions("page_c"));
+}
+
+static void test_only_the_next_song_in_the_window_is_prepared(void)
+{
+    static const char songs[] = "scene 0 scene\nmusic 5 past\nmusic 300 first\nmusic 400 second\nact 500 waiting\n";
+
+    set_up();
+    CHECK_INT(read_ahead_use_timeline(songs, (unsigned int)strlen(songs)), 2);
+    fake_audio_reset();
+    run_log_open("run.log");
+    music_engine_init("music");
+    read_ahead_note_mark("script_begun", "scene", 0);
+    CHECK_INT(read_ahead_step(10), 1);
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 3);
+    CHECK(music_prepare_is_done("first"));
+    CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    music_shutdown();
 }
 
 static void test_sounds_due_soon_are_decoded_before_their_cue(void)
@@ -183,6 +201,7 @@ int main(void)
     test_a_plan_names_the_script_that_comes_next();
     test_pages_due_soon_after_the_act_are_read_ahead();
     test_sounds_due_soon_are_decoded_before_their_cue();
+    test_only_the_next_song_in_the_window_is_prepared();
     test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene();
     test_the_window_moves_on_and_drops_pages_already_due();
     test_the_window_crosses_into_the_next_scene();

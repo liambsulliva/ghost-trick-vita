@@ -36,6 +36,7 @@ class ReadAheadTest(unittest.TestCase):
                 "105\tmark act_begun loop_act",
                 "110\tart cup_00",
                 "112\tsound gim_046",
+                "113\tmusic bgm32_new",
             ]) + "\n")
             plan = read_ahead.art_plan_text([part0, part1])
         self.assertEqual(plan, "\n".join([
@@ -47,6 +48,7 @@ class ReadAheadTest(unittest.TestCase):
             "act 105 loop_act",
             "art 110 cup_00",
             "sound 112 gim_046",
+            "music 113 bgm32_new",
         ]) + "\n")
 
     def test_each_script_and_each_root_names_the_next_script_with_animations_the_replay_played(self):
