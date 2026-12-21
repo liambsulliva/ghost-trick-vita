@@ -1160,6 +1160,9 @@ PYTHON_MUTATIONS += [
     ("tools/assets/ds_shouts.py", "        place = place - 1\n", "        pass\n"),
     ("tools/assets/ds_shouts.py", " + [{\"x\": end, \"pixels\": (), \"tint\": TINT_BLACK, \"advance\": 0}] * (letter_count - len(kept))", ""),
     ("tools/assets/message_sounds.py", "0x2b: CUE_PAGE_SOUND", "0x26: CUE_PAGE_SOUND"),
+    ("tools/assets/chapter_assets.py", "if paths_by_folder.get(name, path) != path:", "if 0:"),
+    ("tools/assets/chapter_assets.py", "if lettered and lettered.group(1) + \"_000\" in folders:", "if 0:"),
+    ("tools/route_check.py", '"hint_has_no_target", ', ""),
 ]
 
 

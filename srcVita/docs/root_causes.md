@@ -3368,6 +3368,35 @@ A script change ends every unit the old script made. The port cleared the machin
 
 Guard: `on_stage_cleared` clears them too, for every script change. `tests/unit/test_telephone_lights.c` makes a light through the bridge, clears the stage and checks that nothing is drawn. One mutation covers it.
 
+### 480. The switch lamps in the submarine stayed dark
+
+The green and yellow lamps beside the submarine's levers never lit. PC shows them at 8:10:19, and the port had dark panels.
+
+The converter found no art for some tables and left them out without a word. It had two gaps in how it matches a table to a folder of the Android package.
+
+- **A letter on the variant.** `st14_levlamp_00a`, `00b` and `00c` are variants of `st14_levlamp_000`. The converter only knew number variants with three digits before them.
+- **Two folders with one name.** `st04_nabe_000` is under `nabe/` with art and under `2d/` with none. The empty one won, so the kitchen pot in `st04_game003` had no art. The room picture already shows the pot, so nothing looked wrong.
+
+The converter picks the folders, so there is no native code to follow. PC and the Android scripts decide.
+
+Every table in every script was compared with the Android scripts. 16 other names have no art, and the Android package gives them none either. It needs a bake of the remastered set. The DS set draws from the cartridge and was never affected.
+
+Guard: `check_undrawn_effects.py`, which `make read-ahead` runs on the baked set, fails when a table has no art and isn't on the list of names the Android package leaves out. It fails on the old set and passes on the new one. `tests/tools/test_undrawn_effects.py` covers both ways of matching. Two mutations cover them.
+
+### 481. Whether a hint can have nothing to point at
+
+The recording logged 42 `hint_has_no_target` lines (U04). None can happen in play. The log checks each step as auto-play begins it, and a player's hint waits for the player to have the controls. The lines were 19 balloons to tap, 16 talks with the dead that had already begun, 5 character buttons and 2 phone calls. A balloon or button is on the screen already, and a talk that has begun needs no hint. Root cause 333 limited the check to steps that need a target, and the whole-game replay now logs none.
+
+The whole route was then measured on every tick where the player has the controls and the "?" balloon could show. Three cases came up.
+
+- **No balloon while a scripted ride or a cut runs its course.** The longest is 1,316 ticks in `st03_game010`. The next target is in a room the camera can't reach yet. The ride ends by itself and the hint works again.
+- **No balloon while the player has to move first.** In `st02_game035` the next target can't be pointed at until the soul gets closer. Scenes that end with a chain of moves, such as `st03_game031` and `st14_game022`, have no step left that a hint can point at. The hint is missing there and never wrong. The README lists both limits.
+- **A hint for the step after a balloon.** While a balloon waits to be tapped, the hint passes it over and points at the next object. That is the documented rule, and the mark stays until that object is used.
+
+Native has no hints.
+
+Guard: `route_check.py` and the smoke test now fail on `hint_has_no_target`. `tests/tools/test_route_check.py` checks it, and one mutation covers it.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.

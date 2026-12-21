@@ -11,7 +11,7 @@ EXPECTED_OPENING = [
     ("trick", "cicel"),
     ("act_begun", "gameAct070"),
 ]
-FAILURE_MARKS = ("route_step_failed", "route_hop_beyond_reach", "hint_behind_route", "hint_ahead_of_route", "route_place_in_traced_call", "talk_closed_early")
+FAILURE_MARKS = ("route_step_failed", "route_hop_beyond_reach", "hint_behind_route", "hint_ahead_of_route", "hint_has_no_target", "route_place_in_traced_call", "talk_closed_early")
 
 
 def read_marks(path):
