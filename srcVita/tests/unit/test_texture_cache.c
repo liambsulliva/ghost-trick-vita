@@ -497,6 +497,38 @@ static void test_cache_budget_counts_rounded_up_compressed_memory(void)
     CHECK_INT(totals.bytes_in_use, 128);
 }
 
+static void test_a_large_texture_filled_off_the_frame_counts_its_rounded_up_memory(void)
+{
+    struct texture_cache_totals totals;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_dxt5_texture("tex/a.gtex", 1024, 768);
+    texture_cache_init("tex", 4u << 20);
+    texture_cache_use_or_start_loading("a");
+    texture_cache_upload_finished_reads(1);
+    texture_cache_read_totals(&totals);
+    CHECK_INT(totals.bytes_in_use, 1024 * 1024);
+    texture_cache_clear();
+}
+
+static void test_reads_in_flight_do_not_count_as_waiting_for_the_read_ahead(void)
+{
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    add_textures_named_a_to('d');
+    texture_cache_init("tex", 1024);
+    fake_reader_hold_reads(1);
+    texture_cache_use_or_start_loading("a");
+    texture_cache_use_or_start_loading("b");
+    CHECK(!texture_cache_read_ahead_is_behind());
+    texture_cache_use_or_start_loading("c");
+    texture_cache_use_or_start_loading("d");
+    CHECK(texture_cache_read_ahead_is_behind());
+}
+
 static void test_cache_eviction_skips_entries_that_are_not_ready(void)
 {
     struct texture_cache_totals totals;
@@ -731,6 +763,8 @@ int main(void)
     test_cache_loads_once_and_reuses();
     test_cache_budget_counts_rounded_up_compressed_memory();
     test_cache_eviction_skips_entries_that_are_not_ready();
+    test_a_large_texture_filled_off_the_frame_counts_its_rounded_up_memory();
+    test_reads_in_flight_do_not_count_as_waiting_for_the_read_ahead();
     test_cache_evicts_least_recently_used_when_over_budget();
     test_cache_never_evicts_what_this_frame_uses();
     test_cache_remembers_missing_files_and_only_tries_once();

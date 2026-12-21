@@ -1,4 +1,6 @@
+import ast
 import contextlib
+import glob
 import io
 import os
 import shutil
@@ -16,6 +18,29 @@ PRINT_ENTRY_CHECK_SKIPPED = "import sys; sys.path[:0] = sys.argv[1:]; import tes
 
 def beside_the_real_repository_tools(src_vita_folder):
     return os.path.isfile(os.path.join(os.path.dirname(src_vita_folder), "tools", "rom_audit.py"))
+
+
+def modules_imported_by(path):
+    with open(path, encoding="utf-8") as source:
+        tree = ast.parse(source.read())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            yield from (alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            yield node.module
+
+
+def repository_tools_the_tests_need(src_vita_folder):
+    repository_tools = os.path.join(os.path.dirname(src_vita_folder), "tools")
+    waiting = [path for folder in ("tools", "tests") for path in glob.glob(os.path.join(src_vita_folder, folder, "**", "*.py"), recursive=True)]
+    needed = set()
+    while waiting:
+        for module in modules_imported_by(waiting.pop()):
+            path = os.path.join(repository_tools, module + ".py")
+            if module + ".py" not in needed and os.path.isfile(path):
+                needed.add(module + ".py")
+                waiting.append(path)
+    return sorted(needed)
 
 
 class MutationOutcomeTests(unittest.TestCase):
@@ -124,7 +149,11 @@ class RepositoryToolCopyTests(unittest.TestCase):
     def test_copy_holds_the_repo_root_tools(self):
         with tempfile.TemporaryDirectory() as temporary_root:
             mutation_check.copy_repository_tools(temporary_root)
-            self.assertEqual(sorted(os.listdir(os.path.join(temporary_root, "tools"))), ["lmg_decode.py", "lz.py"])
+            self.assertEqual(sorted(os.listdir(os.path.join(temporary_root, "tools"))), sorted(mutation_check.REPOSITORY_TOOL_FILES))
+
+    @unittest.skipUnless(beside_the_real_repository_tools(mutation_check.SRC_VITA_FOLDER), "a mutation run copies only the tools this names")
+    def test_the_copy_holds_every_repository_tool_that_is_imported(self):
+        self.assertEqual(repository_tools_the_tests_need(mutation_check.SRC_VITA_FOLDER), sorted(mutation_check.REPOSITORY_TOOL_FILES))
 
     def test_entry_text_check_is_skipped_beside_the_copied_tools(self):
         with tempfile.TemporaryDirectory() as temporary_root:
