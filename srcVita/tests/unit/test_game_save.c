@@ -72,6 +72,31 @@ static void test_a_save_survives_text_and_restores_the_machine(void)
     CHECK_INT(machine.soul.trick_is_on, 1);
 }
 
+static void test_every_ghost_rule_has_a_line_of_its_own(void)
+{
+    static const struct script_ghost_rules no_rules;
+    unsigned int rule_count;
+    unsigned int index;
+    unsigned int plain_size;
+    unsigned int size;
+
+    fill_machine();
+    game_save_capture(&save, &machine, "st02-st02_game032_Expand");
+    plain_size = game_save_write_text(&save, text, sizeof(text));
+    CHECK_INT(game_save_read_text(&read_back, text, plain_size), 1);
+    CHECK(memcmp(&read_back.ghost_rules, &no_rules, sizeof(no_rules)) == 0);
+    rule_count = sizeof(struct script_ghost_rules) / sizeof(int);
+    for (index = 0; index < rule_count; index++) {
+        memset(&machine.ghost_rules, 0, sizeof(machine.ghost_rules));
+        ((int *)&machine.ghost_rules)[index] = 1;
+        game_save_capture(&save, &machine, "st02-st02_game032_Expand");
+        size = game_save_write_text(&save, text, sizeof(text));
+        CHECK(size > plain_size);
+        CHECK_INT(game_save_read_text(&read_back, text, size), 1);
+        CHECK(memcmp(&read_back.ghost_rules, &machine.ghost_rules, sizeof(machine.ghost_rules)) == 0);
+    }
+}
+
 static void test_a_save_without_flags_or_cut_short_is_refused(void)
 {
     static const char no_flags[] = "script st01\nchapter_mark 1\n";
@@ -304,6 +329,7 @@ static void test_saves_reach_the_card_on_the_writer_and_loads_wait_for_them(void
 int main(void)
 {
     test_a_save_survives_text_and_restores_the_machine();
+    test_every_ghost_rule_has_a_line_of_its_own();
     test_a_save_without_flags_or_cut_short_is_refused();
     test_the_newest_slot_wins_and_each_store_counts_up();
     test_the_save_screen_asks_then_saves_and_yes_resumes_play();

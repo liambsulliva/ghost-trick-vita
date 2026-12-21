@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,23 @@ struct save_job {
     struct game_save save;
 };
 
+//* native's save file has no line for these, func_020127d8 writes game+0x10 for a checkpoint only, so a loaded game forgot them
+static const struct {
+    const char *name;
+    size_t offset;
+} ghost_rule_lines[] = {
+    { "sissel_hand_is_long", offsetof(struct script_ghost_rules, hand_is_long[SCRIPT_GHOST_CICEL]) },
+    { "missile_hand_is_long", offsetof(struct script_ghost_rules, hand_is_long[SCRIPT_GHOST_MISSILE]) },
+    { "boss_hand_is_long", offsetof(struct script_ghost_rules, hand_is_long[SCRIPT_GHOST_BOSS]) },
+    { "active_flame_is_off", offsetof(struct script_ghost_rules, active_flame_is_off) },
+    { "missile_flame_is_off", offsetof(struct script_ghost_rules, missile_flame_is_off) },
+    { "boss_flame_is_off", offsetof(struct script_ghost_rules, boss_flame_is_off) },
+    { "waiting_flames_are_bright", offsetof(struct script_ghost_rules, waiting_flames_are_bright) },
+    { "boss_flame_is_bright", offsetof(struct script_ghost_rules, boss_flame_is_bright) },
+};
+
+#define GHOST_RULE_COUNT (sizeof(ghost_rule_lines) / sizeof(ghost_rule_lines[0]))
+
 static struct save_job jobs[SAVE_JOB_MAX];
 static int next_job;
 
@@ -43,6 +61,7 @@ void game_save_capture(struct game_save *save, const struct script_machine *mach
     save->trick_is_on = machine->soul.trick_is_on;
     save->rollback_is_on = machine->soul.rollback_is_on;
     save->has_soul_state = 1;
+    save->ghost_rules = machine->ghost_rules;
     memcpy(save->game_flags, machine->flags.game, sizeof(save->game_flags));
     memcpy(save->chapter_flags, machine->flags.chapter, sizeof(save->chapter_flags));
     memcpy(save->game_bank_saved, machine->flags.game_bank_saved, sizeof(save->game_bank_saved));
@@ -82,6 +101,31 @@ static unsigned int add_bytes(char *text, unsigned int text_size, unsigned int u
     return used;
 }
 
+static unsigned int add_ghost_rules(char *text, unsigned int text_size, unsigned int used, const struct script_ghost_rules *rules)
+{
+    char format[ASSET_NAME_MAX];
+    unsigned int index;
+
+    for (index = 0; index < GHOST_RULE_COUNT; index++) {
+        if (*(const int *)((const char *)rules + ghost_rule_lines[index].offset)) {
+            snprintf(format, sizeof(format), "%s %%d\n", ghost_rule_lines[index].name);
+            used = add_text(text, text_size, used, format, 1);
+        }
+    }
+    return used;
+}
+
+static void read_ghost_rule(struct script_ghost_rules *rules, const char *name, const char *value)
+{
+    unsigned int index;
+
+    for (index = 0; index < GHOST_RULE_COUNT; index++) {
+        if (strcmp(name, ghost_rule_lines[index].name) == 0) {
+            *(int *)((char *)rules + ghost_rule_lines[index].offset) = atoi(value) != 0;
+        }
+    }
+}
+
 unsigned int game_save_write_text(const struct game_save *save, char *text, unsigned int text_size)
 {
     unsigned int used;
@@ -105,6 +149,7 @@ unsigned int game_save_write_text(const struct game_save *save, char *text, unsi
         used = add_text(text, text_size, used, "trick_is_on %d\n", save->trick_is_on);
         used = add_text(text, text_size, used, "rollback_is_on %d\n", save->rollback_is_on);
     }
+    used = add_ghost_rules(text, text_size, used, &save->ghost_rules);
     used = add_bytes(text, text_size, used, "game_flags", save->game_flags, sizeof(save->game_flags));
     used = add_bytes(text, text_size, used, "chapter_flags", save->chapter_flags, sizeof(save->chapter_flags));
     used = add_bytes(text, text_size, used, "game_bank_saved", save->game_bank_saved, sizeof(save->game_bank_saved));
@@ -176,6 +221,8 @@ int game_save_read_text(struct game_save *save, const char *text, unsigned int t
             is_whole = is_whole && read_bytes(value, save->game_bank_saved, sizeof(save->game_bank_saved));
         } else if (strcmp(line, "note_levels") == 0) {
             is_whole = is_whole && read_bytes(value, &save->note_levels[0][0], NOTE_BYTES);
+        } else {
+            read_ghost_rule(&save->ghost_rules, line, value);
         }
     }
     return is_whole && has_flags;
@@ -187,6 +234,7 @@ void game_save_apply_before_start(const struct game_save *save, struct script_ma
     machine->phone_book_place = save->phone_book_place;
     script_soul_set_fate_level(machine, save->fate_level);
     machine->new_places = save->new_places;
+    machine->ghost_rules = save->ghost_rules;
     memcpy(machine->flags.game, save->game_flags, sizeof(save->game_flags));
     memcpy(machine->flags.chapter, save->chapter_flags, sizeof(save->chapter_flags));
     memcpy(machine->flags.game_bank_saved, save->game_bank_saved, sizeof(save->game_bank_saved));

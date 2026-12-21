@@ -3712,7 +3712,7 @@ Guard: `report_the_flames` in `script_soul.c` reports one flame for each ghost o
 
 ### 458. A new script forgot the ghosts' flames and long hands
 
-`st02_game032` turns `SoulFireColorActive` on, and the next script, `st02_game034`, turns it off. The port cleared it at every script load, so the waiting flames were already dim when `st02_game034` began. The scripts' `CicelHandLong`, `MissileHandLong` and `BossHandLong` commands were lost in the same way.
+When time runs out in `st02_game032`, its script turns `SoulFireColorActive` on and loads the room again. `st02_game034` turns it off. The port cleared it at every script load, so the waiting flames were dim in the retry. The scripts' `CicelHandLong`, `MissileHandLong` and `BossHandLong` commands were lost in the same way.
 
 Native keeps these flags in game+0xc and game+0x10. `func_0200fe74`, which ends a scene, and `func_0200ec24`, which clears the room, leave them alone. `func_02012684` zeroes them, and it runs at the title (`func_ov005_020d3a40`) and from `func_0203d604`. A checkpoint saves them with the rest of the game state (`func_020127d8`), and going back to it restores them. A plain retry changes none of them.
 
@@ -3727,6 +3727,18 @@ The DS set drew each ghost's room with the ramp measured on the PC, so its brigh
 The class: every room in the DS set that a script shows in the ghost view. It needs a bake of the DS set.
 
 Guard: `ds_rooms.seen_by` applies the filter to the room's palette, and the DS set no longer reads the ramps. `tests/tools/test_ds_rooms.py` checks every gray level in each ghost's view.
+
+### 490. A loaded save forgot the ghosts' flames and long hands
+
+The flags of root cause 458 last from one script to the next, but a save didn't hold them. Continue, a loaded save and a chapter replay all start a new machine, so they came back with every flag clear.
+
+Native loses them too. `func_020127d8` writes game+8 to game+0x1b only while bit 11 of game+0xc is set, and only the checkpoint (`func_02011b04`) sets it. The save file (`func_02011994`) gets the flag banks without that block. The port departs from native here, because a lost long hand would shorten a ghost's reach.
+
+In a whole-game replay, `BossFireColorActive` is on when `st13_game022` begins and stays on to the end. `SoulFireDisp` is off from the end of that script to `st15_demo000`. No long hand is on when a script begins, since `st02_game035` and `st14_game050` turn theirs off again. A retry can still carry one over. An older save needs no flags of its own on that route: the boss has no flame in `st13_game022`, and `st15_demo000` turns the soul's flame on before the ghost view first draws it.
+
+The class: any state a script sets that outlives the script, wherever a game can start from a save.
+
+Guard: a save writes one line for each flag that is on, so an older save and a save with none on read the same. `tests/unit/test_game_save.c` checks every field of `struct script_ghost_rules` through the text, so a new flag without a line fails. `tests/unit/test_script_change_pending.c` loads a save made in the next script, an older save and a new game.
 
 ### 500. Every full-screen movie played the rewind sound
 
