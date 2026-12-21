@@ -493,7 +493,6 @@ struct script_soul {
     int mark_age_ticks;
     int rewind_select_ticks;
     int rewind_press_ticks;
-    int rewind_is_the_final_one;
     int flash_ticks_left;
     int sparks_elapsed_ticks;
     int dead_light_ticks_left;
@@ -541,6 +540,8 @@ struct script_soul {
     struct script_timed_event phone_event;
     char phone_split_name[SCRIPT_SOURCE_NAME_MAX];
     struct script_timed_event time_jump_event;
+    int time_jump_holds_the_room;
+    int time_leap_is_final;
     char white_wipe_name[SCRIPT_SOURCE_NAME_MAX];
     int white_wipe_ticks;
     int white_wipe_out_ticks;
@@ -888,6 +889,7 @@ void script_soul_note_ghost(struct script_machine *machine);
 void script_soul_note_question_answer(struct script_machine *machine, int is_yes);
 int script_soul_step_question(struct script_machine *machine);
 int script_soul_step_the_rewind_of_a_retry(struct script_machine *machine);
+int script_soul_step_the_time_jump(struct script_machine *machine);
 void script_soul_note_pill(struct script_machine *machine, enum script_pill_id id);
 void script_soul_note_tap(struct script_machine *machine, int tap_group);
 void script_soul_note_character_button(struct script_machine *machine);

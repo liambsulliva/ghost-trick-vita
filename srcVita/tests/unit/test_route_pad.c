@@ -16,6 +16,7 @@
 #define TICKS_FOR_A_MOVE 120
 #define CHOOSE_DWELL_TICKS 200
 #define TICKS_FOR_THE_REWIND 200
+#define A_SONG 6
 #define TICKS_FOR_A_DEAD_TALK_TO_START 5
 #define TICKS_OF_THE_BEAM 6
 #define TICKS_OF_THE_LIGHTNING 72
@@ -188,10 +189,22 @@ static int body_got(const char *verb, const char *arg)
 static void test_the_pad_presses_the_rewind_button_once_it_is_up(void)
 {
     start_with_one_step(SCRIPT_ROUTE_WAIT, "-", "ticks:1");
+    machine.music_id = A_SONG;
     script_soul_run_command(&machine, "Timeleap", "SELECT");
     run_ticks(TICKS_FOR_THE_REWIND);
     CHECK_INT(machine.soul.rewind_select_ticks, 0);
     CHECK(body_got("timeleap", "jump"));
+    CHECK_INT(machine.music_id, 0);
+}
+
+static void test_the_final_rewind_keeps_the_music(void)
+{
+    start_with_one_step(SCRIPT_ROUTE_WAIT, "-", "ticks:1");
+    machine.music_id = A_SONG;
+    script_soul_run_command(&machine, "Timeleap", "RESTART FINAL");
+    run_ticks(TICKS_FOR_THE_REWIND);
+    CHECK(body_got("timeleap", "jump"));
+    CHECK_INT(machine.music_id, A_SONG);
 }
 
 static int gate_got(const char *verb, const char *arg)
@@ -770,6 +783,7 @@ int main(void)
     test_a_frame_wait_holds_while_an_actor_shows_one_frame();
     test_the_pad_picks_the_route_panel_only_once_the_step_has_begun();
     test_the_pad_presses_the_rewind_button_once_it_is_up();
+    test_the_final_rewind_keeps_the_music();
     test_a_dead_talk_from_a_living_core_is_a_core_talk();
     test_a_dead_talk_from_a_dead_core_talks_to_the_dead();
     test_a_dead_talk_that_restarts_sends_nothing_again();

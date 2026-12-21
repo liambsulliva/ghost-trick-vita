@@ -568,6 +568,37 @@ static void test_a_snapshot_goes_to_the_target_and_drawing_then_returns_to_the_s
     CHECK_INT(last_bind_target, GL_FRAMEBUFFER);
 }
 
+static void test_each_target_gets_a_viewport_of_its_own_size(void)
+{
+    start_renderer();
+    viewport_width = 1;
+    viewport_height = 1;
+    CHECK(real_renderer_snapshot_begin());
+    CHECK_INT(viewport_width, RENDERER_WIDTH);
+    CHECK_INT(viewport_height, RENDERER_HEIGHT);
+    viewport_width = 1;
+    viewport_height = 1;
+    real_renderer_snapshot_end();
+    CHECK_INT(viewport_width, RENDERER_WIDTH);
+    CHECK_INT(viewport_height, RENDERER_HEIGHT);
+}
+
+static void test_a_turned_snapshot_keeps_its_alpha_and_turns_about_its_middle(void)
+{
+    const struct draw_record *draw;
+
+    start_renderer();
+    real_renderer_begin_frame(white_at(1.0f));
+    real_renderer_draw_turned_snapshot(100.0f, 200.0f, 30.0f, 10.0f, 0.0f, 0.25f);
+    real_renderer_end_frame();
+    CHECK_INT(draw_count, 1);
+    draw = &draws[0];
+    CHECK_INT(draw->texture, request_of_the_target()->texture);
+    CHECK(draw->vertices[0].x == 70.0f && draw->vertices[0].y == 190.0f);
+    CHECK(draw->vertices[4].x == 130.0f && draw->vertices[4].y == 210.0f);
+    CHECK(draw->vertices[0].alpha == 0.25f && draw->vertices[4].alpha == 0.25f);
+}
+
 static void test_every_snapshot_starts_from_black(void)
 {
     start_renderer();
@@ -759,6 +790,8 @@ int main(void)
     test_the_log_says_what_the_target_took();
     test_a_snapshot_goes_to_the_target_and_drawing_then_returns_to_the_screen();
     test_every_snapshot_starts_from_black();
+    test_each_target_gets_a_viewport_of_its_own_size();
+    test_a_turned_snapshot_keeps_its_alpha_and_turns_about_its_middle();
     test_taking_snapshots_never_makes_another_texture_or_target();
     test_the_snapshot_is_drawn_from_its_texture_with_the_rows_turned_over();
     test_a_part_of_the_snapshot_is_cut_from_its_top_left();

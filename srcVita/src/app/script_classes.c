@@ -42,6 +42,12 @@ int script_class_is_soul_start(unsigned int class_id)
     return class_id == SCRIPT_CLASS_GMK_SOUL_DEAD || class_id == SCRIPT_CLASS_GMK_SOUL_DEAD_MISSILE;
 }
 
+//* native uGmkCommonDead and uGmkCommonDeadSV give slot 14 the dead look (func_02053010) where other gimmicks put the plain look back (func_02059cac)
+int script_class_wears_the_dead_look(unsigned int class_id)
+{
+    return class_id == SCRIPT_CLASS_GMK_COMMON_DEAD || class_id == SCRIPT_CLASS_GMK_COMMON_DEAD_SOUL_VIEW;
+}
+
 unsigned int script_class_of_soul_style(unsigned int class_id)
 {
     return script_class_is_human(class_id) ? SCRIPT_CLASS_HUM_COMMON : class_id;

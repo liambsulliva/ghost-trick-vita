@@ -19,6 +19,7 @@ int script_class_is_human(unsigned int class_id);
 int script_class_is_gimmick(unsigned int class_id);
 int script_class_is_past_dead(unsigned int class_id);
 int script_class_is_soul_start(unsigned int class_id);
+int script_class_wears_the_dead_look(unsigned int class_id);
 unsigned int script_class_of_soul_style(unsigned int class_id);
 int script_class_draws_in_living_view(unsigned int class_id);
 int script_class_draws_in_soul_view(unsigned int class_id);

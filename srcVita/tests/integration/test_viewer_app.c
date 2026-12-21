@@ -333,6 +333,22 @@ static void test_missing_textures_are_marked_visibly(void)
     viewer_app_stop();
 }
 
+static void test_a_missing_card_is_marked_visibly(void)
+{
+    const struct fake_draw *draw;
+
+    set_up_platform();
+    set_up_scene_assets("scene opening\ncard not_converted\nwait 6000\n");
+    start_and_play_scene();
+    run_frames(4);
+    CHECK_HAS_TEXT(log_text(), "texture missing name=not_converted");
+    draw_frame();
+    draw = fake_renderer_draw(fake_renderer_draw_count() - 1);
+    CHECK(draw->is_filled_rect);
+    CHECK(draw->color.red == 1.0f && draw->color.green == 0.0f && draw->color.blue == 1.0f);
+    viewer_app_stop();
+}
+
 static void test_app_survives_missing_and_invalid_animation_files(void)
 {
     set_up_platform();
@@ -2649,6 +2665,52 @@ static void test_the_game_waits_for_a_draw_once_a_still_is_asked_for(void)
     CHECK_INT(ticks_in_the_frame_that_asks_for_a_still(30) + ticks_in_the_frame_that_asks_for_a_still(31), 3);
 }
 
+static void test_a_game_started_from_the_title_shows_no_debug_text_and_takes_no_debug_controls(void)
+{
+    static struct script_assembler scene;
+    int draws;
+
+    script_assembler_begin(&scene);
+    script_assembler_word(&scene, 0x2f);
+    script_assembler_word(&scene, 6000);
+    script_assembler_word(&scene, 0);
+    script_assembler_string(&scene, "*");
+    script_assembler_finish(&scene);
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\n");
+    fake_files_add("assets/scripts/route.lmg", scene.file, scene.file_size);
+    viewer_app_start("assets");
+    CHECK(title_menu_is_open());
+    CHECK(viewer_app_play_script("route"));
+    run_frames(120);
+    CHECK_INT(script_player_status(), SCENE_PLAYER_RUNNING);
+    press(INPUT_CROSS);
+    CHECK(!script_player_is_paused());
+    draw_frame();
+    draws = fake_renderer_draw_count();
+    viewer_app_set_hud_visible(0);
+    draw_frame();
+    CHECK_INT(fake_renderer_draw_count(), draws);
+    viewer_app_stop();
+}
+
+static void test_cross_after_the_end_plays_the_opening_again(void)
+{
+    set_up_platform();
+    set_up_title_assets(0);
+    add_text_file("assets/manifest.txt", "scene opening\nbackground room_a\n");
+    add_text_file("assets/scenes/opening.scene", "scene opening\nroom 1\nplate room_a 0 0 1024 384\nwait 5\n");
+    viewer_app_start("assets");
+    viewer_app_play_scene("opening");
+    CHECK(!script_player_is_active());
+    run_frames(60);
+    CHECK_INT(scene_player_status(), SCENE_PLAYER_FINISHED);
+    press(INPUT_CROSS);
+    CHECK(script_player_is_active());
+    viewer_app_stop();
+}
+
 static void test_the_play_script_command_leaves_the_title_and_starts_the_opening(void)
 {
     set_up_platform();
@@ -3037,6 +3099,8 @@ int main(void)
     test_without_title_art_the_app_plays_the_opening();
     test_the_game_waits_for_a_draw_once_a_still_is_asked_for();
     test_the_play_script_command_leaves_the_title_and_starts_the_opening();
+    test_a_game_started_from_the_title_shows_no_debug_text_and_takes_no_debug_controls();
+    test_cross_after_the_end_plays_the_opening_again();
     test_start_opens_the_pause_menu_only_while_its_button_shows();
     test_app_without_assets_shows_placeholder_and_says_so();
     test_browsing_keeps_a_small_background_in_its_place_with_the_character_over_it();
@@ -3044,6 +3108,7 @@ int main(void)
     test_coverage_reports_unplayed_frames();
     test_blank_frames_draw_nothing();
     test_missing_textures_are_marked_visibly();
+    test_a_missing_card_is_marked_visibly();
     test_app_survives_missing_and_invalid_animation_files();
     test_app_rejects_invalid_manifest();
     test_buttons_switch_background_and_animation();

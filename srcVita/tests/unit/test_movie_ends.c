@@ -371,6 +371,28 @@ static void test_the_pills_stay_hidden_while_the_screen_is_white(void)
     CHECK(script_machine_picture_is_hidden(&machine));
 }
 
+static void test_the_room_stands_still_while_the_rewind_clock_plays(void)
+{
+    static const unsigned int script[] = { OP_WAIT, A_LONG_WAIT, 0 };
+    unsigned int tick_at_the_clock;
+
+    start_a_scene(script, sizeof(script) / sizeof(script[0]), 0);
+    run_a_tick();
+    machine.time_jump_movie_ticks = MOVIE_TICKS;
+    machine.soul.rewind_select_ticks = 1;
+    machine.soul.rewind_press_ticks = LAST_REWIND_PRESS_TICK;
+    CHECK(run_until_the_movie_plays());
+    tick_at_the_clock = machine.tick;
+    while (script_view_movie_covers_the_screen()) {
+        CHECK_INT((int)machine.tick, (int)tick_at_the_clock);
+        CHECK(machine.soul.time_jump_event.target != NULL);
+        run_a_tick();
+    }
+    run_a_tick();
+    CHECK(machine.tick > tick_at_the_clock);
+    CHECK(machine.soul.time_jump_event.target == NULL);
+}
+
 int main(void)
 {
     test_every_movie_hands_over_to_the_color_native_leaves();
@@ -381,6 +403,7 @@ int main(void)
     test_the_rewind_the_player_picks_ends_white();
     test_only_the_last_rewind_plays_the_final_movie();
     test_the_rewind_fades_out_over_black();
+    test_the_room_stands_still_while_the_rewind_clock_plays();
     test_the_pills_stay_hidden_while_the_screen_is_white();
     fake_files_reset();
     return test_finish("unit/movie_ends");

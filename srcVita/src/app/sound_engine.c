@@ -991,7 +991,8 @@ static void mix_voice_into_grain(struct sound_voice *voice)
         unsigned int frames;
 
         is_whole = state_of(voice->clip) == CLIP_READY;
-        is_looping = is_whole && voice->loop_tag[0] != '\0' && voice->clip->has_loop_points;
+        //* native loops a sound from its own data, and a motion's sound word gives it no name, func_0202a114
+        is_looping = is_whole && voice->clip->has_loop_points;
         end_frame = is_looping ? voice->clip->loop_last + 1 : voice->end_frame;
         frames_ready = frames_ready_in(voice->clip);
         ready_end = frames_ready < end_frame ? frames_ready : end_frame;
@@ -1022,7 +1023,7 @@ static int stop_covers(const struct sound_stop *stop, const struct sound_voice *
         return strcmp(voice->clip->name, stop->clip_name) == 0;
     }
     if (stop->loop_tag[0] == '*') {
-        return voice->loop_tag[0] != '\0' && (voice->loop_tag[0] != '*' || voice->clip->has_loop_points);
+        return voice->clip->has_loop_points || (voice->loop_tag[0] != '\0' && voice->loop_tag[0] != '*');
     }
     return strcmp(voice->loop_tag, stop->loop_tag) == 0;
 }

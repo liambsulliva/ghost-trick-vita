@@ -3209,6 +3209,46 @@ The class: every talk code or tag that changes how the words are drawn, in both 
 
 Guard: `talk_assets.py` gives a shout's letters a flag and bakes them as their own glyphs at 49 px, centred. It stops on a page that mixes the two sizes. `ds_shouts.py` finds each picture as native does and cuts it at empty columns into pieces, one glyph each. It pads them to the number of hidden letters, and `ds_set_text.py` sets them at native's place. The DS atlas is now DXT5: with the pictures, it would be 8 to 16 MB as RGBA. Page rows end in a pace field: 1 draws all the words once the first letter is due, and 2 shows them up to the next wait in one step (`script_talk.c`). The whole-game bakes give every language 61 picture pages and 2 at once pages, with no line out of its box. Tests: `tests/tools/test_ds_shouts.py`, `tests/tools/test_talk_page_effects.py`, `tests/tools/test_ds_set_text.py`, `tests/tools/test_message_sounds.py` and `tests/unit/test_talk_page_effects.c`, with 7 mutations.
 
+### 460. A looping sound started by a motion played once
+
+In the junkyard (`st03_game031`) the ball's belt sound, gim_231, stopped after one pass while the belt kept moving, and both effect channels were silent from 3:32:35.5 to 3:32:37.0 (PC 3:51:15.0). The motion `st03_02ball_000_000` starts it with the sound word `sound9 266 0`.
+
+Native: `func_02007cd4` case 0xfff7 calls `func_0202a114`, which starts the sound through `func_0202a890` with no name and ties it to the actor (`func_02061c10`). A sound loops because its own data loops, whatever it is called. Op 0x10e with `*` calls `func_0202a16c`, which fades out the whole effects player and clears all eight handles.
+
+The port looped a voice only when it had a tag. A motion's sound word has none, so its clip played once. The scene change's stop for every loop also skipped untagged voices. Op 0x10e `*` already faded every voice, so the stop at 0x1412 did reach it.
+
+The class: every sound that starts without a tag and whose clip has loop points. Of the 42 looping kinds, only kind 266 starts that way, from six motion words. No talk cue, balloon, script op or fixed system kind starts one.
+
+Guard: `sound_engine.c` loops any voice whose clip has loop points, and a `*` stop covers every looping voice. `test_a_loop_with_no_tag_keeps_playing_until_a_scene_change_stops_it` in `tests/unit/test_sound_engine.c` covers both, and two mutations put the tag back into each test.
+
+### 461. The room kept running behind the rewind clock
+
+In the basement rewind of `st02_game032` (video 6:12:01.3 to 6:12:03.7, PC 6:40:29.5 to 6:40:33.0) the countdown song bgm06 played for 2.4 s over the clock and its white flash, then cut out. PC is silent. Three other rewinds played room sounds over the clock: gim_181 at 1:59:49.9, gim_228 and gim_230 at 3:37:16.8, and gim_304 at 5:28:00.6.
+
+The song came from the room. While the clock played, the `sys` object went on with its own path into `sys_act030`. Starting that act sends `SYSTEM ACT_JUMP`, and its handler calls `CF_COUNTDOWN_BGM` (0xaec8). That stops the music over 60 ticks, waits 60 and starts song 6. The scene change at the end of the clock then cut it.
+
+Native: once Rewind is pressed, the time-leap task (`func_0203e318`, state 5) fades both screens and calls `func_0202a068`, which fades music slot 0 over 30 frames unless the task is in its final mode. When the fade is done it hands over to a restart state. Five `pGameRestart` classes share the update `func_0203e890`: it resets the world (`func_0200ec24`), plays the clock as a child task and sends `timeleap` `jump` only once that child ends (`func_02022dc8`, `func_0200da04`). The room's scripts stand still meanwhile, as in a retry's rewind (root cause 96).
+
+The port started the clock and kept ticking the room behind it, and it left the music playing.
+
+The class: every rewind clock that `Timeleap SELECT` or `RESTART` starts, in every chapter.
+
+Guard: `script_soul_step_the_time_jump` holds the whole tick while the clock plays and sends `timeleap jump` when it ends, as the retry's rewind already did. A press on Rewind fades the music over 30 ticks, except after `RESTART FINAL`. `test_the_room_stands_still_while_the_rewind_clock_plays` in `tests/unit/test_movie_ends.c` and `test_the_final_rewind_keeps_the_music` and the rewind press test in `tests/unit/test_route_pad.c` cover it, with three mutations.
+
+### 462. Dead bodies with no op 0xe1 lost their blue in the ghost view
+
+When the crash is replayed while Lynne asks about the Temsik fragments (`st14_game050`, video 7:28:11.5 to 7:28:23.5, PC 7:59:17.0), Missile's body stayed orange under his blue core. PC draws it as a blue silhouette, and so does the first telling.
+
+The body is `st13_121_demohum1`, a `uGmkCommonDead` whose core sits on a separate `onlycore_121` docked to it. The scene opens the view from the script (`CustomSoulVision DemoModeOn`).
+
+Native: `func_02033800` calls slot 14 on every gimmick in a scripted view. The player's own view (`func_02059128`) calls it on every gimmick with cores, except the active one. For most gimmicks slot 14 puts the plain look back (`func_02059cac`). `uGmkCommonDead` and `uGmkCommonDeadSV` override it with `func_02053010`, which sets the dead look (sprite style 0x86). The class alone decides it.
+
+The port gave the dead look only to objects that had run op 0xe1, plus the dead-talk gimmick. In the scripted view any other gimmick got the plain red style, and in the player's view a body with a core got the core's style.
+
+The class: every `uGmkCommonDead` or `uGmkCommonDeadSV` that never runs op 0xe1. A sweep of the scripts finds Missile's bodies (`pome` in `st13_game012` and `st14_game000`, `st13_121_demohum1` in `st14_game050`) and `demohum1` and `demohum5` in `st13_game022`. Every other dead body runs op 0xe1 in its own block.
+
+Guard: `script_class_wears_the_dead_look` names the two classes. `script_soul.c` gives them the dead look wherever native calls slot 14: on every gimmick in a scripted view, and on a gimmick with cores in the player's view. `test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core` and `test_the_player_s_view_gives_the_dead_look_to_a_dead_body_with_a_core` in `tests/unit/test_demo_soul_view_styles.c` cover it, with three mutations.
+
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
 In the full recording a white ring and blue core pulsed at Lynne's feet during the split-screen call (video 0:52:25.0 to 0:52:40.8), on the black half as it opened too. The PC version shows no marker in the call (1:01:06.0 to 1:02:10.8). The port also drew it over the red vortex in talks with the dead (6:37:27.0 and 3:51:22.0), where the PC version shows none.
@@ -3461,7 +3501,7 @@ The class: every op 0x86 on an actor already following. In a full replay, only t
 
 Guard: `tests/unit/test_dock_onto_core.c` checks that a single dock after a follow keeps following, and that a single dock alone places the actor once.
 
-## 455. The attaché case drifted out of Sissel's hand
+### 455. The attaché case drifted out of Sissel's hand
 
 At 8:17:05 the case slid left of Sissel's hand as he walked, then snapped back when he stopped. The scripts and the actors were right to a pixel. The art was not. A remaster record gives each picture a position, the art's anchor and the motion table's point, and the converter adds the lead of the point over the anchor. In `st13_cbag_431` the position already moves with the point, so the converter added that motion twice. The case travelled 93 DS pixels where its table moves 58. Table 33336's point zero and the DS cells give the true path.
 
@@ -3584,6 +3624,18 @@ Some calls in the package's scripts name a message the package doesn't have. If 
 The class: every talk a script opens with ops 0x37, 0x5c and 0xdb, because all three go through `script_talk_open`. It now closes the open talk on the next tick.
 
 Guard: `tests/unit/test_talk_wait.c` calls a missing message with no talk open and on top of four kinds of talk.
+
+### 470. Half of the mutation run never started
+
+The full mutation run stopped before its Python half with "baseline python tests fail". The C half had 8 survivors and 3 entries that didn't compile.
+
+`mutation_check.py` tests a copy of `srcVita` and copies the tools it imports from the root `tools/` folder by a fixed list. The converter later imported `nds_unpack.py`, `cell_resources.py` and `cpac_unpack.py`, and the list didn't have them. The three broken entries named `draw_stage_layers`, a function that has a new name.
+
+An entry changes only the first place where its text is found. Newer code above the old place had the same text in four of the surviving entries, so the run changed code that no test covered. The other four changed code whose tests had never checked that value.
+
+The class: every tool the tests import, and every entry whose text is found more than once. The entries that moved now have a second entry with more text around it for the old place. This is a fault in the tests, so there is no native function to follow.
+
+Guard: `tests/tools/test_mutation_check.py` works out which root tools `srcVita` imports and compares them with the list. New tests in `test_viewer_app.c`, `test_texture_cache.c` and `test_vita_renderer.c` catch the eight survivors.
 
 ## Still open
 
