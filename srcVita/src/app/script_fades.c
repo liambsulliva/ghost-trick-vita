@@ -33,7 +33,7 @@ static const struct movie_class_end movie_class_ends[] = {
     { SCRIPT_MOVIE_CLASS_ROLLBACK, MOVIE_ENDS_WHITE }, // pGameMainMovieRollback
     { SCRIPT_MOVIE_CLASS_ROLLBACK_SHORT, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackShort
     { 0x763c72f1u, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackMissile
-    { 0x17ab4d1au, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackFinal
+    { SCRIPT_MOVIE_CLASS_ROLLBACK_FINAL, MOVIE_ENDS_WHITE }, // pGameMainMovieRollbackFinal
     { 0x7b0ddf0fu, MOVIE_ENDS_WHITE }, // pGameMainMovieForward
     { 0x14f605fbu, MOVIE_ENDS_WHITE }, // pGameMainMovieMeteor
     { 0x1e1ed2e0u, MOVIE_ENDS_WHITE }, // pGameMainMovieMeteorSepia

@@ -124,7 +124,7 @@ static const char *const core_verbs[SCRIPT_CORE_SLOT_COUNT] = { "core", "core1" 
 static const char *const fate_wipe_clips[] = { "TIME_1", "TIME_2", "TIME_3" };
 static const char *const countdown_clips[] = { "DEATH_COUNT_3", "DEATH_COUNT_2", "DEATH_COUNT_1", "DEATH_COUNT_0" };
 
-static int object_can_be_a_core(const struct script_object *object, int slot)
+static int object_shows_a_core(const struct script_object *object, int slot)
 {
     const struct script_actor *actor;
 
@@ -132,10 +132,18 @@ static int object_can_be_a_core(const struct script_object *object, int slot)
     if (!actor->exists || !actor->is_visible || actor->is_hard_hidden || actor->is_frozen_and_hidden) {
         return 0;
     }
-    if (slot == 1) {
-        return actor->has_second_core && !(actor->disabled_cores & SECOND_CORE_DISABLED_BIT);
-    }
-    return actor->has_core && !(actor->disabled_cores & FIRST_CORE_DISABLED_BIT);
+    return slot == 1 ? actor->has_second_core : actor->has_core;
+}
+
+static int object_can_be_a_core(const struct script_object *object, int slot)
+{
+    return object_shows_a_core(object, slot) && !(object->actor.disabled_cores & (slot == 1 ? SECOND_CORE_DISABLED_BIT : FIRST_CORE_DISABLED_BIT));
+}
+
+//* native func_020595cc counts the enabled cores whether or not the object is in view
+static int object_has_an_enabled_core(const struct script_actor *actor)
+{
+    return (actor->has_core && !(actor->disabled_cores & FIRST_CORE_DISABLED_BIT)) || (actor->has_second_core && !(actor->disabled_cores & SECOND_CORE_DISABLED_BIT));
 }
 
 static void core_position(const struct script_machine *machine, int object_index, int slot, float *x, float *y)
@@ -226,6 +234,7 @@ static void arrive_at_core(struct script_machine *machine, int object_index, int
     }
     soul->active_object = object_index;
     soul->active_slot = slot;
+    soul->chain_is_sent = 0;
     soul->reached_object = NO_CORE;
     soul->heard_object = NO_CORE;
     soul->corpse_object = NO_CORE;
@@ -310,15 +319,41 @@ static void drag_soul_to(struct script_machine *machine, int object_index, int s
     soul->drag_ticks_left = SOUL_BEAM_TICKS + soul->drag_stream_ticks;
 }
 
+static int the_chain_can_touch(const struct script_machine *machine, int object_index, int slot)
+{
+    float from_x;
+    float from_y;
+    float to_x;
+    float to_y;
+
+    if (machine->soul.active_object == NO_CORE) {
+        return 1;
+    }
+    core_position(machine, machine->soul.active_object, machine->soul.active_slot, &from_x, &from_y);
+    core_position(machine, object_index, slot, &to_x, &to_y);
+    return sqrtf((to_x - from_x) * (to_x - from_x) + (to_y - from_y) * (to_y - from_y)) <= script_soul_reach(machine) + SOUL_TIP_PICKUP_NEAR;
+}
+
+//* native func_020610ac sends the chain's tip, which stops at the ghost's reach, and naming the soul's own core calls it back
 void script_soul_travel_to_core(struct script_machine *machine, int object_index, int slot)
 {
-    const struct script_soul *soul;
+    struct script_soul *soul;
 
     soul = &machine->soul;
-    if (object_index < 0 || object_index >= machine->object_count || (soul->active_object == object_index && soul->active_slot == slot)) {
+    if (object_index < 0 || object_index >= machine->object_count) {
         return;
     }
-    drag_soul_to(machine, object_index, slot);
+    soul->chain_is_sent = 0;
+    if (soul->active_object == object_index && soul->active_slot == slot) {
+        return;
+    }
+    if (the_chain_can_touch(machine, object_index, slot)) {
+        drag_soul_to(machine, object_index, slot);
+        return;
+    }
+    soul->chain_is_sent = 1;
+    soul->chain_sent_object = object_index;
+    soul->chain_sent_slot = slot;
 }
 
 //* native func_02032914 hides the flame, the chain, every core and every button from here until the time leap closes the view
@@ -397,6 +432,45 @@ static void report_the_start_core(struct script_machine *machine)
     machine->outputs->soul_start_pulsed(0.0f, 0.0f, 0.0f);
 }
 
+//* native func_020328f8 names the active ghost, and func_0205d534 gives each other ghost in a visible core a flame of its own
+static void report_the_flames(struct script_machine *machine)
+{
+    const struct script_soul *soul;
+    int ghost;
+
+    soul = &machine->soul;
+    if (machine->outputs->soul_flame_changed == NULL) {
+        return;
+    }
+    for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
+        struct script_ghost_flame flame = { 0 };
+        int is_bright;
+        int is_off;
+        int object;
+        int slot;
+
+        object = soul->ghost_core_objects[ghost];
+        slot = soul->ghost_core_slots[ghost];
+        flame.ghost = ghost;
+        flame.is_active = ghost == soul->active_ghost;
+        if (flame.is_active) {
+            is_off = soul->active_flame_is_off || script_exchange_draws_the_strands(machine) || script_soul_is_joined_to_a_corpse(machine);
+            is_bright = ghost != SCRIPT_GHOST_BOSS || soul->boss_flame_is_bright;
+        } else {
+            is_off = (ghost == SCRIPT_GHOST_MISSILE && soul->missile_flame_is_off) || (ghost == SCRIPT_GHOST_BOSS && soul->boss_flame_is_off) || object < 0 || object >= machine->object_count || !object_shows_a_core(&machine->objects[object], slot);
+            is_bright = soul->active_ghost == SCRIPT_GHOST_BOSS || (ghost == SCRIPT_GHOST_BOSS ? soul->boss_flame_is_bright : soul->waiting_flames_are_bright);
+        }
+        flame.is_shown = soul->is_on && !is_off;
+        flame.is_dim = !is_bright;
+        if (flame.is_shown && !flame.is_active) {
+            //* native func_0205c250 draws a waiting flame on its own, so a swap or a joined corpse takes only the dot
+            flame.has_core = object_can_be_a_core(&machine->objects[object], slot) && !script_exchange_draws_the_core(machine, object, slot) && !script_soul_is_joined_to_a_corpse(machine);
+            core_position(machine, object, slot, &flame.x, &flame.y);
+        }
+        machine->outputs->soul_flame_changed(&flame);
+    }
+}
+
 static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -458,12 +532,21 @@ static void report_soul_view(struct script_machine *machine)
             machine->outputs->soul_mark_changed(0, NO_CORE_INFO, 0, 0.0f, 0.0f);
         }
     }
+    report_the_flames(machine);
     //* native func_02033800 and func_02037274 take the core color off every object in a scripted view and the phone book
     is_scripted_view = machine->phone_view_is_on || machine->demo_soul_is_on;
     if (!soul->is_on && !is_scripted_view) {
+        soul->view_objects_are_colored = 0;
         return;
     }
     for (index = 0; index < machine->object_count; index++) {
+        struct script_actor *actor;
+
+        actor = &machine->objects[index].actor;
+        //* native func_02059cac colors an object once, as the view opens
+        if (!soul->view_objects_are_colored) {
+            actor->has_lost_its_core_color = !object_has_an_enabled_core(actor);
+        }
         if (machine->outputs->soul_object_styled != NULL && machine->objects[index].actor.exists) {
             enum script_soul_look look;
 
@@ -471,7 +554,7 @@ static void report_soul_view(struct script_machine *machine)
             if (look == SCRIPT_SOUL_LOOK_PLAIN && soul->is_on && index == lit_object) {
                 look = SCRIPT_SOUL_LOOK_ACTIVE;
             }
-            machine->outputs->soul_object_styled(machine->objects[index].name, machine->objects[index].actor.class_id, machine->objects[index].actor.has_core, look, object_wears_the_dead_look(machine, index), is_scripted_view);
+            machine->outputs->soul_object_styled(machine->objects[index].name, actor->class_id, actor->has_core && !actor->has_lost_its_core_color, look, object_wears_the_dead_look(machine, index), is_scripted_view);
         }
         if (!soul->is_on || is_joined || machine->outputs->soul_core_marked == NULL) {
             continue;
@@ -480,13 +563,14 @@ static void report_soul_view(struct script_machine *machine)
             float x;
             float y;
 
-            if ((index == soul->active_object && slot == soul->active_slot) || script_exchange_draws_the_core(machine, index, slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
+            if ((index == soul->active_object && slot == soul->active_slot && !soul->active_flame_is_off) || script_exchange_draws_the_core(machine, index, slot) || !object_can_be_a_core(&machine->objects[index], slot)) {
                 continue;
             }
             core_position(machine, index, slot, &x, &y);
             machine->outputs->soul_core_marked(index, slot, x, y, core_is_for_the_dead(machine, index), core_mark_opacity(&machine->objects[index].actor));
         }
     }
+    soul->view_objects_are_colored = 1;
 }
 
 static void set_soul_view_with_effect(struct script_machine *machine, int is_on, int with_effect);
@@ -956,6 +1040,23 @@ static void keep_the_chain_on_the_swap(struct script_machine *machine, float roo
     soul->tip_is_out = soul->chain.state != SOUL_CHAIN_RESTING;
 }
 
+static void hold_the_chain_where_it_was_sent(struct script_machine *machine)
+{
+    struct script_soul *soul;
+    float core_x;
+    float core_y;
+
+    soul = &machine->soul;
+    soul->chain_pick_object = NO_CORE;
+    soul->tip_input_is_held = 0;
+    core_position(machine, soul->chain_sent_object, soul->chain_sent_slot, &core_x, &core_y);
+    soul_chain_aim(&soul->chain, core_x, core_y, script_soul_reach(machine));
+    soul_chain_step(&soul->chain);
+    soul->tip_x = soul->chain.x[SOUL_CHAIN_TIP];
+    soul->tip_y = soul->chain.y[SOUL_CHAIN_TIP];
+    soul->tip_is_out = 1;
+}
+
 static void move_soul_tip(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -972,6 +1073,7 @@ static void move_soul_tip(struct script_machine *machine)
     if (!soul->is_on || soul->active_object == NO_CORE) {
         soul->tip_is_out = 0;
         soul->chain_needs_reset = 1;
+        soul->chain_is_sent = 0;
         soul->chain_pick_object = NO_CORE;
         soul->tip_input_is_held = 0;
         soul->drag_carries_on = 0;
@@ -987,6 +1089,10 @@ static void move_soul_tip(struct script_machine *machine)
     }
     if (script_exchange_is_on(machine)) {
         keep_the_chain_on_the_swap(machine, root_x, root_y);
+        return;
+    }
+    if (soul->chain_is_sent) {
+        hold_the_chain_where_it_was_sent(machine);
         return;
     }
     input_is_held = 0;
@@ -1719,6 +1825,35 @@ float script_soul_reach(const struct script_machine *machine)
     return SCRIPT_CICEL_REACH_DS_PIXELS;
 }
 
+static int set_flames(struct script_soul *soul, const char *arg)
+{
+    const struct {
+        const char *command;
+        int *flag;
+        int value;
+    } flame_commands[] = {
+        { "SoulFireDisp:On", &soul->active_flame_is_off, 0 },
+        { "SoulFireDisp:Off", &soul->active_flame_is_off, 1 },
+        { "MissileFireDisp:On", &soul->missile_flame_is_off, 0 },
+        { "MissileFireDisp:Off", &soul->missile_flame_is_off, 1 },
+        { "BossFireDisp:On", &soul->boss_flame_is_off, 0 },
+        { "BossFireDisp:Off", &soul->boss_flame_is_off, 1 },
+        { "SoulFireColorActive:On", &soul->waiting_flames_are_bright, 1 },
+        { "SoulFireColorActive:Off", &soul->waiting_flames_are_bright, 0 },
+        { "BossFireColorActive:On", &soul->boss_flame_is_bright, 1 },
+        { "BossFireColorActive:Off", &soul->boss_flame_is_bright, 0 },
+    };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(flame_commands) / sizeof(flame_commands[0]); index++) {
+        if (strcmp(arg, flame_commands[index].command) == 0) {
+            *flame_commands[index].flag = flame_commands[index].value;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 static int set_long_hand(struct script_machine *machine, const char *arg)
 {
     static const struct {
@@ -1746,7 +1881,7 @@ static int set_long_hand(struct script_machine *machine, const char *arg)
 
 static void run_exception_command(struct script_machine *machine, const char *arg)
 {
-    if (set_long_hand(machine, arg)) {
+    if (set_long_hand(machine, arg) || set_flames(&machine->soul, arg)) {
         return;
     }
     if (strcmp(arg, "BgLoopOn") == 0) {
@@ -1927,6 +2062,22 @@ static void run_dead_talk_command(struct script_machine *machine, const char *ar
     }
 }
 
+static int start_the_final_rewind_movie(struct script_machine *machine)
+{
+    int ticks;
+
+    if (!machine->soul.time_leap_is_final || machine->auto_press == SCRIPT_AUTO_FAST || machine->outputs->movie_of_class_started == NULL) {
+        return 0;
+    }
+    ticks = machine->outputs->movie_of_class_started(SCRIPT_MOVIE_CLASS_ROLLBACK_FINAL);
+    if (ticks > 0) {
+        machine->movie_ticks_left = ticks;
+        machine->movie_class_id = SCRIPT_MOVIE_CLASS_ROLLBACK_FINAL;
+        machine->movie_vm = NULL;
+    }
+    return ticks;
+}
+
 //* native func_0203e318 fades the music out over 30 frames once Rewind is pressed, except in its final mode
 static void fade_the_music_for_the_rewind(struct script_machine *machine)
 {
@@ -1937,8 +2088,12 @@ static void fade_the_music_for_the_rewind(struct script_machine *machine)
 
 static void start_the_time_jump(struct script_machine *machine)
 {
+    int ticks;
+
     script_machine_black_out_the_swirl(machine);
-    if (machine->outputs->movie_started != NULL && machine->time_jump_movie_ticks > 0) {
+    ticks = start_the_final_rewind_movie(machine);
+    if (ticks <= 0 && machine->outputs->movie_started != NULL && machine->time_jump_movie_ticks > 0) {
+        ticks = machine->time_jump_movie_ticks;
         machine->movie_ticks_left = machine->auto_press == SCRIPT_AUTO_FAST ? 0 : machine->time_jump_movie_ticks;
         machine->movie_class_id = SCRIPT_MOVIE_CLASS_ROLLBACK;
         machine->movie_vm = NULL;
@@ -1946,10 +2101,10 @@ static void start_the_time_jump(struct script_machine *machine)
         if (machine->movie_ticks_left == 0) {
             script_fades_end_a_movie(machine, machine->movie_class_id);
         }
-        machine->soul.time_jump_holds_the_room = machine->movie_ticks_left > 0;
     }
+    machine->soul.time_jump_holds_the_room = ticks > 0 && machine->movie_ticks_left > 0;
     machine->side_hourglass_leaves_with_the_scene = 1;
-    schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);
+    schedule_native_event(machine, &machine->soul.time_jump_event, "timeleap", "jump", ticks > 0 ? ticks : TIME_JUMP_AFTER_TICKS);
 }
 
 static void step_the_rewind_select(struct script_machine *machine)
@@ -1994,7 +2149,9 @@ static void run_timeleap_command(struct script_machine *machine, const char *arg
         //* native func_0203e508 only asks for demo mode, as op 0x68 does, and leaves the vortex up until op 0xdf
         script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "SELECT") == 0 || ((strcmp(arg, "RESTART") == 0 || strcmp(arg, "RESTART FINAL") == 0) && !timeleap_is_up(machine))) {
-        machine->soul.time_leap_is_final = strcmp(arg, "RESTART FINAL") == 0;
+        if (!timeleap_is_up(machine)) {
+            machine->soul.time_leap_is_final = strcmp(arg, "RESTART FINAL") == 0;
+        }
         if (machine->auto_press == SCRIPT_AUTO_FAST) {
             fade_the_music_for_the_rewind(machine);
             start_the_time_jump(machine);
@@ -3994,6 +4151,15 @@ void script_soul_reset(struct script_machine *machine)
     machine->active_core_name = NULL;
 }
 
+//* native func_0206115c moves the flame to a core, and each ghost keeps the core it had
+void script_soul_show_at_core(struct script_machine *machine, int object_index, int slot)
+{
+    machine->soul.active_object = object_index;
+    machine->soul.active_slot = slot;
+    machine->soul.corpse_object = NO_CORE;
+    machine->active_core_name = machine->objects[object_index].name;
+}
+
 void script_soul_set_first_core(struct script_machine *machine, int object_index, int slot)
 {
     if (machine->soul_core_kept_for_the_retry[0] != '\0') {
@@ -4006,12 +4172,9 @@ void script_soul_set_first_core(struct script_machine *machine, int object_index
         }
         forget_the_core_kept_for_the_retry(machine);
     }
-    machine->soul.active_object = object_index;
-    machine->soul.active_slot = slot;
-    machine->soul.corpse_object = NO_CORE;
+    script_soul_show_at_core(machine, object_index, slot);
     machine->soul.ghost_core_objects[machine->soul.active_ghost] = object_index;
     machine->soul.ghost_core_slots[machine->soul.active_ghost] = slot;
-    machine->active_core_name = machine->objects[object_index].name;
 }
 
 void script_soul_set_ghost_core(struct script_machine *machine, int ghost, int object_index, int slot)

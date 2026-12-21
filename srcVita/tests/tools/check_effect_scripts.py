@@ -13,7 +13,7 @@ import pack_files
 APK = os.path.join(SRC_VITA, "..", "extracted", "remaster_apk")
 RESOURCE_LIST = os.path.join(APK, "GTPD_ANDROID_Release.list")
 TABLES_HEADER = os.path.join(SRC_VITA, "include", "script_tables.h")
-STILL_PLAYED_AS_A_PLAIN_LOOP = {"st03_onnpu_00"}
+PLAYS_ITS_FIRST_BRANCH = {"st03_onnpu_00"}
 MOVIE_PATH = re.compile(r"charfiles/3d/05_effect/([^/]+)/23_\1\.user\.2$")
 
 
@@ -47,10 +47,10 @@ def main():
         main_sprite = next(sprite for sprite in timeline["sprites"] if sprite["sprite_id"] == 0)
         frame_count = len(effect["frames"])
         frames_not_described = [script["frame"] for script in main_sprite["scripts"] if script["rows"] is effect_file.UNRESOLVED]
-        if frames_not_described and name not in STILL_PLAYED_AS_A_PLAIN_LOOP:
+        if frames_not_described and name not in PLAYS_ITS_FIRST_BRANCH:
             failures.append("%s: the scripts on movie frames %r branch in a way the converter cannot describe" % (name, frames_not_described))
-        if not frames_not_described and name in STILL_PLAYED_AS_A_PLAIN_LOOP:
-            failures.append("%s is described now, so take it out of STILL_PLAYED_AS_A_PLAIN_LOOP" % name)
+        if not frames_not_described and name in PLAYS_ITS_FIRST_BRANCH:
+            failures.append("%s is described now, so take it out of PLAYS_ITS_FIRST_BRANCH" % name)
         for jump in effect["jumps"]:
             if not 0 <= jump["frame"] < frame_count or not (jump["target"] == effect_file.FALL_THROUGH or 0 <= jump["target"] < frame_count):
                 failures.append("%s: jump %r points outside its %d frames" % (name, jump, frame_count))
@@ -67,6 +67,8 @@ def main():
         loops_early = effect["after_last"] == "loop" and effect["loop_start"] is not None and effect["loop_start"] < loop_end < frame_count
         if loops_early and not effect["jumps"]:
             failures.append("%s: loops at frame %d of %d with no jump, so frames after the loop play" % (name, loop_end, frame_count))
+        if effect["after_last"] == "loop" and effect["loop_start"] is not None and not any(frame["quads"] for frame in effect["frames"][effect["loop_start"]:loop_end]):
+            failures.append("%s: loops on frames %d to %d, which draw nothing, so it never ends" % (name, effect["loop_start"], loop_end - 1))
         if effect["jumps"]:
             with_jumps.append("%s(%d)" % (name, len(effect["jumps"])))
             jump_rows += len(effect["jumps"])

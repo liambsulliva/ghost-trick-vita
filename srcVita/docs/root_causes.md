@@ -428,7 +428,7 @@ Guard: `script_machine_vm_is_paused` runs class 1 while the view is open or leav
 
 Native keeps the active ghost in game+0xc bits 13-14 (`func_0201132c` reads 1 as Missile; `func_0201424c` sets Missile, `func_02014260` Sissel, `func_02014270` the boss). The `GameApp Exception` commands (`func_02013b18`) choose it: `Missile:On`, then `Missile:Off` or `Cicel:On` for Sissel, and `Boss:On`. The `GameApp Button` commands (`func_020135c8`) show HUD buttons by slot: Jawed 5, Missile 6, Cicel 7. In the ghost view the switch (`func_02035078`) toggles Sissel and Missile when both buttons are registered, and the HUD board (`func_0204f850`) sends `* JAWED CALL` when Jowd's button is pressed. Every core change also sends `SV_CHGCORE_MISSILE` or `SV_CHGCORE_CICEL` after `SV_CHGCORE` (`func_0206001c`). The port knew none of these, so the prison escape (st03_game012, 42 `JAWED CALL` handlers) could not call Jowd, and Missile's scenes in Chapters 14, 15, 17 and 18 had no switch.
 
-Guard: the soul keeps the active ghost and each ghost's last core; Jowd's pill and the Missile and Sissel switch pills sit at the bottom centre with the remaster's icons and TRIANGLE (when no balloon takes it), and the commands, the switch and the call follow the native functions above. `tests/unit/test_character_buttons.c` covers Jowd's call, the switch both ways, the exceptions and the per-ghost cores. Missile's ghost view is green and the boss's dark blue, with scanlines and a sweeping line over both (measured from the footage: Missile dark #000d00 to bright #099c04, the boss #000317 to #136ae3, Sissel #0a0000 to #9b0e01). The converter bakes the green and blue room plates only for rooms of scripts that name `Missile:On` or `Boss:On`, the rooms file carries them after the red plate, and the stage picks the plate by the active ghost the HUD view reports (`tests/tools/test_ghost_plates.py`). Still open: Missile's exchange (pGameMainExchange, op 0xa5), the per-ghost object tints, and the route through Jowd's prison escape (st03_game012, flag 0x10a2 set by its own handler at 0xc74).
+Guard: the soul keeps the active ghost and each ghost's last core; Jowd's pill and the Missile and Sissel switch pills sit at the bottom centre with the remaster's icons and TRIANGLE (when no balloon takes it), and the commands, the switch and the call follow the native functions above. `tests/unit/test_character_buttons.c` covers Jowd's call, the switch both ways, the exceptions and the per-ghost cores. Missile's ghost view is green and the boss's dark blue, with scanlines and a sweeping line over both (measured from the footage: Missile dark #000d00 to bright #099c04, the boss #00000a to #010e9b after root cause 452, Sissel #0a0000 to #9b0e01). The converter bakes the green and blue room plates only for rooms of scripts that name `Missile:On` or `Boss:On`, the rooms file carries them after the red plate, and the stage picks the plate by the active ghost the HUD view reports (`tests/tools/test_ghost_plates.py`). Still open: Missile's exchange (pGameMainExchange, op 0xa5), the per-ghost object tints, and the route through Jowd's prison escape (st03_game012, flag 0x10a2 set by its own handler at 0xc74).
 
 ### 64. A closed balloon left its parts on screen
 
@@ -3185,7 +3185,7 @@ Barks, sparks, dust and flames were drawn at twice their size or away from their
 
 Each sheet has a scale field the converter read and ignored. At 0.5 a sheet holds four texels per DS pixel. Two more sheets hold that size and say nothing. Three others lie wholly outside the shapes their own timeline places, which are where the DS movie draws.
 
-The class: every remastered sheet. The converter now applies the scale, halves a sheet with no scale that is larger than its shapes, and moves one that never touches them. The thirteen now match the boxes of their DS movies.
+The class: every remastered sheet. The converter now applies the scale, halves a sheet with no scale that is larger than its shapes, and moves one that never touches them. The thirteen now match the boxes of their DS movies. The same cause put seven glints from `cmn_kirari_00` below and to the right of their objects (video 4:07:57.4 to 8:10:56.8), drew the red suit in the junkyard (`st01_shitai_00`, video 8:19:31) at twice its size, and laid the water under the prison floor (`st03_mansui_00`, video 2:26:24.5) as a blue strip across the cells above.
 
 Guard: `tests/tools/test_effect_sheets.py`.
 
@@ -3603,6 +3603,91 @@ The clock played around the top left corner of the room, and the static over a p
 
 Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks the 13 ids and ten others at two camera positions, the size on the wide view, and the side label under the clock and during its fade.
 
+### 450. Missile's chain reached a core past his reach
+
+In the tutorial (video 5:36:32), the script sends Missile's chain to the rugby ball to show it is too far. The port moved his soul onto the ball. Op 0xa6 (`func_020610ac`) sends the chain's tip, and `func_0206167c` stops it at the ghost's reach (`func_020615e8`, 112 for Missile). Naming the soul's own core calls the tip back.
+
+`script_soul_travel_to_core` now moves the soul only to a core within reach. For a core past it, the chain stretches toward the core and stops at the reach until the script calls it back.
+
+The class: every op 0xa6 that names a core past the reach, in st02_game034 and 035, st13_game012, 013 and 022, and st14_game022 and 050.
+
+Guard: `tests/unit/test_soul_placed_on_core.c` checks a send past the reach, the hold, and the return.
+
+### 451. The ten-year rewind played the short clock
+
+At the end (video 7:55:39), "RESTART FINAL" played the same four-second clock as every four-minute rewind. Native `func_0203e538` builds the rewind with argument 1 for RESTART FINAL, and `func_0203ea70` then starts `pGameMainMovieRollbackFinal` (class 0x17ab4d1a), with its long spin and its light.
+
+`run_timeleap_command` now marks a RESTART FINAL, and `start_the_time_jump` starts that class's movie with its own sound. The jump waits for that movie's ticks. A set with no such movie keeps the short clock.
+
+Guard: `tests/unit/test_movie_ends.c` checks that only RESTART FINAL starts the long movie and that the jump waits for it.
+
+### 452. The boss's ghost view was pale and green
+
+The six blue ghost scenes in the last chapters (video 7:26:49 to 8:19:25) were light blue, with green at a third to a half of blue. On the PC they stay deep blue, with green at about a tenth of blue and almost no red. The boss's room ramp, `#000317` to `#136ae3`, was measured from earlier footage. Missile's green ramp matches the PC, and so does Sissel's red one with its red and green swapped. The PC's blue is Sissel's ramp with red and blue swapped.
+
+`game.json` now gives the boss `#00000a` to `#010e9b`. The class: every room baked for a script that names `Boss:On`, in both sets. It needs a bake of both sets.
+
+Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sissel's with red swapped for the ghost's colour.
+
+### 453. The guitar's sparks stopped after a few bursts
+
+After the O pad trick (video 2:28:33), the prisoner played on with no blue and gold sparks, while the PC kept them. The script spawns effect 123, `st03_onnpu_00`, on every beat. Each burst in the remaster's movie jumps to its blank last frame, labelled `end`. The movie's first frame picks a burst from a roll the converter cannot read, so the converter dropped every jump and looped the movie on that blank frame. Each spark stayed alive and drew nothing, and after sixteen of them `script_view` had no slot for the next.
+
+`movie_jumps` now skips the pick it cannot read, so the movie plays its first burst. A movie that sends every branch to its last frame ends there and frees its slot.
+
+The class: every movie whose jumps all reach its last frame, and every movie that loops on frames that draw nothing. Only `st03_onnpu_00` is either. It needs a bake of the remastered set.
+
+Guard: `tests/tools/test_effect_loops.py` checks the skipped pick and the end. `check_effect_scripts.py` fails for any movie that loops on frames that draw nothing.
+
+### 454. A single dock ended an earlier follow
+
+In the van (video 3:07:40), the driver's headphones stayed in the street while he reached for them, then jumped onto his ear. The headphones follow the van with op 0x85, then dock once onto the driver with op 0x86. Native `func_020593f8` (0x85) sets the follow bit at +0xde, and `func_02059430` (0x86) sets only the single-dock bit beside it. `func_020592c8` places the actor each frame and drops the target only when the follow bit is clear. So a single dock on an actor that already follows keeps following its new target. The port's single dock turned the follow off, so the headphones were placed once and then left behind.
+
+`dock_actor` now leaves an earlier follow on when a single dock comes after it. Only a follow onto `*` ends it, as before.
+
+The class: every op 0x86 on an actor already following. In a full replay, only the van's headphones do this, on both drives. Without the fix they stood at x 512 and jumped to 254. With it they move with the van.
+
+Guard: `tests/unit/test_dock_onto_core.c` checks that a single dock after a follow keeps following, and that a single dock alone places the actor once.
+
+### 455. The attaché case drifted out of Sissel's hand
+
+At 8:17:05 the case slid left of Sissel's hand as he walked, then snapped back when he stopped. The scripts and the actors were right to a pixel. The art was not. A remaster record gives each picture a position, the art's anchor and the motion table's point, and the converter adds the lead of the point over the anchor. In `st13_cbag_431` the position already moves with the point, so the converter added that motion twice. The case travelled 93 DS pixels where its table moves 58. Table 33336's point zero and the DS cells give the true path.
+
+`timeline_file.hold_first_lead_where_carried` now checks each axis of a movie. When the lead changes by 8 DS pixels or more and the position follows the point to within half a pixel, every record keeps the first record's lead.
+
+The class: any movie whose position already carries its table's motion. A sweep of all 4,033 movies the scripts list found one more, `st14_01ball_000` in the submarine. That ball dipped 11 DS pixels before it rose, and on the DS it only rises. The other 54 axes with a changing lead need it on every record. Sissel's own walk in `st13_cicel_431` is one of them, and its error against the DS cells goes from 21 pixels to 52 without it.
+
+Guard: `tests/tools/test_timeline_file.py` decodes a movie whose position follows the point and one whose position stays put, and checks the lead of each. The remastered set needs a rebake.
+
+### 456. Cores past the first 64 objects had no dot
+
+After the tire swapped with the trash can lid (video 6:20:38), its core dot was gone. In the blue replay of the shooting (7:32:21) the dots on Lynne, her gun and the man in red were missing too. The machine reported every one of them. The view kept 128 marks, two for each object, so it dropped the marks of every object from the 65th on. A script can have 128 objects.
+
+The class: every core of an object past the 64th. A full replay dropped marks in ten scenes: st01_game020, st02_game030, 032, 034, 035 and 036, st03_game010 to 012, and st14_game050. They include the toilets, the lamp, the wine and the tire.
+
+Guard: the mark table takes its size from `SCRIPT_OBJECT_MAX` and `SCRIPT_CORE_SLOT_COUNT`, the machine's own limits. `tests/unit/test_waiting_ghost_flames.c` marks the last slot of the last object and checks that its dot is drawn.
+
+### 457. Only the active ghost had a flame
+
+With several ghosts in one scene, only the active one had a flame. Sissel's was missing from the measuring device as Missile went upstairs (6:23:36), two of the three were missing in the submarine (7:26:49), and Lynne had only a dot when the cat died (8:19:07).
+
+Native `func_0205d534` lists the cores of every visible gimmick. When another ghost waits in one of them (`func_02045cec`), it makes a flame there (`func_0205c164`). The `GameApp` `Exception` commands in `func_02013b18` control the flames:
+
+- `SoulFireDisp`, `MissileFireDisp` and `BossFireDisp` show or hide the active flame and those two ghosts' waiting flames (bits 20, 27 and 23 of game+0x10).
+- `SoulFireColorActive` and `BossFireColorActive` choose the bright color over the dim one (bits 16 and 21). A waiting flame is always bright while the boss is active, and the active boss's own flame is dim without its command.
+
+The port drew none of the waiting flames and ignored all five commands. That is also why the bag's flame showed before "Yes, that's when I lost my life."
+
+A waiting flame draws itself (`func_0205c250`) and checks neither the tentacle nor the soul background. So the waiting ghosts keep their flames when a swap or a joined corpse hides the active one (root causes 463 and 464). The soul background draws their dots, so a joined corpse hides those.
+
+The submarine had dots on the wall and the floor as well. Its script turns off every core with op 0x9e on `*`, then turns three back on. Ops 0x9d and 0x9e take their target from `func_02026b40`, which reads `*` as every object, `@name` as every object whose name holds it, and `?` as the script's own. The port looked for one object named `*`.
+
+Two more faults hid the third flame there. Op 0xa7 puts the boss in a core and moves the flame to it (`func_0206115c`), and native leaves the active ghost's own core alone. The port gave the active ghost the boss's core too, so Sissel's flame sat under Ray's. The monitor on the right was also bright blue. As the view opens, `func_02059cac` counts an object's enabled cores (`func_020595cc`), and an object with none gets the plain look.
+
+The class: every scene with two or three ghosts, in Chapters 14 to 18, and every target op. The other ops of that family already used `script_machine_name_matches_target`, and now 0x9d and 0x9e do too.
+
+Guard: `report_the_flames` in `script_soul.c` reports one flame for each ghost on every tick. `tests/unit/test_waiting_ghost_flames.c` checks the three flames, a swap, a joined corpse, the show and color commands, the core ops with `*` and `@`, and that the view draws each flame. `test_soul_placed_on_core.c` checks op 0xa7, and `test_demo_soul_view_styles.c` checks the look of an object with its cores off.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.
@@ -3769,5 +3854,5 @@ Guard: `test_viewer_app.c` fast-forwards to a tick, resumes, and checks the soun
 
 - The route driver starts a dead talk from any distance. In st04_game010 a `dead_talk` step on `linne_core` ran with the soul on the telephone, six hops away, and skipped the bell, the pot ride and Rindge's talk. The route now walks there, but whether the pad path on the Vita enforces reach for a dead talk is not checked.
 - Missile's exchange (root cause 124), what is not ported or not checked: the swap effect (`func_0205e294`, `func_0205e2a4`, waited on by `func_0205e2b4`; the port waits the 0x19 chain ticks only), the outline drawn on the two cores, the 0x30-tick fade of the chain after Unlock (soul state 6), the button icons (the two pills are baked words, `Swap` and `Unlock`, with no icon, and their look is not compared to footage), and op 0xa5 outside a link, where native moves the chain root (`func_0206115c`). No routed scene uses a swap yet, so the pad path is covered by unit tests only.
-- Effects (root cause 125), what is not ported or not checked: `st03_onnpu_00` picks one of eight labels from a roll and a second variable the game sets, which the converter cannot describe, so it still plays as one plain loop (it is the one name in `STILL_PLAYED_AS_A_PLAIN_LOOP` in `check_effect_scripts.py`). Ops 0xb3 and 0xb9 on class effects with no port (lamps, goggles, `ef_black`) do nothing. The staff roll and the fades were not compared to footage or seen on the device, and the ending's sub screen (`pGameSubEnding`) is not drawn.
+- Effects (root cause 125), what is not ported or not checked: `st03_onnpu_00` picks one of eight labels from a roll and a second variable the game sets, which the converter cannot describe, so it always plays the first (it is the one name in `PLAYS_ITS_FIRST_BRANCH` in `check_effect_scripts.py`, root cause 453). Ops 0xb3 and 0xb9 on class effects with no port (lamps, goggles, `ef_black`) do nothing. The staff roll and the fades were not compared to footage or seen on the device, and the ending's sub screen (`pGameSubEnding`) is not drawn.
 - Chapter 18 (st13_game020 to 022, then st15) can be entered in `script_replay` with `--start chapter --chapter-mark 17 --set-flag 1232 --set-flag 11c0 --set-flag 1145 --set-flag 11c3 --set-flag 11ea`. That is a diagnostic entry, not a route.

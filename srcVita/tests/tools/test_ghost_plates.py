@@ -36,6 +36,17 @@ class GhostPlatesTest(unittest.TestCase):
 
 
 class GhostTurnTest(unittest.TestCase):
+    def test_each_ghost_room_ramp_is_sissels_with_red_swapped_for_the_ghosts_colour(self):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
+            soul_view = json.load(source)["soul_view"]
+        rgb = lambda text: [int(text[index:index + 2], 16) for index in (1, 3, 5)]
+        for ghost, channel in (("missile", 1), ("boss", 2)):
+            for end in ("dark", "bright"):
+                turned = rgb(soul_view["ramp"][end])
+                turned[0], turned[channel] = turned[channel], turned[0]
+                for wanted, got in zip(turned, rgb(soul_view["ghost_ramps"][ghost][end])):
+                    self.assertLessEqual(abs(wanted - got), 6, (ghost, end))
+
     def test_only_soul_red_classes_turn_with_the_ghost(self):
         soul_view = {"owner": "a", "classes": {"0000000a": [0.85, 0.12, 0.07, 1, 0], "0000000b": [0.7, 0.38, 0.03, 1, 1], "0000000c": [0.17, 0.41, 0.66, 1, 1]}}
         flags = {line.split()[1]: line.split()[-1] for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("class ")}

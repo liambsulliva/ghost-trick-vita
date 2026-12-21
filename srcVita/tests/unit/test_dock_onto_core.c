@@ -115,11 +115,47 @@ static void test_a_single_dock_to_every_object_changes_nothing(void)
     CHECK_INT(machine.objects[1].actor.dock_target, 0);
 }
 
+static void test_a_single_dock_after_a_follow_keeps_following(void)
+{
+    static const unsigned int follow_the_lamp[3] = { LAMP_NAME_OFFSET, 2, 0 };
+    static const unsigned int dock_on_the_lamp[3] = { LAMP_NAME_OFFSET, 0, 0 };
+    struct script_vm vm;
+
+    set_up_a_lamp_and_a_phone();
+    start_a_phone_vm(&vm);
+    machine.objects[1].actor.is_visible = 1;
+    script_ops_actor_run(&machine, &vm, 0x85, follow_the_lamp);
+    script_ops_actor_run(&machine, &vm, 0x86, dock_on_the_lamp);
+    script_motion_update_all(&machine);
+    CHECK_INT(machine.objects[1].actor.x, 100);
+    machine.objects[0].actor.x = 160;
+    script_motion_update_all(&machine);
+    CHECK_INT(machine.objects[1].actor.x, 160);
+}
+
+static void test_a_single_dock_alone_lets_go_once_placed(void)
+{
+    static const unsigned int dock_on_the_lamp[3] = { LAMP_NAME_OFFSET, 0, 0 };
+    struct script_vm vm;
+
+    set_up_a_lamp_and_a_phone();
+    start_a_phone_vm(&vm);
+    machine.objects[1].actor.is_visible = 1;
+    script_ops_actor_run(&machine, &vm, 0x86, dock_on_the_lamp);
+    script_motion_update_all(&machine);
+    CHECK_INT(machine.objects[1].actor.x, 100);
+    machine.objects[0].actor.x = 160;
+    script_motion_update_all(&machine);
+    CHECK_INT(machine.objects[1].actor.x, 100);
+}
+
 int main(void)
 {
     test_nodes_read_points_then_nothing_then_cores();
     test_a_dock_onto_a_core_node_is_kept();
     test_a_follow_to_every_object_lets_go();
     test_a_single_dock_to_every_object_changes_nothing();
+    test_a_single_dock_after_a_follow_keeps_following();
+    test_a_single_dock_alone_lets_go_once_placed();
     return test_finish("unit/dock_onto_core");
 }

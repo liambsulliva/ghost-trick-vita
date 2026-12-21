@@ -1093,6 +1093,15 @@ static void timed_soul_cursor_moved(int is_shown, float x, float y, float from_x
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
+static void timed_soul_flame_changed(const struct script_ghost_flame *flame)
+{
+    unsigned long long started_us;
+
+    started_us = clock_now_us();
+    script_view_flame_changed(flame);
+    add_output_time(OUTPUT_SOUL, started_us);
+}
+
 static void timed_soul_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)
 {
     unsigned long long started_us;
@@ -1223,6 +1232,7 @@ static const struct script_outputs bridge_outputs = {
     .phone_view_ended = scene_stage_clear_room,
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,
+    .soul_flame_changed = timed_soul_flame_changed,
     .soul_exchange_changed = script_view_exchange_changed,
     .soul_core_marked = timed_soul_core_marked,
     .soul_start_pulsed = script_view_soul_start_pulsed,

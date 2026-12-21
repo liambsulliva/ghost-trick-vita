@@ -54,6 +54,18 @@ class TimelineFileTests(unittest.TestCase):
         self.assertTrue(all(record["is_blank"] for record in unlisted_pages["records"]))
         self.assertEqual(unlisted_pages["records_without_art"], 2)
 
+    def moving_timeline(self, position_step):
+        records = [(synthetic_files.record_shorts(10, (-370, -56), (-300 - 7 * index, -56)), (244.0 - position_step * index, 346.0), 0) for index in range(8)]
+        return timeline_file.decode_timeline(synthetic_files.timeline_file(["a"], (64, 32), (16, 16), [8], records, 8))["records"]
+
+    def test_a_position_that_already_moves_with_the_point_keeps_the_first_lead(self):
+        records = self.moving_timeline(14.0)
+        self.assertEqual([(record["anchor"], record["point"]) for record in records], [((-370, -56), (-300, -56))] * 8)
+
+    def test_a_position_that_stays_put_keeps_each_record_lead(self):
+        records = self.moving_timeline(0.0)
+        self.assertEqual([record["point"] for record in records], [(-300 - 7 * index, -56) for index in range(8)])
+
     def test_not_a_user_file_is_refused(self):
         with self.assertRaises(timeline_file.TimelineError):
             timeline_file.decode_timeline(b"NOPE" + bytes(64))

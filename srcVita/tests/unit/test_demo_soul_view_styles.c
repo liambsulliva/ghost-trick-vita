@@ -20,6 +20,7 @@ static int scripted_view_count;
 static int marked_count;
 static int view_the_stage_was_told;
 static int dead_look_of[3];
+static int core_color_of[3];
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 64];
 static unsigned char next_scene[SCRIPT_FILE_HEADER_SIZE + 64];
 
@@ -30,10 +31,10 @@ static void on_styled(const char *object_name, unsigned int class_id, int has_co
     int index;
 
     (void)class_id;
-    (void)has_core;
     for (index = 0; index < machine.object_count; index++) {
         if (strcmp(machine.objects[index].name, object_name) == 0) {
             dead_look_of[index] = is_dead;
+            core_color_of[index] = has_core;
         }
     }
     scripted_view_count = scripted_view_count + is_scripted_view;
@@ -166,6 +167,24 @@ static void test_the_player_s_view_gives_every_dead_body_the_dead_look_too(void)
     CHECK_INT(dead_look_of[2], 1);
 }
 
+static void test_an_object_with_every_core_off_has_no_core_color_until_the_view_opens_again(void)
+{
+    start_with_two_objects();
+    machine.objects[1].actor.has_core = 1;
+    machine.objects[1].actor.disabled_cores = 1;
+    machine.soul.is_on = 1;
+    script_soul_step_before_tasks(&machine);
+    CHECK(core_color_of[0] && !core_color_of[1]);
+    machine.objects[1].actor.disabled_cores = 0;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(core_color_of[1], 0);
+    machine.soul.is_on = 0;
+    script_soul_step_before_tasks(&machine);
+    machine.soul.is_on = 1;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(core_color_of[1], 1);
+}
+
 static void test_a_script_change_closes_the_demo_view_the_earlier_script_opened(void)
 {
     static const unsigned int leaving_words[] = { OP_DEMO_VIEW_ON, 0, OP_SCRIPT_CHANGE, NEXT_SCRIPT_STRING, OP_WAIT, A_LONG_WAIT, OP_END };
@@ -220,6 +239,7 @@ int main(void)
     test_the_player_s_view_styles_every_object_too();
     test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core();
     test_the_player_s_view_gives_every_dead_body_the_dead_look_too();
+    test_an_object_with_every_core_off_has_no_core_color_until_the_view_opens_again();
     test_a_script_change_closes_the_demo_view_the_earlier_script_opened();
     test_a_script_change_brings_the_buttons_back_but_not_the_character_ones();
     return test_finish("unit/demo_soul_view_styles");
