@@ -502,6 +502,8 @@ def movie_rows(set_description, scripts, arm9):
         if "sound" in movie_flags.get(effect_id, {}):
             row["sound"] = movie_flags[effect_id]["sound"]
         rows.append(row)
+    # the game's own code starts these, so no script names them
+    rows.extend({"kind": row["kind"], "effect": row["effect"]} for row in set_description.get("effect_movies", []) if "id" not in row)
     return rows
 
 
@@ -525,13 +527,13 @@ def bake(rows, effect_pack, language, record):
                         record.store(page_path(name, page), key, data, {"key": key, "pages": len(stored), "lines": lines} if page == 0 else None)
                     kept = (lines, len(stored))
             except (EffectMovieRefused, ds_effects.EffectRefused, effect_file.EffectFormatError) as error:
-                refused.append("%d (%s)" % (row["id"], error))
+                refused.append("%s (%s)" % (row.get("id", name), error))
                 baked[name] = None
                 continue
             baked[name] = kept
             texts.extend(kept[0])
             paths.extend(page_path(name, page) for page in range(kept[1]))
-        if baked[name] is not None:
+        if baked[name] is not None and "id" in row:
             effects.append({"id": row["id"], "kind": "movie", "texture": name, "ticks": 0, "end_zoom": 1, "width": 0, "height": 0})
     if refused:
         print("ds effect movies left out: %d (%s)" % (len(refused), ", ".join(refused[:12])))

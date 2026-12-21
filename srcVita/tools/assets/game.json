@@ -165,7 +165,12 @@
       "effect": "cmn_shig_01"
     },
     {
-      "effect": "deadtricklight"
+      "effect": "deadtricklight",
+      "kind": 45
+    },
+    {
+      "effect": "coreactionexchangecore",
+      "kind": 38
     }
   ],
   "effects": [
@@ -3756,6 +3761,13 @@
         0.66,
         0.72,
         0.95,
+        1,
+        1
+      ],
+      "linked": [
+        0.98,
+        0.98,
+        0.98,
         1,
         1
       ],

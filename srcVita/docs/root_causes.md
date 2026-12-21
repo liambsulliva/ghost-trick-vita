@@ -3241,13 +3241,54 @@ When the crash is replayed while Lynne asks about the Temsik fragments (`st14_ga
 
 The body is `st13_121_demohum1`, a `uGmkCommonDead` whose core sits on a separate `onlycore_121` docked to it. The scene opens the view from the script (`CustomSoulVision DemoModeOn`).
 
-Native: `func_02033800` calls slot 14 on every gimmick in a scripted view. The player's own view (`func_02059128`) calls it on every gimmick with cores, except the active one. For most gimmicks slot 14 puts the plain look back (`func_02059cac`). `uGmkCommonDead` and `uGmkCommonDeadSV` override it with `func_02053010`, which sets the dead look (sprite style 0x86). The class alone decides it.
+Native: `func_02033800` calls slot 14 on every gimmick in a scripted view. The player's own view (`func_02059128`) calls it on every visible gimmick (`func_02010b54` reads the visible bit), except the one whose core the soul is in. For most gimmicks slot 14 puts the plain look back (`func_02059cac`). `uGmkCommonDead` and `uGmkCommonDeadSV` override it with `func_02053010`, which sets the dead look (sprite style 0x86). The class alone decides it.
 
-The port gave the dead look only to objects that had run op 0xe1, plus the dead-talk gimmick. In the scripted view any other gimmick got the plain red style, and in the player's view a body with a core got the core's style.
+The port gave the dead look only to objects that had run op 0xe1, plus the dead-talk gimmick. In the scripted view any other gimmick got the plain red style. In the player's view a body with a core got the core's style, and one with no core kept its own colours.
 
 The class: every `uGmkCommonDead` or `uGmkCommonDeadSV` that never runs op 0xe1. A sweep of the scripts finds Missile's bodies (`pome` in `st13_game012` and `st14_game000`, `st13_121_demohum1` in `st14_game050`) and `demohum1` and `demohum5` in `st13_game022`. Every other dead body runs op 0xe1 in its own block.
 
-Guard: `script_class_wears_the_dead_look` names the two classes. `script_soul.c` gives them the dead look wherever native calls slot 14: on every gimmick in a scripted view, and on a gimmick with cores in the player's view. `test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core` and `test_the_player_s_view_gives_the_dead_look_to_a_dead_body_with_a_core` in `tests/unit/test_demo_soul_view_styles.c` cover it, with three mutations.
+Guard: `script_class_wears_the_dead_look` names the two classes. `script_soul.c` gives them the dead look in both views. `test_a_scripted_view_gives_every_dead_body_the_dead_look_even_with_no_core` and `test_the_player_s_view_gives_every_dead_body_the_dead_look_too` in `tests/unit/test_demo_soul_view_styles.c` cover it, with two mutations.
+
+### 463. The light that gathers on a corpse was drawn at zero size
+
+When the chain connected to a corpse, the white flash cleared to a small yellow light, with the flame, the other cores and Back still up (14 connections, first at video 0:10:38.6, PC 0:12:39.1). PC turns the body white, hides the rest and draws streaks that gather into a large blue orb.
+
+There were two causes.
+
+- The orb is the movie `deadtricklight`. `draw_possession_sparks` built its own zeroed `view_effect`, and `draw_fx_frame` multiplies each corner by the effect's scale. A spawned effect starts with a scale of 1, but this one had 0, so all 78 frames had no size.
+- Native: at tick 0x46 of the connection `func_0206001c` puts the soul on the corpse (`func_020100f4`), which gives the corpse the active look through slot 13 (`func_020589e0`). `func_02032914` then sees the new core (`func_020333e4`) and starts the time leap. In that step it turns off the tentacle, which draws the flame and the chain (`func_02061138`). It clears the visible bit of the soul background, which its cores need to draw (`func_02033110`, `func_0205d0d4`), and hides every button (`func_02010ef4` with 0xff). The port kept all of it on screen until the leap's swirl.
+
+The class: every connection to a corpse, in every chapter, and any effect the view builds outside `script_view_effect_spawned`.
+
+Guard: `start_effect_at` in `script_view.c` gives every effect its starting values, and the spawn and the sparks both use it. `script_soul_is_joined_to_a_corpse` is true from the connection until the view closes. While it holds, the corpse alone has the active look, and the flame, the chain, the cores, the core's label and the buttons are hidden. The soul still stays on its own core for the scripts, as root cause 301 records. `test_the_corpse_lights_up_alone_from_the_connection_until_the_view_closes` in `tests/unit/test_dead_core_holds_the_tip.c` and `test_the_sparks_of_a_corpse_draw_at_full_size_with_no_flame_out` in `tests/unit/test_effects_placed_on_the_screen.c` cover it, with seven mutations.
+
+### 464. A swap link kept the thick blue chain, the flame and the plain looks
+
+When Missile links two objects of the same shape, the port left his flame burning, kept the blue chain between the cores and coloured the pair as before (all 21 swaps, first at video 5:35:29.5, PC 6:01:57.0). On PC a dashed green ring closes on each core. The chain becomes thin yellow-green strands, the flame goes, and 0x18 ticks later both objects turn pale. After Swap is pressed, the two cores change places on an arc, and a ring opens from each.
+
+Root cause 124 ported the exchange's states and timing, and none of its pictures. Native, by function:
+
+- `func_02060ae0` draws the tentacle. In soul states 5, 6 and 7 it draws three strips, at 1/6, 1/3 and 1/2 of the chain's width. It skips the particle cloud, which is the flame. `func_02061718` sets their tint to `0x3ff`, yellow, which turns the cyan art into a yellow middle with green edges.
+- `func_0206001c` moves the six middle joints by 1 or 2 pixels a tick, and `func_02060ae0` moves the two wider strips by up to 8 more (`data_0209dbd8`).
+- `func_02034a6c` starts the rings. Motion word `0xfff3` (`func_020083fc`, actor `+0xc2`) picks their radii from `data_0209a1fc`. The port skipped that word.
+- `func_02034b14` gives both objects the active look, and `func_02034ac4` puts palette `0x88` on them when the rings have closed.
+- `func_0205d414`, `func_0205d490` and `func_0205d844` move the two cores half a turn round their midpoint in 0x18 ticks. `func_0205d760` starts effect movie 38 on each. Movie 38 is `coreactionexchangecore`, the one root cause 125 found no sender for.
+
+The class: everything the game's own code draws during a swap, at every swap. Movies that only that code starts were also missing from the DS set, because its movie rows came from the scripts alone.
+
+Guard: `script_exchange_report` in `script_exchange.c` sends the strands, the arcs, the glow and the rings each tick, and `draw_the_swap` in `script_view.c` draws them. `game.json` has a `linked` look, near white because the green filter of the ghost view darkens it to the pale green PC shows, and each movie the code starts carries its native number, which `movie_rows` in `ds_effect_movies.py` turns into a DS row. New tests in `test_exchange.c`, `test_effects_placed_on_the_screen.c`, `test_dead_core_holds_the_tip.c`, `test_soul_ghost_turn.c` and `test_ds_effect_movies.py` cover it, with 13 mutations.
+
+### 465. One end of a swapped pair stayed lavender when its script answered a tick late
+
+In the basketball swap on the playground (video 5:39:54.5, PC 6:06:30.0), the baseball turned pale during the arc and the basketball stayed lavender. On PC both are pale.
+
+A swap often hides both objects and shows two others in their places. Each script then names its new core with `0xa4` or `0xa5`. The two answers can come a tick apart. The port left its waiting phase at the first answer and ignored the second, so the hidden baseball stayed in the pair. The arc and the opening ring at that end took their place from the hidden object too.
+
+Native: `func_020611b4` stores the object, clears the waiting bit at `+0x7d` and sets the counter at `+0xb0` to 1. The tentacle's step at `0x0206032c` counts it down, and `func_0203447c` state 2 starts the arc only when both are zero. Each answer starts the count again.
+
+The class: every swap whose two scripts answer on different ticks, whichever end is late.
+
+Guard: `script_exchange_note_core` starts `ANSWER_WAIT_TICKS` at each answer. A new test in `test_exchange.c` answers for one end a tick after the other, with one mutation.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 
@@ -3601,5 +3642,5 @@ Guard: `tests/tools/test_mutation_check.py` works out which root tools `srcVita`
 
 - The route driver starts a dead talk from any distance. In st04_game010 a `dead_talk` step on `linne_core` ran with the soul on the telephone, six hops away, and skipped the bell, the pot ride and Rindge's talk. The route now walks there, but whether the pad path on the Vita enforces reach for a dead talk is not checked.
 - Missile's exchange (root cause 124), what is not ported or not checked: the swap effect (`func_0205e294`, `func_0205e2a4`, waited on by `func_0205e2b4`; the port waits the 0x19 chain ticks only), the outline drawn on the two cores, the 0x30-tick fade of the chain after Unlock (soul state 6), the button icons (the two pills are baked words, `Swap` and `Unlock`, with no icon, and their look is not compared to footage), and op 0xa5 outside a link, where native moves the chain root (`func_0206115c`). No routed scene uses a swap yet, so the pad path is covered by unit tests only.
-- Effects (root cause 125), what is not ported or not checked: `st03_onnpu_00` picks one of eight labels from a roll and a second variable the game sets, which the converter cannot describe, so it still plays as one plain loop (it is the one name in `STILL_PLAYED_AS_A_PLAIN_LOOP` in `check_effect_scripts.py`). Ops 0xb3 and 0xb9 on class effects with no port (lamps, goggles, `ef_black`) do nothing. `coreactionexchangecore` stops at frame 30 until native sends it to its label `finish`; the sender is not found and no set bakes it yet. The staff roll and the fades were not compared to footage or seen on the device, and the ending's sub screen (`pGameSubEnding`) is not drawn.
+- Effects (root cause 125), what is not ported or not checked: `st03_onnpu_00` picks one of eight labels from a roll and a second variable the game sets, which the converter cannot describe, so it still plays as one plain loop (it is the one name in `STILL_PLAYED_AS_A_PLAIN_LOOP` in `check_effect_scripts.py`). Ops 0xb3 and 0xb9 on class effects with no port (lamps, goggles, `ef_black`) do nothing. The staff roll and the fades were not compared to footage or seen on the device, and the ending's sub screen (`pGameSubEnding`) is not drawn.
 - Chapter 18 (st13_game020 to 022, then st15) can be entered in `script_replay` with `--start chapter --chapter-mark 17 --set-flag 1232 --set-flag 11c0 --set-flag 1145 --set-flag 11c3 --set-flag 11ea`. That is a diagnostic entry, not a route.

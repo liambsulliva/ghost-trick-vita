@@ -263,14 +263,14 @@ static int record_of(const struct script_actor_view *actor, int records_per_fram
     return actor->frame_word_index * records_per_frame + (actor->ticks_into_frame * records_per_frame) / DS_TICKS_PER_FRAME;
 }
 
-static void on_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
+static void on_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
 {
     const struct script_soul_style *style;
 
     if (is_scripted_view && !is_dead && !script_class_is_human(class_id)) {
         style = script_tables_phone_view_style(tables);
     } else {
-        style = script_tables_soul_style(tables, script_class_of_soul_style(class_id), script_class_is_human(class_id), has_core, is_active, is_dead);
+        style = script_tables_soul_style(tables, script_class_of_soul_style(class_id), script_class_is_human(class_id), has_core, look, is_dead);
     }
     if (style != NULL) {
         scene_stage_set_object_soul_tint(object_name, style->red, style->green, style->blue, style->alpha, style->is_flat, style->turns_with_ghost);
@@ -1104,12 +1104,12 @@ static void timed_soul_mark_changed(int is_shown, int core_info, int age_ticks, 
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
-static void timed_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, int is_active, int is_dead, int is_scripted_view)
+static void timed_soul_object_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
 {
     unsigned long long started_us;
 
     started_us = clock_now_us();
-    on_soul_object_styled(object_name, class_id, has_core, is_active, is_dead, is_scripted_view);
+    on_soul_object_styled(object_name, class_id, has_core, look, is_dead, is_scripted_view);
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
@@ -1216,6 +1216,7 @@ static const struct script_outputs bridge_outputs = {
     .phone_view_ended = scene_stage_clear_room,
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,
+    .soul_exchange_changed = script_view_exchange_changed,
     .soul_core_marked = timed_soul_core_marked,
     .soul_start_pulsed = script_view_soul_start_pulsed,
     .soul_mark_changed = timed_soul_mark_changed,
