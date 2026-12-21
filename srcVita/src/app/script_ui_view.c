@@ -853,12 +853,15 @@ static int draw_element(const struct ui_element *element, const struct playing_c
 
 static void draw_side_hud(void)
 {
+    const struct scene_stage *stage;
     const struct cached_texture *label;
     struct renderer_color tint;
     float cover;
     float dim;
 
-    cover = 1.0f - (1.0f - scene_stage_cover_amount()) * (1.0f - script_view_clock_cover_amount());
+    stage = scene_stage_view();
+    cover = stage->card_texture[0] != '\0' ? stage->fade_amount : scene_stage_cover_amount();
+    cover = 1.0f - (1.0f - cover) * (1.0f - script_view_clock_cover_amount());
     if (!hud.side_is_on || hud.swirl_is_on || cover >= 1.0f) {
         return;
     }
@@ -871,7 +874,7 @@ static void draw_side_hud(void)
     if (label != NULL) {
         draw_turned_sprite(label->texture, SIDE_LABEL_X, SIDE_LABEL_Y, SIDE_LABEL_LENGTH, SIDE_LABEL_THICKNESS, SIDE_LABEL_ROTATION, tint);
     }
-    if (hud.side_hourglass_is_out) {
+    if (hud.side_hourglass_is_out && stage->card_texture[0] == '\0') {
         draw_hourglass(SIDE_HOURGLASS_X, SIDE_HOURGLASS_Y, SIDE_HOURGLASS_SCALE, hud.fate_level, hud.fate_level, 1.0f, stream_phase, tint);
     }
 }

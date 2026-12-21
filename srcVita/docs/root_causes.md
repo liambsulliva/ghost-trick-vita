@@ -4315,6 +4315,12 @@ Native `func_02023fdc` sends ops 0xe and 0xd to `func_020521d4` to fade the disp
 
 Full portraits now fade with the white layer. Their own fade from root 378 still controls how they enter. `test_portraits_and_marks_turn_grey` checks both fades together, full white, the small speaker icon and the return to normal. Check both changes in Chapter 17 and the lamp in the Final Chapter.
 
+### 529. The chapter card hid the side label
+
+The Final Chapter title lost the side label both after Chapter 17 and from Chapter Select on df24fdbd. PC shows it at 8:28:48. Native `func_0203d378` starts the chapter save and `func_02011598` closes the status panel. The PC layout keeps the label separate from that panel (root 345).
+
+The room mask covers the world before the card draws. The label used that mask too. While a card is up, the label now follows the fade over the card and the hourglass stays hidden. The fate flag still controls whether the label belongs on screen. `check_each_full_cover_hides_the_side_hud` checks the label over a masked room, its half and full fades and the mask after the card closes.
+
 ## Still open
 
 A player can see or hear these:

@@ -314,6 +314,17 @@ static void check_each_full_cover_hides_the_side_hud(void)
     scene_effects_set_flash(effects, 0.0f);
     scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 0);
     CHECK_INT(side_hud_draws(), 0);
+    scene_stage_show_card("some_card");
+    CHECK_INT(side_hud_draws(), 1);
+    CHECK(fake_renderer_draw(0)->color.alpha == 1.0f);
+    scene_stage_set_fade(0.5f);
+    CHECK_INT(side_hud_draws(), 1);
+    CHECK(fake_renderer_draw(0)->color.alpha == 0.5f);
+    scene_stage_set_fade(1.0f);
+    CHECK_INT(side_hud_draws(), 0);
+    scene_stage_set_fade(0.0f);
+    scene_stage_hide_card();
+    CHECK_INT(side_hud_draws(), 0);
     scene_effects_set_cover_mask(effects, 1, 0, 1.0f, 1);
     CHECK_INT(side_hud_draws(), 0);
     scene_effects_set_cover_mask(effects, 1, 0, 0.25f, 0);
