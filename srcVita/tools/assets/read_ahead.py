@@ -6,12 +6,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bake_record
+import chapter_assets
 import packed_file
 import script_pack
 
 AHEAD_EXTENSION = ".ahead"
 BUNDLE_EXTENSION = ".anims"
 MOTIONS_EXTENSION = ".motions"
+SCRIPT_EXTENSION = ".lmg"
 ART_PLAN_NAME = "art_plan.txt"
 ACT_RUNS_MOST = 3
 
@@ -22,7 +24,7 @@ def read_lines(path):
 
 
 def art_plan_text(timeline_paths):
-    """One timeline for the whole game: what each scene draws, and the scenes and acts a player passes on the way.
+    """One timeline for the whole game: what each scene draws and plays, and the scenes and acts a player passes on the way.
 
     An act that runs often in a scene says nothing about how far the player is, so only rare acts stay."""
     visits = []
@@ -34,8 +36,8 @@ def art_plan_text(timeline_paths):
                 visits.append([(int(tick), "scene", fields[2])])
             elif len(fields) == 3 and fields[0] == "mark" and visits:
                 visits[-1].append((int(tick), "act", fields[2]))
-            elif len(fields) == 2 and fields[0] == "art" and visits:
-                visits[-1].append((int(tick), "art", fields[1]))
+            elif len(fields) == 2 and fields[0] in ("art", "sound") and visits:
+                visits[-1].append((int(tick), fields[0], fields[1]))
     lines = []
     for visit in visits:
         runs = collections.Counter(name for _, kind, name in visit if kind == "act")
@@ -43,21 +45,29 @@ def art_plan_text(timeline_paths):
     return "".join(lines)
 
 
+def light_names(scripts_folder, script_name):
+    """The lights a script makes have no motion table, so no motion row names them."""
+    path = os.path.join(scripts_folder, script_name + SCRIPT_EXTENSION)
+    if not os.path.exists(path):
+        return []
+    with open(path, "rb") as source:
+        script = chapter_assets.Script(script_name, source.read())
+    return [name for name, _, _ in chapter_assets.passing_lights_used(script)]
+
+
 def bundle_text(scripts_folder, animation_folder, script_name):
     parts = []
     path = os.path.join(scripts_folder, script_name + MOTIONS_EXTENSION)
     if not os.path.exists(path):
         return ""
-    seen = set()
-    for line in read_lines(path):
-        fields = line.split()
-        if len(fields) > 2 and fields[0] == "motion" and fields[2] not in seen:
-            seen.add(fields[2])
-            animation_path = os.path.join(animation_folder, fields[2] + ".anim")
-            if os.path.exists(animation_path):
-                with open(animation_path) as source:
-                    text = source.read()
-                parts.append(text if text.endswith("\n") else text + "\n")
+    rows = [line.split() for line in read_lines(path)]
+    names = [fields[2] for fields in rows if len(fields) > 2 and fields[0] == "motion"]
+    for name in dict.fromkeys(names + light_names(scripts_folder, script_name)):
+        animation_path = os.path.join(animation_folder, name + ".anim")
+        if os.path.exists(animation_path):
+            with open(animation_path) as source:
+                text = source.read()
+            parts.append(text if text.endswith("\n") else text + "\n")
     return "".join(parts)
 
 
@@ -145,7 +155,7 @@ def main():
     if arguments.timelines:
         plan = art_plan_text(arguments.timelines)
         bake_record.write_if_different(os.path.join(arguments.scripts_folder, ART_PLAN_NAME), plan.encode("ascii"))
-        print("art plan: %d scenes, %d acts, %d textures" % tuple(sum(line.startswith(kind) for line in plan.splitlines()) for kind in ("scene ", "act ", "art ")))
+        print("art plan: %d scenes, %d acts, %d textures, %d sounds" % tuple(sum(line.startswith(kind) for line in plan.splitlines()) for kind in ("scene ", "act ", "art ", "sound ")))
     script_pack.write_pack(arguments.scripts_folder)
     return 0
 

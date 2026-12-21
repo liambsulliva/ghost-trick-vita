@@ -33,6 +33,7 @@
 #include "script_view.h"
 #include "script_tables.h"
 #include "sound_engine.h"
+#include "system_sounds.h"
 #include "record_reveal.h"
 #include "texture_cache.h"
 #include "ds_units.h"
@@ -758,9 +759,6 @@ static void request_audio(void)
             preload_music_name = row->name;
             music_request_prepare(row->name);
         }
-        if (row->kind == SCRIPT_PRELOAD_SOUND) {
-            sound_request_prepare(row->name);
-        }
     }
 }
 
@@ -886,7 +884,7 @@ static int audio_is_ready(void)
 {
     int is_ready;
 
-    is_ready = sound_prepare_is_done() && (preload_music_name == NULL || music_prepare_is_done(preload_music_name));
+    is_ready = preload_music_name == NULL || music_prepare_is_done(preload_music_name);
     if (!is_ready && clock_now_us() - audio_wait_started_us > LONGEST_AUDIO_PRELOAD_US) {
         run_log_write("script audio_wait_gave_up name=%s", entry);
         return 1;
@@ -1571,6 +1569,7 @@ void script_player_note_mark(const char *what, const char *name)
         snprintf(script_now, sizeof(script_now), "%s", name);
         load_script_animations(name);
         take_checkpoint(name);
+        system_sounds_prepare();
         pause_clock_note_scene(data != NULL ? data->machine.chapter_mark : 0, name);
     }
     if (((strcmp(run_until_kind, "step") == 0 && strcmp(what, "route_step_done") == 0) || (strcmp(run_until_kind, "ready") == 0 && strcmp(what, "route_step_ready") == 0)) && route_step_number_is(name, run_until_name)) {

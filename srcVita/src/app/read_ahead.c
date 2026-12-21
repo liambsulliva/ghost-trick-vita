@@ -4,6 +4,7 @@
 #include "crc32.h"
 #include "read_ahead.h"
 #include "run_log.h"
+#include "sound_engine.h"
 #include "text_lines.h"
 #include "texture_cache.h"
 
@@ -12,13 +13,16 @@
 #define READ_AHEAD_NEXT_SCAN "next %47s"
 #define READ_AHEAD_NEXT_PREFIX "next "
 #define READ_AHEAD_NEXT_FOR_SCAN "next_for %d %47s"
+#define ART_LINE "art "
+#define SOUND_LINE "sound "
 #define NO_POINT -1
 #define NO_CHAPTER_MARK -1
 
 /*
- * The timeline lists, in the order a whole-game replay drew them, the art each scene uses. Its
- * lines are "scene <tick> <script>", "act <tick> <act>" and "art <tick> <texture>". Scenes and acts
- * are the points a player passes too, so each one says where in the timeline the player is.
+ * The timeline lists, in the order a whole-game replay used them, the art and sounds of each scene.
+ * Its lines are "scene <tick> <script>", "act <tick> <act>", "art <tick> <texture>" and
+ * "sound <tick> <sound>". Scenes and acts are the points a player passes too, so each one says
+ * where in the timeline the player is.
  */
 struct timeline_point {
     unsigned int tick;
@@ -90,6 +94,14 @@ static int read_line(unsigned int line_start, unsigned int line_end, unsigned in
     return *name_length > 0;
 }
 
+static int line_is(unsigned int line_start, unsigned int line_end, const char *kind)
+{
+    unsigned int length;
+
+    length = (unsigned int)strlen(kind);
+    return line_end - line_start > length && memcmp(&timeline[line_start], kind, length) == 0;
+}
+
 int read_ahead_use_timeline(const char *text, unsigned int text_size)
 {
     unsigned int line_start;
@@ -107,7 +119,7 @@ int read_ahead_use_timeline(const char *text, unsigned int text_size)
         unsigned int name_length;
 
         line_end = end_of_line(line_start);
-        if (line_end - line_start < 5 || memcmp(&text[line_start], "art ", 4) == 0) {
+        if (line_end - line_start < 5 || line_is(line_start, line_end, ART_LINE) || line_is(line_start, line_end, SOUND_LINE)) {
             continue;
         }
         if (point_count >= READ_AHEAD_POINT_MAX) {
@@ -262,7 +274,7 @@ void read_ahead_set_lookahead_scale(int scale)
 
 int read_ahead_step(unsigned int tick)
 {
-    char texture_name[ASSET_NAME_MAX];
+    char asset_name[ASSET_NAME_MAX];
     unsigned int planned_tick;
     unsigned int line_start;
     unsigned int line_end;
@@ -289,12 +301,18 @@ int read_ahead_step(unsigned int tick)
             window_start = line_end + 1;
             continue;
         }
-        if (memcmp(&timeline[line_start], "art ", 4) != 0 || name_length >= sizeof(texture_name)) {
+        if (name_length >= sizeof(asset_name)) {
             continue;
         }
-        memcpy(texture_name, name, name_length);
-        texture_name[name_length] = '\0';
-        texture_cache_keep_or_start_reading_ahead(texture_name);
+        memcpy(asset_name, name, name_length);
+        asset_name[name_length] = '\0';
+        if (line_is(line_start, line_end, ART_LINE)) {
+            texture_cache_keep_or_start_reading_ahead(asset_name);
+        } else if (line_is(line_start, line_end, SOUND_LINE)) {
+            sound_request_prepare(asset_name);
+        } else {
+            continue;
+        }
         requested = requested + 1;
     }
     return requested;

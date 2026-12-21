@@ -113,8 +113,24 @@ static void test_the_final_movie_plays_its_own_sound_over_quieter_music(void)
     CHECK_INT(count_in_log("kind=music_volume name=final_jump"), 1);
 }
 
+static void test_only_a_message_with_no_text_at_all_is_reported(void)
+{
+    static const char lines[] = "line m02_0005 0 1 text_m02_0005_0 480 200\n";
+    const struct script_outputs *outputs;
+
+    outputs = start_with_a_class_movie();
+    CHECK(script_tables_read_text_lines(&tables, lines, (unsigned int)strlen(lines)));
+    outputs->narration_changed("m02_0005", SCRIPT_NARRATION_GROUP_IN, 0);
+    outputs->narration_changed("m02_0005", SCRIPT_NARRATION_GROUP_IN, 1);
+    CHECK_INT(count_in_log("kind=text_show"), 1);
+    CHECK_INT(count_in_log("no_text_lines"), 0);
+    outputs->narration_changed("m99_0000", SCRIPT_NARRATION_GROUP_IN, 0);
+    CHECK_INT(count_in_log("no_text_lines name=m99_0000"), 1);
+}
+
 int main(void)
 {
+    test_only_a_message_with_no_text_at_all_is_reported();
     test_a_movie_with_no_sound_of_its_own_stays_silent();
     test_the_final_movie_plays_its_own_sound_over_quieter_music();
     test_the_same_tick_duplicate_waits_for_the_frames();

@@ -1,11 +1,14 @@
 import os
+import struct
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets"))
 
+import chapter_assets
 import read_ahead
+import synthetic_files
 
 
 def write(folder, name, text):
@@ -32,6 +35,7 @@ class ReadAheadTest(unittest.TestCase):
                 "100\tmark script_begun second",
                 "105\tmark act_begun loop_act",
                 "110\tart cup_00",
+                "112\tsound gim_046",
             ]) + "\n")
             plan = read_ahead.art_plan_text([part0, part1])
         self.assertEqual(plan, "\n".join([
@@ -42,6 +46,7 @@ class ReadAheadTest(unittest.TestCase):
             "scene 100 second",
             "act 105 loop_act",
             "art 110 cup_00",
+            "sound 112 gim_046",
         ]) + "\n")
 
     def test_each_script_and_each_root_names_the_next_script_with_animations_the_replay_played(self):
@@ -100,6 +105,19 @@ class ReadAheadTest(unittest.TestCase):
             write(animations, "t_ball.anim", "animation t_ball\nloops 1\n")
             write(animations, "t_hand.anim", "animation t_hand\nloops 0")
             self.assertEqual(read_ahead.bundle_text(scripts, animations, "scene"), "animation t_ball\nloops 1\nanimation t_hand\nloops 0\n")
+
+    def test_a_bundle_holds_the_lights_its_script_makes(self):
+        class_id, (light, _, _) = next(iter(chapter_assets.PASSING_LIGHTS.items()))
+        words = [chapter_assets.FREE_UNIT_OP, class_id & 0xffff, class_id >> 16, 0, 0]
+        code = struct.pack("<%dH" % len(words), *words)
+        header = synthetic_files.SCRIPT_ID + struct.pack("<IIII", 0, len(code), 2, 4)
+        with tempfile.TemporaryDirectory() as folder:
+            write(folder, "scene.motions", "motion 1a2b t_ball 1\n")
+            write(folder, "t_ball.anim", "animation t_ball\n")
+            write(folder, light + ".anim", "animation %s\n" % light)
+            with open(os.path.join(folder, "scene.lmg"), "wb") as output:
+                output.write(header.ljust(synthetic_files.SCRIPT_CODE_START, b"\0") + code + b"\0" * 6)
+            self.assertEqual(read_ahead.bundle_text(folder, folder, "scene"), "animation t_ball\nanimation %s\n" % light)
 
 
 if __name__ == "__main__":

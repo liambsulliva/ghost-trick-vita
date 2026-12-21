@@ -29,8 +29,7 @@
 enum script_preload_kind {
     SCRIPT_PRELOAD_ANIMATION,
     SCRIPT_PRELOAD_TEXTURE,
-    SCRIPT_PRELOAD_MUSIC,
-    SCRIPT_PRELOAD_SOUND
+    SCRIPT_PRELOAD_MUSIC
 };
 
 enum script_effect_kind {

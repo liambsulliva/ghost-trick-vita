@@ -107,13 +107,13 @@ fail script route_no_player_input
 known script script_change_past_baked_files | the story's last jump, GOTO TITLE, names no script file
 known script stored_only | ops the port files as stores only
 known sound dropped | fast-forward starts sounds faster than the voices free up
-known sound prepare_list_full | the whole game names more sounds than are prepared ahead; the rest load when first played
+fail sound prepare_list_full
 known texture absent | DS mode: slots the cartridge has no art for, each with its reason in game.json ds_absent_textures; nothing is drawn
 known title needs_art | the DS set bakes no title art, so it starts in the opening
 ok --- launch
 ok animation coverage
 ok animation evicted
-ok animation read_from_card
+fail animation read_from_card
 ok animation selected
 ok art set
 ok asset sets
