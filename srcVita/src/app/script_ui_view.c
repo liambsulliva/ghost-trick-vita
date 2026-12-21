@@ -1123,7 +1123,7 @@ static int point_is_in_box(float x, float y, float left, float top, float width,
 
 static int the_picture_is_covered(void)
 {
-    return scene_stage_view()->card_texture[0] != '\0' || scene_stage_cover_amount() >= 1.0f;
+    return hud.phone_book_is_up || scene_stage_view()->card_texture[0] != '\0' || scene_stage_cover_amount() >= 1.0f;
 }
 
 static const char *const question_lines[SCRIPT_QUESTION_KIND_COUNT] = {

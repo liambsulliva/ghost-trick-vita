@@ -4187,6 +4187,12 @@ The UpdatePhoneDemo exception in `func_02013b18` arms one forced rename. Native 
 
 `test_banners_wait_for_play` checks two numbers in one visit, the forced rename, the held book and the return to play. `test_pause_people` covers a missing intermediate card. The full Mac replay showed 13 entries in 12 visits and reached the title at tick 1943094. Check all 12 against V47 on the Vita.
 
+### 513. The phone book left the hint balloon and buttons on screen
+
+V41 found a square prompt over the title on five destination lists. Native op 0x77 calls `func_020123a0` to halt play and hand control to the book. The PC picture at 1:15:57 shows the book without the hint. The port routed input to the book but still drew the gameplay controls underneath it.
+
+The phone book now covers those controls for drawing and touch tests. The balloon keeps its anchor while the book is open. `test_script_ui_view` checks the shade, Ghost and Pause buttons and a balloon target across opening and closing.
+
 ## Still open
 
 A player can see or hear these:
