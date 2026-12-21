@@ -2525,6 +2525,25 @@ static void test_the_app_boots_into_the_title_screen_and_new_game_starts_the_ope
     viewer_app_stop();
 }
 
+static void test_boot_shows_the_logo_and_an_art_set_switch_does_not(void)
+{
+    set_up_platform();
+    set_up_title_assets(1);
+    add_texture("capcom_logo", 560, 124);
+    viewer_app_start("assets");
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_LOGO);
+    run_frames(10);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
+    viewer_app_keep_settings_for_switch();
+    viewer_app_stop();
+    viewer_app_start("assets");
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
+    viewer_app_stop();
+    viewer_app_start("assets");
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_LOGO);
+    viewer_app_stop();
+}
+
 static void test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was(void)
 {
     static const unsigned int code[] = { INPUT_UP, INPUT_UP, INPUT_DOWN, INPUT_DOWN, INPUT_LEFT, INPUT_RIGHT, INPUT_LEFT, INPUT_RIGHT, INPUT_CIRCLE, INPUT_CROSS };
@@ -3189,6 +3208,7 @@ int main(void)
     test_a_scene_the_plan_did_not_expect_drops_the_prepared_animations();
     test_stopping_while_the_next_animations_are_parsed_waits_and_frees_them();
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
+    test_boot_shows_the_logo_and_an_art_set_switch_does_not();
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();
     check_continue_runs_the_load_handler(GAME_SAVE_AUTO);

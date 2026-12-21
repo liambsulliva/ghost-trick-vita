@@ -128,7 +128,7 @@ Both names went into `ds_absent_textures` in `5f20d0c7` (2026-11-15), the day be
 
 ### 13. Other still-open items worth a beta note — visible (both)
 
-From `root_causes.md` Still open, unchanged by this audit: telephone lines and neon are tracked and not drawn; effect classes with no port (`uPhoneBorderEffect` 59, `uBlackDarkness` 151/228/229, `uLanternLightBlackSt02_01` 119 with 57 sites in stage 2, `uNightVisionGoggle`, `uElectricTorch`); the ripple (effect 6, 50 sites); one light circle at a time; the title screen plays no music and shows no boot logos; 49 talk and balloon labels the remaster's text lacks; the Minutes Before Death card's middle line. Each is already documented there with its native function.
+From `root_causes.md` Still open, unchanged by this audit: telephone lines and neon are tracked and not drawn; effect classes with no port (`uPhoneBorderEffect` 59, `uBlackDarkness` 151/228/229, `uLanternLightBlackSt02_01` 119 with 57 sites in stage 2, `uNightVisionGoggle`, `uElectricTorch`); the ripple (effect 6, 50 sites); one light circle at a time; the title screen plays no music; 49 talk and balloon labels the remaster's text lacks; the Minutes Before Death card's middle line. Each is already documented there with its native function.
 
 ## Quick wins
 

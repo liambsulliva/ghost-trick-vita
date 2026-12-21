@@ -20,6 +20,8 @@
 #define FLASH_STEPS 4
 #define HOLD_STEPS 120
 #define FADE_STEPS 60
+#define LOGO_FADE_STEPS 15
+#define LOGO_HOLD_STEPS 90
 #define CURSOR_SOUND 1
 #define PICK_SOUND 26
 #define SOUND_LOG_MAX 16
@@ -545,8 +547,192 @@ static void test_the_ds_title_never_asks_for_the_remastered_notebook_art(void)
     CHECK_INT(the_title_asks_for_the_notebook_art(1), 0);
 }
 
+static void start_with_ds_art(int with_save)
+{
+    start_with_art(with_save);
+    fake_files_add_rgba_texture("set/textures/title_junkyard.gtex", 256, 192);
+    fake_files_add_rgba_texture("set/textures/title_junkyard_ghost.gtex", 256, 192);
+    texture_cache_use_sharp_art(1);
+}
+
+static int draws_of(const char *name)
+{
+    const struct cached_texture *texture;
+    const struct fake_draw *draw;
+    int count;
+    int index;
+
+    texture = texture_cache_use_or_start_loading(name);
+    count = 0;
+    for (index = 0; texture != NULL && index < fake_renderer_draw_count(); index++) {
+        draw = fake_renderer_draw(index);
+        count = count + (!draw->is_filled_rect && draw->texture == texture->texture && draw->color.alpha > 0.0f);
+    }
+    return count;
+}
+
+static void test_the_ds_title_shows_the_junkyard_and_a_pick_turns_it_to_the_ghost_one(void)
+{
+    start_with_ds_art(1);
+    open_until_shown();
+    (void)cover();
+    CHECK_INT(draws_of(TITLE_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_GHOST_JUNKYARD_NAME), 0);
+    CHECK_INT(draws_of("pause_backdrop"), 0);
+    press(INPUT_CROSS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_HOLDING);
+    (void)cover();
+    CHECK_INT(draws_of(TITLE_JUNKYARD_NAME), 0);
+    CHECK_INT(draws_of(TITLE_GHOST_JUNKYARD_NAME), 1);
+    wait_steps(HOLD_STEPS + FADE_STEPS / 2);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_HIDING);
+    (void)cover();
+    CHECK_INT(draws_of(TITLE_GHOST_JUNKYARD_NAME), 1);
+    texture_cache_use_sharp_art(0);
+}
+
+static void test_a_set_without_the_junkyard_keeps_the_gear_picture(void)
+{
+    start_with_art(1);
+    open_until_shown();
+    (void)cover();
+    CHECK_INT(draws_of("pause_backdrop"), 1);
+    start_with_art(1);
+    texture_cache_use_sharp_art(1);
+    open_until_shown();
+    (void)cover();
+    CHECK_INT(draws_of("pause_backdrop"), 1);
+    texture_cache_use_sharp_art(0);
+}
+
+static void test_the_ds_buttons_leave_the_middle_clear_and_every_one_can_be_reached(void)
+{
+    int with_save;
+    int item;
+
+    for (with_save = 0; with_save < 2; with_save++) {
+        for (item = 0; item < TITLE_MENU_ITEM_COUNT; item++) {
+            start_with_ds_art(with_save);
+            open_until_shown();
+            touch(1, 480.0f, 262.0f);
+            touch(0, 480.0f, 262.0f);
+            touch(1, 480.0f, 350.0f);
+            touch(0, 480.0f, 350.0f);
+            CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+            CHECK(!title_menu_dialog_is_open());
+            if (title_menu_shows(item)) {
+                CHECK(steer_to(item));
+            }
+        }
+    }
+    texture_cache_use_sharp_art(0);
+}
+
+static void open_logo_until_held(void)
+{
+    fake_files_add_rgba_texture("set/textures/capcom_logo.gtex", 560, 124);
+    title_menu_open_after_the_logo();
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_LOGO);
+    while (title_menu_phase() == TITLE_PHASE_WAITING_FOR_LOGO) {
+        press(0);
+    }
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
+}
+
+static float logo_alpha(void)
+{
+    const struct fake_draw *draw;
+
+    draw = cover();
+    CHECK(title_menu_cover_alpha() >= 1.0f);
+    return draw->is_filled_rect ? 0.0f : draw->color.alpha;
+}
+
+static void test_the_boot_logo_fades_in_holds_and_fades_out_before_the_title(void)
+{
+    start_with_art(1);
+    open_logo_until_held();
+    CHECK(logo_alpha() == 0.0f);
+    wait_steps(LOGO_FADE_STEPS / 3);
+    CHECK(logo_alpha() > 0.3f && logo_alpha() < 0.4f);
+    wait_steps(LOGO_FADE_STEPS - LOGO_FADE_STEPS / 3);
+    CHECK(logo_alpha() == 1.0f);
+    CHECK_INT(draws_of(TITLE_BOOT_LOGO_NAME), 1);
+    wait_steps(LOGO_HOLD_STEPS);
+    CHECK(logo_alpha() == 1.0f);
+    wait_steps(LOGO_FADE_STEPS - 1);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
+    CHECK(logo_alpha() < 0.1f);
+    wait_steps(1);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
+    wait_steps(SETTLE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+}
+
+static void test_the_titles_own_art_loads_behind_the_logo(void)
+{
+    static const char *const names[] = { "pause_backdrop", "title_logo", "hud_button_art", "pause_widgets" };
+    unsigned int index;
+
+    start_with_art(1);
+    open_logo_until_held();
+    wait_steps(LOGO_FADE_STEPS + LOGO_HOLD_STEPS / 2);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
+    for (index = 0; index < sizeof(names) / sizeof(names[0]); index++) {
+        CHECK_INT(texture_cache_use_or_start_loading(names[index])->state, CACHED_TEXTURE_READY);
+    }
+}
+
+static void test_a_press_or_a_tap_ends_the_logo_and_picks_nothing(void)
+{
+    float before;
+
+    start_with_art(1);
+    open_logo_until_held();
+    wait_steps(LOGO_FADE_STEPS + 5);
+    press(INPUT_CROSS);
+    wait_steps(LOGO_FADE_STEPS - 1);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
+    wait_steps(1);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
+    wait_steps(SETTLE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+    CHECK_INT(sound_count, 0);
+    open_logo_until_held();
+    wait_steps(LOGO_FADE_STEPS / 3);
+    before = logo_alpha();
+    press(INPUT_START);
+    CHECK(logo_alpha() < before + 0.1f && logo_alpha() > before - 0.1f);
+    wait_steps(LOGO_FADE_STEPS / 3 + 1);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
+    open_logo_until_held();
+    wait_steps(LOGO_FADE_STEPS);
+    touch(0, 0.0f, 0.0f);
+    touch(1, 630.0f, 262.0f);
+    wait_steps(LOGO_FADE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
+    touch(1, 630.0f, 262.0f);
+    wait_steps(SETTLE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+}
+
+static void test_a_set_without_the_logo_opens_the_title_at_once(void)
+{
+    start_with_art(1);
+    title_menu_open_after_the_logo();
+    wait_steps(SETTLE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+}
+
 int main(void)
 {
+    test_the_ds_title_shows_the_junkyard_and_a_pick_turns_it_to_the_ghost_one();
+    test_a_set_without_the_junkyard_keeps_the_gear_picture();
+    test_the_ds_buttons_leave_the_middle_clear_and_every_one_can_be_reached();
+    test_the_boot_logo_fades_in_holds_and_fades_out_before_the_title();
+    test_the_titles_own_art_loads_behind_the_logo();
+    test_a_press_or_a_tap_ends_the_logo_and_picks_nothing();
+    test_a_set_without_the_logo_opens_the_title_at_once();
     test_the_ds_title_never_asks_for_the_remastered_notebook_art();
     test_without_a_save_only_new_game_options_and_language_show();
     test_with_a_save_the_cursor_starts_on_continue_and_picks_it();

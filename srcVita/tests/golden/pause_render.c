@@ -22,6 +22,7 @@
 
 #define SET "set"
 #define PATH_MOST 512
+#define LOGO_STEPS 60
 #define SETTLE_STEPS 80
 #define PAN_STEPS 40
 #define LOAD_ROUNDS 4
@@ -30,10 +31,12 @@
 
 static const char *const tables[] = { "pause/cat.txt", "pause/cat_track.txt", "pause/labels.txt", "pause/widgets.txt", "pause/people.txt", "pause/clock.txt" };
 static const char *const fixed_textures[] = { "pause_backdrop", "pause_spotlight", "pause_labels", "pause_widgets", "hud_sheet", "pause_people_thumbs", "pause_people_spot", "pause_clock", "title_logo", "hud_button_art" };
+static const char *const title_textures[] = { "title_junkyard", "title_junkyard_ghost", "capcom_logo" };
 static int drawing_the_title;
 static int drawing_the_loading_screen;
 static int title_has_save;
 static int title_is_cleared;
+static int title_shows_the_logo;
 static char texture_names[1024][ASSET_NAME_MAX];
 static unsigned char notes[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
 static int texture_name_count;
@@ -77,14 +80,14 @@ static void add_file_as(const char *disk_path, const char *fake_path, int is_req
     free(bytes);
 }
 
-static void add_disk_file_stored_at(const char *assets_folder, const char *stored_path, const char *relative_path)
+static void add_disk_file_stored_at(const char *assets_folder, const char *stored_path, const char *relative_path, int is_required)
 {
     char disk_path[PATH_MOST];
     char fake_path[PATH_MOST];
 
     snprintf(disk_path, sizeof(disk_path), "%s/%s", assets_folder, stored_path);
     snprintf(fake_path, sizeof(fake_path), "%s/%s", SET, relative_path);
-    add_file_as(disk_path, fake_path, getenv(DS_SET_VARIABLE) == NULL);
+    add_file_as(disk_path, fake_path, is_required && getenv(DS_SET_VARIABLE) == NULL);
     if (language_code != NULL) {
         snprintf(disk_path, sizeof(disk_path), "%s/%s/%s/%s", assets_folder, ASSET_LANGUAGE_FOLDER, language_code, stored_path);
         snprintf(fake_path, sizeof(fake_path), "%s/%s/%s/%s", SET, ASSET_LANGUAGE_FOLDER, language_code, relative_path);
@@ -94,7 +97,7 @@ static void add_disk_file_stored_at(const char *assets_folder, const char *store
 
 static void add_disk_file(const char *assets_folder, const char *relative_path)
 {
-    add_disk_file_stored_at(assets_folder, relative_path, relative_path);
+    add_disk_file_stored_at(assets_folder, relative_path, relative_path, 1);
 }
 
 static int language_of(const char *code)
@@ -110,7 +113,7 @@ static int language_of(const char *code)
     exit(2);
 }
 
-static void add_texture(const char *assets_folder, const char *name)
+static void add_texture_that_may_be_missing(const char *assets_folder, const char *name, int is_required)
 {
     char relative_path[PATH_MOST];
 
@@ -118,9 +121,14 @@ static void add_texture(const char *assets_folder, const char *name)
 
     snprintf(relative_path, sizeof(relative_path), "textures/%s.gtex", name);
     snprintf(stored_path, sizeof(stored_path), "textures/%02x/%s.gtex", crc32_add(0u, (const unsigned char *)name, (unsigned int)strlen(name)) % TEXTURE_BUCKETS_ON_DISK, name);
-    add_disk_file_stored_at(assets_folder, stored_path, relative_path);
+    add_disk_file_stored_at(assets_folder, stored_path, relative_path, is_required);
     snprintf(texture_names[texture_name_count], ASSET_NAME_MAX, "%s", name);
     texture_name_count = texture_name_count + 1;
+}
+
+static void add_texture(const char *assets_folder, const char *name)
+{
+    add_texture_that_may_be_missing(assets_folder, name, 1);
 }
 
 static void press(unsigned int buttons)
@@ -179,7 +187,7 @@ static int every_chapter_is_reached(int chapter)
 
 static const char *read_title_mode(const char *buttons)
 {
-    static const char *const modes[] = { "title:", "title_save:", "title_clear:" };
+    static const char *const modes[] = { "title:", "title_save:", "title_clear:", "title_logo:" };
     unsigned int index;
 
     if (strncmp(buttons, "loading:", 8) == 0) {
@@ -189,8 +197,9 @@ static const char *read_title_mode(const char *buttons)
     for (index = 0; index < sizeof(modes) / sizeof(modes[0]); index++) {
         if (strncmp(buttons, modes[index], strlen(modes[index])) == 0) {
             drawing_the_title = 1;
-            title_has_save = index > 0;
-            title_is_cleared = index > 1;
+            title_has_save = index == 1 || index == 2;
+            title_is_cleared = index == 2;
+            title_shows_the_logo = index == 3;
             return buttons + strlen(modes[index]);
         }
     }
@@ -357,7 +366,7 @@ int main(int argc, char **argv)
     int page;
 
     if (argc < 3) {
-        fprintf(stderr, "usage: pause_render <assets folder> <[title: | title_save: | title_clear: | loading:]buttons: u d l r x o L R, . waits> [notes list:id:level,...] [clock chapter:script:plate] [language code]\n");
+        fprintf(stderr, "usage: pause_render <assets folder> <[title: | title_save: | title_clear: | title_logo: | loading:]buttons: u d l r x o L R, . waits> [notes list:id:level,...] [clock chapter:script:plate] [language code]\n");
         return 2;
     }
     fake_files_reset();
@@ -379,6 +388,9 @@ int main(int argc, char **argv)
     }
     for (index = 0; index < sizeof(fixed_textures) / sizeof(fixed_textures[0]); index++) {
         add_texture(argv[1], fixed_textures[index]);
+    }
+    for (index = 0; index < sizeof(title_textures) / sizeof(title_textures[0]); index++) {
+        add_texture_that_may_be_missing(argv[1], title_textures[index], 0);
     }
     texture_cache_init(SET "/textures", 256u << 20);
     texture_cache_use_sharp_art(getenv(DS_SET_VARIABLE) != NULL);
@@ -410,12 +422,16 @@ int main(int argc, char **argv)
     } else if (drawing_the_title) {
         title_menu_use(title_save_exists, title_game_is_cleared, title_erases);
         pause_chapters_use(every_chapter_is_reached);
-        title_menu_open();
+        if (title_shows_the_logo) {
+            title_menu_open_after_the_logo();
+        } else {
+            title_menu_open();
+        }
     } else {
         pause_chapters_use(every_chapter_is_reached);
         pause_menu_open();
     }
-    wait_steps(SETTLE_STEPS);
+    wait_steps(title_shows_the_logo ? LOGO_STEPS : SETTLE_STEPS);
     press_each(buttons);
     for (index = 0; index < (unsigned int)texture_name_count; index++) {
         const struct cached_texture *entry = texture_cache_use_or_start_loading(texture_names[index]);

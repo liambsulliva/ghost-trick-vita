@@ -4097,6 +4097,22 @@ Native `func_0202a034` passes the song to `func_0202a044`. Choosing a recording 
 
 With both sets installed, DS art takes Arranged from the remastered set. If the remastered set was built from the APK alone, it takes Original from the DS set. The visual filter still chooses all pictures and sound effects. `check_music_switch` in `tests/integration/test_asset_sets.c` checks the saved setting and a change during play in both directions.
 
+### 499. The DS title had only the cartridge's top screen
+
+The DS title is two pictures. The top screen has the gears and the logo (`func_ov005_020d443c`, texture 1042). The bottom screen has the junkyard behind the buttons, a sprite that `func_020679b8` makes and `func_02067a04` plays from resource `state + 0x69`. Resource 0x69 is the junkyard in its real colours with Sissel's body in it, and 0x6a is the same junkyard as a red wireframe with Sissel's glowing pose. `func_ov005_020d44f4` starts on the first. `func_ov005_020d40c0` changes to the second on the white flash after a pick that starts play. The port took the title's art from `cpac_3d.bin` alone, so it never saw the pictures in `cpac_2d.bin`. The remaster's own title (`ui020100.gui`) has no junkyard, so the remastered set was already complete.
+
+`tools/assets/ds_title.py` bakes both pictures from the sprite pack, and `title_menu.c` draws them behind the DS set's title, changing on the same flash. The DS buttons stand at the sides, because Sissel is in the middle of the picture. A set without the pictures keeps the gears.
+
+Guard: `tests/unit/test_title_menu.c` checks which picture shows while the menu waits, holds and fades, the fallback, and that every button can still be reached with the d-pad. `tests/tools/test_ds_title.py` checks the bake and that a picture that is not a whole screen is left out.
+
+### 500. The title opened without the boot logo
+
+`GOTO TITLE` and boot both push pLogo before pGameTitle. Its sequence `func_ov001_020d3b60` shows two pages, each with a 15-tick fade in, a 90-tick hold and a 15-tick fade out. Page one is the Capcom logo. Page two has the Nintendo licence line and the Mobiclip logo. Neither is true of the port, so it shows page one only. The PC version shows the Capcom logo and then the RE Engine's, which the port leaves out for the same reason.
+
+`title_menu_open_after_the_logo` shows the logo with native's timing. The DS set takes it from the cartridge (`ds_title.py`), and the remastered set takes the remaster's own (`capcom_logo` in `screen_textures`), drawn at the size the PC version uses. The title's art and the renderer's warm-up load behind it. Native lets a press end the hold only when a flag is set (`data_020cff60[0x10]`), and the port always allows it. A set without the logo opens the title at once. Boot and the end of the story show it. The pause menu's Title entry and a change of art set do not.
+
+Guard: `tests/unit/test_title_menu.c` checks the fades, that the title's art is ready before the logo ends, that a press or a tap ends it and picks nothing, and a set with no logo. `tests/integration/test_viewer_app.c` checks that boot shows it and a change of art set does not.
+
 ## Still open
 
 A player can see or hear these:
@@ -4105,7 +4121,7 @@ A player can see or hear these:
 - The line of a core's label takes one of 14 shapes in the PC version. The port uses the rising line in the ghost view and for a core with no action, the flat line in the living world for a core with one, and the side with more room. The footage fits none of that. The umbrella and the desk lamp are flat in both views, and the cot rises in the ghost view. The desk lamp's `???` rises to the left from the left half of the screen. The DS keeps the words on its panel, so native has no rule for it, and where the remaster keeps the choice is not found.
 - The Swap pill has no flame icon, which the PC version draws at its left end.
 - The rollback menu after a failed rescue or an hourglass press is not drawn. Native `func_0203b72c` offers a cancel, the retry, and a return to the op 0xfd checkpoint (`func_02011c80`). The port asks one Yes/No question at an hourglass press (root cause 223) and retries without asking after a game over (root cause 51).
-- The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are in `cpac_2d.bin` and which no set bakes. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown. The title plays no music, and `func_ov005_020d3b08` asks for none.
+- The title plays no music, and `func_ov005_020d3b08` asks for none.
 
 Nothing a player can notice:
 

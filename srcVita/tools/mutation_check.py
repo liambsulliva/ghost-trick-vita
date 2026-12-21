@@ -30,6 +30,7 @@ TESTS_THAT_INCLUDE_THE_SOURCE = {
 }
 TEST_FILES_MOST_LIKELY_TO_CATCH = {
     "bake_record.py": ("test_bake_record.py", "test_narration.py"),
+    "ds_title.py": ("test_ds_title.py",),
     "bubble_art.py": ("test_bubble_art.py", "test_end_to_end.py"),
     "convert_assets.py": ("test_convert_assets.py", "test_end_to_end.py"),
     "android_package.py": ("test_android_package.py", "test_extract_text_key.py"),
@@ -133,6 +134,13 @@ MUTATIONS = [
     ("src/app/viewer_app.c", "debug_controls_are_on = 0;\n        open_title", "open_title"),
     ("src/app/viewer_app.c", "    title_menu_close();\n    pending_background_index = NO_PENDING_BACKGROUND;\n    scene_player_stop();\n    script_player_play(name);", "    pending_background_index = NO_PENDING_BACKGROUND;\n    scene_player_stop();\n    script_player_play(name);"),
     ("src/app/title_menu.c", "cursor = has_save ? TITLE_ITEM_CONTINUE : TITLE_ITEM_NEW_GAME;", "cursor = TITLE_ITEM_NEW_GAME;"),
+    ("src/app/title_menu.c", "phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING ? TITLE_GHOST_JUNKYARD_NAME", "phase == TITLE_PHASE_HOLDING ? TITLE_GHOST_JUNKYARD_NAME"),
+    ("src/app/title_menu.c", "if (!texture_cache_sharp_art_is_on() || !texture_is_ready(name)) {", "if (!texture_cache_sharp_art_is_on()) {"),
+    ("src/app/title_menu.c", "left = is_ds ? DS_LEFT_COLUMN_X : LEFT_COLUMN_X;", "left = LEFT_COLUMN_X;"),
+    ("src/app/title_menu.c", "phase_ticks = LOGO_TICKS - phase_ticks;", "phase_ticks = LOGO_TICKS - LOGO_FADE_TICKS;"),
+    ("src/app/title_menu.c", "pressed = lands ? INPUT_CROSS : 0;", "pressed = 0;"),
+    ("src/app/viewer_app.c", "open_title(!started_for_a_switch);", "open_title(1);"),
+    ("src/app/viewer_app.c", "        started_for_a_switch = 0;\n", ""),
     ("src/app/title_menu.c", "if (shown[TITLE_ITEM_CONTINUE]) {\n            sound(CURSOR_SOUND_KIND);", "if (0) {\n            sound(CURSOR_SOUND_KIND);"),
     ("src/app/script_machine.c", "machine->title_is_wanted = strcmp(name, SCRIPT_TITLE_SCENE) == 0 || ", "machine->title_is_wanted = "),
     ("src/app/game_save.c", "save->game_cleared = save->game_cleared || newest.game_cleared;", ""),
@@ -1239,6 +1247,8 @@ PYTHON_MUTATIONS += [
     ("tools/assets/ds_ghost_looks.py", "PAINT_BRIGHTNESS, True]", "PAINT_BRIGHTNESS, False]"),
     ("tools/assets/script_assets.py", "turns = style[5] if len(style) > SOUL_STYLE_NUMBERS else is_soul_red(style)", "turns = is_soul_red(style)"),
     ("tools/route_check.py", "\"gimmick_has_no_look\", ", ""),
+    ("tools/assets/ds_title.py", "if rgba[at + 3] else BLACK", "if True else BLACK"),
+    ("tools/assets/ds_title.py", "(entry & TILE_INDEX_MASK) * TILE_BYTES", "(entry & TILE_INDEX_MASK) * 32"),
 ]
 
 
