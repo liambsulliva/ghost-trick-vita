@@ -25,6 +25,7 @@
 #define READ_AHEAD_SPARES_FRAMES_DRAWN_WITHIN 60u
 #define READ_AHEAD_WANT_LASTS_FRAMES 2u
 #define READ_AHEAD_LEAST_ROOM_BYTES (4u * 1024u * 1024u)
+#define DROPPED_SIZE_SLOTS 64u
 #define NAME_BUCKET_COUNT 4096u
 #define NO_ENTRY 0
 #define FILL_JOB_MAX 8
@@ -42,6 +43,12 @@ static int first_entry_in_bucket[NAME_BUCKET_COUNT];
 static int next_entry_in_bucket[TEXTURE_CACHE_ENTRY_MAX];
 static unsigned int read_ahead_checked_update;
 static int read_ahead_had_room;
+static unsigned int read_ahead_bytes;
+static int read_ahead_bytes_known;
+static struct {
+    char name[ASSET_NAME_MAX];
+    unsigned int bytes;
+} dropped_sizes[DROPPED_SIZE_SLOTS];
 static int read_ahead_waiting_reads;
 static char folder[FILE_PATH_MAX];
 static unsigned int bucket_count;
@@ -225,10 +232,28 @@ static void evict_one(struct cached_texture *entry)
     totals.evictions = totals.evictions + 1;
 }
 
+static unsigned int room_for_read_ahead(void)
+{
+    unsigned int kept;
+    int index;
+
+    kept = totals.bytes_in_use;
+    for (index = 0; index < TEXTURE_CACHE_ENTRY_MAX; index++) {
+        if (may_evict(&entries[index], WANTED_BY_READ_AHEAD)) {
+            kept -= entries[index].memory_bytes;
+        }
+    }
+    return kept < budget ? budget - kept : 0u;
+}
+
 static int make_room_for(unsigned int bytes_needed, enum texture_wanter wanter)
 {
     struct cached_texture *first;
 
+    if (wanter == WANTED_BY_READ_AHEAD && bytes_needed + totals.bytes_in_use > budget &&
+        room_for_read_ahead() < bytes_needed) {
+        return 0;
+    }
     while (totals.bytes_in_use + bytes_needed > budget) {
         first = find_entry_to_evict(wanter);
         if (first == NULL) {
@@ -638,6 +663,10 @@ static int upload_read_data(struct cached_texture *entry, const struct finished_
     upload_started_us = clock_now_us();
     if (!make_room_for(memory_bytes, entry->was_drawn ? WANTED_BY_DRAWING : WANTED_BY_READ_AHEAD)) {
         if (!entry->was_drawn) {
+            unsigned int slot = name_bucket(entry->name) % DROPPED_SIZE_SLOTS;
+
+            memcpy(dropped_sizes[slot].name, entry->name, sizeof(entry->name));
+            dropped_sizes[slot].bytes = memory_bytes;
             totals.read_ahead_dropped = totals.read_ahead_dropped + 1u;
             stop_using_entry(entry);
             return 0;
@@ -683,6 +712,7 @@ static void handle_finished_read(const struct finished_read *finished)
 void texture_cache_init(const char *texture_folder, unsigned int budget_bytes)
 {
     memset(entries, 0, sizeof(entries));
+    memset(dropped_sizes, 0, sizeof(dropped_sizes));
     forget_all_names();
     absent_name_count = 0;
     read_ahead_checked_update = 0;
@@ -719,6 +749,7 @@ void texture_cache_keep_or_start_reading_ahead(const char *name)
 {
     struct cached_texture *entry;
     const struct page_tile_set *tiles;
+    unsigned int slot;
 
     tiles = page_tiles_find(name);
     if (tiles != NULL) {
@@ -739,9 +770,20 @@ void texture_cache_keep_or_start_reading_ahead(const char *name)
         read_ahead_checked_update = update_count;
         read_ahead_waiting_reads = waiting_read_count();
         read_ahead_had_room = read_ahead_has_room();
+        read_ahead_bytes_known = 0;
     }
     if (read_ahead_waiting_reads >= READS_WAITING_MOST_WHEN_READING_AHEAD || !read_ahead_had_room) {
         return;
+    }
+    slot = name_bucket(name) % DROPPED_SIZE_SLOTS;
+    if (dropped_sizes[slot].bytes && strcmp(dropped_sizes[slot].name, name) == 0) {
+        if (!read_ahead_bytes_known) {
+            read_ahead_bytes = room_for_read_ahead();
+            read_ahead_bytes_known = 1;
+        }
+        if (dropped_sizes[slot].bytes > read_ahead_bytes) {
+            return;
+        }
     }
     if (start_loading(name, WANTED_BY_READ_AHEAD) != NULL) {
         read_ahead_waiting_reads = read_ahead_waiting_reads + 1;

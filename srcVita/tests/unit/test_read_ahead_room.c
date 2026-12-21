@@ -87,6 +87,43 @@ static void test_read_ahead_does_not_evict_another_texture_wanted_ahead(void)
     CHECK_INT(fake_renderer_textures_created(), 1);
 }
 
+static void test_a_failed_guess_keeps_smaller_textures_and_waits_for_room(void)
+{
+    struct texture_cache_totals totals;
+    int frame;
+
+    reset_with_budget(LARGE_BYTES + SMALL_BYTES);
+    texture_cache_load_now("a");
+    for (frame = 0; frame < FRAMES_PAST_THE_DRAWN_SPARING; frame++) {
+        texture_cache_begin_frame();
+    }
+    texture_cache_load_now("big_c");
+    texture_cache_keep_or_start_reading_ahead("big_b");
+    finish_reads();
+    texture_cache_read_totals(&totals);
+    CHECK_INT(totals.read_ahead_dropped, 1);
+    CHECK_INT(totals.evictions, 0);
+    CHECK_INT(totals.bytes_in_use, LARGE_BYTES + SMALL_BYTES);
+    texture_cache_begin_frame();
+    texture_cache_keep_or_start_reading_ahead("big_b");
+    CHECK_INT(texture_cache_loading_count(), 0);
+    texture_cache_keep_or_start_reading_ahead("b");
+    finish_reads();
+    texture_cache_read_totals(&totals);
+    CHECK_INT(totals.evictions, 1);
+    CHECK_INT(totals.read_ahead_dropped, 1);
+    for (frame = 0; frame < FRAMES_PAST_THE_DRAWN_SPARING; frame++) {
+        texture_cache_begin_frame();
+    }
+    texture_cache_keep_or_start_reading_ahead("b");
+    texture_cache_keep_or_start_reading_ahead("big_b");
+    finish_reads();
+    texture_cache_read_totals(&totals);
+    CHECK_INT(totals.evictions, 2);
+    CHECK_INT(totals.read_ahead_dropped, 1);
+    CHECK_INT(totals.bytes_in_use, LARGE_BYTES + SMALL_BYTES);
+}
+
 static void test_drawn_texture_wins_the_room_over_a_read_ahead_one(void)
 {
     struct texture_cache_totals totals;
@@ -186,6 +223,7 @@ static void test_a_held_picture_does_not_age_out_its_textures(void)
 
 int main(void)
 {
+    test_a_failed_guess_keeps_smaller_textures_and_waits_for_room();
     test_a_held_picture_does_not_age_out_its_textures();
     test_drawing_evicts_a_read_ahead_guess_before_a_texture_drawn_lately();
     test_only_drawn_loads_count_as_drawn_art_loading();

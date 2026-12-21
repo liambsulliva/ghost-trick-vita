@@ -4369,6 +4369,16 @@ Native `func_02023fdc` holds the tick for both 0xf3 and 0xf4. Only 0xf4 calls `f
 
 Guard: `test_screen_still_fade.c` checks that 0xf4 captures and holds for one tick before 0xf5 releases it. `test_light_above_the_covers.c` checks both axes and the switch back to a fixed still.
 
+### 538. A failed read-ahead upload could evict smaller textures
+
+The Vita logged 65 dropped reads in `r1c1r.log` between 559 and 784 seconds. The other Chapter 1 recording logged 143. Chapters 4, 8 and 11 also logged drops. Those counts don't tell us which drops evicted art.
+
+The cache started reading when it could evict even one small texture. Once the header gave the size, `make_room_for` evicted textures until it ran out of candidates, even if the new page still wouldn't fit. This is a port cache issue. Native scripts don't manage the Vita texture budget.
+
+Before evicting anything for a read-ahead upload, the cache now checks how much memory it can reclaim. It remembers the name and size of dropped pages so a smaller page can load while a larger one waits. A draw request still takes priority.
+
+Guard: `test_a_failed_guess_keeps_smaller_textures_and_waits_for_room` in `tests/unit/test_read_ahead_room.c` gives a 4 MiB page just 16 bytes to reclaim. It checks that the small texture survives, a different small page loads and the large page gets another chance when the room is free.
+
 ## Still open
 
 A player can see or hear these:
