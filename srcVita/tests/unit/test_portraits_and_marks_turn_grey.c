@@ -45,7 +45,7 @@ static int is_drawn(const char *name)
     return 0;
 }
 
-static void draw_the_talk(int is_top_box)
+static void draw_the_talk_at_alpha(int is_top_box, float alpha)
 {
     struct script_talk_view talk;
 
@@ -57,11 +57,48 @@ static void draw_the_talk(int is_top_box)
     talk.book = &book;
     talk.page = &book.pages[0];
     talk.slide = 1.0f;
+    talk.face_alpha = alpha;
     script_view_talk_changed(&talk);
     CHECK(texture_cache_load_now(PORTRAIT)->state == CACHED_TEXTURE_READY);
     CHECK(texture_cache_load_now(PORTRAIT TEXTURE_CACHE_GRAYSCALE_SUFFIX)->state == CACHED_TEXTURE_READY);
     fake_renderer_clear_draws();
     script_view_draw_on_covers();
+}
+
+static void draw_the_talk(int is_top_box)
+{
+    draw_the_talk_at_alpha(is_top_box, 1.0f);
+}
+
+static float portrait_alpha(void)
+{
+    renderer_texture portrait = texture_cache_load_now(PORTRAIT)->texture;
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        if (draw->texture == portrait) {
+            return draw->color.alpha;
+        }
+    }
+    return 0.0f;
+}
+
+static void test_white_covers_the_portrait_but_leaves_the_speaker_icon(void)
+{
+    set_up();
+    scene_effects_set_flash(scene_stage_effects(), 0.5f);
+    draw_the_talk_at_alpha(0, 0.5f);
+    CHECK(portrait_alpha() == 0.25f);
+    scene_effects_set_flash(scene_stage_effects(), 1.0f);
+    draw_the_talk(0);
+    CHECK(portrait_alpha() == 0.0f);
+    draw_the_talk(BOX_TOP_WITH_HEAD);
+    CHECK(portrait_alpha() == 1.0f);
+    scene_effects_set_flash(scene_stage_effects(), 0.0f);
+    draw_the_talk(0);
+    CHECK(portrait_alpha() == 1.0f);
 }
 
 static void check_the_portrait(int is_top_box)
@@ -158,6 +195,7 @@ static void test_a_security_camera_shows_its_room_in_blue(void)
 
 int main(void)
 {
+    test_white_covers_the_portrait_but_leaves_the_speaker_icon();
     test_a_security_camera_shows_its_room_in_blue();
     check_the_portrait(0);
     check_the_portrait(BOX_TOP_WITH_HEAD);

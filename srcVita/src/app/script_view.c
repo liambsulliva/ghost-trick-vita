@@ -1779,7 +1779,7 @@ static void draw_face(const struct script_talk_page *page)
         uv.width = -1.0f;
     }
     tint = scene_view_color_of_art(name, white);
-    tint.alpha = talk.face_alpha;
+    tint.alpha = talk.face_alpha * (1.0f - scene_stage_view()->effects.flash_level.value);
     renderer_draw_sprite(texture->texture, area, uv, tint);
 }
 

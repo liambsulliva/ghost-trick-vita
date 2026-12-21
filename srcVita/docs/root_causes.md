@@ -4307,6 +4307,14 @@ Native `func_02023fdc` opens the balloon with op 0x51 and places it with op 0x53
 
 On the Vita, reserve the upper box's footprint while it is visible. If any part of a balloon intersects it, hide all the parts together. Keep the script's timers, positions and closing command. `test_balloon_waits_for_its_text` checks the shape, the words below it, a second balloon and the return to a hidden or lower box. Retest the park at both timings.
 
+### 528. Full portraits stayed in colour over a white screen
+
+In Chapter 17, Sissel stayed in colour over white at 1:44 in `chk-r1c17-083400`. The machine did the same at 4:49.5 in `chk-r1c17r-085258`. On PC both fade with the picture at 7:55:52 and 8:16:32.
+
+Native `func_02023fdc` sends ops 0xe and 0xd to `func_020521d4` to fade the display to white and back. The scripts give Sissel 10 ticks and the machine 80. The Vita drew the white layer before the full portrait, so the old face slid away in plain view during the hold.
+
+Full portraits now fade with the white layer. Their own fade from root 378 still controls how they enter. `test_portraits_and_marks_turn_grey` checks both fades together, full white, the small speaker icon and the return to normal. Check both changes in Chapter 17 and the lamp in the Final Chapter.
+
 ## Still open
 
 A player can see or hear these:
