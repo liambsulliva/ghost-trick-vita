@@ -122,6 +122,7 @@ struct script_hud_view {
     int phone_book_is_up;
     int phone_book_is_traced;
     int phone_book_offers_stay;
+    int phone_book_shows_new_number;
     int phone_book_count;
     int phone_book_cursor;
     int phone_book_places[SCRIPT_PHONE_BOOK_MOST];

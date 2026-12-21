@@ -53,11 +53,10 @@
 #define CHOICE_GLYPH_GAP 10.0f
 #define PHONE_BOOK_SHADE 0.6f
 #define PHONE_BOOK_TITLE_Y 120.0f
-#define PHONE_BOOK_PLACE_WIDTH 156.0f
-#define PHONE_BOOK_PLACE_HEIGHT 117.0f
-#define PHONE_BOOK_PLACE_TOP 200.0f
-#define PHONE_BOOK_PLACE_GAP 24.0f
-#define PHONE_BOOK_PLACES_EACH_SIDE 2
+#define PHONE_BOOK_ROW_Y 240.0f
+#define PHONE_BOOK_ROW_PITCH 96.0f
+#define PHONE_BOOK_NOTICE_Y 480.0f
+#define PHONE_BOOK_PLACES_EACH_SIDE 1
 #define PHONE_BOOK_HINT_Y 420.0f
 #define PHONE_BOOK_HINT_FROM_CENTRE 220.0f
 #define PHONE_BOOK_GLYPH_SIZE 36.0f
@@ -1779,7 +1778,7 @@ static void draw_phone_book(void)
         return;
     }
     is_wheel = phone_book_plates_is_loaded();
-    pause_draw_text("bar.phone_tab", centre_x, is_wheel ? PHONE_BOOK_WHEEL_TITLE_Y : PHONE_BOOK_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+    pause_draw_text("bar.phone_tab", centre_x, PHONE_BOOK_WHEEL_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
     if (is_wheel) {
         draw_phone_book_wheel(centre_x);
     }
@@ -1790,7 +1789,10 @@ static void draw_phone_book(void)
         if (index < 0 || index >= hud.phone_book_count) {
             continue;
         }
-        pause_people_draw_place(hud.phone_book_places[index], centre_x - PHONE_BOOK_PLACE_WIDTH / 2.0f + (float)offset * (PHONE_BOOK_PLACE_WIDTH + PHONE_BOOK_PLACE_GAP), PHONE_BOOK_PLACE_TOP, PHONE_BOOK_PLACE_WIDTH, PHONE_BOOK_PLACE_HEIGHT, offset == 0);
+        pause_people_draw_phone_row(hud.phone_book_places[index], hud.phone_book_note_levels[index], centre_x, PHONE_BOOK_ROW_Y + (float)offset * PHONE_BOOK_ROW_PITCH, offset == 0);
+    }
+    if (!is_wheel && hud.phone_book_shows_new_number) {
+        pause_draw_text("bar.new_number", centre_x, PHONE_BOOK_NOTICE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
     }
     hint_y = is_wheel ? PHONE_BOOK_WHEEL_HINT_Y : PHONE_BOOK_HINT_Y;
     draw_phone_book_hint("cross", "bar.go_there", centre_x - PHONE_BOOK_HINT_FROM_CENTRE, hint_y);

@@ -69,6 +69,8 @@
 #define CARD_TOP 178.0f
 #define CARD_WIDTH 448.0f
 #define BAND_HEIGHT 48.0f
+#define NUMBER_ROW_TOP 74.0f
+#define NUMBER_ROW_HEIGHT 32.0f
 #define BOX_TOP 236.0f
 #define BOX_HEIGHT 246.0f
 #define DRAG_START 12.0f
@@ -791,14 +793,6 @@ static void draw_thumb(const char *name, float x, float y, float width, float he
     }
 }
 
-void pause_people_draw_place(int place, float x, float y, float width, float height, int is_framed)
-{
-    draw_thumb(art_for(PAUSE_PEOPLE_TAB_PLACES, place), x, y, width, height);
-    if (is_framed) {
-        draw_thumb("frame", x - FRAME_SPILL, y - FRAME_SPILL, width + 2.0f * FRAME_SPILL, height + 2.0f * FRAME_SPILL);
-    }
-}
-
 static void draw_whole_texture(const char *name, float x, float y)
 {
     const struct cached_texture *texture;
@@ -833,6 +827,41 @@ static struct renderer_color color_of(int red, int green, int blue)
     color.blue = (float)blue / 255.0f;
     color.alpha = 1.0f;
     return color;
+}
+
+void pause_people_draw_phone_row(int place, int stored_level, float centre_x, float centre_y, int selected)
+{
+    const char *card;
+    const struct cached_texture *texture;
+    float left;
+    float top;
+    float thumb_left;
+    float thumb_top;
+
+    left = centre_x - (CARD_WIDTH - THUMB_WIDTH - FRAME_SPILL * 4.0f) / 2.0f;
+    thumb_left = left - THUMB_WIDTH - FRAME_SPILL * 4.0f;
+    thumb_top = centre_y - THUMB_HEIGHT / 2.0f;
+    draw_thumb(stored_level ? art_for(PAUSE_PEOPLE_TAB_PLACES, place) : "unknown", thumb_left, thumb_top, THUMB_WIDTH, THUMB_HEIGHT);
+    if (selected) {
+        draw_thumb("frame", thumb_left - FRAME_SPILL, thumb_top - FRAME_SPILL, THUMB_WIDTH + FRAME_SPILL * 2.0f, THUMB_HEIGHT + FRAME_SPILL * 2.0f);
+    }
+    card = card_for(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1);
+    if (card == NULL) {
+        return;
+    }
+    texture = texture_cache_use_or_start_loading(card);
+    if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
+        return;
+    }
+    top = centre_y - NUMBER_ROW_HEIGHT / 2.0f;
+    if (stored_level > 0) {
+        top -= BAND_HEIGHT / 2.0f;
+        renderer_draw_filled_rect(area(left, top, CARD_WIDTH, BAND_HEIGHT), selected ? color_of(0xd3, 0x76, 0x3a) : color_of(0x30, 0x24, 0x25));
+        pause_draw_from(card, 0.0f, 0.0f, CARD_WIDTH, BAND_HEIGHT, left, top, CARD_WIDTH, BAND_HEIGHT, 1.0f);
+        top += BAND_HEIGHT;
+    }
+    renderer_draw_filled_rect(area(left, top, CARD_WIDTH, NUMBER_ROW_HEIGHT), color_of(0xff, 0xf6, 0xe4));
+    pause_draw_from(card, 0.0f, NUMBER_ROW_TOP, CARD_WIDTH, NUMBER_ROW_HEIGHT, left, top, CARD_WIDTH, NUMBER_ROW_HEIGHT, 1.0f);
 }
 
 static const char *const tab_keys[TAB_MOST] = { "bar.people_tab", "bar.phone_tab", "bar.art_tab" };

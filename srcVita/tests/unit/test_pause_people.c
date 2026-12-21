@@ -2,6 +2,7 @@
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
+#include "fakes/fake_renderer.h"
 #include "fakes/fake_texture_files.h"
 #include "input.h"
 #include "pause_people.h"
@@ -229,6 +230,38 @@ static int is_ready(const char *name)
     return entry != NULL && entry->state == CACHED_TEXTURE_READY;
 }
 
+static void test_the_phone_book_uses_only_the_name_and_number_of_the_selected_place(void)
+{
+    int frame;
+
+    fake_files_reset();
+    fake_reader_reset();
+    fake_renderer_reset();
+    fake_files_add_rgba_texture("tex/pause_note_2_01_010.gtex", 448, 304);
+    texture_cache_init("tex", 64u * 1024u * 1024u);
+    start_people();
+    for (frame = 0; frame < 4; frame++) {
+        texture_cache_begin_frame();
+        fake_renderer_clear_draws();
+        pause_people_draw_phone_row(1, 11, 480.0f, 240.0f, 1);
+        texture_cache_upload_finished_reads(4);
+    }
+    CHECK_INT(fake_renderer_draw_count(), 4);
+    if (fake_renderer_draw_count() == 4) {
+        CHECK(fake_renderer_draw(1)->screen_area.x == 320.0f);
+        CHECK(fake_renderer_draw(1)->texture_area.height == 48.0f / 304.0f);
+        CHECK(fake_renderer_draw(3)->texture_area.y == 74.0f / 304.0f);
+        CHECK(fake_renderer_draw(3)->texture_area.height == 32.0f / 304.0f);
+    }
+    fake_renderer_clear_draws();
+    pause_people_draw_phone_row(1, 0, 480.0f, 240.0f, 0);
+    CHECK_INT(fake_renderer_draw_count(), 2);
+    fake_renderer_clear_draws();
+    pause_people_draw_phone_row(7, 0, 480.0f, 240.0f, 0);
+    CHECK_INT(fake_renderer_draw_count(), 0);
+    texture_cache_clear();
+}
+
 static void test_pictures_around_the_selection_are_read_ahead(void)
 {
     static char with_art[sizeof(table) + 256];
@@ -285,6 +318,7 @@ static void test_a_sideways_drag_scrolls_the_strip_and_a_tap_still_picks(void)
 
 int main(void)
 {
+    test_the_phone_book_uses_only_the_name_and_number_of_the_selected_place();
     test_pictures_around_the_selection_are_read_ahead();
     test_the_table_needs_order_cards_and_thumbs();
     test_people_follow_the_order_table_and_skip_unknown_and_variant_ids();

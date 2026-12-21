@@ -18,6 +18,7 @@ struct script_phone_book {
     int answers;
     int is_traced;
     int stay_is_refused;
+    int shows_new_number;
 };
 
 struct script_machine;

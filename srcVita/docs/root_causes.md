@@ -4169,6 +4169,16 @@ The animation library remembers up to 64 distinct failed opens until the next bu
 
 `test_missing_files_are_tried_once_per_scene` asks for two absent animations over 600 ticks, checks for just two file misses and loads both after the next bundle arrives. It also checks that clearing the library allows a new attempt.
 
+### 511. The Remastered phone book showed photos without names or numbers
+
+At 17:18 in `chk-r1c1-002637.mp4`, the book showed two photos and Go There. The first two entries on PC at 0:34:05 are Junkyard and a newly learned number, (SYS)-1729. That number belongs to the second entry. Showing its photo before the player learns the name gives away the destination.
+
+Native `func_02037408` checks for new entries with `func_02038524` and acknowledges them through `func_02038578`. The port cleared the bits before the view could use them. It now remembers whether the held book has new entries. The notice appears when the book accepts input and clears when the cursor moves. Only the first of 14 ordinary lists on the route had new entries. The nine traced calls use a different choice screen.
+
+The Remastered list draws the current row and its neighbours from the same localized note cards as the notebook. A number with no place note gets the unknown thumbnail and only the number strip. The name follows the saved note level. The new notice needs a fresh widget sheet in each language. The DS wheel still uses the cartridge plates.
+
+`test_pause_people` checks the name and number crops and the number-only row. `test_phone_book_plates` checks the notice across the hold, release, cursor move and reopening. The Mac render at step 89 shows both numbers with only the Junkyard name.
+
 ## Still open
 
 A player can see or hear these:

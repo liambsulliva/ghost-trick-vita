@@ -36,7 +36,6 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
 {
     struct script_phone_book *book;
     char detail[64];
-    int shows_the_new_places;
     int id;
 
     book = &machine->phone_book;
@@ -48,10 +47,10 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
         snprintf(detail, sizeof(detail), "mode=%u place=%u trace=%d", mode, place, book->is_traced);
         machine->outputs->marked("phone_book_opened", detail);
     }
-    shows_the_new_places = book->stay_is_refused && !book->is_traced && machine->new_places != 0;
+    book->shows_new_number = book->stay_is_refused && !book->is_traced && machine->new_places != 0;
     note_place(machine, FIRST_PLACE);
     note_place(machine, place);
-    if (shows_the_new_places) {
+    if (book->shows_new_number) {
         machine->new_places = 0;
     }
     book->count = 0;
@@ -110,6 +109,7 @@ void script_phone_book_move_cursor(struct script_machine *machine, int steps)
         return;
     }
     book->cursor = ((book->cursor + steps) % book->count + book->count) % book->count;
+    book->shows_new_number = 0;
 }
 
 static void answer(struct script_machine *machine, const char *event)
@@ -175,6 +175,7 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
     view->phone_book_is_up = script_phone_book_takes_input(machine);
     view->phone_book_is_traced = view->phone_book_is_up && machine->phone_book.is_traced;
     view->phone_book_offers_stay = script_phone_book_offers_stay(machine);
+    view->phone_book_shows_new_number = view->phone_book_is_up && machine->phone_book.shows_new_number;
     view->phone_book_count = view->phone_book_is_up ? machine->phone_book.count : 0;
     view->phone_book_cursor = machine->phone_book.cursor;
     for (index = 0; !view->phone_book_is_traced && index < view->phone_book_count; index++) {

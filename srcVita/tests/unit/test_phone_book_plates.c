@@ -121,6 +121,31 @@ static void test_the_view_carries_each_listed_place_s_note_level(void)
     CHECK_INT(view.phone_book_note_levels[1], stored(30));
 }
 
+static void test_the_new_number_notice_waits_for_the_held_book_and_ends_on_a_move(void)
+{
+    struct script_hud_view view;
+
+    memset(&machine, 0, sizeof(machine));
+    memset(&view, 0, sizeof(view));
+    machine.outputs = &no_outputs;
+    machine.new_places = 1u << 4;
+    script_flags_write(&machine.flags, 0x1022u, 1);
+    script_phone_book_open(&machine, 0, 4);
+    machine.tick += SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS;
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_shows_new_number);
+    script_flags_write(&machine.flags, 0x1022u, 0);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_shows_new_number);
+    script_phone_book_move_cursor(&machine, 1);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_shows_new_number);
+    script_phone_book_open(&machine, 0, 4);
+    machine.tick += SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS;
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_shows_new_number);
+}
+
 static void test_a_traced_call_finds_its_resting_and_selected_plates_and_prompts(void)
 {
     const struct phone_book_plate *plate;
@@ -178,6 +203,7 @@ int main(void)
     test_a_place_shows_its_number_until_the_note_reaches_each_reveal();
     test_each_level_and_the_selection_pick_their_own_plate();
     test_the_view_carries_each_listed_place_s_note_level();
+    test_the_new_number_notice_waits_for_the_held_book_and_ends_on_a_move();
     test_a_traced_call_finds_its_resting_and_selected_plates_and_prompts();
     test_an_older_table_has_no_traced_call_plates();
     test_the_view_of_a_traced_call_lists_no_places();
