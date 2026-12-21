@@ -579,7 +579,9 @@ def bake(rows, effect_pack, language, record):
                         record.store(page_path(name, page), key, data, {"key": key, "pages": len(stored), "lines": lines} if page == 0 else None)
                     kept = (lines, len(stored))
             except (EffectMovieRefused, ds_effects.EffectRefused, effect_file.EffectFormatError) as error:
-                refused.append("%s (%s)" % (row.get("id", name), error))
+                if "id" not in row:
+                    raise
+                refused.append("%s (%s)" % (row["id"], error))
                 baked[name] = None
                 continue
             baked[name] = kept

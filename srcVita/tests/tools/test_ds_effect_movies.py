@@ -2,10 +2,12 @@ import json
 import os
 import re
 import struct
+import tempfile
 import unittest
 
 import numpy
 
+import bake_record
 import chapter_assets
 import ds_effect_movies
 import ds_effects
@@ -143,6 +145,37 @@ class SyntheticMovieTests(unittest.TestCase):
         with self.assertRaises(ds_effect_movies.EffectMovieRefused):
             ds_effect_movies.read_movie(b"xxxx" + bytes(0x40))
 
+    def test_a_code_started_movie_that_cannot_bake_fails_the_bake(self):
+        class BrokenEffectPack:
+            def effect_bytes(self, kind, language=1):
+                return effect(b"xxxx" + bytes(0x40), [])
+
+        with tempfile.TemporaryDirectory() as folder:
+            record = bake_record.BakeRecord(folder)
+            with self.assertRaises(ds_effect_movies.EffectMovieRefused):
+                ds_effect_movies.bake([{"kind": 45, "effect": "deadtricklight"}], BrokenEffectPack(), 1, record)
+            effects, text, paths = ds_effect_movies.bake([{"id": 99, "kind": 99, "effect": "ds_effect_099"}], BrokenEffectPack(), 1, record)
+            self.assertEqual((effects, text, paths), ([], "", []))
+
+    def test_the_movies_the_game_s_own_code_starts_get_rows_too(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            description = json.load(source)
+        rows = {row["effect"]: row for row in ds_effect_movies.movie_rows(description, {}, b"")}
+        self.assertEqual(rows, {"deadtricklight": {"kind": 45, "effect": "deadtricklight"}, "coreactionexchangecore": {"kind": 38, "effect": "coreactionexchangecore"}, "cmn_tell_coreeff01": {"kind": 32, "effect": "cmn_tell_coreeff01"}})
+
+    def test_every_movie_the_view_starts_by_name_is_baked(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            description = json.load(source)
+        rows = {row["effect"]: row for row in ds_effect_movies.movie_rows(description, {}, b"")}
+        with open(VIEW_SOURCE, encoding="utf-8") as source:
+            named = set(re.findall(r'#define \w+_MOVIE "(\w+)"', source.read()))
+        self.assertIn("deadtricklight", named)
+        self.assertIn("cmn_tell_coreeff01", named)
+        self.assertEqual(named - set(rows), set())
+        for name in named:
+            self.assertNotIn("id", rows[name])
+            self.assertIsInstance(rows[name].get("kind"), int)
+
 
 @unittest.skipUnless(os.path.isfile(ROM_PATH), "needs the cartridge")
 class CartridgeMovieTests(unittest.TestCase):
@@ -177,19 +210,16 @@ class CartridgeMovieTests(unittest.TestCase):
         hand = set(row["id"] for row in description.get("effects", []))
         self.assertEqual(sprite_kinds - hand, rows)
 
-    def test_the_movies_the_game_s_own_code_starts_get_rows_too(self):
+    def test_every_movie_the_game_s_own_code_starts_bakes_from_the_cartridge(self):
         with open(GAME_DESCRIPTION, encoding="utf-8") as source:
             description = json.load(source)
-        rows = {row["effect"]: row for row in ds_effect_movies.movie_rows(description, {}, b"")}
-        self.assertEqual(rows, {"deadtricklight": {"kind": 45, "effect": "deadtricklight"}, "coreactionexchangecore": {"kind": 38, "effect": "coreactionexchangecore"}, "cmn_tell_coreeff01": {"kind": 32, "effect": "cmn_tell_coreeff01"}})
-
-    def test_every_movie_the_view_starts_by_name_is_baked(self):
-        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
-            baked = set(row["effect"] for row in json.load(source)["effect_movies"])
-        with open(VIEW_SOURCE, encoding="utf-8") as source:
-            named = set(re.findall(r'#define \w+_MOVIE "(\w+)"', source.read()))
-        self.assertIn("cmn_tell_coreeff01", named)
-        self.assertEqual(named - baked, set())
+        rows = ds_effect_movies.movie_rows(description, {}, b"")
+        self.assertIn("deadtricklight", {row["effect"] for row in rows})
+        for row in rows:
+            lines, pages = ds_effect_movies.bake_movie(row, self.effects.effect_bytes(row["kind"]), 1)
+            self.assertTrue(lines[0].startswith("fxmovie %s " % row["effect"]), row["effect"])
+            self.assertTrue(pages, row["effect"])
+            self.assertTrue(any(line.startswith("fxframe") and line.split()[2] == "1" for line in lines), row["effect"])
 
     def test_the_soul_flower_is_four_turned_copies_of_one_quarter(self):
         lines, pages = self.baked(SOUL_FLOWER_EFFECT)

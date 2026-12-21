@@ -4327,6 +4327,14 @@ Native `func_02053dd4` creates the copy when the body has a visible frame. Root 
 
 The view now keeps the disc and ring textures in use alongside the interface art between rescues. `test_start_core_pulse` gives the view eight ticks before the pulse, then checks that both textures are ready. The drawing check used to load each texture itself, hiding a late read.
 
+### 531. The blue light was missing when the chain reached Lynne
+
+On DS at 0:07:59.9 in `chk-r1c1d-101153.mp4`, Lynne lit up but the orb never appeared. Native `func_02032914` creates the effect on the body and `func_02067194` loads block 3, entry 45. The current table maps that entry to `deadtricklight`. The installed DS set predates the mapping.
+
+The converter could skip a failed movie even when the player starts it directly. It now fails the bake for those movies. The player keeps all pages of the possession and swap effects ready while they play, even after the core marks and strands disappear.
+
+`test_ds_effect_movies.py` checks the mapping and failure path, with separate cartridge checks. `test_effects_placed_on_the_screen.c` checks that both pages load without a visible core mark. Repeat with a fresh DS set.
+
 ### 532. Dialogue hold checks passed on the wrong line
 
 In the Chapter 1 DS capture, Ray's good luck and memories lines vanished between presses. Both checks passed because a later page was open. The test only asked whether any dialogue was on screen.

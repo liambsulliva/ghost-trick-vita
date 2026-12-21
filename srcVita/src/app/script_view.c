@@ -2332,6 +2332,7 @@ static void draw_possession_sparks(void)
     if (sparks_elapsed_ticks <= 0 || sparks_movie == NULL) {
         return;
     }
+    keep_movie_pages_loaded(sparks_movie);
     start_effect_at(&sparks, &sparks_row, sparks_x, sparks_y);
     frame = fx_playhead_frame_at_age(sparks_movie, tables->fx_jumps, sparks_elapsed_ticks - 1, &is_over);
     if (!is_over) {
@@ -2434,6 +2435,8 @@ static void draw_the_swap(void)
 
     if (exchange_picture.strands_are_out) {
         draw_the_swap_strands();
+    }
+    if (exchange_picture.strands_are_out || !swap_glow.is_over) {
         keep_movie_pages_loaded(swap_glow_movie);
     }
     for (end = 0; end < 2; end++) {
