@@ -3451,6 +3451,16 @@ The class: every movie whose jumps all reach its last frame, and every movie tha
 
 Guard: `tests/tools/test_effect_loops.py` checks the skipped pick and the end. `check_effect_scripts.py` fails for any movie that loops on frames that draw nothing.
 
+### 454. A single dock ended an earlier follow
+
+In the van (video 3:07:40), the driver's headphones stayed in the street while he reached for them, then jumped onto his ear. The headphones follow the van with op 0x85, then dock once onto the driver with op 0x86. Native `func_020593f8` (0x85) sets the follow bit at +0xde, and `func_02059430` (0x86) sets only the single-dock bit beside it. `func_020592c8` places the actor each frame and drops the target only when the follow bit is clear. So a single dock on an actor that already follows keeps following its new target. The port's single dock turned the follow off, so the headphones were placed once and then left behind.
+
+`dock_actor` now leaves an earlier follow on when a single dock comes after it. Only a follow onto `*` ends it, as before.
+
+The class: every op 0x86 on an actor already following, such as the van's headphones and Yomiel's briefcase (V130).
+
+Guard: `tests/unit/test_dock_onto_core.c` checks that a single dock after a follow keeps following, and that a single dock alone places the actor once.
+
 ### 500. Every full-screen movie played the rewind sound
 
 In the full recording `gim_049` played over 33 movies that should be silent, including all 19 phone trips, the restaurant crash, the submarine's gunfire and the torpedo. Ray's ten year rewind played the same sound in place of its own.

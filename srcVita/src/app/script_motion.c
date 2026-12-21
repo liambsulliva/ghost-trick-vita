@@ -836,7 +836,8 @@ static void dock_actor(struct script_machine *machine, struct script_vm *vm, con
         return;
     }
     object->actor.dock_is_pending = 1;
-    object->actor.keeps_following = keeps_following;
+    //* a single dock leaves an earlier follow on, as func_02059430 sets only its own bit
+    object->actor.keeps_following = object->actor.keeps_following || keeps_following;
     object->actor.dock_target = (int)(target - machine->objects);
     object->actor.dock_target_point = (int)words[1];
     object->actor.dock_own_point = (int)words[2];

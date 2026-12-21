@@ -322,6 +322,7 @@ MUTATIONS = [
     ("src/app/script_background_loop.c", "!machine->background_loops || machine->soul.is_on ||", "!machine->background_loops ||"),
     ("src/app/script_background_loop.c", "light->in_use && !light->is_hidden", "light->in_use"),
     ("src/app/script_motion.c", "    if (target[0] == NAME_OF_EVERY_OBJECT) {", "    if (0) {"),
+    ("src/app/script_motion.c", "object->actor.keeps_following || keeps_following;", "keeps_following;"),
     ("src/app/script_classes.c", "\"neon_a\", 11, 7 }", "\"neon_a\", 11, 9 }"),
     ("src/app/scene_view.c", "    for (copy = -1; copy <= 1; copy++) {\n        moved.left = view->left + stage", "    for (copy = 0; copy <= 0; copy++) {\n        moved.left = view->left + stage"),
     ("src/app/scene_view.c", "#define COPIES_TO_THE_LEFT 2", "#define COPIES_TO_THE_LEFT 0"),
