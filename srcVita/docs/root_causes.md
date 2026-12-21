@@ -4267,6 +4267,14 @@ Native `func_0204d2c4` positions a beam between two points and `func_0204ddac` d
 
 `test_class_effects` checks a clipped door, both ends of its horizontal edge and a diagonal beam that runs off screen. A separate comparison found identical colours and coverage on 720 masks. Repeat the light, valve and lever tricks in `st14_game032` on Vita with each art set and time the draw calls.
 
+### 523. The DS controls showed half a word
+
+At 13:08 in `chk-r1c16-075930.mp4`, Ghost ends at "Gho" and Trick runs off its button. The installed sheet is 176 pixels wide. The player divided every row into four parts, so it drew just 44 pixels of each 88-pixel sprite.
+
+Native `func_0204fdc4` calls `func_0204fbfc` to choose a button for the active ghost. Read the column count from the sheet width. The first pair holds the normal and pressed pictures. Use the second pair for Missile when present. The four-column bake from root 397 supplies his green pictures.
+
+`test_script_ui_view` checks the source position and width for every row with both sheet sizes. On Vita, check both ghosts and both press states with each set of pictures.
+
 ## Still open
 
 A player can see or hear these:

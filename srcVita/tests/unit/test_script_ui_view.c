@@ -675,7 +675,7 @@ static const struct fake_draw *the_only_draw_from(renderer_texture texture)
     return count == 1 ? found : NULL;
 }
 
-static void test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet(void)
+static void check_whole_pills(int columns)
 {
     static struct script_tables tables;
     struct script_hud_view view;
@@ -686,7 +686,7 @@ static void test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet(vo
     fake_files_reset();
     fake_renderer_reset();
     fake_reader_reset();
-    fake_files_add_rgba_texture("assets/textures/hud_pills.gtex", 8, 8);
+    fake_files_add_rgba_texture("assets/textures/hud_pills.gtex", 88u * (unsigned int)columns, 320);
     texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
     texture_cache_use_sharp_art(1);
     sheet = texture_cache_load_now("hud_pills");
@@ -705,7 +705,8 @@ static void test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet(vo
         CHECK(draw != NULL);
         if (draw != NULL) {
             CHECK(draw->texture_area.y == (float)id / (float)SCRIPT_PILL_COUNT);
-            CHECK(draw->texture_area.x == (float)(id % 4) / 4.0f);
+            CHECK(draw->texture_area.x == (float)(id % columns) / (float)columns);
+            CHECK(draw->texture_area.width == 1.0f / (float)columns);
             CHECK(draw->screen_area.x >= 0.0f);
             CHECK(draw->screen_area.x + draw->screen_area.width <= 960.0f);
             CHECK(draw->screen_area.y >= 0.0f);
@@ -892,7 +893,8 @@ int main(void)
     test_choice_panels_still_draw_without_their_button_art();
     test_a_caption_sits_at_the_same_height_in_its_panel_whatever_the_font();
     test_the_ds_set_never_asks_for_the_remastered_pill_art();
-    test_a_sharp_set_draws_each_pill_as_one_sprite_from_its_own_sheet();
+    check_whole_pills(2);
+    check_whole_pills(4);
     test_a_sharp_set_draws_the_rewind_button_whole_with_its_words();
     test_the_death_card_names_its_own_time_and_place();
     test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();

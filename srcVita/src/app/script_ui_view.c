@@ -238,7 +238,8 @@
 #define WHOLE_PILL_TEXTURE "hud_pills"
 #define WHOLE_PILL_CELL_WIDTH 247.5f
 #define WHOLE_PILL_CELL_HEIGHT 90.0f
-#define WHOLE_PILL_STATES 4.0f
+#define WHOLE_PILL_SOURCE_WIDTH 88u
+#define WHOLE_PILL_PRESS_STATES 2u
 #define WHOLE_PILL_SCREEN_MARGIN 4.0f
 #define WHOLE_PILL_LEFT_THIRD 320.0f
 #define WHOLE_PILL_RIGHT_THIRD 640.0f
@@ -1433,6 +1434,8 @@ static void draw_whole_pill(int index, const struct pill_layout *layout, const s
 {
     struct renderer_rect area;
     struct renderer_rect part;
+    unsigned int columns;
+    unsigned int column;
     float middle;
     float slide;
 
@@ -1447,9 +1450,17 @@ static void draw_whole_pill(int index, const struct pill_layout *layout, const s
         area.x = layout->x + layout->width - area.width;
     }
     area.y = (layout->is_at_bottom ? (float)RENDERER_HEIGHT - WHOLE_PILL_SCREEN_MARGIN - area.height : WHOLE_PILL_SCREEN_MARGIN) + slide;
-    part.x = (float)((view->is_missiles ? 2 : 0) + (view->is_pressed ? 1 : 0)) / WHOLE_PILL_STATES;
+    columns = whole->width / WHOLE_PILL_SOURCE_WIDTH;
+    if (columns < WHOLE_PILL_PRESS_STATES) {
+        return;
+    }
+    column = view->is_pressed ? 1u : 0u;
+    if (view->is_missiles && columns >= 2u * WHOLE_PILL_PRESS_STATES) {
+        column += WHOLE_PILL_PRESS_STATES;
+    }
+    part.x = (float)column / (float)columns;
     part.y = (float)index / (float)SCRIPT_PILL_COUNT;
-    part.width = 1.0f / WHOLE_PILL_STATES;
+    part.width = 1.0f / (float)columns;
     part.height = 1.0f / (float)SCRIPT_PILL_COUNT;
     renderer_draw_sprite(whole->texture, area, part, white);
 }
