@@ -106,6 +106,7 @@ struct script_vm {
     unsigned int wait_ticks;
     int condition;
     int pause_class;
+    int asked_to_run_free;
     int selected_object;
     int holds_free_unit;
     int free_unit;

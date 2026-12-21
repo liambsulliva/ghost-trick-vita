@@ -156,6 +156,7 @@ struct script_talk {
     int cue_ticks;
     int text_is_gone;
     int page_sound;
+    int leaves_the_mark_on;
 };
 
 struct script_talk_view {
