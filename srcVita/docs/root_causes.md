@@ -3435,12 +3435,49 @@ Every object colour in the ghost view was measured on PC footage, and both sets 
 
 - **No core:** native works out each colour's brightness and keeps it in one channel: red for Sissel (`func_0200d27c`), green for Missile (`func_0200d354`) and blue for the boss (`func_0200d41c`). The port draws the grey copy of the art and tints it. While that copy loads, it tints the coloured art.
 - **Ghosts:** only that filter turns with the ghost. Palette 0x85 stays red for Missile and the boss, so the DS rows say so themselves.
-- **Shared parts:** the parts of the jungle globe are blue like an object with a core, and turn pale while the globe is possessed (`func_020530d4`). The port does this in the DS set only.
+- **Shared parts:** the parts of the jungle globe are blue like an object with a core, and turn pale while the globe is possessed (`func_020530d4`). Root cause 485 covers the remastered set.
 - **Fine lines:** the lines over the view needed no change. Native `func_0205c484` builds them with alpha 5 of 31 and channels of 3 and 31, which are the port's numbers. Palette 0x84 shows on a dim row as 21, 73, 114 of 255 in both.
 
-uHumSoulVision (`func_02053cfc`) draws its own art under the orange, and the port shows the orange alone. No script uses uGmkCommonTrueBlue, so its rule for the phone book is left out.
+uHumSoulVision shows as the orange outline alone (root cause 484). No script uses uGmkCommonTrueBlue, so its rule for the phone book is left out.
 
 Guard: `tests/tools/test_ds_ghost_looks.py` holds each look to its palette. `tests/unit/test_ds_ghost_looks.c` checks which look each class takes, that an object with no core is drawn from its grey copy in one channel, and that the remastered set's rows still pick what they did.
+
+### 484. The bartender's legs stood in front of the bar
+
+In Chapter 4 the bartender's lower body (`barten_lbody`, in st04_game001, 010, 100 and 101) and `soul_waitress` (st04_game001) showed in the living view. In a replay of the whole game they were up from about tick 666842 to 697000 and from 739247 to 774840. The purple legs stood in front of the counter through the talk between Beauty and Dandy.
+
+Native: both are uHumSoulVision. Its draw (`func_02053cfc`) runs only in the ghost view, and it calls `func_02059c3c`, which draws only in the living view. So its own art never shows, and the player sees just the orange outline from `func_0205c7b8`, in the ghost view. The scripts place these objects and set their visibility, and nothing in them asks for the living view.
+
+The class is every object native draws in only one of the two views. `script_classes.c` had a list for some of them. It now holds one table of all 28 classes that draw scene art, with the family and the views of each, and every rule reads it:
+
+| Views | Classes |
+| --- | --- |
+| Ghost only | uHumSoulVision, uGmkSoulVision, uGmkCommonDeadSV |
+| Living only | uGmkStealth, uScrObj |
+| Neither | uHumPastDead and the Missile version of it |
+| Both | the rest |
+
+Guard: `test_script_classes.c` holds each of the 28 classes to its native views, family and level. Five mutations cover the table.
+
+### 485. The jungle climber lost its colour in the remastered set
+
+The post and the rear bars of the climber (`globe2`, `globe3`) turned a flat red in the ghost view. In the PC version the post, the rear bars and the front are pale blue together while the climber is possessed (5:52:31.0) and dark blue together once another object is chosen (5:52:31.7).
+
+Native: `func_020530d4` gives the parts of a shared object the look of the part with the core. The port did this in the DS set only. In the remastered set the parts' class, 019fc802, had no colour, and an object with no style kept the last tint it had. The fault began with root cause 457, which gives an object with every core off its own class's look.
+
+- **Shared parts:** `shares_the_look_of` now applies in both sets. `game.json` has rows for 019fc802 and 79aa254c, equal to the row of an object with a core. The parts and the front are styled in one pass, so they change on the same tick.
+- **No style:** an object that gets no style now drops its old tint, in both sets.
+- **Plain gimmicks:** uGimmick (5a19ae45) and uGmkCommonSP (42ffa903) had no row either. They are `cup`, `doku_1_speaker`, `glass` and `glass2`. Native draws them with the same function as uGmkCommon (`func_02058e38`), so they take its row.
+
+The rows need `soul.txt` and the `scripts.pack` that holds it baked again, and no textures.
+
+Guard: the whole-game replay and the game's own log both mark `gimmick_has_no_look` when a gimmick reaches the ghost view with no style, and `route_check.py` fails on it. `test_ds_ghost_looks.c` checks that the parts follow the front in the same step in both sets, `test_wipe_grey_and_scripted_view.c` checks that the old tint goes, and `test_ghost_plates.py` checks the rows.
+
+### 486. Two objects in Chapter 3 weren't counted as gimmicks
+
+`cup` and `doku_1_speaker` are plain uGimmick (5a19ae45), the base class of every gimmick. The port's list of gimmicks left it out, so the two took no words for their cores and no coreless look in the DS set. The class table of root cause 484 now has it. `demo_hum1` (uHumFront, st02_demo033) also takes the default level of a human, 6, as `func_02059c1c` sets it.
+
+Guard: `test_script_classes.c`.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

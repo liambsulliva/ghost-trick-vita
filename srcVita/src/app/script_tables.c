@@ -743,6 +743,17 @@ const struct script_soul_style *script_tables_phone_view_style(const struct scri
     return soul_style_named(tables, SOUL_PHONE_VIEW_STYLE_NAME);
 }
 
+const struct script_soul_style *script_tables_ghost_view_style(const struct script_tables *tables, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
+{
+    int is_human;
+
+    is_human = script_class_is_human(class_id);
+    if (is_scripted_view && !is_dead && !is_human) {
+        return script_tables_phone_view_style(tables, class_id, has_core);
+    }
+    return script_tables_soul_style(tables, script_class_of_soul_style(class_id), is_human, has_core, look, is_dead);
+}
+
 //* native func_02066b80 marks the light of the meteorite for the ghost view alone and these others for both views, and func_0206705c leaves the rest to the living world
 int script_effect_shows_in(int effect_id, int soul_is_on)
 {
