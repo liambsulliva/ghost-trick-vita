@@ -57,6 +57,7 @@ fail script acted_before_pill
 fail script art_wait_gave_up
 fail script audio_wait_gave_up
 fail script does_not_fit_in_cache
+fail script gimmick_has_no_look
 fail script hint_ahead_of_route
 fail script hint_behind_route
 fail script hint_has_no_target

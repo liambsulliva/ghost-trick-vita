@@ -300,8 +300,23 @@ static void test_only_the_dead_stay_blue_in_a_scripted_view(void)
     stop_the_room();
 }
 
+static void test_an_object_with_no_look_loses_the_tint_it_had(void)
+{
+    const struct script_outputs *outputs;
+
+    outputs = start_in_a_room();
+    set_style(0, "phone_view", 0, 1.0f, 0.0f);
+    scene_stage_place_object("lamp", "t_lamp", 100.0f, 100.0f, 1, 0);
+    outputs->soul_object_styled("lamp", PLAIN_OBJECT_CLASS_ID, 0, 0, 0, 1);
+    CHECK_INT(scene_stage_view()->objects[0].has_soul_tint, 1);
+    outputs->soul_object_styled("lamp", PLAIN_OBJECT_CLASS_ID, 0, 0, 0, 0);
+    CHECK_INT(scene_stage_view()->objects[0].has_soul_tint, 0);
+    stop_the_room();
+}
+
 int main(void)
 {
+    test_an_object_with_no_look_loses_the_tint_it_had();
     test_the_grey_world_drains_the_color_over_time();
     test_the_room_stays_grey_until_its_colors_load_again();
     test_the_ds_set_gets_its_colors_back_when_the_filter_ends();

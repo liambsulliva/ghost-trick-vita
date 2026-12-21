@@ -102,7 +102,7 @@ static void place(int index, const char *name, unsigned int class_id)
     machine.objects[index].actor.class_id = class_id;
 }
 
-static void test_the_parts_of_a_shared_object_take_its_active_look_in_the_ds_set(void)
+static void test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets(void)
 {
     script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     machine.object_count = 3;
@@ -117,8 +117,14 @@ static void test_the_parts_of_a_shared_object_take_its_active_look_in_the_ds_set
     CHECK_INT(look_of[1], SCRIPT_SOUL_LOOK_ACTIVE);
     CHECK_INT(look_of[2], SCRIPT_SOUL_LOOK_PLAIN);
     ds_art = 0;
+    look_of[1] = SCRIPT_SOUL_LOOK_PLAIN;
     script_soul_step_before_tasks(&machine);
+    CHECK_INT(look_of[1], SCRIPT_SOUL_LOOK_ACTIVE);
+    machine.soul.active_object = 2;
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(look_of[0], SCRIPT_SOUL_LOOK_PLAIN);
     CHECK_INT(look_of[1], SCRIPT_SOUL_LOOK_PLAIN);
+    CHECK_INT(look_of[2], SCRIPT_SOUL_LOOK_ACTIVE);
     CHECK(!script_class_is_a_shared_part_of(SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE, SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER));
     CHECK(script_class_is_a_shared_part_of(SCRIPT_CLASS_GMK_COLOR_SHARED_SLAVE, SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER));
 }
@@ -202,7 +208,7 @@ int main(void)
 {
     test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set();
     test_the_remastered_set_keeps_its_looks();
-    test_the_parts_of_a_shared_object_take_its_active_look_in_the_ds_set();
+    test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets();
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
     fake_files_reset();
     return test_finish("unit/ds_ghost_looks");
