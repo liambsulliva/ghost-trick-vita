@@ -2656,7 +2656,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the telephone lines, the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
+Not done: the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -3318,6 +3318,84 @@ The cot lesson is the one exception. Its act runs op 0x20, which takes it out of
 After the change the replay has the mark up for 1,350 ticks under open pages: 845 in the cot lesson and 505 on four pages that give the player control. Both replays end on the same tick as before with no route problem, and they start the same 687 script marks.
 
 Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks that the ring is off, that a new cycle starts at the release, that a tutorial page with control shows it and that a script can still start it. `tests/unit/test_talk_wait.c` opens talks from acts that do and don't ask to run free. Six mutations cover the rule.
+
+### 467. The room got its colours back as soon as a script turned the grey filter off
+
+Many grey memories end with op 0x13 and the value 0 while the picture stays up. The port turned the whole room back to colour on that tick, so the last lines of those scenes played in full colour.
+
+Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one. Its picture was compared in these places:
+
+| PC time | Scene | What the frame shows |
+| --- | --- | --- |
+| 0:13:11 | "Come to think of it" | grey room |
+| 0:13:17 | "When I came to" | grey room, Sissel's body in red |
+| 3:25:12 | "ladybug" | grey room |
+| 6:19:35 | the birthday, "If you remove the picture" | grey room, portraits in colour |
+| 7:21:00 | "The bullet" | grey room |
+| 8:49:46 | the junkyard | grey room |
+| 8:50:30 | "It was the only corpse" | colour, because the ghost view came between |
+
+Effects 50, 53 and 54 grey the world the same way, and portraits that load over them keep their colours at 3:24:38 and 8:26:12.
+
+So op 0x13 with 0 only marks new art as spared. The room, its actors and any effect already playing stay grey. Portraits, effects and actors made later have colours. A room load and a change of the ghost view load the room's colours again, and either one ends the grey. A later op 0x13 with 1 greys everything as before.
+
+The class is every script that ends a filter this way, 96 places in the game. They all pass through `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter`.
+
+Guard: `test_wipe_grey_and_scripted_view.c` runs the filter through the bridge and checks what ends it. `test_portraits_and_marks_turn_grey.c`, `test_effects_show_in_their_view.c` and `test_colors_kept_under_the_gray_filter.c` check portraits, effects and actors on both sides of the op. Ten mutations cover the rule.
+
+### 468. The light that runs into a phone was a bare line
+
+A call lit a cyan line at the height of the phone and nothing else. The standing lines of the ghost view went the wrong way. They ran from the phone straight to the edge of the screen, with no turn.
+
+Native has one class for the call and one for each of the four lines.
+
+- **The call** (`uTelephoneCore`, `func_02049df4` and `func_02049f40`). A ball starts 24 pixels past the right edge and runs left along the floor at 5 pixels a tick. The row is 191 minus the unit's third coordinate. Under the phone it turns up at the same speed. At the phone the ball plays its second animation, a ring that opens, and both lines lose 3 of 31 alpha levels a tick.
+- **The lines** (`func_0204a228`). They show in the ghost view only. The third coordinate is the length of the first part, and the second part runs from its end to the edge of the screen. Two classes go down first and two go across first. The colour moves between level 16 and level 31, red for Sissel and green for Missile. A trail of 15 dots runs from the edge to the phone.
+
+The port dropped the third coordinate of op 0x87 for free units, so it could draw neither. The ball is cartridge movie 32. The Android package has it as `cmn_tell_coreeff01`, with the ball in frames 0 to 9 and the ring in frames 10 to 29. No script names it, so the converter never baked it. It needs a bake, and without one the lines are right but the ball is missing.
+
+PC frames at 0:35:18, 1:29:00, 4:31:41 and 4:50:51 show the same shapes. The Vita picture is wider than the DS one, so there the ball starts 24 pixels past its own right edge and reaches the phone about 0.14 seconds later.
+
+The class is every phone. 75 scripts make 206 of these units.
+
+Guard: `telephone_lights.c` holds the motion and `tests/unit/test_telephone_lights.c` checks every class, both views and both ghosts. `tests/unit/test_free_unit.c` checks the third coordinate. `tests/tools/test_ds_effect_movies.py` reads the movies `script_view.c` starts by name and fails when `game.json` doesn't bake one. Fourteen mutations cover it.
+
+### 469. A phone line stayed on the screen after its script ended
+
+At the kidnapper's desk a short red bar stood under the floor. It was the phone line of the script before, drawn at the old room's coordinates.
+
+A script change ends every unit the old script made. The port cleared the machine's list without telling the view, and the view kept its own copy until the same slot was used again. Effects and balloons were already cleared in `on_stage_cleared`, and free units were the only kind left out.
+
+Guard: `on_stage_cleared` clears them too, for every script change. `tests/unit/test_telephone_lights.c` makes a light through the bridge, clears the stage and checks that nothing is drawn. One mutation covers it.
+
+### 480. The switch lamps in the submarine stayed dark
+
+The green and yellow lamps beside the submarine's levers never lit. PC shows them at 8:10:19, and the port had dark panels.
+
+The converter found no art for some tables and left them out without a word. It had two gaps in how it matches a table to a folder of the Android package.
+
+- **A letter on the variant.** `st14_levlamp_00a`, `00b` and `00c` are variants of `st14_levlamp_000`. The converter only knew number variants with three digits before them.
+- **Two folders with one name.** `st04_nabe_000` is under `nabe/` with art and under `2d/` with none. The empty one won, so the kitchen pot in `st04_game003` had no art. The room picture already shows the pot, so nothing looked wrong.
+
+The converter picks the folders, so there is no native code to follow. PC and the Android scripts decide.
+
+Every table in every script was compared with the Android scripts. 16 other names have no art, and the Android package gives them none either. It needs a bake of the remastered set. The DS set draws from the cartridge and was never affected.
+
+Guard: `check_undrawn_effects.py`, which `make read-ahead` runs on the baked set, fails when a table has no art and isn't on the list of names the Android package leaves out. It fails on the old set and passes on the new one. `tests/tools/test_undrawn_effects.py` covers both ways of matching. Two mutations cover them.
+
+### 481. Whether a hint can have nothing to point at
+
+The recording logged 42 `hint_has_no_target` lines (U04). None can happen in play. The log checks each step as auto-play begins it, and a player's hint waits for the player to have the controls. The lines were 19 balloons to tap, 16 talks with the dead that had already begun, 5 character buttons and 2 phone calls. A balloon or button is on the screen already, and a talk that has begun needs no hint. Root cause 333 limited the check to steps that need a target, and the whole-game replay now logs none.
+
+The whole route was then measured on every tick where the player has the controls and the "?" balloon could show. Three cases came up.
+
+- **No balloon while a scripted ride or a cut runs its course.** The longest is 1,316 ticks in `st03_game010`. The next target is in a room the camera can't reach yet. The ride ends by itself and the hint works again.
+- **No balloon while the player has to move first.** In `st02_game035` the next target can't be pointed at until the soul gets closer. Scenes that end with a chain of moves, such as `st03_game031` and `st14_game022`, have no step left that a hint can point at. The hint is missing there and never wrong. The README lists both limits.
+- **A hint for the step after a balloon.** While a balloon waits to be tapped, the hint passes it over and points at the next object. That is the documented rule, and the mark stays until that object is used.
+
+Native has no hints.
+
+Guard: `route_check.py` and the smoke test now fail on `hint_has_no_target`. `tests/tools/test_route_check.py` checks it, and one mutation covers it.
 
 ### 390. The possessed object's marker pulsed over calls and talks with the dead
 

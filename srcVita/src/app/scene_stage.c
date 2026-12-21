@@ -257,16 +257,12 @@ void scene_stage_set_object_views(const char *object_name, int shows_in_living_v
     }
 }
 
-void scene_stage_set_soul_mode(int is_on)
-{
-    stage.soul_mode_is_on = is_on;
-    stage.effects.ghost_view_is_up = is_on;
-}
-
 void scene_stage_set_mono_mode(int is_on)
 {
     stage.mono_mode_is_on = is_on;
     stage.camera_tone_is_on = 0;
+    stage.new_art_keeps_its_colors = 0;
+    stage.greys_begun = stage.greys_begun + (is_on ? 1 : 0);
     scene_effects_set_grey(&stage.effects, is_on ? 1.0f : 0.0f);
 }
 
@@ -280,12 +276,43 @@ void scene_stage_fade_to_mono(int ticks)
 {
     stage.mono_mode_is_on = 1;
     stage.camera_tone_is_on = 0;
+    stage.new_art_keeps_its_colors = 1;
+    stage.greys_begun = stage.greys_begun + 1;
     scene_effects_fade_to_grey(&stage.effects, ticks);
 }
 
 int scene_stage_is_all_grey(void)
 {
     return stage.mono_mode_is_on && stage.effects.grey_level.value >= 1.0f;
+}
+
+//* on PC op 0x13 with 0 leaves the picture grey, and only what loads after it has colors
+void scene_stage_spare_new_art_from_grey(void)
+{
+    stage.new_art_keeps_its_colors = stage.mono_mode_is_on;
+}
+
+//* 0 means new art is not spared, any other value names the grey it is spared from
+int scene_stage_grey_new_art_is_spared(void)
+{
+    return stage.mono_mode_is_on && stage.new_art_keeps_its_colors ? stage.greys_begun : 0;
+}
+
+//* a new room and the ghost view both load the room's colors again
+void scene_stage_end_the_spared_grey(void)
+{
+    if (scene_stage_grey_new_art_is_spared()) {
+        scene_stage_set_mono_mode(0);
+    }
+}
+
+void scene_stage_set_soul_mode(int is_on)
+{
+    if (stage.soul_mode_is_on != is_on) {
+        scene_stage_end_the_spared_grey();
+    }
+    stage.soul_mode_is_on = is_on;
+    stage.effects.ghost_view_is_up = is_on;
 }
 
 void scene_stage_set_world_covered(int is_on)

@@ -72,6 +72,7 @@ SET_WIDE_ENTRIES = "set"
 EXPAND_SUFFIX = "_Expand"
 MESSAGE_FILE_NUMBER_LIMIT = 10000
 TABLE_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+_\d{3})_(\d{2,3}[a-z]?)$")
+LETTERED_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+)_\d{2}[a-z]$")
 NARRATION_OP = 0x5d
 WORDED_BALLOON_OP = 0x51
 PAGE_COUNT_ATTRIBUTE = "MesChain"
@@ -464,6 +465,9 @@ def folder_of_stem(stem, folders):
     variant = strip_table_variant(lowered)
     if variant in folders:
         return variant
+    lettered = LETTERED_VARIANT_PATTERN.match(lowered)
+    if lettered and lettered.group(1) + "_000" in folders:
+        return lettered.group(1) + "_000"
     if lowered + "_000" in folders:
         return lowered + "_000"
     if lowered.endswith("_wait"):
@@ -482,6 +486,15 @@ def folder_of_stem(stem, folders):
         if matches:
             return matches[0]
     return None
+
+
+def art_name(folder, path, paths_by_folder):
+    """Two folders of the package can share a name, and only one of them may have art."""
+    name = folder
+    if paths_by_folder.get(name, path) != path:
+        name = "%s_in_%s" % (folder, path.split("/")[-3].lower())
+    paths_by_folder[name] = path
+    return name
 
 
 def resolve_tables(packs, scripts):
@@ -526,9 +539,9 @@ def resolve_tables(packs, scripts):
             if folder is None:
                 unresolved.append(stem)
                 continue
-            script_tables[stem] = folder
-            paths_by_folder[folder] = source_folders[folder]
-            frames_by_folder[folder].update(frames)
+            name = art_name(folder, source_folders[folder], paths_by_folder)
+            script_tables[stem] = name
+            frames_by_folder[name].update(frames)
     frameless = {folder for folder, path in paths_by_folder.items() if not timeline_file.has_frames(packs.read(resource_list.pack_path_of(path)))}
     for script_tables in motion_tables.values():
         for stem in [stem for stem, folder in script_tables.items() if folder in frameless]:

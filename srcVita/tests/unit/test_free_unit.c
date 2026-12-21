@@ -11,7 +11,19 @@
 #define TELEPHONE_CORE_CLASS_HIGH 0x74c3u
 
 static struct script_machine machine;
-static const struct script_outputs no_outputs;
+static float depth_told;
+
+static void on_unit(int index, int in_use, unsigned int class_id, float x, float y, float depth)
+{
+    (void)index;
+    (void)in_use;
+    (void)class_id;
+    (void)x;
+    (void)y;
+    depth_told = depth;
+}
+
+static const struct script_outputs outputs = { .free_unit_changed = on_unit };
 static struct script_source source;
 static unsigned char bytes[SCRIPT_FILE_HEADER_SIZE + 2 + 8];
 static const char strings[] = "\0\0lamp\0\0";
@@ -19,7 +31,7 @@ static struct script_vm vm;
 
 static const unsigned int make_line[2] = { TELEPHONE_LINE_CLASS_LOW, TELEPHONE_LINE_CLASS_HIGH };
 static const unsigned int make_core[2] = { TELEPHONE_CORE_CLASS_LOW, TELEPHONE_CORE_CLASS_HIGH };
-static const unsigned int place_at_106_207[6] = { 0xa000, 0x6, 0xf000, 0xc, 0, 0 };
+static const unsigned int place_at_106_207[6] = { 0xa000, 0x6, 0xf000, 0xc, 0x0000, 0x5 };
 static const unsigned int place_at_30_40[6] = { 0xe000, 0x1, 0x8000, 0x2, 0, 0 };
 static const unsigned int select_the_lamp[1] = { LAMP_NAME_OFFSET };
 static const unsigned int no_words[1] = { 0 };
@@ -33,7 +45,7 @@ static void set_up_a_lamp_and_a_phone_script(void)
     memcpy(&bytes[SCRIPT_FILE_HEADER_SIZE + 2], strings, sizeof(strings) - 1);
     memset(&source, 0, sizeof(source));
     CHECK_INT(script_file_open(&source.file, bytes, sizeof(bytes)), SCRIPT_FILE_OK);
-    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     machine.object_count = 2;
     machine.objects[0].name = "lamp";
     machine.objects[1].name = "phone";
@@ -75,6 +87,7 @@ static void test_placing_a_new_free_unit_leaves_the_owner_where_it_was(void)
     CHECK(line != &machine.objects[1].actor);
     CHECK_INT(line->x, 106);
     CHECK_INT(line->y, 207);
+    CHECK(depth_told == 80.0f);
     CHECK(script_machine_current_object(&machine, &vm) == NULL);
 }
 

@@ -259,7 +259,7 @@ struct script_outputs {
     void (*effect_stepping_changed)(const char *name, int is_stopped);
     void (*staff_roll_changed)(int is_drawn, int page, int screen_count, float scroll);
     void (*hint_changed)(const struct script_hint_view *view);
-    void (*free_unit_changed)(int index, int in_use, unsigned int class_id, float x, float y);
+    void (*free_unit_changed)(int index, int in_use, unsigned int class_id, float x, float y, float depth);
 };
 
 #endif

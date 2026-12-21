@@ -43,7 +43,7 @@ Replay the whole game from Chapter 1 with `--marks`. A chapter is done when ever
 
 The game has no stall breaker: a step the route lacks leaves the replay waiting where the story stops, and `make route-check` fails.
 
-The player's hints read the same steps (root cause 221). The replay marks `hint_behind_route` or `hint_ahead_of_route` when the hint's place in the route differs from auto-play's at a finished step, and `make route-check` fails on either. `hint_has_no_target` is not a failure: it names a step whose object is not on the stage when the step begins, which a hint passes over.
+The player's hints read the same steps (root cause 221). The replay marks `hint_behind_route` or `hint_ahead_of_route` when the hint's place in the route differs from auto-play's at a finished step, and `make route-check` fails on either. It also fails on `hint_has_no_target`, which names a trick, a swap or a talk with the dead that a hint could not point at when auto-play began it.
 
 ## Routing chapters side by side
 

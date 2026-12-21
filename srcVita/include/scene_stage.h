@@ -68,6 +68,8 @@ struct scene_stage {
     int soul_ghost;
     int mono_mode_is_on;
     int camera_tone_is_on;
+    int new_art_keeps_its_colors;
+    int greys_begun;
     int world_is_covered;
     int background_color_level;
     int background_loops;
@@ -93,6 +95,9 @@ void scene_stage_set_mono_mode(int is_on);
 void scene_stage_set_camera_tone(void);
 void scene_stage_fade_to_mono(int ticks);
 int scene_stage_is_all_grey(void);
+void scene_stage_spare_new_art_from_grey(void);
+int scene_stage_grey_new_art_is_spared(void);
+void scene_stage_end_the_spared_grey(void);
 void scene_stage_set_world_covered(int is_on);
 void scene_stage_set_object_flipped(const char *object_name, int is_flipped);
 void scene_stage_set_object_soul_tint(const char *object_name, float red, float green, float blue, float alpha, int is_flat, int turns_with_ghost);

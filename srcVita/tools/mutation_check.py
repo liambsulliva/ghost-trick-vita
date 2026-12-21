@@ -698,6 +698,31 @@ MUTATIONS = [
     ("src/app/scene_view.c", "    if (!stage->effects.ghost_view_is_up) {\n", "    if (1) {\n"),
     ("src/app/scene_view.c", "    if (stage->effects.ghost_view_is_up) {\n        draw_irises", "    if (1) {\n        draw_irises"),
     ("src/app/viewer_app.c", "        scene_view_draw_light_circles(scene_stage_view());\n", ""),
+    ("src/app/script_motion.c", "machine->new_art_keeps_its_colors = mode == 0;", "machine->new_art_keeps_its_colors = 0;"),
+    ("src/app/script_motion.c", "    if (mode != 0) {\n        give_up_the_kept_colors(machine);", "    if (1) {\n        give_up_the_kept_colors(machine);"),
+    ("src/app/script_bridge.c", "    if (mode == SCREEN_FILTER_NONE) {\n", "    if (0) {\n"),
+    ("src/app/script_bridge.c", "    scene_stage_end_the_spared_grey();\n", ""),
+    ("src/app/scene_stage.c", "    if (stage.soul_mode_is_on != is_on) {\n", "    if (0) {\n"),
+    ("src/app/scene_stage.c", "    if (stage.soul_mode_is_on != is_on) {\n", "    if (1) {\n"),
+    ("src/app/scene_stage.c", "    stage.new_art_keeps_its_colors = 1;\n", ""),
+    ("src/app/scene_stage.c", "    if (scene_stage_grey_new_art_is_spared()) {\n", "    if (1) {\n"),
+    ("src/app/script_view.c", "    effect->spared_from_grey = scene_stage_grey_new_art_is_spared();\n", ""),
+    ("src/app/script_view.c", "(spared_from_grey == 0 || spared_from_grey != spared_now)", "(spared_from_grey == 0 || spared_now == 0)"),
+    ("src/app/telephone_lights.c", "light->floor_y = FLOOR_ROW - light->depth;", "light->floor_y = light->phone_y;"),
+    ("src/app/telephone_lights.c", "light->start_x = view->width + CALL_START_PAST_THE_EDGE;", "light->start_x = view->width;"),
+    ("src/app/telephone_lights.c", "light->climb = light->floor_y - light->phone_y;\n", "light->climb = 0.0f;\n"),
+    ("src/app/telephone_lights.c", "light->alpha_level - FADE_PER_TICK : 0", "light->alpha_level : 0"),
+    ("src/app/telephone_lights.c", "class_id == CLASS_LINE_LEFT || class_id == CLASS_LINE_UP", "class_id == CLASS_LINE_LEFT"),
+    ("src/app/telephone_lights.c", "class_id == CLASS_LINE_DOWN || class_id == CLASS_LINE_UP", "class_id == CLASS_LINE_UP"),
+    ("src/app/telephone_lights.c", "light->trail_is_running = !has_arrived;", "light->trail_is_running = has_arrived || 1;"),
+    ("src/app/telephone_lights.c", "dot < BRIGHTEST_DOT ? (dot + 1) * DOT_LEVEL_STEP", "0 ? (dot + 1) * DOT_LEVEL_STEP"),
+    ("src/app/telephone_lights.c", "bar->green = view->ghost_is_missile ? brightness : 0.0f;", "bar->green = 0.0f;"),
+    ("src/app/telephone_lights.c", "        light->glow_step = -1;\n", "        light->glow_step = 0;\n"),
+    ("src/app/telephone_lights.c", "    if (!view->ghost_view_is_up || !light->has_stepped) {\n", "    if (!light->has_stepped) {\n"),
+    ("src/app/script_view.c", " && !fx_playhead_finish(&unit->ball, call_movie)) {", ") {"),
+    ("src/app/script_view.c", "!unit->light.has_stepped || unit->ball.is_over) {", "!unit->light.has_stepped) {"),
+    ("src/app/script_motion.c", "                machine->free_units[vm->free_unit].depth = (int)script_machine_u32(words, 4) / NATIVE_FIXED_ONE;\n", ""),
+    ("src/app/script_bridge.c", "    script_view_free_units_cleared();\n", ""),
 ]
 
 PYTHON_MUTATIONS = [
@@ -1137,6 +1162,9 @@ PYTHON_MUTATIONS += [
     ("tools/assets/ds_shouts.py", "        place = place - 1\n", "        pass\n"),
     ("tools/assets/ds_shouts.py", " + [{\"x\": end, \"pixels\": (), \"tint\": TINT_BLACK, \"advance\": 0}] * (letter_count - len(kept))", ""),
     ("tools/assets/message_sounds.py", "0x2b: CUE_PAGE_SOUND", "0x26: CUE_PAGE_SOUND"),
+    ("tools/assets/chapter_assets.py", "if paths_by_folder.get(name, path) != path:", "if 0:"),
+    ("tools/assets/chapter_assets.py", "if lettered and lettered.group(1) + \"_000\" in folders:", "if 0:"),
+    ("tools/route_check.py", '"hint_has_no_target", ', ""),
 ]
 
 

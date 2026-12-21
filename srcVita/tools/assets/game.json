@@ -171,6 +171,10 @@
     {
       "effect": "coreactionexchangecore",
       "kind": 38
+    },
+    {
+      "effect": "cmn_tell_coreeff01",
+      "kind": 32
     }
   ],
   "effects": [

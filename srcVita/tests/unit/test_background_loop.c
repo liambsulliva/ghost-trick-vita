@@ -44,10 +44,11 @@ static void on_background_loop(int position)
     picture_position = position;
 }
 
-static void on_unit(int index, int in_use, unsigned int class_id, float x, float y)
+static void on_unit(int index, int in_use, unsigned int class_id, float x, float y, float depth)
 {
     (void)class_id;
     (void)y;
+    (void)depth;
     light_is_shown[index] = in_use;
     light_x[index] = (int)x;
 }
@@ -205,7 +206,7 @@ static void test_the_picture_and_the_lights_cover_the_wide_screen_at_every_posit
     start_the_stage();
     for (position = 0; position <= 255; position = position + 5) {
         scene_stage_set_background_loop((float)position);
-        script_bridge_outputs()->free_unit_changed(0, 1, SCRIPT_CLASS_EFFECT_NEON_A, (float)position, 0.0f);
+        script_bridge_outputs()->free_unit_changed(0, 1, SCRIPT_CLASS_EFFECT_NEON_A, (float)position, 0.0f, 0.0f);
         draw_the_stage();
         CHECK(pieces_drawn(512.0f, &left, &right) > 0);
         CHECK(left <= 0.0f && right >= VIEW_WIDTH);
@@ -223,14 +224,14 @@ static void test_the_lights_stay_out_of_the_ghost_view_and_the_next_room_holds_s
 
     start_the_stage();
     scene_stage_set_background_loop(100.0f);
-    script_bridge_outputs()->free_unit_changed(0, 1, SCRIPT_CLASS_EFFECT_NEON_A, 0.0f, 0.0f);
+    script_bridge_outputs()->free_unit_changed(0, 1, SCRIPT_CLASS_EFFECT_NEON_A, 0.0f, 0.0f, 0.0f);
     scene_stage_set_soul_mode(1);
     draw_the_stage();
     CHECK_INT(pieces_drawn(256.0f, &left, &right), 0);
     scene_stage_set_soul_mode(0);
     draw_the_stage();
     CHECK(pieces_drawn(256.0f, &left, &right) > 0);
-    script_bridge_outputs()->free_unit_changed(0, 0, SCRIPT_CLASS_EFFECT_NEON_A, 0.0f, 0.0f);
+    script_bridge_outputs()->free_unit_changed(0, 0, SCRIPT_CLASS_EFFECT_NEON_A, 0.0f, 0.0f, 0.0f);
     scene_stage_clear_plates();
     scene_stage_add_plate("city", 0.0f, 0.0f, 512.0f, 192.0f);
     draw_the_stage();

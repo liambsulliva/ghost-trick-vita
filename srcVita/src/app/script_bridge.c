@@ -53,6 +53,7 @@ static int mask_fade_is_white;
 static float mask_fade_alpha;
 static int zoom_ticks_left;
 #define NO_SOUL_TEXTURE "-"
+#define SCREEN_FILTER_NONE 0
 #define SCREEN_FILTER_GRAYSCALE 1
 #define SCREEN_FILTER_CAMERA 6
 #define ALL_SOUND_LOOPS "*"
@@ -127,6 +128,7 @@ static void on_stage_cleared(void)
     mask_is_on = 0;
     scene_view_forget_held_poses();
     script_view_effect_deleted(ALL_EFFECTS_NAME);
+    script_view_free_units_cleared();
     scene_stage_hide_card();
     card_is_showing = 0;
     memset(open_balloon_rows, 0, sizeof(open_balloon_rows));
@@ -182,6 +184,10 @@ static void on_screen_filter_changed(int mode)
         scene_stage_set_camera_tone();
         return;
     }
+    if (mode == SCREEN_FILTER_NONE) {
+        scene_stage_spare_new_art_from_grey();
+        return;
+    }
     scene_stage_set_mono_mode(mode == SCREEN_FILTER_GRAYSCALE);
 }
 
@@ -228,6 +234,7 @@ static void on_room_loaded(int room, int camera_x, int camera_y)
 
     snprintf(name, sizeof(name), "%d", room);
     write_cue("room", name);
+    scene_stage_end_the_spared_grey();
     scene_stage_clear_plates();
     found = 0;
     for (index = 0; index < tables->room_plate_count; index++) {
@@ -304,13 +311,13 @@ static void on_background_loop_moved(int position)
     scene_stage_set_background_loop((float)position);
 }
 
-static void on_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y)
+static void on_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y, float depth)
 {
     const char *light;
 
     light = script_class_light_animation(class_id);
     if (light == NULL) {
-        script_view_free_unit_changed(index, in_use, class_id, x, y);
+        script_view_free_unit_changed(index, in_use, class_id, x, y, depth);
         return;
     }
     if (!in_use) {
