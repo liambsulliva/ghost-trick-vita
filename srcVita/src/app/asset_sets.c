@@ -1,6 +1,7 @@
 #include "asset_sets.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "file_path.h"
 #include "game_settings.h"
@@ -8,6 +9,7 @@
 #include "run_log.h"
 
 static char chosen_folder[FILE_PATH_MAX];
+static char other_folder[FILE_PATH_MAX];
 static int running_filter;
 
 static int folder_has_a_set(const char *folder)
@@ -33,8 +35,17 @@ const char *asset_sets_choose(const char *remastered_folder, const char *ds_fold
     game_settings_set_bundled_art(has_remastered || !has_ds, has_ds);
     running_filter = game_settings_visual_filter();
     snprintf(chosen_folder, sizeof(chosen_folder), "%s", running_filter == GAME_FILTER_DS ? ds_folder : remastered_folder);
+    other_folder[0] = '\0';
+    if (has_remastered && has_ds) {
+        snprintf(other_folder, sizeof(other_folder), "%s", running_filter == GAME_FILTER_DS ? remastered_folder : ds_folder);
+    }
     run_log_write("asset sets remastered=%d ds=%d running=%s", has_remastered, has_ds, chosen_folder);
     return chosen_folder;
+}
+
+const char *asset_sets_other_folder(const char *folder)
+{
+    return other_folder[0] != '\0' && strcmp(folder, chosen_folder) == 0 ? other_folder : NULL;
 }
 
 int asset_sets_running_filter(void)

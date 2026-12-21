@@ -492,10 +492,17 @@ static void start_settings(void)
 {
     char original_folder[FILE_PATH_MAX];
     char arranged_folder[FILE_PATH_MAX];
+    const char *other;
 
+    other = asset_sets_other_folder(assets_folder);
     asset_subfolder_path(original_folder, ORIGINAL_MUSIC_SUBFOLDER);
     asset_subfolder_path(arranged_folder, ARRANGED_MUSIC_SUBFOLDER);
-    if (!folder_has_files(arranged_folder)) {
+    if (other != NULL && asset_sets_running_filter() == GAME_FILTER_REMASTERED && !folder_has_files(original_folder)) {
+        file_path_join(original_folder, other, ORIGINAL_MUSIC_SUBFOLDER, "");
+    }
+    if (other != NULL && asset_sets_running_filter() == GAME_FILTER_DS) {
+        file_path_join(arranged_folder, other, ARRANGED_MUSIC_SUBFOLDER, "");
+    } else if (!folder_has_files(arranged_folder)) {
         arranged_folder[0] = '\0';
     }
     game_settings_set_music_folders(original_folder, arranged_folder);

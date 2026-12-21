@@ -2,7 +2,6 @@ animation_library_is_full
 animation_player_advance
 asset_manifest_find_animation
 asset_manifest_find_background
-asset_sets_running_filter
 game_save_write_chapter_start
 held_memory_forget
 loading_screen_cat_feet_x

@@ -4089,6 +4089,14 @@ Native `func_02040570` reads the possessed core's row through `func_02058ab8`. T
 
 The converter now looks in each shared file's own folder. `test_core_labels.py` checks the source path. All 526 rows resolve against the package, including "Soul". The remastered set needs a new bake.
 
+### 498. DS art played Original music when Options said Arranged
+
+The Chapter 2 DS recording on `5a53e858` logged `music_type=1`, but the first bars of both songs matched the Original recording. For example, window 2 of `bgm21_new` had checksum `f91f6b5c` in both. Its loop began at sample 2538667 instead of 523358.
+
+Native `func_0202a034` passes the song to `func_0202a044`. Choosing a recording for that song belongs to the port. The player looked for both soundtracks under the active art folder. The cartridge bake supplies only `music_ds`, so the player stayed on Original.
+
+With both sets installed, DS art takes Arranged from the remastered set. If the remastered set was built from the APK alone, it takes Original from the DS set. The visual filter still chooses all pictures and sound effects. `check_music_switch` in `tests/integration/test_asset_sets.c` checks the saved setting and a change during play in both directions.
+
 ## Still open
 
 A player can see or hear these:

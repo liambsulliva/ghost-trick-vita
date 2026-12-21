@@ -184,8 +184,33 @@ static void test_the_remastered_set_reads_nothing_from_the_ds_set(void)
     viewer_app_stop();
 }
 
+static void check_music_switch(const char *settings, int ds_art, int next_music)
+{
+    unsigned int size;
+    const char *log;
+
+    set_up_platform();
+    add_set("remastered", "art remastered\n");
+    add_set("ds", "art ds\n");
+    add_text_file("remastered/music/song.ogg", "arranged");
+    add_text_file("ds/music_ds/song.ogg", "original");
+    add_text_file(GAME_SETTINGS_PATH, settings);
+    game_settings_load(GAME_SETTINGS_PATH);
+    viewer_app_start(asset_sets_choose("remastered", "ds"));
+    CHECK_INT(texture_cache_sharp_art_is_on(), ds_art);
+    game_settings_now()->music_type = next_music;
+    game_settings_apply();
+    run_log_flush();
+    log = (const char *)fake_files_contents("run.log", &size);
+    CHECK_HAS_TEXT(log, "music folder=remastered/music\n");
+    CHECK_HAS_TEXT(log, "music folder=ds/music_ds\n");
+    viewer_app_stop();
+}
+
 int main(void)
 {
+    check_music_switch("visual_filter 1\nmusic_type 1\n", 1, GAME_MUSIC_ORIGINAL);
+    check_music_switch("visual_filter 0\nmusic_type 0\n", 0, GAME_MUSIC_ARRANGED);
     test_only_a_ds_set_runs_the_ds_set_pinned();
     test_only_a_remastered_set_runs_the_remastered_set_pinned();
     test_with_both_sets_the_saved_filter_picks_and_a_change_waits_for_the_switch();
