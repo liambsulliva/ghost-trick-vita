@@ -1187,7 +1187,20 @@ static void draw_overlays(const struct scene_stage *stage, const struct screen_v
     }
 }
 
-static void draw_text_line(const struct scene_text_line *line)
+float scene_view_narration_offset(const struct scene_stage *stage)
+{
+    float margin;
+    float offset;
+
+    if (stage->world_is_covered || stage->plate_count == 0 || scene_effects_cover_amount(&stage->effects) >= 1.0f) {
+        return 0.0f;
+    }
+    margin = ((float)RENDERER_WIDTH - SCENE_VIEW_DS_SCREEN_WIDTH * VITA_PIXELS_PER_DS_PIXEL) / 2.0f;
+    offset = view_of_stage(stage).moved_x * VITA_PIXELS_PER_DS_PIXEL;
+    return fminf(margin, fmaxf(-margin, offset));
+}
+
+static void draw_text_line(const struct scene_text_line *line, float offset)
 {
     const struct cached_texture *texture;
     struct renderer_rect area;
@@ -1195,7 +1208,7 @@ static void draw_text_line(const struct scene_text_line *line)
 
     texture = texture_cache_use_or_start_loading(line->texture_name);
     if (texture == NULL || texture->state == CACHED_TEXTURE_MISSING) {
-        area.x = line->center_x - MISSING_TEXT_MARKER_WIDTH / 2.0f;
+        area.x = line->center_x + offset - MISSING_TEXT_MARKER_WIDTH / 2.0f;
         area.y = line->top_y;
         area.width = MISSING_TEXT_MARKER_WIDTH;
         area.height = MISSING_TEXT_MARKER_HEIGHT;
@@ -1205,7 +1218,7 @@ static void draw_text_line(const struct scene_text_line *line)
     if (texture->state != CACHED_TEXTURE_READY) {
         return;
     }
-    area.x = line->center_x - (float)texture->width / 2.0f;
+    area.x = line->center_x + offset - (float)texture->width / 2.0f;
     area.y = line->top_y;
     area.width = (float)texture->width;
     area.height = (float)texture->height;
@@ -1217,10 +1230,16 @@ static void draw_text_line(const struct scene_text_line *line)
 static void draw_text_lines(const struct scene_stage *stage)
 {
     int index;
+    float offset = 0.0f;
+    int has_offset = 0;
 
     for (index = 0; index < SCENE_TEXT_LINE_MAX; index++) {
         if (stage->layers.text_lines[index].in_use && stage->layers.text_lines[index].alpha > 0.0f) {
-            draw_text_line(&stage->layers.text_lines[index]);
+            if (!has_offset) {
+                offset = scene_view_narration_offset(stage);
+                has_offset = 1;
+            }
+            draw_text_line(&stage->layers.text_lines[index], offset);
         }
     }
 }

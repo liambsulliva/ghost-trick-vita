@@ -1,3 +1,4 @@
+#include <math.h>
 #include "animation_library.h"
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
@@ -6,6 +7,7 @@
 #include "run_log.h"
 #include "scene_player.h"
 #include "scene_stage.h"
+#include "scene_view.h"
 #include "test_support.h"
 #include "texture_cache.h"
 
@@ -74,6 +76,37 @@ static void test_text_steps_reach_the_layer_with_every_field(void)
     CHECK(first_line()->alpha == 0.0f);
     update(ONE_TICK_US * 30);
     CHECK(first_line()->alpha > 0.45f && first_line()->alpha < 0.55f);
+    finish_scene();
+}
+
+static void check_narration_at(float x)
+{
+    const struct fake_draw *line;
+
+    fake_renderer_clear_draws();
+    scene_view_draw_covers(scene_stage_view());
+    CHECK(fake_renderer_draw_count() > 0);
+    line = fake_renderer_draw(fake_renderer_draw_count() - 1);
+    CHECK(fabsf(line->screen_area.x + line->screen_area.width / 2.0f - x) < 0.01f);
+    CHECK(line->screen_area.y == 72.0f);
+}
+
+static void test_narration_stays_with_the_camera_at_both_edges_of_the_room(void)
+{
+    start_scene("scene s\ntext_show 1 line_a 480 72 0\nwait 6000\n");
+    check_narration_at(480.0f);
+    scene_stage_add_plate("room", 0.0f, 0.0f, 512.0f, 192.0f);
+    scene_stage_set_camera(0.0f, 0.0f);
+    check_narration_at(360.0f);
+    scene_stage_set_camera(128.0f, 0.0f);
+    check_narration_at(480.0f);
+    scene_stage_set_camera(256.0f, 0.0f);
+    check_narration_at(600.0f);
+    scene_stage_set_world_covered(1);
+    check_narration_at(480.0f);
+    scene_stage_set_world_covered(0);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 1, 1.0f, 0);
+    check_narration_at(480.0f);
     finish_scene();
 }
 
@@ -204,6 +237,7 @@ static void test_pausing_stops_the_timers(void)
 int main(void)
 {
     test_text_steps_reach_the_layer_with_every_field();
+    test_narration_stays_with_the_camera_at_both_edges_of_the_room();
     test_overlay_steps_reach_the_layer_with_every_field();
     test_a_second_overlay_step_for_an_id_restarts_its_growth();
     test_hide_steps_name_the_line_and_overlay_they_remove();

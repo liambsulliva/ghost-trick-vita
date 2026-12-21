@@ -4243,6 +4243,14 @@ Native `func_0202a044` calls `func_0202a450`, which reuses the selected song. Th
 
 `test_read_ahead.py` and `test_read_ahead.c` check the song rows and which one to load. `test_music_engine` checks the fade, a competing script request and playback without a second read. Rebuild both read-ahead plans and check song 32 at Jowd’s confession. Measure direct changes between songs separately. The same buffer holds the outgoing song until it stops.
 
+### 520. Narration crossed the gunman’s coat at the edge of the lab
+
+At 30:15.8 in `chk-r1c14-064040.mp4`, the first line clears the gunman’s face but the second runs across his red coat. On PC at 6:29:57 he stands to the right of both lines.
+
+Native `func_020118a8` opens the monologue on the DS screen. At a room edge the Vita can show more art on only one side. The camera centre then sits up to 120 Vita pixels from the middle of the display. Centre the narration and its arrow on the camera while the room is visible. Covered scenes still use the middle of the display.
+
+`test_scene_player_layers` checks both edges, a centred camera, a bare screen, the swirl and an opaque mask. The Mac render at tick 844222 puts both lines to the left of the coat. Repeat the Chapter 15 reveal on the Vita.
+
 ## Still open
 
 A player can see or hear these:

@@ -1328,7 +1328,7 @@ static void draw_narration_arrow(void)
     if (phase > NARRATION_ARROW_BOB_TICKS / 2) {
         phase = NARRATION_ARROW_BOB_TICKS - phase;
     }
-    area.x = NARRATION_ARROW_X;
+    area.x = NARRATION_ARROW_X + scene_view_narration_offset(scene_stage_view());
     area.y = NARRATION_ARROW_Y + (float)phase / (float)(NARRATION_ARROW_BOB_TICKS / 2) * NARRATION_ARROW_BOB_PIXELS;
     area.width = NARRATION_ARROW_WIDTH;
     area.height = NARRATION_ARROW_HEIGHT;
