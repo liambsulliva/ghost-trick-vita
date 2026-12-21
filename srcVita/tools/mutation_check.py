@@ -503,7 +503,7 @@ MUTATIONS = [
     ("src/app/music_engine.c", "} else if (result == LOOP_FILE_BAD) {", "} else if (0) {"),
     ("src/app/sound_engine.c", "clip->has_loop_points = result == LOOP_FILE_OK;", "clip->has_loop_points = result != LOOP_FILE_NONE;"),
     ("src/app/music_engine.c", "held_memory_give_back(track_data);", ""),
-    ("src/app/music_engine.c", "if (track_is_loaded && strcmp(loaded_name, wish->track_name) != 0) {", "if (0) {"),
+    ("src/app/music_engine.c", "if (track_is_loaded && (strcmp(loaded_name, wish->track_name) != 0 || strcmp(loaded_folder, wish->folder) != 0)) {", "if (0) {"),
     ("src/app/music_engine.c", "if (!track_is_loaded && wish->track_name[0] != '\\0') {", "if (wish->track_name[0] != '\\0') {"),
     ("src/app/music_engine.c", "wish_in_hand.should_play && track_is_loaded", "track_is_loaded"),
     ("src/app/music_engine.c", "window.decode_us_total / window.grains", "window.decode_us_total"),
