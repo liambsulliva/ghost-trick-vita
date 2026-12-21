@@ -420,6 +420,21 @@ void script_view_talk_changed(const struct script_talk_view *view)
     talk_is_showing = 1;
 }
 
+int script_view_upper_box_overlaps(float x, float y, float width, float height)
+{
+    float left;
+    float top;
+    float box_x;
+
+    if (!talk_is_showing || !talk.page->is_top_box || talk.box_is_hidden) {
+        return 0;
+    }
+    scene_view_world_to_screen(scene_stage_view(), x, y, &left, &top);
+    box_x = talk.page->is_top_box == BOX_TOP_WITH_HEAD ? BOX_TOP_WITH_HEAD_X : BOX_TOP_ALONE_X;
+    return left < box_x + BOX_TOP_WIDTH && left + width * VITA_PIXELS_PER_DS_PIXEL > box_x &&
+        top < BOX_TOP_Y + BOX_TOP_HEIGHT && top + height * VITA_PIXELS_PER_DS_PIXEL > BOX_TOP_Y;
+}
+
 void script_view_talk_window_shaken(int x, int y)
 {
     talk_window_shake_x = (float)x * VITA_PIXELS_PER_DS_PIXEL;

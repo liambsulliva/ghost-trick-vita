@@ -1178,7 +1178,7 @@ static void draw_overlays(const struct scene_stage *stage, const struct screen_v
 
     for (index = 0; index < SCENE_OVERLAY_MAX; index++) {
         overlay = &stage->layers.overlays[index];
-        if (!overlay->in_use) {
+        if (!overlay->in_use || overlay->behind_talk) {
             continue;
         }
         width = overlay->width * overlay->size_fraction;
@@ -1366,7 +1366,7 @@ int scene_view_visible_art_is_loading(const struct scene_stage *stage)
         }
     }
     for (index = 0; index < SCENE_OVERLAY_MAX; index++) {
-        if (stage->layers.overlays[index].in_use && texture_is_still_loading(stage->layers.overlays[index].texture_name)) {
+        if (stage->layers.overlays[index].in_use && !stage->layers.overlays[index].behind_talk && texture_is_still_loading(stage->layers.overlays[index].texture_name)) {
             is_loading = 1;
         }
     }

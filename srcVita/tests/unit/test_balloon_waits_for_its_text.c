@@ -118,8 +118,43 @@ static void test_shown_text_and_overlays_hold_the_game_while_they_load(void)
     fake_reader_hold_reads(0);
 }
 
+static void test_the_upper_box_hides_the_whole_balloon_it_overlaps(void)
+{
+    const struct script_outputs *outputs;
+    struct scene_layers *layers;
+    struct script_talk_page page = { .is_top_box = 2 };
+    struct script_talk_view view = { .page = &page, .slide = 1.0f };
+    float x;
+    float y;
+
+    outputs = start_with_held_reads();
+    layers = scene_stage_layers();
+    scene_layers_clear(layers);
+    scene_view_screen_to_world(scene_stage_view(), 500.0f, 130.0f, &x, &y);
+    scene_layers_show_overlay(layers, 1, "oval_bubble", x, y, 40, 40, 0);
+    scene_layers_show_overlay(layers, 2, "bubble_said", x, y + 20, 20, 5, 0);
+    scene_layers_show_overlay(layers, 5, "oval_bubble", x, y + 50, 40, 40, 0);
+    outputs->talk_changed(&view);
+    run_ticks(1);
+    CHECK_INT(layers->overlays[0].behind_talk, 1);
+    CHECK_INT(layers->overlays[1].behind_talk, 1);
+    CHECK_INT(layers->overlays[2].behind_talk, 0);
+    view.box_is_hidden = 1;
+    outputs->talk_changed(&view);
+    run_ticks(1);
+    CHECK_INT(layers->overlays[0].behind_talk, 0);
+    view.box_is_hidden = 0;
+    page.is_top_box = 0;
+    outputs->talk_changed(&view);
+    run_ticks(1);
+    CHECK_INT(layers->overlays[0].behind_talk, 0);
+    outputs->talk_changed(NULL);
+    fake_reader_hold_reads(0);
+}
+
 int main(void)
 {
+    test_the_upper_box_hides_the_whole_balloon_it_overlaps();
     test_shown_text_and_overlays_hold_the_game_while_they_load();
     test_the_bubble_waits_until_its_text_has_loaded();
     test_a_balloon_with_loaded_art_shows_at_once();

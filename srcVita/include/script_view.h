@@ -10,6 +10,7 @@ void script_view_set_room(int room);
 void script_view_draw_staff_page(int page, int screen_count, float scroll);
 int script_view_staff_page_is_ready(int page, int screen_count);
 void script_view_talk_changed(const struct script_talk_view *view);
+int script_view_upper_box_overlaps(float x, float y, float width, float height);
 void script_view_talk_window_shaken(int x, int y);
 void script_view_talk_plate_changed(int is_up, float white);
 void script_view_soul_changed(int is_on, int with_effect);

@@ -25,7 +25,7 @@
 #define CARD_FADE_OUT_STARTS 242
 #define CARD_FADE_OUT_ENDS 273
 #define PENDING_OVERLAY_MAX 64
-#define OVERLAYS_PER_BALLOON 4
+#define OVERLAYS_PER_BALLOON SCRIPT_BALLOON_PART_MAX
 #define BALLOON_SHAKE_DS_PIXELS_PER_STRENGTH 2.0f
 #define DS_TICKS_PER_FRAME 4
 #define LOGGED_ONCE_MAX 256
@@ -1369,9 +1369,38 @@ static void apply_mask_rule(void)
     scene_effects_set_cover_mask(effects, should_be_on, zoom_ticks_left > 0, mask_fade_alpha, mask_fade_is_white);
 }
 
+static int is_balloon_part(const struct scene_overlay *part)
+{
+    return part->in_use && part->id > 0 && part->id <= SCRIPT_BALLOON_MAX * OVERLAYS_PER_BALLOON;
+}
+
+static void hide_balloons_behind_the_upper_box(void)
+{
+    struct scene_overlay *overlays;
+    int hidden[SCRIPT_BALLOON_MAX] = { 0 };
+    int index;
+
+    overlays = scene_stage_layers()->overlays;
+    for (index = 0; index < SCENE_OVERLAY_MAX; index++) {
+        const struct scene_overlay *part = &overlays[index];
+
+        if (is_balloon_part(part) && script_view_upper_box_overlaps(part->x, part->y, part->width, part->height)) {
+            hidden[balloon_of_overlay(part->id)] = 1;
+        }
+    }
+    for (index = 0; index < SCENE_OVERLAY_MAX; index++) {
+        struct scene_overlay *part = &overlays[index];
+
+        if (is_balloon_part(part)) {
+            part->behind_talk = hidden[balloon_of_overlay(part->id)];
+        }
+    }
+}
+
 void script_bridge_finish_tick(void)
 {
     run_due_overlays();
+    hide_balloons_behind_the_upper_box();
     shake_balloons();
     if (card_is_showing && (int)(tick - card_started_tick) >= CARD_FADE_OUT_ENDS) {
         hide_the_card();

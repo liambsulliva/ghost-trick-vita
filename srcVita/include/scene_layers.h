@@ -30,6 +30,7 @@ struct scene_overlay {
     float shake_y;
     unsigned long long grow_total_us;
     unsigned long long grow_elapsed_us;
+    int behind_talk;
     int id;
     int in_use;
 };

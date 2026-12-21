@@ -179,6 +179,7 @@ void scene_layers_show_overlay(struct scene_layers *layers, int id, const char *
     overlay->height = height;
     overlay->id = id;
     overlay->in_use = 1;
+    overlay->behind_talk = 0;
     overlay->grow_total_us = ticks_to_us(grow_ticks);
     overlay->grow_elapsed_us = 0;
     overlay->size_fraction = grow_ticks > 0 ? 0.0f : 1.0f;

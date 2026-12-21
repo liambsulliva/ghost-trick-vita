@@ -4299,6 +4299,14 @@ Native `func_0203c03c` handles `DeadTalk | Abort` by closing the ghost view and 
 
 Of 32 aborts across 12 scripts, only this one comes directly from a time leap start. The command now clears the vortex only when a dead talk is open. `test_dead_talk` checks both paths and the return from a flashback. Retest the first topic menu and the transition into each memory.
 
+### 527. The gunman's shout stuck out below the upper dialogue box
+
+In the last park rescue, the spikes of “S-Stay back!” showed below seven pages on DS art. Triggering the trick later on Remastered left the next shout in the same place. Pressing Cross 24 ticks after the trick became available brought back the first overlap.
+
+Native `func_02023fdc` opens the balloon with op 0x51 and places it with op 0x53. `func_02044a0c` follows the speaker. The conversation starts separately through `func_02015a54`. In `st13_game021` the script runs op 0x5b after that conversation. Moving the trick changes which shout is open when the world stops.
+
+On the Vita, reserve the upper box's footprint while it is visible. If any part of a balloon intersects it, hide all the parts together. Keep the script's timers, positions and closing command. `test_balloon_waits_for_its_text` checks the shape, the words below it, a second balloon and the return to a hidden or lower box. Retest the park at both timings.
+
 ## Still open
 
 A player can see or hear these:
