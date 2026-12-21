@@ -107,10 +107,16 @@
 #define MARK_LEADER_SHOWN_AT 40.0f
 #define MARK_LEADER_FADES_AT 155.0f
 #define MARK_LEADER_GONE_AT 165.0f
+#define MARK_LONG_AT 9
+#define MARK_EDGE_DS_PIXELS 50
+#define MARK_SWAP_RIGHT_LIMIT 32.0f
+#define MARK_SWAP_TOP_LIMIT 56.0f
 #define MARK_LEADER_REACH 135.0f
+#define MARK_LONG_REACH 210.0f
 #define MARK_LEADER_DRIFT 15.0f
 #define MARK_ELBOW_RISE 75.0f
 #define MARK_ELBOW_LENGTH 120.0f
+#define MARK_LONG_ELBOW_LENGTH 190.0f
 #define MARK_NO_ACTION "-"
 #define MARK_SCREEN_MARGIN 8.0f
 #define MARK_LINE_THICKNESS 2.0f
@@ -274,6 +280,10 @@ static int cursor_motion;
 static int mark_core_info;
 static int mark_object_is_shown;
 static int mark_age_ticks;
+static int mark_room;
+static int mark_direction_chosen;
+static float mark_side;
+static float mark_vertical;
 static int chain_is_out;
 static float chain_x[SOUL_CHAIN_POINTS];
 static float chain_y[SOUL_CHAIN_POINTS];
@@ -373,6 +383,8 @@ void script_view_start(const struct script_tables *new_tables)
     script_view_talk_window_shaken(0, 0);
     script_view_talk_plate_changed(0, 0.0f);
     mark_object_is_shown = 0;
+    mark_room = -1;
+    mark_direction_chosen = 0;
     chain_is_out = 0;
     flash_alpha = 0.0f;
     swirl_is_on = 0;
@@ -485,8 +497,17 @@ void script_view_cursor_moved(int is_shown, float x, float y, float from_x, floa
     cursor_motion = motion;
 }
 
+void script_view_set_room(int room)
+{
+    mark_room = room;
+    mark_direction_chosen = 0;
+}
+
 void script_view_mark_changed(int is_shown, int core_info, int age_ticks, float x, float y)
 {
+    if (!is_shown || core_info != mark_core_info || age_ticks < mark_age_ticks) {
+        mark_direction_chosen = 0;
+    }
     mark_object_is_shown = is_shown;
     mark_age_ticks = age_ticks;
     mark_x = x;
@@ -2153,10 +2174,35 @@ static void draw_mark_words(const struct script_core_label *mark_label, float te
     }
 }
 
+static void choose_mark_direction(float x, float y)
+{
+    const struct script_room_bounds *room;
+
+    room = mark_room >= 0 && mark_room < SCRIPT_ROOM_ID_MAX ? &tables->room_bounds[mark_room] : NULL;
+    mark_vertical = 0.0f;
+    if (script_ui_view_shows_swap()) {
+        mark_side = x <= RENDERER_WIDTH / 2.0f + MARK_SWAP_RIGHT_LIMIT * VITA_PIXELS_PER_DS_PIXEL ? 1.0f : -1.0f;
+        if (y < RENDERER_HEIGHT / 2.0f - MARK_SWAP_TOP_LIMIT * VITA_PIXELS_PER_DS_PIXEL) {
+            mark_vertical = 1.0f;
+        }
+    } else if (room != NULL && room->width > 0 && room->height > 0) {
+        mark_side = mark_x <= room->width / 2.0f ? 1.0f : -1.0f;
+        if (mark_y < MARK_EDGE_DS_PIXELS) {
+            mark_vertical = 1.0f;
+        } else if (mark_y > room->height - MARK_EDGE_DS_PIXELS) {
+            mark_vertical = -1.0f;
+        }
+    } else {
+        mark_side = x <= RENDERER_WIDTH / 2.0f ? 1.0f : -1.0f;
+    }
+    mark_direction_chosen = 1;
+}
+
 static void draw_mark_leader(const struct script_core_label *mark_label, float x, float y, float age)
 {
     struct renderer_color tint;
-    float side;
+    int is_long;
+    float reach;
     float show;
     float drift;
     float text_end;
@@ -2167,26 +2213,26 @@ static void draw_mark_leader(const struct script_core_label *mark_label, float x
         return;
     }
     drift = ramp(age, MARK_LEADER_SHOWN_AT, MARK_LEADER_FADES_AT) * MARK_LEADER_DRIFT;
-    side = x > (float)RENDERER_WIDTH / 2.0f ? -1.0f : 1.0f;
+    if (!mark_direction_chosen) {
+        choose_mark_direction(x, y);
+    }
+    is_long = mark_label->characters >= MARK_LONG_AT;
     tint = white;
     tint.alpha = show;
-    if (soul_is_on || strcmp(mark_label->action_texture, MARK_NO_ACTION) == 0) {
-        float rise;
+    if (mark_vertical != 0.0f) {
+        float height;
 
-        rise = MARK_ELBOW_RISE + drift;
-        line_y = y - rise;
-        draw_tooltip_line(x, line_y, MARK_LINE_THICKNESS, rise, tint);
-        draw_tooltip_line(side > 0.0f ? x : x - MARK_ELBOW_LENGTH, line_y, MARK_ELBOW_LENGTH, MARK_LINE_THICKNESS, tint);
-        text_end = x + side * MARK_ELBOW_LENGTH;
+        height = MARK_ELBOW_RISE + drift;
+        line_y = y + mark_vertical * height;
+        draw_tooltip_line(x, mark_vertical < 0 ? line_y : y, MARK_LINE_THICKNESS, height, tint);
+        reach = is_long ? MARK_LONG_ELBOW_LENGTH : MARK_ELBOW_LENGTH;
     } else {
-        float reach;
-
-        reach = MARK_LEADER_REACH * ramp(age, MARK_LEADER_STARTS_AT, MARK_LEADER_SHOWN_AT) + drift;
+        reach = (is_long ? MARK_LONG_REACH : MARK_LEADER_REACH) * ramp(age, MARK_LEADER_STARTS_AT, MARK_LEADER_SHOWN_AT) + drift;
         line_y = y;
-        draw_tooltip_line(side > 0.0f ? x : x - reach, y - MARK_LINE_THICKNESS / 2.0f, reach, MARK_LINE_THICKNESS, tint);
-        text_end = x + side * reach;
     }
-    draw_mark_words(mark_label, text_end, line_y, side, show);
+    draw_tooltip_line(mark_side > 0.0f ? x : x - reach, line_y - MARK_LINE_THICKNESS / 2.0f, reach, MARK_LINE_THICKNESS, tint);
+    text_end = x + mark_side * reach;
+    draw_mark_words(mark_label, text_end, line_y, mark_side, show);
 }
 
 static void draw_mark(void)

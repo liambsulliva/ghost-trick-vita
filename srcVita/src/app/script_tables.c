@@ -635,7 +635,7 @@ static int read_core_label_line(struct script_tables *tables, const char *line)
     }
     label = &tables->core_labels[tables->core_label_count];
     memset(label, 0, sizeof(*label));
-    if (sscanf(line, "label %d " NAME_SCAN " %f %f " NAME_SCAN " %f %f", &label->core_info, label->name_texture, &label->name_width, &label->name_height, label->action_texture, &label->action_width, &label->action_height) != 7) {
+    if (sscanf(line, "label %d " NAME_SCAN " %f %f " NAME_SCAN " %f %f %d", &label->core_info, label->name_texture, &label->name_width, &label->name_height, label->action_texture, &label->action_width, &label->action_height, &label->characters) < 7) {
         return 0;
     }
     tables->core_label_count = tables->core_label_count + 1;

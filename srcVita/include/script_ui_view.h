@@ -14,6 +14,7 @@ void script_ui_view_tap_balloon_moved(int slot, float anchor_x, float anchor_y);
 void script_ui_view_tap_balloon_closed(int slot);
 void script_ui_view_hint_changed(const struct script_hint_view *view);
 int script_ui_view_pill_at(float x, float y);
+int script_ui_view_shows_swap(void);
 int script_ui_view_question_option_at(float x, float y);
 int script_ui_view_phone_choice_at(float x, float y);
 int script_ui_view_tap_balloon_kind_at(float x, float y);

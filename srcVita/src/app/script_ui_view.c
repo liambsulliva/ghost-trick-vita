@@ -1166,6 +1166,11 @@ static void draw_the_question(void)
     pause_dialog_draw(&dialog, 0.0f);
 }
 
+int script_ui_view_shows_swap(void)
+{
+    return hud.pills[SCRIPT_PILL_EXCHANGE].is_on_screen;
+}
+
 int script_ui_view_pill_at(float x, float y)
 {
     int index;

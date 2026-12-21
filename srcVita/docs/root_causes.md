@@ -4113,12 +4113,21 @@ Native `func_02031e30` starts the transition from black. After setup, `func_0203
 
 `test_scene_retry` checks both paths and fails if the picture darkens again during the opening fade. In the paced remastered replay the camera settles at ticks 349804 and 468254. The first visible frames follow at 349810 and 468258.
 
+### 505. Core labels changed sides during a pan
+
+Native `func_02040570` gets the name and action from the core info row. The DS shows them on a panel, so it gives no rule for the remaster's line. On PC the cart at 1:02:56.2 and 1:03:01.2 points in different directions at the same screen pixel. The desk lamp keeps its direction as the camera pans.
+
+The renderer now chooses once as the line opens. It uses the core's room position before the camera and object origin offsets. The line goes right through the midpoint, left beyond it, down within 50 pixels of the top and up within 50 of the bottom. At exactly 50 it stays flat. Swap uses the screen instead. The estimated boundaries in a 960 by 720 picture are x 600 and y 150.
+
+The longer English string sets the span. Nine characters including spaces and punctuation make a long line. Both sets need fresh core label tables for this count. Older tables still load with short lines. Other languages use the same span as English.
+
+`test_core_labels.c` checks the boundaries, a pan, a shifted origin, Swap and both spans. `test_core_labels.py` checks the counts across the table. A Mac renderer check matched the side, bend and span in all 220 measurements in `look/labelLines.tsv`. The sample covers 12 combinations and does not identify the other two assets.
+
 ## Still open
 
 A player can see or hear these:
 
 - The ghost view draws no icon before an action. The PC version draws a red cross there, and a button while a swap link is up. During the link its action word is `Swap`, where the port shows the core's own action.
-- The line of a core's label takes one of 14 shapes in the PC version. The port uses the rising line in the ghost view and for a core with no action, the flat line in the living world for a core with one, and the side with more room. The footage fits none of that. The umbrella and the desk lamp are flat in both views, and the cot rises in the ghost view. The desk lamp's `???` rises to the left from the left half of the screen. The DS keeps the words on its panel, so native has no rule for it, and where the remaster keeps the choice is not found.
 - The Swap pill has no flame icon, which the PC version draws at its left end.
 - The rollback menu after a failed rescue or an hourglass press is not drawn. Native `func_0203b72c` offers a cancel, the retry, and a return to the op 0xfd checkpoint (`func_02011c80`). The port asks one Yes/No question at an hourglass press (root cause 223) and retries without asking after a game over (root cause 51).
 - The title screen lacks the DS bottom screen's red wireframe junkyard and Sissel's glowing pose, which are in `cpac_2d.bin` and which no set bakes. The boot logos (pLogo) that `GOTO TITLE` passes through are not shown. The title plays no music, and `func_ov005_020d3b08` asks for none.

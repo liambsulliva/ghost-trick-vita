@@ -4,9 +4,11 @@
 #include "fake_renderer.h"
 #include "fake_texture_files.h"
 #include "scene_stage.h"
+#include "scene_view.h"
 #include "script_classes.h"
 #include "script_machine.h"
 #include "script_tables.h"
+#include "script_ui_view.h"
 #include "script_view.h"
 #include "test_support.h"
 #include "texture_cache.h"
@@ -285,6 +287,63 @@ static void test_the_view_draws_the_row_of_the_core_state(void)
     }
 }
 
+static void check_line(float x, float y, int age, int right, int vertical, int is_long)
+{
+    float screen_x;
+    float screen_y;
+    int index;
+
+    script_view_mark_changed(1, COT_UNFOLD, age, x, y);
+    scene_view_world_to_screen(scene_stage_view(), x, y, &screen_x, &screen_y);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+        struct renderer_rect line = draw->screen_area;
+
+        if (draw->is_filled_rect && line.height == 2.0f && line.width > 100.0f) {
+            CHECK_INT(line.x >= screen_x, right);
+            CHECK_INT(line.width > 180.0f, is_long);
+            CHECK_INT(line.y < screen_y - 10.0f ? -1 : line.y > screen_y + 10.0f, vertical);
+            return;
+        }
+    }
+    CHECK(0);
+}
+
+static void test_the_line_uses_the_room_when_it_opens(void)
+{
+    static const char text[] = "label 463 core_cot 160 32 - 0 0 8\n";
+    struct script_hud_view hud = {0};
+    float x;
+    float y;
+
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_core_labels(&tables, text, sizeof(text) - 1));
+    tables.room_bounds[1].width = 320;
+    tables.room_bounds[1].height = 224;
+    script_view_start(&tables);
+    script_ui_view_start(&tables);
+    script_view_set_room(1);
+    scene_stage_set_camera(0, 0);
+    scene_stage_set_object_origin(0, 16);
+    check_line(160, 49, SHOWN_AGE, 1, 1, 0);
+    scene_stage_set_camera(80, 0);
+    check_line(161, 50, SHOWN_AGE + 1, 1, 1, 0);
+    check_line(161, 50, SHOWN_AGE, 0, 0, 0);
+    tables.core_labels[0].characters = 9;
+    script_view_mark_changed(0, -1, 0, 0, 0);
+    check_line(160, 174, SHOWN_AGE + 1, 1, 0, 1);
+    check_line(161, 175, SHOWN_AGE, 0, -1, 1);
+    hud.pills[SCRIPT_PILL_EXCHANGE].is_on_screen = 1;
+    script_ui_view_hud_changed(&hud);
+    scene_view_screen_to_world(scene_stage_view(), 539, 83, &x, &y);
+    script_view_mark_changed(0, -1, 0, 0, 0);
+    check_line(x, y, SHOWN_AGE + 1, 1, 1, 1);
+    scene_view_screen_to_world(scene_stage_view(), 604, 126, &x, &y);
+    check_line(x, y, SHOWN_AGE, 0, 0, 1);
+}
+
 static void cover_the_world(int cover, int is_on)
 {
     if (cover == 0) {
@@ -344,5 +403,6 @@ int main(void)
     test_the_living_world_repeats_the_mark_in_play_only();
     test_the_gap_between_cycles_counts_as_not_showing();
     test_the_view_draws_the_row_of_the_core_state();
+    test_the_line_uses_the_room_when_it_opens();
     return test_finish("unit/core_labels");
 }

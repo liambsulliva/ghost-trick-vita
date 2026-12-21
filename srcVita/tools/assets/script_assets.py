@@ -4,6 +4,7 @@ import sys
 
 import asset_writers
 import bake_record
+import core_labels as label_table
 import ds_rom
 import frame_layout
 import ui_clips
@@ -461,13 +462,18 @@ def flipbooks_text(flipbooks):
 
 def core_labels_text(core_labels, texture_sizes):
     scale = core_labels.get("screen_scale", 1)
+    table = label_table.load_table()
 
     def part(texture):
         if texture not in texture_sizes:
             return "%s 0 0" % NO_LABEL
         return " ".join([texture] + [asset_writers.format_number(side * scale) for side in texture_sizes[texture]])
 
-    return "".join("label %d %s %s\n" % (info, part(name), part(action)) for info, name, action in core_labels.get("rows", []) if name in texture_sizes)
+    def characters(info):
+        name, action = table["rows"][info]
+        return max(len(table["names"][name]), len(table["actions"].get(action, "")))
+
+    return "".join("label %d %s %s %d\n" % (info, part(name), part(action), characters(info)) for info, name, action in core_labels.get("rows", []) if name in texture_sizes)
 
 
 def effects_text(effects):

@@ -235,6 +235,7 @@ static void on_room_loaded(int room, int camera_x, int camera_y)
 
     snprintf(name, sizeof(name), "%d", room);
     write_cue("room", name);
+    script_view_set_room(room);
     scene_stage_end_the_spared_grey();
     scene_stage_clear_plates();
     found = 0;

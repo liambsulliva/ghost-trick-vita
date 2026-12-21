@@ -99,7 +99,16 @@ class CoreLabelTests(unittest.TestCase):
 
     def test_the_file_is_keyed_by_the_info_row_and_scaled_to_the_screen(self):
         text = script_assets.core_labels_text({"rows": [[463, "name", "fold"], [465, "name", None], [470, "unbaked", None]], "screen_scale": 2.5}, {"name": (60, 10), "fold": (20, 12)})
-        self.assertEqual(text, "label 463 name 150 25 fold 50 30\nlabel 465 name 150 25 - 0 0\n")
+        self.assertEqual(text, "label 463 name 150 25 fold 50 30 11\nlabel 465 name 150 25 - 0 0 11\n")
+
+    def test_the_longer_line_counts_spaces_and_punctuation(self):
+        table = core_labels.load_table()
+        rows = [[info, "name", "action"] for info in range(len(table["rows"]))]
+        text = script_assets.core_labels_text({"rows": rows}, {"name": (40, 10), "action": (40, 10)})
+        self.assertEqual(len(text.splitlines()), len(rows))
+        for line, (name, action) in zip(text.splitlines(), table["rows"]):
+            words = [table["names"][name], table["actions"].get(action, "")]
+            self.assertEqual(int(line.split()[-1]), len(max(words, key=len)))
 
     def test_the_whole_table_is_words_the_rows_can_reach(self):
         table = core_labels.load_table()

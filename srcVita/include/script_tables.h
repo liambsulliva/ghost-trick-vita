@@ -157,6 +157,7 @@ struct script_movie {
 
 struct script_core_label {
     int core_info;
+    int characters;
     char name_texture[ASSET_NAME_MAX];
     char action_texture[ASSET_NAME_MAX];
     float name_width;
