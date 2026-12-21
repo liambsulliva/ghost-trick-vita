@@ -5,6 +5,9 @@
 
 #define TITLE_LOGO_NAME "title_logo"
 #define TITLE_HUD_ART_NAME "hud_button_art"
+#define TITLE_JUNKYARD_NAME "title_junkyard"
+#define TITLE_GHOST_JUNKYARD_NAME "title_junkyard_ghost"
+#define TITLE_BOOT_LOGO_NAME "capcom_logo"
 
 enum title_menu_item {
     TITLE_ITEM_CHAPTERS,
@@ -19,6 +22,8 @@ enum title_menu_item {
 
 enum title_menu_phase {
     TITLE_PHASE_CLOSED,
+    TITLE_PHASE_WAITING_FOR_LOGO,
+    TITLE_PHASE_LOGO,
     TITLE_PHASE_WAITING_FOR_ART,
     TITLE_PHASE_SHOWING,
     TITLE_PHASE_PANNING_OUT,
@@ -43,6 +48,7 @@ void title_menu_use(title_save_check_function has_save, title_save_check_functio
 void title_menu_use_sound(title_sound_function play);
 int title_menu_is_ready(void);
 void title_menu_open(void);
+void title_menu_open_after_the_logo(void);
 void title_menu_close(void);
 int title_menu_is_open(void);
 int title_menu_shows(int item);

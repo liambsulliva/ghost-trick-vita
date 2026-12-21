@@ -24,6 +24,12 @@
 #define FLASH_TICKS 4
 #define HOLD_TICKS 120
 #define HIDE_TICKS 60
+#define LOGO_FADE_TICKS 15
+#define LOGO_HOLD_TICKS 90
+#define LOGO_TICKS (LOGO_FADE_TICKS + LOGO_HOLD_TICKS + LOGO_FADE_TICKS)
+#define BOOT_LOGO_WIDTH 560.0f
+#define DS_PICTURE_SCALE 3.0f
+#define JUNKYARD_Y -176.0f
 #define CURSOR_SOUND_KIND 1
 #define PICK_SOUND_KIND 26
 
@@ -31,6 +37,8 @@
 #define LOGO_WIDTH 600.0f
 #define LEFT_COLUMN_X 330.0f
 #define RIGHT_COLUMN_X 630.0f
+#define DS_LEFT_COLUMN_X 170.0f
+#define DS_RIGHT_COLUMN_X 790.0f
 #define FIRST_ROW_Y 262.0f
 #define SECOND_ROW_Y 350.0f
 #define BOTTOM_ROW_Y 438.0f
@@ -135,27 +143,34 @@ static void place(int item, float x, float y, float width, float height)
     places[item].height = height;
 }
 
+//* the DS junkyard has Sissel in its middle, so the buttons over it stand at the sides
 static void lay_out(void)
 {
     int item;
     int has_save;
+    int is_ds;
+    float left;
+    float right;
 
     for (item = 0; item < TITLE_MENU_ITEM_COUNT; item++) {
         shown[item] = 0;
     }
     has_save = save_exists != NULL && save_exists();
+    is_ds = texture_cache_sharp_art_is_on();
+    left = is_ds ? DS_LEFT_COLUMN_X : LEFT_COLUMN_X;
+    right = is_ds ? DS_RIGHT_COLUMN_X : RIGHT_COLUMN_X;
     if (has_save) {
-        place(TITLE_ITEM_CHAPTERS, LEFT_COLUMN_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_CONTINUE, RIGHT_COLUMN_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_NEW_GAME, LEFT_COLUMN_X, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_OPTIONS, RIGHT_COLUMN_X, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_CHAPTERS, left, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_CONTINUE, right, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_NEW_GAME, left, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_OPTIONS, right, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
         place(TITLE_ITEM_ERASE, ERASE_X, BOTTOM_ROW_Y, ICON_SIZE, ICON_SIZE);
         if (game_is_cleared != NULL && game_is_cleared() && pause_people_is_loaded()) {
             place(TITLE_ITEM_RECORD, RECORD_X, RECORD_Y, ICON_SIZE, ICON_SIZE);
         }
     } else {
-        place(TITLE_ITEM_NEW_GAME, CENTRE_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_OPTIONS, CENTRE_X, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_NEW_GAME, is_ds ? left : CENTRE_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_OPTIONS, is_ds ? right : CENTRE_X, is_ds ? FIRST_ROW_Y : SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
     }
     place(TITLE_ITEM_LANGUAGE, CENTRE_X, BOTTOM_ROW_Y, BUTTON_WIDTH, LANGUAGE_HEIGHT);
     cursor = has_save ? TITLE_ITEM_CONTINUE : TITLE_ITEM_NEW_GAME;
@@ -192,6 +207,12 @@ void title_menu_close(void)
     request = TITLE_REQUEST_NONE;
 }
 
+void title_menu_open_after_the_logo(void)
+{
+    title_menu_open();
+    enter(TITLE_PHASE_WAITING_FOR_LOGO);
+}
+
 int title_menu_is_open(void)
 {
     return phase != TITLE_PHASE_CLOSED;
@@ -225,13 +246,26 @@ static int texture_is_settled(const char *name)
     return texture == NULL || texture->state != CACHED_TEXTURE_LOADING;
 }
 
+static int texture_is_ready(const char *name)
+{
+    const struct cached_texture *texture;
+
+    texture = texture_cache_use_or_start_loading(name);
+    return texture != NULL && texture->state == CACHED_TEXTURE_READY && texture->width != 0;
+}
+
 static int art_is_settled(void)
 {
     int settled;
 
     settled = texture_is_settled(BACKDROP_NAME);
     settled = texture_is_settled(TITLE_LOGO_NAME) && settled;
-    settled = (texture_cache_sharp_art_is_on() || texture_is_settled(TITLE_HUD_ART_NAME)) && settled;
+    if (texture_cache_sharp_art_is_on()) {
+        settled = texture_is_settled(TITLE_JUNKYARD_NAME) && settled;
+        settled = texture_is_settled(TITLE_GHOST_JUNKYARD_NAME) && settled;
+    } else {
+        settled = texture_is_settled(TITLE_HUD_ART_NAME) && settled;
+    }
     settled = texture_is_settled(PAUSE_WIDGET_SHEET) && settled;
     settled = texture_is_settled(PAUSE_GLYPH_SHEET) && settled;
     return settled;
@@ -239,9 +273,15 @@ static int art_is_settled(void)
 
 static void keep_art(void)
 {
+    if (phase == TITLE_PHASE_WAITING_FOR_LOGO || phase == TITLE_PHASE_LOGO) {
+        texture_cache_keep_or_start_reading_ahead(TITLE_BOOT_LOGO_NAME);
+    }
     texture_cache_keep_or_start_reading_ahead(BACKDROP_NAME);
     texture_cache_keep_or_start_reading_ahead(TITLE_LOGO_NAME);
-    if (!texture_cache_sharp_art_is_on()) {
+    if (texture_cache_sharp_art_is_on()) {
+        texture_cache_keep_or_start_reading_ahead(TITLE_JUNKYARD_NAME);
+        texture_cache_keep_or_start_reading_ahead(TITLE_GHOST_JUNKYARD_NAME);
+    } else {
         texture_cache_keep_or_start_reading_ahead(TITLE_HUD_ART_NAME);
     }
     texture_cache_keep_or_start_reading_ahead(PAUSE_WIDGET_SHEET);
@@ -423,9 +463,31 @@ static int submenu_step(unsigned int pressed)
     return pause_people_step(pressed) == PAUSE_PEOPLE_LEAVES;
 }
 
+static void step_logo(unsigned int pressed)
+{
+    if (pressed != 0 && phase_ticks < LOGO_FADE_TICKS) {
+        phase_ticks = LOGO_TICKS - phase_ticks;
+    } else if (pressed != 0 && phase_ticks < LOGO_TICKS - LOGO_FADE_TICKS) {
+        phase_ticks = LOGO_TICKS - LOGO_FADE_TICKS;
+    }
+    if (phase_ticks >= LOGO_TICKS) {
+        enter(TITLE_PHASE_WAITING_FOR_ART);
+    }
+}
+
 static void advance_phase(unsigned int pressed)
 {
     switch (phase) {
+    case TITLE_PHASE_WAITING_FOR_LOGO:
+        if (texture_is_ready(TITLE_BOOT_LOGO_NAME)) {
+            enter(TITLE_PHASE_LOGO);
+        } else if (texture_is_settled(TITLE_BOOT_LOGO_NAME) || art_is_settled()) {
+            enter(TITLE_PHASE_WAITING_FOR_ART);
+        }
+        break;
+    case TITLE_PHASE_LOGO:
+        step_logo(pressed);
+        break;
     case TITLE_PHASE_WAITING_FOR_ART:
         if (phase_ticks >= BLACK_TICKS && art_is_settled()) {
             enter(TITLE_PHASE_SHOWING);
@@ -545,7 +607,9 @@ static unsigned int touch_presses(const struct input_state *input)
     lands = input->touch_is_down && !touch_was_down;
     lifts = !input->touch_is_down && touch_was_down;
     pressed = 0;
-    if (phase == TITLE_PHASE_SHOWING && dialog.is_open) {
+    if (phase == TITLE_PHASE_LOGO) {
+        pressed = lands ? INPUT_CROSS : 0;
+    } else if (phase == TITLE_PHASE_SHOWING && dialog.is_open) {
         pressed = touch_dialog(lands, lifts, input->touch_x, input->touch_y);
     } else if (phase == TITLE_PHASE_SHOWING) {
         pressed = touch_menu(lands, lifts, input->touch_is_down, input->touch_x, input->touch_y);
@@ -625,12 +689,17 @@ static float menu_alpha(void)
     return 1.0f;
 }
 
+static int is_behind_black(void)
+{
+    return phase == TITLE_PHASE_WAITING_FOR_LOGO || phase == TITLE_PHASE_LOGO || phase == TITLE_PHASE_WAITING_FOR_ART || phase == TITLE_PHASE_LEAVING;
+}
+
 float title_menu_cover_alpha(void)
 {
-    switch (phase) {
-    case TITLE_PHASE_WAITING_FOR_ART:
-    case TITLE_PHASE_LEAVING:
+    if (is_behind_black()) {
         return 1.0f;
+    }
+    switch (phase) {
     case TITLE_PHASE_SHOWING:
         return 1.0f - clamp01((float)phase_ticks / (float)SHOW_FADE_TICKS);
     case TITLE_PHASE_HOLDING:
@@ -677,6 +746,34 @@ static void draw_logo(float camera_x, float alpha)
     }
     height = LOGO_WIDTH * (float)texture->height / (float)texture->width;
     draw_screen_texture(TITLE_LOGO_NAME, CENTRE_X - LOGO_WIDTH / 2.0f - camera_x, LOGO_CENTRE_Y - height / 2.0f, LOGO_WIDTH, alpha);
+}
+
+//* native func_ov005_020d40c0 swaps the junkyard for the ghost one on the white flash of a pick
+static void draw_title_backdrop(float camera_x)
+{
+    const char *name;
+
+    name = phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING ? TITLE_GHOST_JUNKYARD_NAME : TITLE_JUNKYARD_NAME;
+    if (!texture_cache_sharp_art_is_on() || !texture_is_ready(name)) {
+        draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
+        return;
+    }
+    draw_screen_texture(name, -camera_x, JUNKYARD_Y, SCREEN_WIDTH, 1.0f);
+}
+
+static void draw_boot_logo(void)
+{
+    const struct cached_texture *texture;
+    float width;
+    float alpha;
+
+    texture = texture_cache_use_or_start_loading(TITLE_BOOT_LOGO_NAME);
+    if (texture == NULL || texture->state != CACHED_TEXTURE_READY || texture->width == 0) {
+        return;
+    }
+    width = texture_cache_sharp_art_is_on() ? (float)texture->width * DS_PICTURE_SCALE : BOOT_LOGO_WIDTH;
+    alpha = clamp01((float)(phase_ticks < LOGO_TICKS / 2 ? phase_ticks : LOGO_TICKS - phase_ticks) / (float)LOGO_FADE_TICKS);
+    draw_screen_texture(TITLE_BOOT_LOGO_NAME, CENTRE_X - width / 2.0f, (SCREEN_HEIGHT - width * (float)texture->height / (float)texture->width) / 2.0f, width, alpha);
 }
 
 static int is_pressed(int item)
@@ -782,11 +879,11 @@ void title_menu_draw(void)
     if (phase == TITLE_PHASE_CLOSED) {
         return;
     }
-    if (phase != TITLE_PHASE_WAITING_FOR_ART && phase != TITLE_PHASE_LEAVING) {
+    if (!is_behind_black()) {
         camera_x = whole(title_menu_camera_x());
         side_x = SCREEN_WIDTH - camera_x;
         alpha = menu_alpha();
-        draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
+        draw_title_backdrop(camera_x);
         if (camera_x != 0.0f) {
             draw_screen_texture(BACKDROP_NAME, side_x, 0.0f, SCREEN_WIDTH, 1.0f);
             draw_submenu(side_x);
@@ -811,4 +908,7 @@ void title_menu_draw(void)
         }
     }
     draw_cover(title_menu_cover_alpha());
+    if (phase == TITLE_PHASE_LOGO) {
+        draw_boot_logo();
+    }
 }
