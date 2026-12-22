@@ -11,6 +11,11 @@ TEXTURE_FOLDER = "textures"
 CODE_FILES = ["ds_ui.py", "ds_ui_pack.py", "ds_textures.py", "ds_sprites.py", "ds_effects.py", "ds_effect_movies.py", "asset_writers.py"]
 RGBA_BYTES = 4
 FULL_ALPHA = 255
+PLATE_MARGIN = 2
+PLATE_GRAIN = 16
+RED_INK_LEAD = 60
+OUTLINE_FADE = 0.4
+RIM_SPECK_PIXELS = 4
 
 
 class DsUiError(ValueError):
@@ -120,6 +125,62 @@ def clear_from_the_edge(image, panel_colors):
                 seen.add(near)
                 waiting.append(near)
     return width, height, bytes(result)
+
+
+#* top screen lettering is baked onto its dark plate, so its shade over the plate becomes its opacity and a thin dark outline takes the plate's place
+def letters_off_a_plate(image, rule):
+    width, height = image[0] + 2 * PLATE_MARGIN, image[1] + 2 * PLATE_MARGIN
+    pixels = numpy.zeros((height, width, RGBA_BYTES), numpy.float32)
+    pixels[PLATE_MARGIN:-PLATE_MARGIN, PLATE_MARGIN:-PLATE_MARGIN] = numpy.frombuffer(image[2], numpy.uint8).reshape(image[1], image[0], RGBA_BYTES)
+    plate = float(rule["plate"])
+    brightest = pixels[..., :3].max(axis=-1)
+    ink = numpy.clip((brightest - plate) / (FULL_ALPHA - plate), 0, 1)
+    ink[brightest <= plate + PLATE_GRAIN] = 0
+    ink[:PLATE_MARGIN + rule["rim"]] = 0
+    ink[height - PLATE_MARGIN - rule["rim"]:] = 0
+    outside = numpy.pad(open_from_the_right(pixels[PLATE_MARGIN:-PLATE_MARGIN, PLATE_MARGIN:-PLATE_MARGIN, 3] == 0), PLATE_MARGIN)
+    ink[grown(outside[None], rule["rim"])[0]] = 0
+    ink = without_rim_specks(ink, grown(outside[None], rule["rim"] + 2)[0])
+    outline = numpy.maximum(spread(ink), spread(spread(ink)) * OUTLINE_FADE)
+    opacity = ink + (1 - ink) * outline
+    is_red = pixels[..., 0] - pixels[..., 1:3].max(axis=-1) > RED_INK_LEAD
+    letters = numpy.where(is_red[..., None], (FULL_ALPHA, 0, 0), (FULL_ALPHA, FULL_ALPHA, FULL_ALPHA))
+    colors = (letters * ink[..., None] + plate * ((1 - ink) * outline)[..., None]) / numpy.maximum(opacity, 1 / FULL_ALPHA)[..., None]
+    result = numpy.concatenate([colors, opacity[..., None] * FULL_ALPHA], axis=-1)
+    result[result[..., 3] < 1] = 0
+    return width, height, numpy.rint(result).astype(numpy.uint8).tobytes()
+
+
+def without_rim_specks(ink, beside_the_rim):
+    left = ink.copy()
+    for row, column in numpy.argwhere((ink > 0) & beside_the_rim):
+        piece = set()
+        waiting = [(row, column)]
+        while waiting:
+            place = waiting.pop()
+            if place in piece or ink[place] == 0:
+                continue
+            piece.add(place)
+            waiting.extend((place[0] + down, place[1] + across) for down in (-1, 0, 1) for across in (-1, 0, 1))
+        if len(piece) <= RIM_SPECK_PIXELS:
+            for place in piece:
+                left[place] = 0
+    return left
+
+
+def open_from_the_right(clear):
+    reached = numpy.zeros_like(clear)
+    reached[:, -1] = clear[:, -1]
+    while True:
+        wider = grown(reached[None], 1)[0] & clear
+        if (wider == reached).all():
+            return reached
+        reached = wider
+
+
+def spread(ink):
+    padded = numpy.pad(ink, 1)
+    return numpy.max([padded[1 + row:padded.shape[0] - 1 + row, 1 + column:padded.shape[1] - 1 + column] for row in (-1, 0, 1) for column in (-1, 0, 1)], axis=0)
 
 
 def main_color(image):
@@ -256,6 +317,8 @@ def compose(description, texture_of):
             image = cropped(image, part["crop"])
         if "clear_from_the_edge" in part:
             image = clear_from_the_edge(image, part["clear_from_the_edge"])
+        if "off_a_plate" in part:
+            image = letters_off_a_plate(image, part["off_a_plate"])
         if "cut_out" in part:
             image = cut_out(image, part["cut_out"])
         if "flat_color_of" in part:
