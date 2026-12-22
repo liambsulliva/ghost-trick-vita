@@ -2576,6 +2576,24 @@ static void test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu
     unlock_code_forget();
 }
 
+static void test_the_titles_own_sounds_are_read_before_the_other_system_sounds(void)
+{
+    const char *pick;
+    const char *cursor;
+    const char *other;
+
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/audio_names.txt", "sound 2 sys_002\nsound 1 sys_001\nsound 26 sys_026\n");
+    viewer_app_start("assets");
+    pump_audio_workers(8);
+    pick = strstr(log_text(), "file_missing name=sys_026");
+    cursor = strstr(log_text(), "file_missing name=sys_001");
+    other = strstr(log_text(), "file_missing name=sys_002");
+    CHECK(pick != NULL && cursor != NULL && other != NULL && pick < other && cursor < other);
+    viewer_app_stop();
+}
+
 static int unseen_draw_count(void)
 {
     int count;
@@ -2630,6 +2648,7 @@ static void test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot(v
 
 static void check_continue_runs_the_load_handler(enum game_save_slot slot)
 {
+    int frame;
     static struct game_save save;
     static struct script_assembler scene;
     static const unsigned int words[] = {
@@ -2643,6 +2662,8 @@ static void check_continue_runs_the_load_handler(enum game_save_slot slot)
     set_up_platform();
     set_up_title_assets(1);
     add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\nfile saved\n");
+    add_text_file("assets/scripts/chain.preload", "music chain_song\n");
+    add_text_file("assets/scripts/art_plan.txt", "scene 0 route\nmusic 5 route_song\nscene 900 saved\nmusic 910 saved_song\n");
     script_assembler_begin(&scene);
     script_assembler_string(&scene, "*");
     script_assembler_string(&scene, "a");
@@ -2668,10 +2689,47 @@ static void check_continue_runs_the_load_handler(enum game_save_slot slot)
     run_frames_until_the_title_shows();
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_CONTINUE);
     press(INPUT_CROSS);
+    for (frame = 0; frame < 400 && strstr(log_text(), "file_missing name=saved_song") == NULL; frame++) {
+        run_frames(1);
+        if (strstr(log_text(), "save resumed script=saved") != NULL) {
+            run_frames(100);
+            CHECK(strstr(log_text(), "script_begun name=saved") == NULL);
+            pump_audio_workers(4);
+        }
+    }
+    CHECK_HAS_TEXT(log_text(), "file_missing name=saved_song");
+    CHECK(strstr(log_text(), "name=chain_song") == NULL);
     run_frames(400);
     CHECK_HAS_TEXT(log_text(), "save resumed script=saved");
     CHECK_HAS_TEXT(log_text(), "script_begun name=saved");
     CHECK_TEXT(script_player_script_name(), "route");
+    viewer_app_stop();
+}
+
+static void test_a_chapter_pick_waits_for_the_song_of_the_scene_it_leads_to(void)
+{
+    static struct game_save save;
+    int frame;
+
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\nfile chapter\n");
+    add_text_file("assets/scripts/chapter.ahead", "next early_scene\nnext_for 2 later_scene\n");
+    add_text_file("assets/scripts/art_plan.txt", "scene 0 chapter\nscene 5 early_scene\nmusic 10 early_song\nscene 900 later_scene\nmusic 910 later_song\n");
+    memset(&save, 0, sizeof(save));
+    snprintf(save.script, sizeof(save.script), "%s", "chapter");
+    save.chapter_mark = 2;
+    CHECK(game_save_store_as_newest(&save, GAME_SAVE_AUTO));
+    viewer_app_start("assets");
+    run_frames_until_the_title_shows();
+    press(INPUT_CROSS);
+    for (frame = 0; frame < 400 && strstr(log_text(), "file_missing name=later_song") == NULL; frame++) {
+        run_frames(1);
+        pump_audio_workers(4);
+    }
+    CHECK_HAS_TEXT(log_text(), "save resumed script=chapter");
+    CHECK_HAS_TEXT(log_text(), "file_missing name=later_song");
+    CHECK(strstr(log_text(), "name=early_song") == NULL);
     viewer_app_stop();
 }
 
@@ -3409,6 +3467,8 @@ int main(void)
     test_stopping_while_the_next_animations_are_parsed_waits_and_frees_them();
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
     test_boot_shows_the_logo_and_an_art_set_switch_does_not();
+    test_a_chapter_pick_waits_for_the_song_of_the_scene_it_leads_to();
+    test_the_titles_own_sounds_are_read_before_the_other_system_sounds();
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();
     check_continue_runs_the_load_handler(GAME_SAVE_AUTO);
