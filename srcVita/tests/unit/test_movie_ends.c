@@ -335,6 +335,37 @@ static int draws_besides_black(void)
     return count;
 }
 
+static void test_a_press_on_rewind_fades_the_vortex_to_black(void)
+{
+    static const unsigned int script[] = { OP_WAIT, A_LONG_WAIT, 0 };
+    float darkness;
+    int ticks;
+
+    start_a_scene(script, sizeof(script) / sizeof(script[0]), 0);
+    script_machine_set_swirl(&machine, 1);
+    script_fades_add(&machine, NULL, SCRIPT_FADE_IN_KIND, 0);
+    machine.time_jump_movie_ticks = MOVIE_TICKS;
+    script_soul_run_command(&machine, "Timeleap", "SELECT");
+    for (ticks = 0; ticks < SCRIPT_REWIND_SLIDE_TICKS; ticks++) {
+        run_a_tick();
+    }
+    CHECK(scene_stage_view()->fade_amount == 0.0f);
+    machine.press_is_pending = 1;
+    darkness = 0.0f;
+    for (ticks = 0; ticks < FADE_TICKS + 2; ticks++) {
+        run_a_tick();
+        CHECK(scene_stage_view()->fade_amount >= darkness);
+        darkness = scene_stage_view()->fade_amount;
+        CHECK(ticks != FADE_TICKS / 2 || (darkness > 0.3f && darkness < 0.7f));
+    }
+    CHECK(darkness == 1.0f);
+    CHECK(!script_view_movie_covers_the_screen());
+    for (ticks = 0; ticks < FADE_TICKS && !script_view_movie_covers_the_screen(); ticks++) {
+        run_a_tick();
+    }
+    CHECK(script_view_movie_covers_the_screen() || run_until_the_movie_plays());
+}
+
 static void test_the_rewind_fades_out_over_black(void)
 {
     static const unsigned int script[] = { OP_WAIT, A_LONG_WAIT, 0 };
@@ -402,6 +433,7 @@ int main(void)
     test_either_fade_in_starts_from_white();
     test_the_rewind_the_player_picks_ends_white();
     test_only_the_last_rewind_plays_the_final_movie();
+    test_a_press_on_rewind_fades_the_vortex_to_black();
     test_the_rewind_fades_out_over_black();
     test_the_room_stands_still_while_the_rewind_clock_plays();
     test_the_pills_stay_hidden_while_the_screen_is_white();

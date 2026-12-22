@@ -208,9 +208,17 @@ void glBlendEquation(GLenum mode)
     blend_equation_count = blend_equation_count + 1;
 }
 
+static int vcount;
+
+int sceDisplayGetVcount(void)
+{
+    return vcount & 0xFFFF;
+}
+
 int sceDisplayWaitVblankStart(void)
 {
     vblank_waits = vblank_waits + 1;
+    vcount = vcount + 1;
     return 0;
 }
 
@@ -464,6 +472,8 @@ static void forget_everything(void)
     snapshot_texture = RENDERER_NO_TEXTURE;
     vblanks_per_frame = 1;
     vblank_waits = 0;
+    vcount = 0;
+    vcount_at_last_frame = 0;
     blend_equation_count = 0;
     blend_equation = GL_FUNC_ADD;
     viewport_width = RENDERER_WIDTH;
@@ -714,6 +724,39 @@ static void test_a_30_fps_cap_waits_out_two_vblanks_each_frame_because_the_swap_
     CHECK_INT(vblank_waits, 4);
 }
 
+static int waits_after_drawing_for(int vblanks)
+{
+    int waits_before;
+
+    waits_before = vblank_waits;
+    vcount = vcount + vblanks;
+    real_renderer_end_frame();
+    return vblank_waits - waits_before;
+}
+
+static void test_a_capped_frame_that_draws_past_a_vblank_waits_only_for_the_rest(void)
+{
+    start_renderer();
+    real_renderer_set_vblanks_per_frame(2);
+    CHECK_INT(waits_after_drawing_for(0), 2);
+    CHECK_INT(waits_after_drawing_for(1), 1);
+    CHECK_INT(waits_after_drawing_for(1), 1);
+    CHECK_INT(waits_after_drawing_for(2), 0);
+    CHECK_INT(waits_after_drawing_for(5), 0);
+    CHECK_INT(waits_after_drawing_for(0), 2);
+}
+
+static void test_the_cap_holds_when_the_vblank_count_wraps(void)
+{
+    start_renderer();
+    real_renderer_set_vblanks_per_frame(2);
+    vcount = 0xFFFF;
+    real_renderer_end_frame();
+    CHECK_INT(waits_after_drawing_for(1), 1);
+    CHECK_INT(vcount, 0x10001);
+    CHECK_INT(waits_after_drawing_for(0), 2);
+}
+
 static void test_vsync_off_stops_vitagl_waiting_for_the_vblank(void)
 {
     start_renderer();
@@ -780,6 +823,8 @@ int main(void)
 {
     test_an_empty_compressed_texture_is_filled_with_the_swizzle_vitagl_uses();
     test_a_30_fps_cap_waits_out_two_vblanks_each_frame_because_the_swap_waits_for_none();
+    test_a_capped_frame_that_draws_past_a_vblank_waits_only_for_the_rest();
+    test_the_cap_holds_when_the_vblank_count_wraps();
     test_vsync_off_stops_vitagl_waiting_for_the_vblank();
     test_a_sharp_texture_samples_its_nearest_texel();
     test_high_contrast_lowers_the_floor_then_scales_and_puts_blending_back();

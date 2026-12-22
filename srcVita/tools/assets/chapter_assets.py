@@ -497,6 +497,22 @@ def art_name(folder, path, paths_by_folder):
     return name
 
 
+def folders_named_by_one_begin(scripts, folders_by_script):
+    """The art each DS resource is called by, for the resources that every script gives the same name."""
+    whole_names = collections.defaultdict(set)
+    variant_names = collections.defaultdict(set)
+    for script_path, script in scripts.items():
+        for table in script.tables:
+            stem = script.table_name_at(table[0])
+            begin = begin_id_of(table[2])
+            if stem is None or begin is None:
+                continue
+            for name, names in ((stem.lower(), whole_names), (strip_table_variant(stem.lower()), variant_names)):
+                if name in folders_by_script[script_path]:
+                    names[begin].add(name)
+    return {begin: next(iter(found)) for begin, found in {**variant_names, **whole_names}.items() if len(found) == 1}
+
+
 def resolve_tables(packs, scripts):
     motion_tables = {}
     frames_by_folder = collections.defaultdict(set)
@@ -511,6 +527,7 @@ def resolve_tables(packs, scripts):
             folders[name] = path
             all_folders.setdefault(name, path)
         folders_by_script[script_path] = folders
+    folder_of_begin = folders_named_by_one_begin(scripts, folders_by_script)
     for script_path, script in scripts.items():
         script_tables = motion_tables.setdefault(script_path, {})
         folders = folders_by_script[script_path]
@@ -523,11 +540,17 @@ def resolve_tables(packs, scripts):
             begin = begin_id_of(table[2])
             stems_by_begin[begin].append(stem)
             table_rows.append((stem, begin, frames_of(table[2])))
+        #! art that another table names outright belongs to that table's resource, so a guess leaves it alone
+        claimed_folders = {stem.lower() for stem, _, _ in table_rows}
+        unclaimed_folders = {name: path for name, path in folders.items() if name not in claimed_folders}
         for stem, begin, frames in table_rows:
             folder = next((peer.lower() for peer in stems_by_begin[begin] if peer.lower() in folders), None)
             source_folders = folders
+            if folder is None and begin in folder_of_begin:
+                folder = folder_of_begin[begin]
+                source_folders = folders if folder in folders else all_folders
             if folder is None:
-                folder = folder_of_stem(stem, folders)
+                folder = folder_of_stem(stem, unclaimed_folders) or folder_of_stem(stem, folders)
             if folder is None:
                 for peer in stems_by_begin[begin]:
                     folder = folder_of_stem(peer, folders)

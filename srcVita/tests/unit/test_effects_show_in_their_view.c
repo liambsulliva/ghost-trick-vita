@@ -4,6 +4,7 @@
 #include "fakes/fake_reader.h"
 #include "fakes/fake_renderer.h"
 #include "fakes/fake_texture_files.h"
+#include "scene_effects.h"
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_tables.h"
@@ -41,8 +42,10 @@ static int views_that_draw(int effect_id)
     fake_renderer_reset();
     fake_reader_reset();
     fake_files_add_rgba_texture("assets/textures/fx_light_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_files_add_rgba_texture("assets/textures/fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX ".gtex", PAGE_SIDE, PAGE_SIDE);
     texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
     texture_cache_load_now("fx_light_00");
+    texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX);
     scene_stage_reset();
     scene_stage_set_camera(0.0f, 0.0f);
     scene_view_start();
@@ -54,7 +57,7 @@ static int views_that_draw(int effect_id)
     return (the_page_is_drawn(0) ? LIVING_WORLD : 0) + (the_page_is_drawn(1) ? GHOST_VIEW : 0);
 }
 
-static renderer_texture page_drawn(void)
+static const struct fake_draw *page_draw(void)
 {
     int index;
 
@@ -62,10 +65,60 @@ static renderer_texture page_drawn(void)
     script_view_draw_on_world();
     for (index = 0; index < fake_renderer_draw_count(); index++) {
         if (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == PAGE_SIDE) {
-            return fake_renderer_draw(index)->texture;
+            return fake_renderer_draw(index);
         }
     }
-    return 0;
+    return NULL;
+}
+
+static renderer_texture page_drawn(void)
+{
+    const struct fake_draw *draw;
+
+    draw = page_draw();
+    return draw != NULL ? draw->texture : 0;
+}
+
+static void check_the_paint_in_the_ghost_view(int effect_id, int takes_the_ghost_color)
+{
+    static const int ghosts[] = { SCENE_GHOST_CICEL, SCENE_GHOST_MISSILE, SCENE_GHOST_BOSS };
+    renderer_texture in_color;
+    renderer_texture in_grey;
+    int index;
+
+    CHECK_INT(views_that_draw(effect_id), BOTH_VIEWS);
+    in_color = texture_cache_load_now("fx_light_00")->texture;
+    in_grey = texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX)->texture;
+    script_view_soul_changed(0, 0);
+    CHECK(page_drawn() == in_color);
+    script_view_soul_changed(1, 0);
+    for (index = 0; index < 3; index++) {
+        const struct fake_draw *draw;
+        float strongest;
+
+        scene_stage_set_soul_ghost(ghosts[index]);
+        draw = page_draw();
+        CHECK(draw != NULL && draw->texture == (takes_the_ghost_color ? in_grey : in_color));
+        if (draw == NULL) {
+            continue;
+        }
+        strongest = index == 0 ? draw->color.red : (index == 1 ? draw->color.green : draw->color.blue);
+        CHECK(strongest == 1.0f);
+        CHECK((draw->color.red + draw->color.green + draw->color.blue < 1.5f) == takes_the_ghost_color);
+    }
+    scene_stage_set_soul_ghost(SCENE_GHOST_CICEL);
+}
+
+static void test_the_marked_effects_take_the_color_of_the_ghost(void)
+{
+    static const int marked[] = { 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(marked) / sizeof(marked[0]); index++) {
+        check_the_paint_in_the_ghost_view(marked[index], 1);
+    }
+    check_the_paint_in_the_ghost_view(1, 0);
+    check_the_paint_in_the_ghost_view(13, 0);
 }
 
 static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
@@ -74,7 +127,6 @@ static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
     renderer_texture in_grey;
 
     CHECK_INT(views_that_draw(1), BOTH_VIEWS);
-    fake_files_add_rgba_texture("assets/textures/fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX ".gtex", PAGE_SIDE, PAGE_SIDE);
     in_color = texture_cache_load_now("fx_light_00")->texture;
     in_grey = texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX)->texture;
     script_view_soul_changed(0, 0);
@@ -88,6 +140,100 @@ static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
     CHECK(page_drawn() == in_grey);
     scene_stage_spare_new_art_from_grey();
     CHECK(page_drawn() == in_grey);
+}
+
+static int draw_index(int is_the_darkness)
+{
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw;
+
+        draw = fake_renderer_draw(index);
+        if (is_the_darkness ? draw->is_rect_batch : fake_renderer_texture_width(draw->texture) == PAGE_SIDE) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static void put_up_a_beam(int effect_id)
+{
+    CHECK(views_that_draw(effect_id) & GHOST_VIEW);
+    scene_effects_create_beam(scene_stage_effects(), "spot", 128.0f, 0.0f, 128.0f, 180.0f, 40.0f);
+    scene_effects_ramp_beam_cover(scene_stage_effects(), "spot", 1.0f, 0);
+    scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 0.0f, 0);
+    fake_renderer_clear_draws();
+}
+
+static int darkness_count(void)
+{
+    int count;
+    int index;
+
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        count = count + (fake_renderer_draw(index)->is_rect_batch ? 1 : 0);
+    }
+    return count;
+}
+
+static void check_the_effect_and_a_beam(int effect_id, int is_over_the_beam)
+{
+    put_up_a_beam(effect_id);
+    script_view_draw_on_world();
+    scene_view_draw_covers(scene_stage_view());
+    CHECK_INT(darkness_count(), 1);
+    CHECK(draw_index(0) >= 0 && draw_index(1) >= 0);
+    CHECK_INT(draw_index(0) > draw_index(1), is_over_the_beam);
+}
+
+static int draws_before_the_spokes;
+
+static void note_the_spokes(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
+{
+    (void)corners;
+    (void)triangle_count;
+    (void)tint;
+    if (texture == texture_cache_load_now("soul_spokes")->texture) {
+        draws_before_the_spokes = fake_renderer_draw_count();
+    }
+}
+
+static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
+{
+    static const int over[] = { 0x1e, 0x1f, 0x101, 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
+    static const int under[] = { 0x20, 1, 13 };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(over) / sizeof(over[0]); index++) {
+        check_the_effect_and_a_beam(over[index], 1);
+    }
+    for (index = 0; index < sizeof(under) / sizeof(under[0]); index++) {
+        check_the_effect_and_a_beam(under[index], 0);
+    }
+    put_up_a_beam(0x101);
+    fake_files_add_rgba_texture("assets/textures/soul_spokes.gtex", 4, 4);
+    (void)texture_cache_load_now("soul_spokes");
+    script_view_soul_changed(0, 0);
+    script_view_soul_changed(1, 1);
+    script_view_advance();
+    script_view_advance();
+    fake_renderer_watch_triangles(note_the_spokes);
+    fake_renderer_clear_draws();
+    draws_before_the_spokes = -1;
+    script_view_draw_on_world();
+    CHECK(draws_before_the_spokes >= 0 && draws_before_the_spokes <= draw_index(1));
+    draws_before_the_spokes = -1;
+    script_view_draw_on_covers();
+    CHECK_INT(draws_before_the_spokes, -1);
+    scene_effects_delete_beam(scene_stage_effects(), "spot");
+    scene_effects_set_cover_mask(scene_stage_effects(), 0, 0, 0.0f, 0);
+    script_view_draw_on_world();
+    CHECK_INT(draws_before_the_spokes, -1);
+    script_view_draw_on_covers();
+    CHECK(draws_before_the_spokes >= 0);
+    fake_renderer_watch_triangles(NULL);
 }
 
 int main(void)
@@ -106,6 +252,8 @@ int main(void)
     for (index = 0; index < sizeof(living_only) / sizeof(living_only[0]); index++) {
         CHECK_INT(views_that_draw(living_only[index]), LIVING_WORLD);
     }
+    test_the_marked_effects_take_the_color_of_the_ghost();
+    test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");

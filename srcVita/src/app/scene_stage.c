@@ -286,7 +286,7 @@ int scene_stage_is_all_grey(void)
     return stage.mono_mode_is_on && stage.effects.grey_level.value >= 1.0f;
 }
 
-//* on PC op 0x13 with 0 leaves the picture grey, and only what loads after it has colors
+//* a grey effect outlasts op 0x13 with 0, and only what loads after the op has colors
 void scene_stage_spare_new_art_from_grey(void)
 {
     stage.new_art_keeps_its_colors = stage.mono_mode_is_on;
@@ -298,19 +298,8 @@ int scene_stage_grey_new_art_is_spared(void)
     return stage.mono_mode_is_on && stage.new_art_keeps_its_colors ? stage.greys_begun : 0;
 }
 
-//* a new room and the ghost view both load the room's colors again in the remaster, and in the DS set only the script ends the grey
-void scene_stage_end_the_spared_grey(void)
-{
-    if (!texture_cache_sharp_art_is_on() && scene_stage_grey_new_art_is_spared()) {
-        scene_stage_set_mono_mode(0);
-    }
-}
-
 void scene_stage_set_soul_mode(int is_on)
 {
-    if (stage.soul_mode_is_on != is_on) {
-        scene_stage_end_the_spared_grey();
-    }
     stage.soul_mode_is_on = is_on;
     stage.effects.ghost_view_is_up = is_on;
 }
