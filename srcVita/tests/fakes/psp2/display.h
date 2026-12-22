@@ -14,6 +14,7 @@ typedef struct SceDisplayFrameBuf {
 } SceDisplayFrameBuf;
 
 int sceDisplayGetFrameBuf(SceDisplayFrameBuf *pParam, int sync);
+int sceDisplayGetVcount(void);
 int sceDisplayWaitVblankStart(void);
 
 #endif
