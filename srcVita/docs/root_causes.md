@@ -5441,6 +5441,20 @@ The class: every sheet whose cells do not divide over its movie. A sweep of all 
 
 Guard: `tests/tools/test_effect_loops.py` checks each kind of sheet. `tests/tools/check_effect_scripts.py` fails on any movie whose baked frames do not divide over its timeline. Three mutations cover the rule. It needs a Remastered bake.
 
+### 671. The smoke by the leaves rose from under the ground
+
+In the Remastered look the smoke beside the girl in the park (effect 253, `st13_takibikemuri_00`) started 46 DS pixels too low (V20). On PC (8:29:28 and 8:32:31) and in the DS look it starts at the leaves.
+
+Native draws a movie at its script position plus the place of each shape in its timeline (`func_020670bc`). The smoke's shape stands 50 pixels above that position.
+
+The cause: a remastered sheet has a shift of its own, and the converter counts every shift from the middle of the stage. That is right for the other sheets, but the smoke's shift of 110 texels counts from the middle of its shape. Its cells, fitted to 13 frames of the PC video, sit within 1 texel of that place.
+
+The class: every sheet with a shift, and every sheet the converter moves onto its shapes. `rects_on_their_shapes` now compares the sheet with and without its shift. If the shift takes most of the art off the shapes, it counts from their middle. A sheet that never touches its shapes moved by a middle value, which put the falling scraps (`cmn_parapara_00`, `cmn_parapara_01`) and the meat (`st04_niku_00`) 6 to 9 pixels too far up and left. It now moves until its first corner is inside every shape's box, and all three come within 5 pixels of the DS look.
+
+Of the 166 effect movies, only these four change. Two others stand apart from the DS look and stay. The guitar's notes (effect 86, `st01_onpu`) drift twice as far on PC too (4:31.8). The meteor in `st14_game050` (effect 248, `st13_inseki_00`) lands 7 pixels to the right and 11 lower, where its own sheet puts it, and no PC frame of it has been measured.
+
+Guard: `tests/tools/test_effect_sheets.py` covers both rules, with three mutations. After a bake, `node tests/tools/check_effect_places.mjs <remastered set> <ds set>` fails on any effect more than 6 pixels from the DS look. It needs a Remastered bake.
+
 ### 690. The tap's own effect never shows on the DS
 
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.

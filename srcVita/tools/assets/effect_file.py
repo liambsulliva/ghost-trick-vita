@@ -818,18 +818,41 @@ def shape_boxes(timeline, main, baked_frames, baked_per_movie_frame):
     return [boxes[min(int(index / baked_per_movie_frame), len(boxes) - 1)] for index in range(baked_frames)]
 
 
+def moved(rects, move_x, move_y):
+    return [None if rect is None else (float(rect[0] + move_x), float(rect[1] + move_y), rect[2], rect[3]) for rect in rects]
+
+
+def share_on_box(rect, box):
+    sides = [min(near + side, high) - max(near, low) for near, side, low, high in zip(rect[:2], rect[2:], *box)]
+    return max(0.0, sides[0]) * max(0.0, sides[1]) / (rect[2] * rect[3])
+
+
+def middle_of_box(box):
+    return (box[0] + box[1]) / 2.0
+
+
+def shift_takes_sheet_off_its_shapes(sheet, pairs, shift):
+    if sheet["shift"] == (0.0, 0.0):
+        return False
+    as_shifted = sum(share_on_box(rect, box) for rect, box in pairs)
+    without_shift = sum(share_on_box(rect, box) for rect, box in zip(moved([rect for rect, _ in pairs], -shift[0], -shift[1]), [box for _, box in pairs]))
+    return without_shift > 2.0 * as_shifted
+
+
 def rects_on_their_shapes(sheet, rects, boxes):
-    """Two sheets hold twice the size without saying so, and three lie wholly outside the shapes their timeline places."""
+    """Two sheets hold twice the size without saying so, one counts its shift from the middle of its shapes, and three lie wholly outside the shapes their timeline places."""
     pairs = [(rect, box) for rect, box in zip(rects, boxes) if rect is not None and box is not None]
     if not pairs:
         return rects
     if sheet["flag"] == 0 and sheet["scale"] == 1.0 and any(side > room + SHAPE_BOX_SLACK for rect, (low, high) in pairs for side, room in zip(rect[2:], high - low)):
         return [None if rect is None else tuple(value / 2.0 for value in rect) for rect in rects]
-    outside = [(low[0] - x, low[1] - y) for (x, y, width, height), (low, high) in pairs if x >= high[0] or y >= high[1] or x + width <= low[0] or y + height <= low[1]]
+    shift = [value * sheet["scale"] / BAKED_TEXELS_PER_DS_PIXEL for value in sheet["shift"]]
+    if shift_takes_sheet_off_its_shapes(sheet, pairs, shift):
+        return moved(rects, *np.median(np.array([middle_of_box(box) for _, box in pairs]), axis=0))
+    outside = [box[0] - rect[:2] for rect, box in pairs if share_on_box(rect, box) == 0.0]
     if 2 * len(outside) <= len(pairs):
         return rects
-    move_x, move_y = np.median(np.array(outside), axis=0)
-    return [None if rect is None else (float(rect[0] + move_x), float(rect[1] + move_y), rect[2], rect[3]) for rect in rects]
+    return moved(rects, *np.max(np.array(outside), axis=0))
 
 
 def read_effect(user_bytes):
