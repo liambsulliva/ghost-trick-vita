@@ -23,7 +23,6 @@
 
 #define SET "set"
 #define PATH_MOST 512
-#define LOGO_STEPS 60
 #define SETTLE_STEPS 80
 #define PAN_STEPS 40
 #define LOAD_ROUNDS 4
@@ -32,12 +31,11 @@
 
 static const char *const tables[] = { "pause/cat.txt", "pause/cat_track.txt", "pause/labels.txt", "pause/widgets.txt", "pause/people.txt", "pause/clock.txt", "scripts/effects.txt" };
 static const char *const fixed_textures[] = { "pause_backdrop", "pause_spotlight", "pause_labels", "pause_widgets", "hud_sheet", "pause_people_thumbs", "pause_people_spot", "pause_clock", "title_logo", "hud_button_art" };
-static const char *const title_textures[] = { TITLE_ROOM_LINES_NAME, TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, TITLE_DS_JUNKYARD_NAME, TITLE_DS_GHOST_JUNKYARD_NAME, TITLE_DS_BODY_NAME, TITLE_DS_GHOST_BODY_NAME, "capcom_logo" };
+static const char *const title_textures[] = { TITLE_ROOM_LINES_NAME, TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, TITLE_DS_JUNKYARD_NAME, TITLE_DS_GHOST_JUNKYARD_NAME, TITLE_DS_BODY_NAME, TITLE_DS_GHOST_BODY_NAME };
 static int drawing_the_title;
 static int drawing_the_loading_screen;
 static int title_has_save;
 static int title_is_cleared;
-static int title_shows_the_logo;
 static char texture_names[1024][ASSET_NAME_MAX];
 static unsigned char notes[SCRIPT_NOTE_LIST_COUNT][SCRIPT_NOTE_ID_COUNT];
 static int texture_name_count;
@@ -188,7 +186,7 @@ static int every_chapter_is_reached(int chapter)
 
 static const char *read_title_mode(const char *buttons)
 {
-    static const char *const modes[] = { "title:", "title_save:", "title_clear:", "title_logo:" };
+    static const char *const modes[] = { "title:", "title_save:", "title_clear:" };
     unsigned int index;
 
     if (strncmp(buttons, "loading:", 8) == 0) {
@@ -200,7 +198,6 @@ static const char *read_title_mode(const char *buttons)
             drawing_the_title = 1;
             title_has_save = index == 1 || index == 2;
             title_is_cleared = index == 2;
-            title_shows_the_logo = index == 3;
             return buttons + strlen(modes[index]);
         }
     }
@@ -367,7 +364,7 @@ int main(int argc, char **argv)
     int page;
 
     if (argc < 3) {
-        fprintf(stderr, "usage: pause_render <assets folder> <[title: | title_save: | title_clear: | title_logo: | loading:]buttons: u d l r x o L R, . waits> [notes list:id:level,...] [clock chapter:script:plate] [language code]\n");
+        fprintf(stderr, "usage: pause_render <assets folder> <[title: | title_save: | title_clear: | loading:]buttons: u d l r x o L R, . waits> [notes list:id:level,...] [clock chapter:script:plate] [language code]\n");
         return 2;
     }
     fake_files_reset();
@@ -424,16 +421,12 @@ int main(int argc, char **argv)
     } else if (drawing_the_title) {
         title_menu_use(title_save_exists, title_game_is_cleared, title_erases);
         pause_chapters_use(every_chapter_is_reached);
-        if (title_shows_the_logo) {
-            title_menu_open_after_the_logo();
-        } else {
-            title_menu_open();
-        }
+        title_menu_open();
     } else {
         pause_chapters_use(every_chapter_is_reached);
         pause_menu_open();
     }
-    wait_steps(title_shows_the_logo ? LOGO_STEPS : SETTLE_STEPS);
+    wait_steps(SETTLE_STEPS);
     press_each(buttons);
     for (index = 0; index < (unsigned int)texture_name_count; index++) {
         const struct cached_texture *entry = texture_cache_use_or_start_loading(texture_names[index]);
