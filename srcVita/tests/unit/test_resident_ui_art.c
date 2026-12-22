@@ -35,6 +35,29 @@ static void test_every_interface_texture_is_requested_before_its_screen_opens(vo
     fake_reader_hold_reads(0);
 }
 
+static void test_the_ds_set_keeps_its_whole_hourglass_and_never_asks_for_the_other(void)
+{
+    static struct script_tables tables;
+    int asked_before;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    texture_cache_init("tex", 64u * 1024u * 1024u);
+    texture_cache_use_sharp_art(1);
+    fake_reader_hold_reads(1);
+    memset(&tables, 0, sizeof(tables));
+    script_ui_view_start(&tables);
+    script_ui_view_advance();
+    asked_before = texture_cache_drawn_loading_count();
+    (void)texture_cache_use_or_start_loading("ds_hourglass");
+    CHECK_INT(texture_cache_drawn_loading_count(), asked_before);
+    (void)texture_cache_use_or_start_loading("ui_hourglass");
+    CHECK_INT(texture_cache_drawn_loading_count(), asked_before + 1);
+    fake_reader_hold_reads(0);
+    texture_cache_use_sharp_art(0);
+}
+
 static void test_every_clip_texture_is_requested_before_its_clip_plays(void)
 {
     static struct script_tables tables;
@@ -60,6 +83,7 @@ int main(void)
 {
     test_every_interface_texture_is_requested_before_its_screen_opens();
     test_every_clip_texture_is_requested_before_its_clip_plays();
+    test_the_ds_set_keeps_its_whole_hourglass_and_never_asks_for_the_other();
     fake_files_reset();
     return test_finish("unit/resident_ui_art");
 }

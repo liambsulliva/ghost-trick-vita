@@ -95,10 +95,12 @@ class SetWiringTests(unittest.TestCase):
                 mock.patch.object(ds_set.ds_ui, "bake", return_value=([], {})), \
                 mock.patch.object(ds_set.ds_balloons, "bake", return_value=([], [], {})), \
                 mock.patch.object(ds_set.ds_phone_book, "bake", return_value=({}, [], {})), \
+                mock.patch.object(ds_set.title_wire, "bake_ds", return_value=(["textures/title_room_lines.gtex"], {"title_room_lines": (256, 146)})), \
                 mock.patch.object(ds_set.ds_title, "bake", return_value=(["textures/capcom_logo.gtex"], {"capcom_logo": (256, 192)})) as title:
             art = ds_set.bake_text_and_menus({"texture_paths": [], "texture_sizes": {}, "animation_texts": {}}, {"scripts": {"language": "fr"}}, {}, b"arm9", cartridge, "rom", "record", "work")
         title.assert_called_once_with(cartridge.sprites, "record")
         self.assertIn("textures/capcom_logo.gtex", art["texture_paths"])
+        self.assertIn("textures/title_room_lines.gtex", art["texture_paths"])
         self.assertEqual(art["texture_sizes"]["capcom_logo"], (256, 192))
 
 

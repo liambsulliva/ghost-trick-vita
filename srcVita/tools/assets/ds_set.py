@@ -1,5 +1,6 @@
 import collections
 import re
+import title_wire
 
 import asset_writers
 import bake_record
@@ -21,6 +22,8 @@ import ds_textures
 import ds_title
 import message_sounds
 import ds_ui
+import ds_ui_clips
+import ds_ui_pack
 import script_assets
 
 PLATE_NAME = "ds_plate_%d"
@@ -304,9 +307,14 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
     art["talk_textures"] = text["talk_textures"]
     art["files"] = dict(text["talk_files"])
     language = ds_textures.LANGUAGE_NUMBERS.get(set_description.get("scripts", {}).get("language", "en"), 1)
-    interface_paths, interface_sizes = ds_ui.bake(set_description.get("ds_textures", []), cartridge.textures, language, record)
+    interface_pack = ds_ui_pack.UiPack(cartridge.textures, cartridge.sprites, arm9)
+    interface_paths, interface_sizes = ds_ui.bake(set_description.get("ds_textures", []), interface_pack, language, record)
     art["texture_paths"] = art["texture_paths"] + interface_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **interface_sizes)
+    if set_description.get("ui_clips"):
+        set_description["ui_clips_text"], clip_paths, clip_sizes = ds_ui_clips.bake(interface_pack, language, record)
+        art["texture_paths"] = art["texture_paths"] + clip_paths
+        art["texture_sizes"] = dict(art["texture_sizes"], **clip_sizes)
     pause = set_description.get("pause", {})
     if "ds_art" in pause:
         menu_files, menu_paths, menu_sizes = ds_pause.bake(pause, pause["ds_art"], cartridge.textures, rom_path, language, record, work_folder, art["animation_texts"], SpritePages(cartridge, arm9))
@@ -325,8 +333,9 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
     art["texture_paths"] = art["texture_paths"] + staff_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **staff_sizes)
     title_paths, title_sizes = ds_title.bake(cartridge.sprites, record)
-    art["texture_paths"] = art["texture_paths"] + title_paths
-    art["texture_sizes"] = dict(art["texture_sizes"], **title_sizes)
+    wire_paths, wire_sizes = title_wire.bake_ds(cartridge.pack_bytes, record)
+    art["texture_paths"] = art["texture_paths"] + title_paths + wire_paths
+    art["texture_sizes"] = dict(art["texture_sizes"], **title_sizes, **wire_sizes)
     if "people" in pause:
         try:
             people_files, people_paths, people_sizes = ds_people.bake(pause["people"], rom_path, arm9, cartridge.textures, cartridge.sprites, language, set_description.get("scripts", {}).get("language", "en"), record, work_folder)

@@ -127,6 +127,12 @@ def greyed(pixels):
     return np.dstack([grey, grey, grey, pixels[:, :, 3]]).astype(np.uint8)
 
 
+def whitened(pixels):
+    white = pixels.copy()
+    white[:, :, :3] = 255
+    return white
+
+
 def draw_sprite(canvas, texture, fields):
     x, y, width, height, u, v, u_size, v_size, alpha, red, green, blue = (float(value) for value in fields)
     target_width, target_height = int(round(width)), int(round(height))
@@ -174,13 +180,13 @@ def render(assets_folder, buttons, output_path, notes=None, clock=None, language
             raise_contrast(canvas, parts[1:])
         elif parts[0] == "rect":
             draw_rect(canvas, parts[1:])
-        elif parts[0] == "sprite":
+        elif parts[0] in ("sprite", "flat"):
             name = parts[1]
             if name not in textures:
                 textures[name] = read_texture(texture_path(assets_folder, name.removesuffix(GREY_SUFFIX), language))
                 if name.endswith(GREY_SUFFIX):
                     textures[name] = greyed(textures[name])
-            draw_sprite(canvas, textures[name], parts[2:])
+            draw_sprite(canvas, whitened(textures[name]) if parts[0] == "flat" else textures[name], parts[2:])
     raw_path = output_path + ".rgb"
     with open(raw_path, "wb") as output:
         output.write(canvas.clip(0, 255).astype(np.uint8).tobytes())

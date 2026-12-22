@@ -266,7 +266,7 @@ def draws_of_frame(movie, sprite, frame_index, entered, path, transform, tint, s
         if character in movie["shapes"]:
             shape = movie["shapes"][character]
             for fill in shape["fills"]:
-                draws.append({"bitmap": fill["bitmap"], "shape_to_stage": placed, "bitmap_to_shape": matrix_array(fill["matrix"]), "rect": shape["rect"], "rgba": color})
+                draws.append({"bitmap": fill["bitmap"], "shape_to_stage": placed, "bitmap_to_shape": matrix_array(fill["matrix"]), "rect": shape["rect"], "rgba": color, "path": key})
         elif character in sprites:
             inner = sprites[character]
             if inner["frames"]:
@@ -274,7 +274,7 @@ def draws_of_frame(movie, sprite, frame_index, entered, path, transform, tint, s
                 inner_entered = age == 0 or frame_at_age(inner, age - 1) != inner_frame
                 draws.extend(draws_of_frame(movie, inner, inner_frame, inner_entered, key, placed, color, state, depth_limit - 1))
         elif character in movie["bitmap_ids"]:
-            draws.append({"bitmap": character, "shape_to_stage": placed, "bitmap_to_shape": numpy.identity(3), "rect": None, "rgba": color})
+            draws.append({"bitmap": character, "shape_to_stage": placed, "bitmap_to_shape": numpy.identity(3), "rect": None, "rgba": color, "path": key})
         else:
             raise EffectMovieRefused("a DS effect movie places character %d, which it does not hold" % character)
     return [draw for draw in draws if draw["rgba"][3] > 0.0 and abs(numpy.linalg.det(draw["shape_to_stage"])) > DEGENERATE and abs(numpy.linalg.det(draw["bitmap_to_shape"])) > DEGENERATE]
@@ -592,12 +592,15 @@ def places_no_character(movie):
     return all(item["character"] not in held for sprite in movie["sprites"] for frame in sprite["frames"] for item in frame["items"])
 
 
-def bake_movie(row, effect_bytes, language):
+def open_movie(effect_bytes, language):
     items = ds_effects.item_offsets(effect_bytes)
     start, end = items[ds_effects.SCRIPT_ITEM]
     movie = read_movie(effect_bytes[start + ds_effects.ITEM_HEADER_SIZE:end])
-    textures = movie_textures(effect_bytes, movie["bitmap_ids"], language)
-    playback = playback_of_movie(movie)
+    return movie, movie_textures(effect_bytes, movie["bitmap_ids"], language), playback_of_movie(movie)
+
+
+def bake_movie(row, effect_bytes, language):
+    movie, textures, playback = open_movie(effect_bytes, language)
     if ds_movie_states.runs_its_own_loop(movie):
         expand_own_loop(movie, playback)
     else:

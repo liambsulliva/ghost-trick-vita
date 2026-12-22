@@ -2105,7 +2105,7 @@ The class: a texture slot named only in the clip tables, which the slot guard ne
 
 Guard: `card_clock`, `card_wave`, `card_hand_hour`, `card_hand_minute`, `card_top_text` and `card_bottom_text` map onto those effect items and textures, each at the shape the clip draws it, the text in every cartridge language. `tests/tools/test_ds_texture_slots.py` now collects every texture `ui_clips.all_clips()` draws and lists the rest as known gaps; `tests/tools/test_ds_effects.py` checks that every clip sprite with a DS entry keeps the clip's shape.
 
-The middle line came later (root cause 360). Not done: the DS has no seconds hand; `hud_disc`, the death count and `wipe_time_passing` are not traced. Which hand is hour and which minute is read from their length. Not checked on the device or in melonDS.
+The middle line came later (root cause 360). The disc, the death count and `wipe_time_passing` came with root causes 564 and 565. Which hand is hour and which minute is read from their length. Not checked on the device or in melonDS.
 
 ### 276. The "!" and "?" balloons did not draw in DS mode; only their sound played
 
@@ -4578,7 +4578,7 @@ Guard: `tests/unit/test_script_ui_view.c` checks which cells each set draws.
 
 Root cause 499 says the junkyard on the DS title has Sissel's body in it. It doesn't. Resource 0x69 has an empty blue chair, and only the red junkyard (0x6a) has Sissel, as a ghost in the chair. Liam asked for the body there. This departs from the cartridge's title on purpose.
 
-The title draws chapter 1's own art, which every DS set has: the room (`ds_plate_9`), its ghost view (`ds_plate_9-soul`) and the body (`ds_sprite_251`, resource 0xfb, `t_st01_cicel_003`). The room is cut so that the body lies between the buttons, on the spot where the chapter has it, and the chair in the room is the one from the cartridge's title. A pick swaps in the ghost view and a grey copy of the body, tinted blue. No picture is baked for the title, so an older set shows the scene too.
+The title draws chapter 1's own art, which every DS set has: the room (`ds_plate_9`), its ghost view (`ds_plate_9-soul`) and the body (`ds_sprite_251`, resource 0xfb, `t_st01_cicel_003`). The room is cut so that the body lies between the buttons, on the spot where the chapter has it, and the chair in the room is the one from the cartridge's title. A pick swaps in the ghost view (root cause 558). The living scene needs no picture of its own, so an older set shows it too.
 
 Guard: `tests/unit/test_title_menu.c` checks the body's place in the room, that a pick swaps both pictures, and that no button touches the body, with and without a save. `tests/tools/test_ds_title.py` checks that the title asks for the names the set gives its art.
 
@@ -4586,7 +4586,7 @@ Guard: `tests/unit/test_title_menu.c` checks the body's place in the room, that 
 
 Liam asked for the DS title's layout on both sets, a sixth button, and the trash can at the top right. This departs from both the cartridge and the PC version on purpose.
 
-The remastered title now draws the first room's plate (`st01-01`) and the body (`st01_cicel_003_00`), cut so that the body has the same place and size as on the DS title. A pick swaps in the ghost plate (`st01-01-soul`) and a grey copy of the body, tinted blue. The set already had all four pictures. If one is missing, the title shows the old gear picture.
+The remastered title now draws the first room's plate (`st01-01`) and the body (`st01_cicel_003_00`), cut so that the body has the same place and size as on the DS title. A pick swaps in the ghost view (root cause 558). The set already had all four pictures. If one is missing, the title shows the old gear picture.
 
 The ghost pictures load after the title has opened. Waiting for them made the title open about 0.6 s later on the Vita (`chk-manual-t7title-010228`), and the pause menu's Title entry has no logo to cover that. A pick before they are ready keeps the room as it was.
 
@@ -4595,6 +4595,26 @@ The sixth button is Credits. It fades to black and starts the staff roll, and th
 The d-pad picks the nearest button inside a cone. The trash can stands 110 pixels to the side of Continue, just outside the old cone, so DOWN from it skipped Continue. The cone is now slightly wider.
 
 Guard: `tests/unit/test_title_menu.c` checks that no button touches the body in either set, that every button can be reached, that a pick swaps both pictures, and that no Options page shows before or after the credits. The `title_credits` smoke flow covers the credits in the real app.
+
+### 557. The DS title's logo had red specks around it
+
+The logo is cut from the cartridge's title screen, where it stands on red gears. The cut keeps two pixels around the letters for their black outline. Where the outline is thinner, it also kept red pixels of the gears. They didn't show while the title had the gears behind it, and they did once the title showed the junkyard.
+
+The class: every `cut_out` that is drawn over something other than the picture it came from. The logo is the only one. The chapter cards draw their digits and place names over the same red gears, so they keep the red rim, as on the cartridge.
+
+`cut_out` takes `rim_red_least` and `rim_red_full`. Rim pixels lose their red and get clearer the more of it they had, except where a red letter meets its outline. The DS set needs a new bake of `title_logo`.
+
+Guard: `tests/tools/test_ds_ui.py` checks the outline, the dropped backdrop, the red letter's edge and that the logo uses the limit.
+
+### 558. A pick on the title turned the scene dark
+
+A pick showed the room's ordinary ghost view with a dark grey-blue body. On the cartridge it is a much stronger picture. Native `func_ov005_020d3b08` (states 8 and 9) flashes white and swaps the junkyard for resource 0x6a, a drawing of bright red lines with Sissel in light cyan and a glow around the body. `func_0200ee34` also turns the logo's screen pure red.
+
+The class: every screen drawn in the ghost look that native drew by hand. The title is the only one, and the rooms in play are filtered (root cause 459).
+
+`title_wire.py` makes the line drawing from each set's own first room, with 0x6a's red levels, dim faces and glow behind the body. `title_menu.c` draws the body in 0x6a's cyan, with a soft copy around it that falls on the lines. The logo turns pure red. A set baked before this shows the room's ghost view with the cyan body. Both sets need a new bake of one small picture, `title_room_lines`.
+
+Guard: `tests/tools/test_title_wire.py` checks the lines, the glow, and that the title and the converter use the same part of the room. `tests/unit/test_title_menu.c` checks the lines, the glow and the red logo in both sets, and the fallback.
 
 ### 560. The basement lighter and the minister's table drew another stage's art
 
@@ -4622,6 +4642,51 @@ The class: every gimmick of 4d5b0354. That covers the crane, its cable, hook, sw
 The burst beside the gunman (29:17 in `chk-r1c18-091815.mp4`) was pale yellow for another reason. It is `demogim4`, a plain gimmick, and the set on the card was older than root cause 488. With the `coreless` row it turns green for Missile, as on PC (8:58:14). Both need a new `soul.txt` and script pack.
 
 Guard: `test_ghost_plates.py` allows a row only for the classes native paints in another way, which `ds_ghost_looks.py` names. One mutation covers it.
+
+### 562. The DS set had no hourglass
+
+With DS art the player saw no side hourglass, and none in the Fate Changed banner. `game.json` listed `ui_hourglass` as absent, because the app builds its glass from a dozen parts and the DS has whole pictures. A rebake could not change that.
+
+Native `func_02041220` stacks three sprites: the empty glass (0x12e9), the stream (0x12f0, eight frames of 4 ticks) and one sand picture for each level from `data_0209b1b8`. `func_02041340` swaps the sand when the level changes, hides the stream at level 0 and stops it while the world is halted. Between two levels, `func_02057fa4` steps through effect 57.
+
+The converter now packs those pictures into `ds_hourglass`, and `draw_whole_hourglass` stacks them in the same order, in the place and size the app already used. The banner takes the nearest quarter level from effect 57.
+
+Guard: `test_script_ui_view.c` checks the stack, the stream and the frames between levels. `test_ds_ui_clips.py` checks that each level has its own sand and that the glass has lost its dark panel. Five mutations cover the app side.
+
+### 563. Flashbacks had no film strips with DS art
+
+The absent list said the strips and corners were "not found", so nobody looked for them again. The DS draws both. Ops 0x6f to 0x72 reach `func_0200fd14`, then `func_02046600` and `func_020468b0`. The moving belts use texture 18 of `cpac_3d` (`func_02046684`) and the corners texture 17 (`func_02046920`). The numbers 0x470 and 0x460 beside them are draw priorities.
+
+Both are in the DS set now, laid out for the way the app draws the film. Guard: the slot check of root cause 566.
+
+### 564. Time Is Passing and the death countdown were blank with DS art
+
+The app's own versions of these two clips are built from the remastered pictures, so the DS set had nothing to put in them. On the cartridge each is a movie: effect 286 for Time Is Passing (`func_02057d5c`, which puts texture 198 plus the level where the movie's glass stands) and effects 221 to 240 for the countdown, one for each digit and language.
+
+`ds_ui_clips.py` turns those movies into clips, so the DS set shows native's own timing, white flash, ring and words. Three problems came up on the way:
+
+- The app cuts a track line at 767 characters, and one line was longer. The converter now refuses such a line.
+- The movies differ between languages, so `ui_clips.txt` does too. `script_player_use_language` reads it again after a switch.
+- A key is dropped when the straight line passes within about half a DS pixel of it. That keeps the tracks short.
+
+Guard: `test_ds_ui_clips.py` builds the clips for all five languages and checks them against the app's limits and the pictures in the set.
+
+### 565. Small pieces the DS shows were missing
+
+- **`side_label`:** the "4 Minutes Before Death" label is sprite 0x807f (`func_02040cc0`).
+- **`ui_mark`:** the orb and ring of the player mark are items 1 and 2 of effect 246.
+- **`narration_arrow`:** `func_02054e9c` plays effect 54, a white triangle, while the narration waits for a press.
+- **Minutes Before Death card:** the disc behind the words is one picture (effect 281, `func_02048224`), now `card_disc`. The DS watch has two hands (`func_0204791c`), so the DS clip has no second hand. The watch fades out from tick 60 to tick 90 and leaves the disc.
+
+Guard: the slot check of root cause 566, and `test_ds_ui_clips.py` for the card.
+
+### 566. The absent list took "not found" for a reason
+
+`ds_absent_textures` keeps the app quiet about a missing picture, and its test accepted any text as the reason. Fourteen of its 18 entries were art the cartridge has, or art only the remastered clips need.
+
+Four entries are left: `ui_hourglass` and `hud_button_art`, which the DS set holds as whole pictures under other names, `hud_sheet`, which holds the Vita's button glyphs, and `talk_cursor`, which the DS does not draw (`func_02054aec`, `func_02055c28`).
+
+Guard: `test_ds_texture_slots.py` fails when the app asks for a picture that the DS set lacks and the list does not name. Each reason has to name a function that exists in `src/`, and cannot say that something was not found or not traced.
 
 ## Still open
 

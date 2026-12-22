@@ -90,15 +90,11 @@ Visual or audio only:
 - `Message` forwards for any argument (`script_soul.c:1536`); native `func_02013a5c` only for `data_020842c8`. Minor.
 - Ops 0x10c, 0x10d and 0x10e drop native's extra sound words (0x10c's words 2 and 3, 0x10d's node or position, 0x10e's stop fade). Minor.
 
-### 7. DS mode draws nothing in slots the cartridge art is not decoded for — visible (DS)
+### 7. DS mode draws nothing in slots the cartridge art is not decoded for — done
 
-`game.json` `ds_absent_textures` lists the slots the DS set leaves empty, each logged `texture absent`. A player in DS mode sees none of these:
+Every picture the cartridge shows in these slots is in the DS set now (root causes 303 and 562 to 566). Four names stay in `game.json` `ds_absent_textures`: two that the set holds whole under another name, the Vita's button glyphs, and the talk cursor, which the DS does not draw. Each entry names the native function behind its reason.
 
-- `chapter_card_00` ("the DS card is not decoded"), `staff_*` (the staff roll pages: DS-mode credits show no pages), `wipe_time_passing`.
-- `film_corner`, `film_strip` (the film frame around stills and the split screen), `phone_cap`, `phone_strip` (the phone book), `ui_mark` (the player mark, `script_view.c:65`), `ui_hourglass` (the hourglass pill, `script_ui_view.c:70`; "the DS has three whole frames, the app wants parts"), `core_ring`, `ui_wave_quadrant`, `side_label`, `card_hand_seconds`, and the death count (`digit_0` to `digit_3`, `digit_label`).
-- Native: each comes from `cpac_2d.bin` / `cpac_3d.bin` art in the ROM; `game.json` names the block where known.
-- Effort: M to L in all; the player mark, the film frame and the hourglass are the ones a player meets in every chapter. Check each on screen before ranking further.
-- Update, 2026-11-23 (root cause 303): `staff_*`, `phone_cap`, `phone_strip` and `core_ring` are baked from the cartridge now, and the DS set has its Record. 19 slots stay on the list.
+The set needs a bake to show them, and nobody has checked them on the Vita yet.
 
 ### 8. DS mode has six smoke flows; the remastered set has 25 — minor (DS)
 

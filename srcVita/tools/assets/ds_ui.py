@@ -8,7 +8,7 @@ import bake_record
 import ds_textures
 
 TEXTURE_FOLDER = "textures"
-CODE_FILES = ["ds_ui.py", "ds_textures.py", "ds_effects.py", "asset_writers.py"]
+CODE_FILES = ["ds_ui.py", "ds_ui_pack.py", "ds_textures.py", "ds_sprites.py", "ds_effects.py", "ds_effect_movies.py", "asset_writers.py"]
 RGBA_BYTES = 4
 FULL_ALPHA = 255
 
@@ -62,24 +62,63 @@ def trimmed(image):
     return cropped(image, [columns[0], rows[0], columns[-1] - columns[0] + 1, rows[-1] - rows[0] + 1])
 
 
+def neighbors_of(place, width, height):
+    row, column = divmod(place, width)
+    return [near_row * width + near_column for near_row in range(max(row - 1, 0), min(row + 2, height)) for near_column in range(max(column - 1, 0), min(column + 2, width))]
+
+
+#* the rim holds the lettering's black outline blended into the red backdrop, so the more red a pixel has, the clearer it gets, but a red letter's own edge stays
+def rim_pixel(rgba, place, ink, width, height, rule):
+    red, green, blue = rgba[place * RGBA_BYTES:place * RGBA_BYTES + 3]
+    shade = max(green, blue)
+    if red - shade <= rule["rim_red_least"]:
+        return None
+    for near in neighbors_of(place, width, height):
+        near_red, near_green, near_blue = rgba[near * RGBA_BYTES:near * RGBA_BYTES + 3]
+        if ink[near] and near_red > rule["red_above"] and max(near_green, near_blue) <= rule["other_channels_above"]:
+            return None
+    alpha = max(FULL_ALPHA * (rule["rim_red_full"] - (red - shade)) // (rule["rim_red_full"] - rule["rim_red_least"]), 0)
+    return bytes((shade, shade, shade, alpha)) if alpha else bytes(RGBA_BYTES)
+
+
 def cut_out(image, rule):
     width, height, rgba = image
     other_limit = rule["other_channels_above"]
     red_limit = rule["red_above"]
     kept = [rgba[place + 1] > other_limit or rgba[place + 2] > other_limit or rgba[place] > red_limit for place in range(0, width * height * RGBA_BYTES, RGBA_BYTES)]
+    ink = kept
     for _ in range(rule.get("grow", 0)):
         wider = list(kept)
-        for row in range(height):
-            for column in range(width):
-                if kept[row * width + column]:
-                    for near_row in range(max(row - 1, 0), min(row + 2, height)):
-                        for near_column in range(max(column - 1, 0), min(column + 2, width)):
-                            wider[near_row * width + near_column] = True
+        for place, keep in enumerate(kept):
+            if keep:
+                for near in neighbors_of(place, width, height):
+                    wider[near] = True
         kept = wider
     result = bytearray(rgba)
     for place, keep in enumerate(kept):
         if not keep:
             result[place * RGBA_BYTES:(place + 1) * RGBA_BYTES] = bytes(RGBA_BYTES)
+        elif "rim_red_least" in rule and not ink[place]:
+            result[place * RGBA_BYTES:(place + 1) * RGBA_BYTES] = rim_pixel(rgba, place, ink, width, height, rule) or rgba[place * RGBA_BYTES:(place + 1) * RGBA_BYTES]
+    return width, height, bytes(result)
+
+
+def clear_from_the_edge(image, panel_colors):
+    width, height, rgba = image
+    panel = set(bytes(color) for color in panel_colors)
+    result = bytearray(rgba)
+    waiting = [(x, y) for y in range(height) for x in range(width) if x in (0, width - 1) or y in (0, height - 1)]
+    seen = set(waiting)
+    while waiting:
+        x, y = waiting.pop()
+        place = (y * width + x) * RGBA_BYTES
+        if rgba[place + 3] and rgba[place:place + 3] not in panel:
+            continue
+        result[place:place + RGBA_BYTES] = bytes(RGBA_BYTES)
+        for near in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= near[0] < width and 0 <= near[1] < height and near not in seen:
+                seen.add(near)
+                waiting.append(near)
     return width, height, bytes(result)
 
 
@@ -215,6 +254,8 @@ def compose(description, texture_of):
         image = part_image(part, texture_of)
         if "crop" in part:
             image = cropped(image, part["crop"])
+        if "clear_from_the_edge" in part:
+            image = clear_from_the_edge(image, part["clear_from_the_edge"])
         if "cut_out" in part:
             image = cut_out(image, part["cut_out"])
         if "flat_color_of" in part:

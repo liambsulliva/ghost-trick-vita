@@ -56,6 +56,34 @@ class ComposeTests(unittest.TestCase):
         _, _, rgba = ds_ui.compose({"width": 7, "height": 1, "parts": [{"texture": 1, "cut_out": {"other_channels_above": 40, "red_above": 180, "grow": 1}}]}, lambda index, opaque: source)
         self.assertEqual([pixel(rgba, 7, x, 0) for x in range(7)], [CLEAR, CLEAR, dark, white, dark, dark, bright])
 
+    def test_a_rim_with_a_red_limit_drops_the_backdrop_and_keeps_the_outline_and_a_red_letters_edge(self):
+        dark = bytes((120, 8, 8, 255))
+        outline = bytes((24, 16, 16, 255))
+        white = bytes((250, 250, 250, 255))
+        bright = bytes((230, 0, 0, 255))
+        rule = {"other_channels_above": 40, "red_above": 180, "grow": 2, "rim_red_least": 16, "rim_red_full": 100}
+        for source, wanted in (([dark, dark, outline, white, dark, outline, dark], [CLEAR, CLEAR, outline, white, CLEAR, outline, CLEAR]), ([dark, outline, dark, bright, dark, outline, dark], [CLEAR, outline, dark, bright, dark, outline, CLEAR])):
+            _, _, rgba = ds_ui.compose({"width": 7, "height": 1, "parts": [{"texture": 1, "cut_out": rule}]}, lambda index, opaque: image(7, 1, source))
+            self.assertEqual([pixel(rgba, 7, x, 0) for x in range(7)], wanted)
+
+    def test_a_rim_pixel_half_way_to_the_backdrop_turns_half_clear_and_loses_its_red(self):
+        rule = {"other_channels_above": 40, "red_above": 180, "grow": 1, "rim_red_least": 16, "rim_red_full": 100}
+        source = image(2, 1, [bytes((250, 250, 250, 255)), bytes((70, 12, 12, 255))])
+        _, _, rgba = ds_ui.compose({"width": 2, "height": 1, "parts": [{"texture": 1, "cut_out": rule}]}, lambda index, opaque: source)
+        self.assertEqual(pixel(rgba, 2, 1, 0), bytes((12, 12, 12, 127)))
+
+    def test_the_title_logo_leaves_the_backdrop_out_of_its_rim(self):
+        with open(os.path.join(os.path.dirname(ds_ui.__file__), "game.json")) as source:
+            logo = next(entry for entry in json.load(source)["ds_textures"] if entry["name"] == "title_logo")
+        self.assertIn("rim_red_least", logo["parts"][0]["cut_out"])
+
+    def test_a_panel_clears_only_where_it_reaches_the_edge(self):
+        panel = bytes((32, 32, 32, 255))
+        source = image(5, 3, [panel, RED, RED, RED, panel, panel, RED, panel, RED, panel, panel, RED, RED, RED, CLEAR])
+        _, _, rgba = ds_ui.compose({"width": 5, "height": 3, "parts": [{"texture": 1, "clear_from_the_edge": [[32, 32, 32]]}]}, lambda index, opaque: source)
+        self.assertEqual([pixel(rgba, 5, x, 1) for x in range(5)], [CLEAR, RED, panel, RED, CLEAR])
+        self.assertEqual(pixel(rgba, 5, 0, 0), CLEAR)
+
     def test_a_fill_colors_the_whole_texture_with_no_part(self):
         _, _, rgba = ds_ui.compose({"width": 2, "height": 2, "fill": [123, 8, 8], "parts": []}, lambda index, opaque: None)
         self.assertEqual(rgba, bytes((123, 8, 8, 255)) * 4)

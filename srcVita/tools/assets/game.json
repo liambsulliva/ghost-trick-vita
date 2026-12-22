@@ -2056,24 +2056,10 @@
     }
   ],
   "ds_absent_textures": {
-    "card_hand_seconds": "the DS watch has two hands, textures 190 and 191",
-    "digit_0": "death count not traced",
-    "digit_1": "death count not traced",
-    "digit_2": "death count not traced",
-    "digit_3": "death count not traced",
-    "digit_label": "death count not traced",
-    "film_corner": "not found",
-    "film_strip": "not found",
-    "hud_button_art": "DS pills are whole sprites in hud_pills",
-    "hud_disc": "the DS card backdrop is one texture, effect 281 item 1",
-    "hud_sheet": "Vita button glyphs have no cartridge art",
-    "narration_arrow": "the DS shows none",
-    "side_label": "not in cpac_3d",
-    "talk_cursor": "the DS shows none",
-    "ui_hourglass": "the DS has three whole frames, the app wants parts",
-    "ui_mark": "not found",
-    "ui_wave_quadrant": "DS 80 is a half arc",
-    "wipe_time_passing": "not in cpac_3d block 0"
+    "hud_button_art": "func_0204f850 draws each DS button as one whole picture, and the set has those in hud_pills",
+    "hud_sheet": "holds the Vita's button glyphs; func_0204f850 and func_020406e4 draw no glyph beside a DS button or label",
+    "talk_cursor": "func_02054aec and func_02055c28 build the DS talk boxes from three slices and a face, with no cursor",
+    "ui_hourglass": "func_02041220 stacks whole DS pictures of the glass, its sand and its stream, and the set has those in ds_hourglass"
   },
   "ds_textures": [
     {
@@ -2918,7 +2904,9 @@
           "cut_out": {
             "other_channels_above": 40,
             "red_above": 180,
-            "grow": 2
+            "grow": 2,
+            "rim_red_least": 16,
+            "rim_red_full": 100
           }
         }
       ]
@@ -3694,6 +3682,336 @@
           "y": 2,
           "width": 225,
           "height": 216
+        }
+      ]
+    },
+    {
+      "name": "ds_hourglass",
+      "width": 896,
+      "height": 280,
+      "parts": [
+        {
+          "texture": {
+            "sprite": 4841
+          },
+          "x": 0,
+          "y": 0,
+          "clear_from_the_edge": [
+            [
+              32,
+              32,
+              32
+            ],
+            [
+              115,
+              115,
+              115
+            ],
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              41,
+              41,
+              41
+            ]
+          ]
+        },
+        {
+          "texture": {
+            "sprite": 4846
+          },
+          "x": 56,
+          "y": 64
+        },
+        {
+          "texture": {
+            "sprite": 4847
+          },
+          "x": 112,
+          "y": 64
+        },
+        {
+          "texture": {
+            "sprite": 4845
+          },
+          "x": 168,
+          "y": 64
+        },
+        {
+          "texture": {
+            "sprite": 4844
+          },
+          "x": 224,
+          "y": 0
+        },
+        {
+          "texture": {
+            "sprite": 4843
+          },
+          "x": 280,
+          "y": 0
+        },
+        {
+          "texture": {
+            "sprite": 4842
+          },
+          "x": 336,
+          "y": 0
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 68
+          },
+          "x": 398,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 64
+          },
+          "x": 454,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 60
+          },
+          "x": 510,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 44
+          },
+          "x": 566,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 40
+          },
+          "x": 622,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 36
+          },
+          "x": 678,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 20
+          },
+          "x": 734,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 16
+          },
+          "x": 790,
+          "y": 3
+        },
+        {
+          "texture": {
+            "movie": 57,
+            "frame": 12
+          },
+          "x": 846,
+          "y": 3
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 0
+          },
+          "x": 0,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 1
+          },
+          "x": 16,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 2
+          },
+          "x": 32,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 3
+          },
+          "x": 48,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 4
+          },
+          "x": 64,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 5
+          },
+          "x": 80,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 6
+          },
+          "x": 96,
+          "y": 192
+        },
+        {
+          "texture": {
+            "sprite": 4848,
+            "frame": 7
+          },
+          "x": 112,
+          "y": 192
+        }
+      ]
+    },
+    {
+      "name": "film_strip",
+      "width": 16,
+      "height": 16,
+      "parts": [
+        {
+          "texture": 18
+        }
+      ]
+    },
+    {
+      "name": "film_corner",
+      "width": 16,
+      "height": 20,
+      "parts": [
+        {
+          "texture": 17,
+          "crop": [
+            0,
+            0,
+            16,
+            12
+          ],
+          "y": 4
+        }
+      ]
+    },
+    {
+      "name": "side_label",
+      "width": 174,
+      "height": 24,
+      "parts": [
+        {
+          "texture": {
+            "sprite": 32895
+          },
+          "cell": [
+            0,
+            0,
+            174,
+            24
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ui_mark",
+      "width": 512,
+      "height": 256,
+      "parts": [
+        {
+          "texture": {
+            "effect": 246,
+            "item": 1
+          },
+          "x": 2,
+          "y": 2,
+          "width": 192,
+          "height": 192
+        },
+        {
+          "texture": {
+            "effect": 246,
+            "item": 2
+          },
+          "crop": [
+            10,
+            10,
+            44,
+            44
+          ],
+          "x": 197,
+          "y": 1,
+          "width": 182,
+          "height": 182
+        }
+      ]
+    },
+    {
+      "name": "narration_arrow",
+      "width": 17,
+      "height": 8,
+      "parts": [
+        {
+          "texture": {
+            "effect": 54,
+            "item": 1
+          },
+          "cell": [
+            0,
+            0,
+            17,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "name": "card_disc",
+      "width": 118,
+      "height": 118,
+      "parts": [
+        {
+          "texture": {
+            "effect": 281,
+            "item": 1
+          },
+          "crop": [
+            69,
+            5,
+            118,
+            118
+          ]
         }
       ]
     }
