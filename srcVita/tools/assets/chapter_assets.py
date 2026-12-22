@@ -48,7 +48,7 @@ SOUND_GROUP_NAMES = {0: "sys", 1: "gim"}
 SOUND_SOURCE = "natives/android/streaming/sound/se_resource/%s/%s.asrc.31"
 MUSIC_SOURCE = "natives/android/streaming/sound/bgm_new/bgm%02d_new.asrc.31"
 MUSIC_NAME = "bgm%02d_new"
-NATIVE_SOUND_KINDS = (1, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
+NATIVE_SOUND_KINDS = (1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 18, 19, 26, 28, 31, 82, 491)
 NATIVE_MUSIC_IDS = (9,)
 FACE_TABLE_ADDRESS = 0x02085724
 CORE_INFO_TABLE_ADDRESS = 0x0209c448
@@ -913,7 +913,7 @@ def check_every_page_is_there(path, pages_by_label, attributes):
         raise ChapterBakeError("talks with pages missing in %s: %s" % (path, ", ".join(wrong[:12])))
 
 
-def files_by_label(packs, text_key, paths):
+def files_by_label(packs, text_key, paths, wanted=None):
     pages_by_file = collections.defaultdict(lambda: collections.defaultdict(dict))
     for path in paths:
         prefix = os.path.basename(path).split(".")[0] + "_"
@@ -922,6 +922,8 @@ def files_by_label(packs, text_key, paths):
             if not name.startswith(prefix):
                 continue
             label, page = message_file.label_and_page(name[len(prefix):])
+            if wanted is not None and label not in wanted:
+                continue
             pages_by_file[label][path][page] = name
         check_every_page_is_there(path, {label: list(files[path].values()) for label, files in pages_by_file.items() if path in files}, attributes)
     return pages_by_file
@@ -1032,7 +1034,7 @@ def use_language_text(set_description, rom_path, base_ds, literal_system_lines):
         if language != base_ds and "scripts_by_label" in talk:
             plains = read_language_files(rom, set_description["scripts"]["files"], language)
             paths = scripts_that_hold_their_messages(talk["scripts_by_label"], plains)
-            talk["language_files"] = {label: plains.get(path, talk["language_files"].get(label)) for label, path in paths.items()}
+            talk["language_files"] = dict(talk["language_files"], **{label: plains.get(path, talk["language_files"].get(label)) for label, path in paths.items()})
         system_lines = {label: line for label, line in talk.get("system_lines", {}).items() if label not in literal_system_lines}
         if language != base_ds and system_lines:
             talk["system_line_texts"] = dict(talk.get("system_line_texts", {}), **read_system_line_texts(rom, system_lines))
@@ -1267,7 +1269,10 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     face_rows = tables_of(arm9).face_rows(packs)
     talk = dict(set_description.get("talk", {}))
     talk["entries"] = {name: entries_for(paths[-1])[own_labels.label_of(name)] for name, paths in talk_labels.items()}
+    talk["entries"].update(system_talk_entries(packs, text_key, talk.get("system_talks", {})))
     talk["language_files"] = {label: languages.get(path) for label, path in scripts_that_hold_their_messages(talk_labels, languages).items()}
+    if remaster is None:
+        talk["language_files"].update(system_talk_files(rom_path, talk.get("system_talks", {})))
     talk["scripts_by_label"] = dict(talk_labels)
     talk["system_line_texts"] = system_line_texts
     talk["face_rows"] = face_rows
@@ -1282,6 +1287,25 @@ def expand_set(set_description, packs, rom_path, text_key, remaster=None, effect
     expanded["scripts"] = section
     expanded["script_table_names"] = {path: [script.table_name_at(operands[0] | (operands[1] << 16)) for _, _, op, operands in script.operations if op == MOTION_OP] for path, script in scripts.items()}
     return expanded
+
+
+#* messages the game opens itself, such as the phone book's refusal, so no script names them
+def system_talk_entries(packs, text_key, system_talks):
+    entries = {}
+    for label, talk in system_talks.items():
+        held = entries_of_a_script(files_by_label(packs, text_key, [talk["remaster_file"]], (label,)))
+        if label not in held:
+            raise ChapterBakeError("%s has no message named %s" % (talk["remaster_file"], label))
+        entries[label] = held[label]
+    return entries
+
+
+#* the cartridge's copy of the message names its portrait
+def system_talk_files(rom_path, system_talks):
+    if not system_talks:
+        return {}
+    with ds_rom.DsRom(rom_path) as rom:
+        return {label: lz.try_decompress(rom.read_file(talk["file"])) for label, talk in system_talks.items()}
 
 
 def add_face_textures(expanded, face_logical_paths):

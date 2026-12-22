@@ -403,6 +403,14 @@ class BakeTests(unittest.TestCase):
         self.assertIn("talk madam_mes", talk)
         self.assertIn("talk madam_mes-st06_game002", talk)
 
+    def test_a_message_the_game_opens_itself_is_baked_as_a_talk_with_all_its_pages(self):
+        items = chars(1, 2) + [control(ds_text.NEW_PAGE)] + chars(2)
+        system_talks = {"phonebook_00": {"items": items, "pages": ds_text.pages_of_items(items)}}
+        baked = ds_set_text.bake_from_messages(bake_record.BakeRecord(self.folder), font(), palette(), windows(), FakeBook({}), {}, work_folder=self.folder, system_talks=system_talks)
+        talk = baked["talk_files"][talk_assets.TALK_FILE].decode("ascii").split("\n")
+        rows = talk[talk.index("talk phonebook_00") + 1:]
+        self.assertEqual(sum(1 for row in rows if row.startswith("page ")), 2)
+
     def test_a_second_bake_reuses_every_texture(self):
         first, _ = self.bake()
         second, record = self.bake()

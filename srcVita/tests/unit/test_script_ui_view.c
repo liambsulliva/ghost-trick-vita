@@ -9,6 +9,7 @@
 #include "pause_people.h"
 #include "pause_widgets.h"
 #include "phone_book_plates.h"
+#include "phone_book_wheel.h"
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_ui_view.h"
@@ -167,6 +168,168 @@ static int draws_of_width(float width)
     return found;
 }
 
+static void settle_the_phone_wheel(struct script_hud_view *view)
+{
+    view->phone_wheel.enter_age = PHONE_WHEEL_SETTLED;
+    view->phone_wheel.bar_age = PHONE_WHEEL_SETTLED;
+    view->phone_wheel.arrow_age = PHONE_WHEEL_SETTLED;
+    view->phone_wheel.flip_age = PHONE_WHEEL_SETTLED;
+    view->phone_wheel.scroll_age = PHONE_WHEEL_SETTLED;
+}
+
+static const struct fake_draw *draw_of_width(float width)
+{
+    const struct fake_draw *found;
+    int index;
+
+    found = NULL;
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (!fake_renderer_draw(index)->is_filled_rect && fake_renderer_draw(index)->screen_area.width == width) {
+            found = fake_renderer_draw(index);
+        }
+    }
+    return found;
+}
+
+static int narrow_draws_on_the_screen(void)
+{
+    const struct fake_draw *draw;
+    int index;
+    int found;
+
+    found = 0;
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        draw = fake_renderer_draw(index);
+        found = found + (draw->screen_area.width < (float)RENDERER_WIDTH && draw->screen_area.x < (float)RENDERER_WIDTH);
+    }
+    return found;
+}
+
+static void check_the_rows_leave_the_screen(struct script_hud_view *view)
+{
+    settle_the_phone_wheel(view);
+    view->phone_wheel.leave_speed = 18;
+    view->phone_wheel.leave_age = 0;
+    view->phone_wheel.bar_leave_age = 1;
+    script_ui_view_hud_changed(view);
+    CHECK(narrow_draws_on_the_screen() > 0);
+    view->phone_wheel.leave_age = 14;
+    script_ui_view_hud_changed(view);
+    CHECK_INT(narrow_draws_on_the_screen(), 0);
+}
+
+static void test_the_phone_rows_leave_the_screen_in_a_set_without_the_wheel(void)
+{
+    static const char notes[] = "order 1\nplace_count 2\nthumb unknown 0 0 104 78\nthumb frame 0 0 104 78\nnote 2 1 20 first\nnote 2 2 20 first\n";
+    static const char plates[] = "sheet ds_phone_book\nplate 32785 0 60 128 32 -64 -16\nplace 1 32785 32785 32785 20 255\nplace 2 32785 32785 32785 20 255\n";
+    static struct script_tables tables;
+    struct script_hud_view view;
+    int index;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/first.gtex", 512, 512);
+    fake_files_add_rgba_texture("tex/ds_phone_book.gtex", 512, 512);
+    fake_files_add_rgba_texture("tex/" PAUSE_PEOPLE_THUMB_SHEET ".gtex", 512, 512);
+    texture_cache_init("tex", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("first")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("ds_phone_book")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now(PAUSE_PEOPLE_THUMB_SHEET)->state == CACHED_TEXTURE_READY);
+    CHECK_INT(pause_people_read_text(notes, sizeof(notes) - 1), 2);
+    memset(&tables, 0, sizeof(tables));
+    script_ui_view_start(&tables);
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    memset(&view, 0, sizeof(view));
+    view.phone_book_is_up = 1;
+    view.phone_book_count = 2;
+    for (index = 0; index < 2; index++) {
+        view.phone_book_places[index] = index + 1;
+        view.phone_book_note_levels[index] = 21;
+    }
+    check_the_rows_leave_the_screen(&view);
+    CHECK_INT(phone_book_plates_read_text(plates, sizeof(plates) - 1), 2);
+    check_the_rows_leave_the_screen(&view);
+    CHECK_INT(phone_book_plates_read_text("", 0), 0);
+    script_ui_view_stop_clips();
+    texture_cache_clear();
+}
+
+static void test_the_ds_phone_wheel_sits_where_the_ds_has_it(void)
+{
+    static const char wheel[] = "sheet ds_phone_book\nplate 32777 0 0 256 24 -128 72\nplate 32782 0 30 192 24 -64 72\nplate 32785 0 60 128 32 -64 -16\nplate 32786 0 100 126 32 -63 -16\nplate 98322 0 140 124 32 -62 -16\nplace 1 32785 32785 32785 20 255\nplace 2 32785 32785 32785 20 255\nprompt bar 32777\nprompt where_to 32782\npart up 0 200 20 20 -10 -10\npart up_lit 0 200 21 20 -10 -10\npart down 0 200 22 20 -11 -10\npart down_lit 0 200 23 20 -11 -10\npart dial 200 200 170 170 -85 -85\npart dial_centre 200 200 92 92 -46 -46\npart frame 0 240 130 34 -77 -17\npart row_line 0 280 72 4 -8 -2\npart line 0 290 250 6 -125 -3\n";
+    static struct script_tables tables;
+    struct script_hud_view view;
+    const struct fake_draw *draw;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/ds_phone_book.gtex", 512, 512);
+    texture_cache_init("tex", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("ds_phone_book")->state == CACHED_TEXTURE_READY);
+    CHECK_INT(phone_book_plates_read_text(wheel, sizeof(wheel) - 1), 2);
+    memset(&tables, 0, sizeof(tables));
+    script_ui_view_start(&tables);
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    memset(&view, 0, sizeof(view));
+    view.phone_book_is_up = 1;
+    view.phone_book_count = 2;
+    view.phone_book_places[0] = 1;
+    view.phone_book_places[1] = 2;
+    settle_the_phone_wheel(&view);
+    script_ui_view_hud_changed(&view);
+    draw = draw_of_width(252.0f);
+    CHECK(draw != NULL && draw->screen_area.x == 490.0f && draw->screen_area.y == 216.0f);
+    draw = draw_of_width(256.0f);
+    CHECK(draw != NULL && draw->screen_area.x == 504.0f && draw->screen_area.y == 280.0f);
+    draw = draw_of_width(260.0f);
+    CHECK(draw != NULL && draw->screen_area.x == 486.0f);
+    draw = draw_of_width(384.0f);
+    CHECK(draw != NULL && draw->screen_area.y == 496.0f);
+    CHECK_INT(draws_of_width(960.0f), 2);
+    CHECK_INT(draws_of_width(40.0f), 1);
+    view.phone_wheel.here = 1;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(248.0f), 1);
+    CHECK_INT(draws_of_width(252.0f), 0);
+    view.phone_wheel.here = 0;
+    view.phone_wheel.flip_age = 0;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(252.0f), 0);
+    CHECK_INT(draws_of_width(260.0f), 1);
+    CHECK_INT(draws_of_width(144.0f), 1);
+    view.phone_wheel.flip_age = PHONE_WHEEL_SETTLED;
+    view.phone_wheel.dial_last_step = -1;
+    view.phone_wheel.scroll_age = 3;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(42.0f), 1);
+    CHECK_INT(draws_of_width(44.0f), 1);
+    view.phone_wheel.frame_is_hidden = 1;
+    view.phone_book_is_update = 1;
+    view.phone_wheel.bar_leave_age = PHONE_WHEEL_SETTLED;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(260.0f), 0);
+    CHECK_INT(draws_of_width(960.0f), 1);
+    view.phone_book_is_up = 0;
+    view.phone_wheel.dark_ticks = 30;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(960.0f), 1);
+    CHECK(fake_renderer_draw(0)->is_filled_rect);
+    view.phone_wheel.dark_ticks = 0;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(960.0f), 0);
+    CHECK_INT(phone_book_plates_read_text("", 0), 0);
+    script_ui_view_stop_clips();
+    texture_cache_clear();
+}
+
 static void test_the_new_number_notice_follows_each_set(void)
 {
     static const char words[] = "text bar.phone_tab 0 0 101 30\ntext bar.new_number 0 40 203 30\n";
@@ -191,6 +354,7 @@ static void test_the_new_number_notice_follows_each_set(void)
     scene_stage_set_fade(0.0f);
     memset(&view, 0, sizeof(view));
     view.phone_book_is_up = 1;
+    settle_the_phone_wheel(&view);
     view.phone_book_shows_new_number = 1;
     script_ui_view_hud_changed(&view);
     CHECK_INT(draws_of_width(101.0f), 1);
@@ -1126,6 +1290,8 @@ int main(void)
     test_phone_rows_load_while_the_book_is_hidden();
     test_phone_rows_are_ready_across_both_ends();
     test_the_new_number_notice_follows_each_set();
+    test_the_phone_rows_leave_the_screen_in_a_set_without_the_wheel();
+    test_the_ds_phone_wheel_sits_where_the_ds_has_it();
     test_pills_hide_under_a_card_or_a_full_fade();
     test_start_presses_the_start_button_down_and_it_rises_again();
     test_every_pill_has_a_place_and_draws();

@@ -229,7 +229,9 @@ static void test_timeleap_break_keeps_vortex_and_phone_cancel_restores_color(voi
     test_machine.phone_view_is_on = 1;
     script_phone_book_open(&test_machine, 0, 2);
     test_machine.tick = test_machine.tick + SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS;
+    test_machine.auto_press = SCRIPT_AUTO_FAST;
     script_phone_book_stay_here(&test_machine);
+    test_machine.auto_press = SCRIPT_AUTO_OFF;
     CHECK_INT(test_machine.phone_view_is_on, 0);
     CHECK_INT(soul_vision_calls, 1);
     CHECK_INT(last_soul_vision_on, 0);

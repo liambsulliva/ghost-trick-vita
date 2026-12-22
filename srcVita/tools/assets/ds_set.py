@@ -321,7 +321,7 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
         art["files"].update(menu_files)
         art["texture_paths"] = art["texture_paths"] + menu_paths
         art["texture_sizes"] = dict(art["texture_sizes"], **menu_sizes)
-    phone_files, phone_paths, phone_sizes = ds_phone_book.bake(arm9, cartridge.sprites, language, record)
+    phone_files, phone_paths, phone_sizes = ds_phone_book.bake(arm9, cartridge.sprites, cartridge.textures, language, record)
     art["files"].update(phone_files)
     art["texture_paths"] = art["texture_paths"] + phone_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **phone_sizes)
