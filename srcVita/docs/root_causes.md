@@ -5056,6 +5056,16 @@ The class: every scene between a "Fate Averted!" and the return to the present, 
 
 Guard: `test_side_hourglass.c` changes the scene after "Fate Averted!", through a root that sets the flag, with and without the scene setting it again. Four mutations cover it.
 
+### 599. The Remastered talk boxes had square corners and no outline
+
+The corners of both talk boxes were about half as round as on PC, the bottom box had square lower corners, and the thin black line around the boxes was missing.
+
+One drawing, `cmn_messagewindow00`, makes both boxes. Its corner is a quarter circle 48 pixels wide with a black line 2 pixels thick. PC draws it at two thirds on a 720-line picture, so the art was made for 1080 lines. The Vita's 2.8125 pixels per DS pixel are half of that. `game.json` took a 94-pixel square, most of it plain white, and squeezed it to 20, and it started inside the line. The bottom box also ends about 8 Vita pixels below the screen on PC (28056 s), so its lower corners show in part.
+
+The class: a frame built from pieces of one drawing, where the pieces have different scales. The corner is now 24 pixels and the line 1, on every side of both boxes. The text keeps its place. `talk.box_corner` is only the room the text leaves at the left, and at 31 pixels our text already starts further in than PC's 23. Every line in the nine languages stays at least 8 pixels from the new edges. The choice buttons, the balloons and the DS boxes have other art.
+
+Guard: `tests/tools/test_remastered_talk_box_art.py` checks that the corners and edges keep the scale of the art, that each box has four round corners, and that its parts cover it once.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
