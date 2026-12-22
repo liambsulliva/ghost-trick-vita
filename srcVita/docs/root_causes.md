@@ -4900,6 +4900,28 @@ Native `func_02052ad8` makes a new sprite every time and never looks for a name 
 
 Guard: `tests/unit/test_effects_keep_their_own_setup.c` starts two under one name, checks that both draw, fills every slot, and checks that a delete by name removes them all.
 
+### 584. Effect movies ran one tick ahead
+
+Every effect a script spawns as a movie skipped a tick at its start. A movie of one tick a frame never showed its first frame, and one of four ticks a frame showed it for three.
+
+Native spawns both kinds of effect in `func_02052ad8`, which puts them in task group 7, after the scripts in group 4. `func_0202f818` sets a new task up and updates it in the same pass, so both kinds draw on the tick they spawn. Class effects take their first step on that tick too, and the port already did the same. A movie's update (`func_0202d06c`) places the frame it is on, and only then moves to the next. After k ticks it shows frame (k - 1) / n for n ticks a frame. The port showed k / n.
+
+The static in Lynne's call to Kamila shows it in both videos. Its blank frames are timed against the fade to black that follows (DS from 3660 s, PC from 3733 s). On the DS every blank comes one tick later than the port had it. On PC each new picture comes one tick later too, but the old one leaves on the port's tick, so PC's blanks last one tick longer than the DS's. That extra tick is PC's own, and the port follows the DS.
+
+The same count was off in five more places:
+
+- **Fades:** `func_02066928` draws the first tick of a fade at full level and the effect lasts for the whole count. The port started one step down and ended a tick early.
+- **Rings:** they follow the movie's rule, for their size and for their lifetime.
+- **Labels:** a jump to a status label (`func_0202d830`) clears the frame's count, so the label's frame shows for its whole time, or for two ticks when a frame lasts one. The port kept the old count.
+- **Finishes:** `func_0202dfc8` draws the old frame on the tick of the delete and jumps to the finish on the next. The port jumped at once.
+- **Possession sparks and the swap glow:** both already made up for the missing tick, so they look as before.
+
+The class: every movie and ring effect in every chapter, on both sets.
+
+Not changed: native also draws an effect with no finish on the tick it is deleted, and the port removes it at once.
+
+Guard: `test_fx_playhead.c` checks each tick of movies at one, two and four ticks a frame, their ends and their labels. `test_effects_play_their_finish.c` checks the first tick, the finish, the fade and a ring's lifetime through the view. `test_effects_placed_on_the_screen.c` holds the swap glow and the sparks to their old timing. Ten mutations cover it.
+
 ### 590. One page's height tag moved every page of a DS narration
 
 In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.
