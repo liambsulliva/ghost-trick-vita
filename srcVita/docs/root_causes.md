@@ -5313,11 +5313,11 @@ After Continue or a chapter pick, the first song of the new scene was late in 12
 
 **Cause:** the start waited for the first song in `chain.preload`, which belongs to the opening scene. A save starts at a later scene, so its songs and effects were asked for on the first tick.
 
-**Fix:** `read_ahead_prepare_the_start_of` looks up the scene about to start in the art plan. The start asks for its effects in the first 60 ticks and its first song in the first 240, and `audio_is_ready` waits for those, up to the old limit of ten seconds. A scene the plan doesn't name still uses `chain.preload`.
+**Fix:** `read_ahead_prepare_the_start_of` looks up the scene about to start in the art plan. A chapter pick starts at the script `chapter`, so it looks up the scene that `chapter.ahead` names for that chapter. The start asks for its effects in the first 60 ticks and its first song in the first 240, and `audio_is_ready` waits for those, up to the old limit of ten seconds. A scene the plan doesn't name still uses `chain.preload`.
 
 The class: any scene a player can start from, in both sets, because both go through the same plan. In one pass from start to credits the model has no effect and no song 100 ms late.
 
-Guard: `tests/unit/test_read_ahead.c` checks which cues a start waits for, and `tests/integration/test_viewer_app.c` checks that a saved scene doesn't begin before its own song is in memory. Twelve mutations cover both root causes.
+Guard: `tests/unit/test_read_ahead.c` checks which cues a start waits for, and `tests/integration/test_viewer_app.c` checks that a saved scene doesn't begin before its own song is in memory. Thirteen mutations cover both root causes.
 
 ## Still open
 

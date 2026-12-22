@@ -2706,6 +2706,33 @@ static void check_continue_runs_the_load_handler(enum game_save_slot slot)
     viewer_app_stop();
 }
 
+static void test_a_chapter_pick_waits_for_the_song_of_the_scene_it_leads_to(void)
+{
+    static struct game_save save;
+    int frame;
+
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\nfile chapter\n");
+    add_text_file("assets/scripts/chapter.ahead", "next early_scene\nnext_for 2 later_scene\n");
+    add_text_file("assets/scripts/art_plan.txt", "scene 0 chapter\nscene 5 early_scene\nmusic 10 early_song\nscene 900 later_scene\nmusic 910 later_song\n");
+    memset(&save, 0, sizeof(save));
+    snprintf(save.script, sizeof(save.script), "%s", "chapter");
+    save.chapter_mark = 2;
+    CHECK(game_save_store_as_newest(&save, GAME_SAVE_AUTO));
+    viewer_app_start("assets");
+    run_frames_until_the_title_shows();
+    press(INPUT_CROSS);
+    for (frame = 0; frame < 400 && strstr(log_text(), "file_missing name=later_song") == NULL; frame++) {
+        run_frames(1);
+        pump_audio_workers(4);
+    }
+    CHECK_HAS_TEXT(log_text(), "save resumed script=chapter");
+    CHECK_HAS_TEXT(log_text(), "file_missing name=later_song");
+    CHECK(strstr(log_text(), "name=early_song") == NULL);
+    viewer_app_stop();
+}
+
 static void test_without_title_art_the_app_plays_the_opening(void)
 {
     set_up_platform();
@@ -3440,6 +3467,7 @@ int main(void)
     test_stopping_while_the_next_animations_are_parsed_waits_and_frees_them();
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
     test_boot_shows_the_logo_and_an_art_set_switch_does_not();
+    test_a_chapter_pick_waits_for_the_song_of_the_scene_it_leads_to();
     test_the_titles_own_sounds_are_read_before_the_other_system_sounds();
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
     test_a_save_puts_continue_on_the_title_instead_of_resuming_at_boot();

@@ -99,6 +99,7 @@ static struct script_input route_input;
 static struct script_route_pad route_pad;
 static char folder[FILE_PATH_MAX];
 static char entry[ASSET_NAME_MAX];
+static char first_scene[ASSET_NAME_MAX];
 static struct script_data *data;
 static struct game_save checkpoint;
 static int has_checkpoint;
@@ -749,12 +750,32 @@ static void step_the_chain_read(void)
     begin_loading_animations();
 }
 
+static void find_the_first_scene(void)
+{
+    unsigned char *bytes;
+    unsigned int size;
+
+    if (script_tables_has_motions(&data->tables, entry)) {
+        snprintf(first_scene, sizeof(first_scene), "%s", entry);
+        return;
+    }
+    if (data->ahead_bytes_count < SCRIPT_CHAIN_FILE_MAX && read_named_file(entry, ".ahead", &bytes, &size) == FILE_OK) {
+        data->ahead_bytes[data->ahead_bytes_count] = bytes;
+        data->ahead_bytes_count = data->ahead_bytes_count + 1;
+        read_ahead_add_text(entry, (const char *)bytes, size);
+    }
+    snprintf(first_scene, sizeof(first_scene), "%s", read_ahead_next_script_of(entry, data->machine.chapter_mark));
+    if (first_scene[0] == '\0') {
+        snprintf(first_scene, sizeof(first_scene), "%s", entry);
+    }
+}
+
 static void request_audio(void)
 {
     int index;
 
     preload_music_name = NULL;
-    if (read_ahead_prepare_the_start_of(entry)) {
+    if (read_ahead_prepare_the_start_of(first_scene)) {
         return;
     }
     for (index = 0; index < data->tables.preload_row_count; index++) {
@@ -772,23 +793,6 @@ static void apply_auto_play(void)
 {
     data->machine.auto_press = SCRIPT_AUTO_OFF;
     data->machine.route_is_driving = auto_play_is_on;
-}
-
-static void prepare_the_first_scene(void)
-{
-    unsigned char *bytes;
-    unsigned int size;
-
-    if (script_tables_has_motions(&data->tables, entry)) {
-        start_preparing(entry);
-        return;
-    }
-    if (data->ahead_bytes_count < SCRIPT_CHAIN_FILE_MAX && read_named_file(entry, ".ahead", &bytes, &size) == FILE_OK) {
-        data->ahead_bytes[data->ahead_bytes_count] = bytes;
-        data->ahead_bytes_count = data->ahead_bytes_count + 1;
-        read_ahead_add_text(entry, (const char *)bytes, size);
-    }
-    start_preparing(read_ahead_next_script_of(entry, data->machine.chapter_mark));
 }
 
 static void start_chapter_select_from_its_baked_start(void)
@@ -838,6 +842,7 @@ static void begin_loading_animations(void)
     data->machine.trickless_core_info_count = data->tables.trickless_core_info_count;
     time_jump = script_tables_find_movie(&data->tables, "time_jump");
     data->machine.time_jump_movie_ticks = time_jump != NULL ? time_jump->frame_count * time_jump->ticks_per_frame : 0;
+    find_the_first_scene();
     request_audio();
     audio_wait_started_us = clock_now_us();
     preload_row = 0;
@@ -845,7 +850,7 @@ static void begin_loading_animations(void)
     if (data->tables.rows_dropped > 0) {
         run_log_write("script problem reason=table_rows_dropped count=%d", data->tables.rows_dropped);
     }
-    prepare_the_first_scene();
+    start_preparing(first_scene);
     phase = PHASE_LOADING_ANIMATIONS;
 }
 
@@ -891,7 +896,7 @@ static int audio_is_ready(void)
 {
     int is_ready;
 
-    is_ready = preload_music_name != NULL ? music_prepare_is_done(preload_music_name) : read_ahead_start_is_ready(entry);
+    is_ready = preload_music_name != NULL ? music_prepare_is_done(preload_music_name) : read_ahead_start_is_ready(first_scene);
     if (!is_ready && clock_now_us() - audio_wait_started_us > LONGEST_AUDIO_PRELOAD_US) {
         run_log_write("script audio_wait_gave_up name=%s", entry);
         return 1;
