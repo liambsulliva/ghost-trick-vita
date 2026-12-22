@@ -1299,6 +1299,60 @@ static void test_the_ds_set_shows_native_s_own_tap_balloons(void)
     CHECK(last_draw_after(1) == NULL);
 }
 
+static void dim_the_balloon(int is_out_of_reach)
+{
+    struct script_tap_balloon_look look;
+
+    memset(&look, 0, sizeof(look));
+    look.entry = SCRIPT_TAP_BALLOON_OPENS;
+    look.is_out_of_reach = is_out_of_reach;
+    script_ui_view_tap_balloon_look(0, &look);
+}
+
+static void check_the_grey(const struct fake_draw *draw, float brightness)
+{
+    CHECK(draw != NULL && fabsf(draw->color.red - brightness) < 0.001f && fabsf(draw->color.green - brightness) < 0.001f && fabsf(draw->color.blue - brightness) < 0.001f && draw->color.alpha == 1.0f);
+}
+
+static void test_a_balloon_out_of_reach_turns_grey_and_keeps_its_age(void)
+{
+    int has_native_art;
+
+    for (has_native_art = 0; has_native_art <= 1; has_native_art++) {
+        show_a_tap_balloon(has_native_art, SCRIPT_BALLOON_KIND_TAP_DOTS, SCRIPT_TAP_BALLOON_OPENS, 0);
+        check_the_grey(last_draw_after(20), 1.0f);
+        dim_the_balloon(1);
+        check_the_grey(last_draw_after(1), 16.0f / 31.0f);
+        if (has_native_art) {
+            check_the_picture(last_draw_after(1), 2, 0xc0, 0x40);
+        }
+        dim_the_balloon(0);
+        check_the_grey(last_draw_after(1), 1.0f);
+        fake_reader_hold_reads(0);
+    }
+}
+
+static void test_a_balloon_counts_as_seen_while_any_of_it_shows(void)
+{
+    float left;
+    float top;
+    float x;
+    float y;
+
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_DOTS, SCRIPT_TAP_BALLOON_OPENS, 0);
+    scene_view_screen_to_world(scene_stage_view(), 0.0f, 0.0f, &left, &top);
+    scene_view_screen_to_world(scene_stage_view(), 960.0f, 544.0f, &x, &y);
+    CHECK(script_ui_view_tap_balloon_can_be_seen((left + x) / 2.0f, (top + y) / 2.0f));
+    CHECK(script_ui_view_tap_balloon_can_be_seen(left - 31.0f, top));
+    CHECK(!script_ui_view_tap_balloon_can_be_seen(left - 33.0f, top));
+    CHECK(script_ui_view_tap_balloon_can_be_seen(x + 31.0f, top));
+    CHECK(!script_ui_view_tap_balloon_can_be_seen(x + 33.0f, top));
+    CHECK(script_ui_view_tap_balloon_can_be_seen(left, top - 31.0f));
+    CHECK(!script_ui_view_tap_balloon_can_be_seen(left, top - 33.0f));
+    CHECK(script_ui_view_tap_balloon_can_be_seen(left, y + 31.0f));
+    CHECK(!script_ui_view_tap_balloon_can_be_seen(left, y + 33.0f));
+}
+
 static void test_a_set_without_native_s_tap_balloons_keeps_the_plain_one(void)
 {
     const struct fake_draw *draw;
@@ -1440,6 +1494,8 @@ int main(void)
     test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();
     test_tap_balloons_draw_in_a_set_with_no_button_glyphs();
     test_the_ds_set_shows_native_s_own_tap_balloons();
+    test_a_balloon_out_of_reach_turns_grey_and_keeps_its_age();
+    test_a_balloon_counts_as_seen_while_any_of_it_shows();
     test_a_set_without_native_s_tap_balloons_keeps_the_plain_one();
     test_a_soul_balloon_flies_from_its_start_to_the_top();
     return test_finish("unit/script_ui_view");

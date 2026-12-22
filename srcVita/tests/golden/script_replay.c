@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "ds_units.h"
 #include "game_save.h"
 #include "script_input.h"
 #include "script_machine.h"
@@ -53,6 +54,15 @@ static void on_stage_cleared(void) { CUE("stage_cleared"); }
 static void on_room(int room, int x, int y) { CUE("room %d camera %d %d", room, x, y); }
 static void on_camera(int x, int y) { CUE("camera %d %d", x, y); }
 static void on_camera_moved(int x, int y) { (void)x; (void)y; }
+//* native func_020453fc's own limits, which lie inside the port's wider picture
+static int on_tap_balloon_can_be_seen(float x, float y)
+{
+    float across = x - (float)(machine.camera_x - machine.world_origin_x + DS_VIEW_WIDTH / 2);
+    float down = y - (float)(machine.camera_y - machine.world_origin_y + DS_VIEW_HEIGHT / 2);
+
+    return across >= -144.0f && across <= 144.0f && down >= -96.0f && down <= 96.0f;
+}
+
 static void on_actor(const struct script_actor_view *actor) { CUE("actor %s table=%x frame=%d into=%d x=%d y=%d level=%d visible=%d", actor->name, actor->table_offset, actor->frame_word_index, actor->ticks_into_frame, actor->x, actor->y, actor->level, actor->is_visible); }
 static void on_brightness(int level) { CUE("brightness %d", level); }
 static void on_white_wipe(float size, float alpha) { CUE("white_wipe size=%.2f alpha=%.2f", size, alpha); }
@@ -361,6 +371,7 @@ static const struct script_outputs recording_outputs = {
     .narration_changed = on_narration,
     .balloon_opened = on_balloon_opened,
     .balloon_closed = on_balloon_closed,
+    .tap_balloon_can_be_seen = on_tap_balloon_can_be_seen,
     .music_prepared = on_music_prepared,
     .music_started = on_music_started,
     .music_started_at = on_music_started_at,
