@@ -78,6 +78,24 @@ enum script_pill_id {
     SCRIPT_PILL_COUNT
 };
 
+#define SCRIPT_TAP_BALLOON_FLIGHT_TICKS 50
+#define SCRIPT_TAP_BALLOON_CLOSE_TICKS 21
+
+enum script_tap_balloon_entry {
+    SCRIPT_TAP_BALLOON_HIDDEN,
+    SCRIPT_TAP_BALLOON_OPENS,
+    SCRIPT_TAP_BALLOON_COMES_BACK,
+    SCRIPT_TAP_BALLOON_FLIES_FROM_THE_PILL,
+    SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE
+};
+
+struct script_tap_balloon_look {
+    enum script_tap_balloon_entry entry;
+    int was_heard;
+    float core_x;
+    float core_y;
+};
+
 struct script_pill_view {
     int is_on_screen;
     int slide_step;
@@ -259,6 +277,7 @@ struct script_outputs {
     void (*balloon_moved)(int slot, float anchor_x, float anchor_y);
     void (*balloon_closed)(int slot);
     void (*balloon_shaken)(int slot, int strength, int ticks);
+    void (*tap_balloon_look)(int slot, const struct script_tap_balloon_look *look);
     void (*music_prepared)(int id);
     void (*music_started)(int id);
     void (*music_started_at)(int id, int volume, int fade_in_ticks);

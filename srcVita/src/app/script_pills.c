@@ -334,6 +334,11 @@ void script_pills_press(struct script_machine *machine, enum script_pill_id id, 
     pill->hold_ticks = ticks_after_press;
 }
 
+int script_pills_is_sliding_in(const struct script_machine *machine, enum script_pill_id id)
+{
+    return machine->soul.pills[id].state == PILL_SLIDING_IN;
+}
+
 int script_pills_is_up(const struct script_machine *machine, enum script_pill_id id)
 {
     return machine->soul.pills[id].state == PILL_SHOWN;

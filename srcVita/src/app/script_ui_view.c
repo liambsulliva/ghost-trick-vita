@@ -11,6 +11,7 @@
 #include "scene_view.h"
 #include "script_ui_view.h"
 #include "script_view.h"
+#include "tap_balloon_shapes.h"
 #include "texture_cache.h"
 
 #define PLAYING_CLIP_MAX 4
@@ -184,9 +185,6 @@
 #define HINT_MARK_CELL_SIZE 64.0f
 #define HINT_MARK_SIZE 44.0f
 #define HINT_MARK_LEFT_OF_MIDDLE 12.0f
-#define TAP_BALLOON_KEY_COUNT 5
-#define TAP_BALLOON_CLOSE_TICKS 12
-#define TAP_BALLOON_CLOSE_WIDEN 0.2f
 #define TAP_ART_TEXTURE "ui_tap_balloon"
 #define TAP_ART_WIDTH 512.0f
 #define TAP_ART_HEIGHT 256.0f
@@ -203,16 +201,46 @@
 #define TAP_MARK_CELL_X 230.0f
 #define TAP_MARK_CELL_Y 113.0f
 #define TAP_MARK_CELL_SIZE 46.0f
-#define TAP_MARK_SIZE 25.0f
-#define TAP_MARK_SPACING 36.0f
+#define TAP_CHECK_CELL_X 230.0f
+#define TAP_CHECK_CELL_Y 3.0f
+#define TAP_CHECK_CELL_SIZE 108.0f
+#define TAP_CHECK_SIZE 54.0f
+#define TAP_INK_UNDER_A_CHECK 0.35f
+#define TAP_BUBBLE_RIGHT_OF_MIDDLE 64.0f
+#define TAP_BUBBLE_BELOW_MIDDLE 40.0f
+#define TAP_BUBBLE_SIZE 12.0f
+#define TAP_FLIGHT_FULL_SIZE 50.0f
+#define TAP_START_ART_TEXTURE "ui_mark"
+#define TAP_START_ART_WIDTH 512.0f
+#define TAP_START_ART_HEIGHT 256.0f
+#define TAP_START_ORB_CELL_X 2.0f
+#define TAP_START_ORB_CELL_Y 2.0f
+#define TAP_START_ORB_CELL_SIZE 192.0f
+#define TAP_START_RING_CELL_X 197.0f
+#define TAP_START_RING_CELL_Y 1.0f
+#define TAP_START_RING_CELL_SIZE 182.0f
+#define TAP_START_ORB_SIZE 96.0f
+#define TAP_START_RING_SIZE 91.0f
+#define TAP_START_RING_GROWTH 34.0f
+#define TAP_START_GROW_TICKS 7.0f
+#define TAP_START_FADES_AT 10.0f
+#define TAP_START_ICON_FROM_MIDDLE 19.0f
+#define NATIVE_TAP_TEXTURE "ds_tap_balloons"
+#define NATIVE_TAP_COLUMNS 4.0f
+#define NATIVE_TAP_COLUMN_PIXELS 64.0f
+#define NATIVE_TAP_SHEET_HEIGHT 384.0f
+#define NATIVE_TAP_DOTS_COLUMN 2
 #define TAP_MARKS_X 480.0f
 #define TAP_MARKS_Y 52.5f
 #define TAP_DOT_SIZE 12.0f
 #define TAP_DOT_SPACING 28.5f
 #define TAP_DOTS_ABOVE_MIDDLE 13.5f
-#define TAP_DOTS_ABOVE_ANCHOR 3.0f
 #define HINT_BALLOON_ABOVE_ANCHOR 66.0f
 #define TAP_CONTENT_SHOWS_AT 10
+//* past the last opening record of both native tables and both PC openings
+#define TAP_OPENED_BY_THEN 20
+#define TAP_GLYPH_FADES_IN_AT 7
+#define TAP_GLYPH_FADE_TICKS 4
 #define TAP_MARKS_GLYPH_RIGHT_OF_MIDDLE 34.0f
 #define TAP_DOTS_GLYPH_RIGHT_OF_MIDDLE 24.0f
 #define TAP_MARKS_GLYPH_BELOW_MIDDLE 20.0f
@@ -295,6 +323,11 @@ struct tap_balloon {
     float anchor_x;
     float anchor_y;
     int tap_group;
+    enum script_tap_balloon_entry entry;
+    int was_heard;
+    int flight_ticks;
+    float core_x;
+    float core_y;
 };
 
 struct pill_sheet_cell {
@@ -375,9 +408,6 @@ static int death_card_place;
 static int death_card_clock;
 static int start_press_ticks;
 static struct tap_balloon tap_balloons[TAP_BALLOON_MAX];
-static const float tap_balloon_key_frames[TAP_BALLOON_KEY_COUNT] = { 0.0f, 5.0f, 10.0f, 15.0f, 19.0f };
-static const float tap_balloon_widths[TAP_BALLOON_KEY_COUNT] = { 1.24f, 0.66f, 1.24f, 0.77f, 1.0f };
-static const float tap_balloon_heights[TAP_BALLOON_KEY_COUNT] = { 0.0f, 1.42f, 0.64f, 1.21f, 1.0f };
 
 static const struct hourglass_cell glass_cells[] = {
     { 258.0f, 3.0f, 210.0f, 32.0f, 210.0f, 32.0f, 467.0f, 0.5f, 1 },
@@ -515,6 +545,9 @@ static void keep_the_interface_art_resident(void)
     }
     (void)texture_cache_use_or_start_loading(texture_cache_sharp_art_is_on() ? WHOLE_PILL_TEXTURE : PILL_ART_TEXTURE);
     (void)texture_cache_use_or_start_loading(texture_cache_sharp_art_is_on() ? WHOLE_HOURGLASS_TEXTURE : HOURGLASS_TEXTURE);
+    if (texture_cache_sharp_art_is_on()) {
+        (void)texture_cache_use_or_start_loading(NATIVE_TAP_TEXTURE);
+    }
     keep_every_clip_texture_resident();
 }
 
@@ -1114,21 +1147,6 @@ static void draw_rewind_select(void)
     }
 }
 
-static float keyed_value(const float *values, float frame)
-{
-    int index;
-
-    for (index = 0; index < TAP_BALLOON_KEY_COUNT - 1; index++) {
-        if (frame <= tap_balloon_key_frames[index + 1]) {
-            float share;
-
-            share = (frame - tap_balloon_key_frames[index]) / (tap_balloon_key_frames[index + 1] - tap_balloon_key_frames[index]);
-            return values[index] + (values[index + 1] - values[index]) * share;
-        }
-    }
-    return values[TAP_BALLOON_KEY_COUNT - 1];
-}
-
 static void draw_tap_balloon_art(const struct cached_texture *art, float x, float y, float width, float height, float cell_x, float cell_y, float cell_width, float cell_height, struct renderer_color tint)
 {
     draw_slice(art, x - width / 2.0f, y - height / 2.0f, width, height, cell_x / TAP_ART_WIDTH, cell_y / TAP_ART_HEIGHT, cell_width / TAP_ART_WIDTH, cell_height / TAP_ART_HEIGHT, tint);
@@ -1142,83 +1160,265 @@ static void tap_balloon_center(const struct tap_balloon *balloon, float *x, floa
         return;
     }
     scene_view_world_to_screen(scene_stage_view(), balloon->anchor_x, balloon->anchor_y, x, y);
-    *y = *y - (balloon->kind == SCRIPT_BALLOON_KIND_TAP_HINT ? HINT_BALLOON_ABOVE_ANCHOR : TAP_DOTS_ABOVE_ANCHOR);
+    if (balloon->kind == SCRIPT_BALLOON_KIND_TAP_HINT) {
+        *y = *y - HINT_BALLOON_ABOVE_ANCHOR;
+    }
 }
 
-static void draw_tap_balloon(const struct tap_balloon *balloon)
+static int is_flying(const struct tap_balloon *balloon)
+{
+    return (balloon->entry == SCRIPT_TAP_BALLOON_FLIES_FROM_THE_PILL || balloon->entry == SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE) && balloon->flight_ticks < SCRIPT_TAP_BALLOON_FLIGHT_TICKS;
+}
+
+static int pictures_shown(const struct tap_balloon *balloon)
+{
+    int ticks;
+
+    ticks = balloon->closing_ticks > 0 ? balloon->closing_ticks : balloon->age_ticks;
+    return ticks > 0 ? ticks - 1 : 0;
+}
+
+static void start_of_the_flight(const struct tap_balloon *balloon, float *x, float *y)
+{
+    if (balloon->entry == SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE) {
+        scene_view_world_to_screen(scene_stage_view(), balloon->core_x, balloon->core_y, x, y);
+        return;
+    }
+    *x = pill_layouts[SCRIPT_PILL_TRICK].x + pill_layouts[SCRIPT_PILL_TRICK].icon_x + TAP_START_ICON_FROM_MIDDLE;
+    *y = pill_layouts[SCRIPT_PILL_TRICK].y + pill_layouts[SCRIPT_PILL_TRICK].icon_y + TAP_START_ICON_FROM_MIDDLE;
+}
+
+static void draw_start_art(const struct cached_texture *art, float x, float y, float size, float cell_x, float cell_y, float cell_size, float opacity)
+{
+    struct renderer_color tint;
+
+    tint = white;
+    tint.alpha = opacity;
+    draw_slice(art, x - size / 2.0f, y - size / 2.0f, size, size, cell_x / TAP_START_ART_WIDTH, cell_y / TAP_START_ART_HEIGHT, cell_size / TAP_START_ART_WIDTH, cell_size / TAP_START_ART_HEIGHT, tint);
+}
+
+//* native func_02045a78 leaves a glow and a ring where the balloon takes off, sized from the PC video at 1315.8 s
+static void draw_the_start_of_the_flight(const struct tap_balloon *balloon)
 {
     const struct cached_texture *art;
-    const struct cached_texture *sheet;
-    struct renderer_color black;
-    struct renderer_rect glyph;
-    struct renderer_rect part;
-    float frame;
-    float width_scale;
-    float height_scale;
+    float ticks;
+    float grown;
+    float faded;
     float x;
     float y;
-    float full_width;
-    float full_height;
-    int is_marks;
-    int shows_square;
-    int index;
 
-    art = ready_texture(TAP_ART_TEXTURE);
-    sheet = ready_texture(PILL_SHEET_TEXTURE);
+    art = ready_texture(TAP_START_ART_TEXTURE);
     if (art == NULL) {
         return;
     }
-    is_marks = balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS;
-    shows_square = balloon->kind == SCRIPT_BALLOON_KIND_TAP_HINT ? balloon->tap_group == SCRIPT_TAP_GROUP_RIGHT : is_marks;
-    frame = (float)balloon->age_ticks;
-    width_scale = keyed_value(tap_balloon_widths, frame);
-    height_scale = keyed_value(tap_balloon_heights, frame);
-    if (balloon->closing_ticks > 0) {
-        float closed;
+    ticks = (float)balloon->flight_ticks;
+    grown = ticks < TAP_START_GROW_TICKS ? ticks / TAP_START_GROW_TICKS : 1.0f;
+    faded = ticks > TAP_START_FADES_AT ? (ticks - TAP_START_FADES_AT) / ((float)SCRIPT_TAP_BALLOON_FLIGHT_TICKS - TAP_START_FADES_AT) : 0.0f;
+    start_of_the_flight(balloon, &x, &y);
+    draw_start_art(art, x, y, TAP_START_RING_SIZE * (0.5f + grown / 2.0f) + TAP_START_RING_GROWTH * faded, TAP_START_RING_CELL_X, TAP_START_RING_CELL_Y, TAP_START_RING_CELL_SIZE, grown * (1.0f - faded));
+    draw_start_art(art, x, y, TAP_START_ORB_SIZE * grown, TAP_START_ORB_CELL_X, TAP_START_ORB_CELL_Y, TAP_START_ORB_CELL_SIZE, grown * (1.0f - faded));
+}
 
-        closed = (float)balloon->closing_ticks / (float)TAP_BALLOON_CLOSE_TICKS;
-        width_scale = 1.0f + closed * TAP_BALLOON_CLOSE_WIDEN;
-        height_scale = 1.0f - closed;
-    }
-    tap_balloon_center(balloon, &x, &y);
-    full_width = is_marks ? TAP_OVAL_WIDTH : TAP_OVAL_WITH_TAIL_WIDTH;
-    full_height = is_marks ? TAP_OVAL_HEIGHT : TAP_OVAL_WITH_TAIL_HEIGHT;
-    draw_tap_balloon_art(art, x, y, full_width * width_scale, full_height * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, is_marks ? TAP_OVAL_CELL_HEIGHT : TAP_OVAL_WITH_TAIL_CELL_HEIGHT, white);
-    //* the DS set has no glyph sheet, and its balloon picture already holds the dots
-    if (sheet == NULL || balloon->age_ticks < TAP_CONTENT_SHOWS_AT || balloon->closing_ticks > 0) {
+static void place_in_flight(const struct tap_balloon *balloon, float *x, float *y)
+{
+    float start_x;
+    float start_y;
+    float along;
+
+    start_of_the_flight(balloon, &start_x, &start_y);
+    along = tap_balloon_share_of_the_flight(balloon->flight_ticks);
+    *x = start_x + (TAP_MARKS_X - start_x) * along;
+    *y = start_y + (TAP_MARKS_Y - start_y) * along;
+}
+
+static void draw_native_tap_picture(const struct cached_texture *sheet, const struct tap_balloon *balloon, float x, float y, struct tap_balloon_picture picture, float scale)
+{
+    float width;
+    float height;
+    int column;
+
+    column = (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS ? 0 : NATIVE_TAP_DOTS_COLUMN) + (balloon->was_heard ? 1 : 0);
+    width = NATIVE_TAP_COLUMN_PIXELS * VITA_PIXELS_PER_DS_PIXEL * scale;
+    height = (float)picture.rows * VITA_PIXELS_PER_DS_PIXEL * scale;
+    draw_slice(sheet, x - width / 2.0f, y - height / 2.0f, width, height, (float)column / NATIVE_TAP_COLUMNS, (float)picture.row / NATIVE_TAP_SHEET_HEIGHT, 1.0f / NATIVE_TAP_COLUMNS, (float)picture.rows / NATIVE_TAP_SHEET_HEIGHT, white);
+}
+
+static void draw_native_tap_balloon(const struct cached_texture *sheet, const struct tap_balloon *balloon)
+{
+    struct tap_balloon_picture picture;
+    float x;
+    float y;
+
+    if (is_flying(balloon)) {
+        place_in_flight(balloon, &x, &y);
+        draw_native_tap_picture(sheet, balloon, x, y, tap_balloon_native_picture_in_flight(balloon->flight_ticks - 1), tap_balloon_native_scale_in_flight(balloon->flight_ticks));
         return;
     }
-    black.red = 0.0f;
-    black.green = 0.0f;
-    black.blue = 0.0f;
-    black.alpha = 1.0f;
-    if (balloon->kind == SCRIPT_BALLOON_KIND_TAP_HINT) {
-        glyph.x = x - HINT_MARK_LEFT_OF_MIDDLE - HINT_MARK_SIZE / 2.0f;
-        glyph.y = y - TAP_DOTS_ABOVE_MIDDLE - HINT_MARK_SIZE / 2.0f;
-        glyph.width = HINT_MARK_SIZE;
-        glyph.height = HINT_MARK_SIZE;
-        part.x = HINT_MARK_CELL_X / PILL_SHEET_WIDTH;
-        part.y = HINT_MARK_CELL_Y / PILL_SHEET_HEIGHT;
-        part.width = HINT_MARK_CELL_SIZE / PILL_SHEET_WIDTH;
-        part.height = HINT_MARK_CELL_SIZE / PILL_SHEET_HEIGHT;
-        renderer_draw_sprite(sheet->texture, glyph, part, white);
+    tap_balloon_center(balloon, &x, &y);
+    if (tap_balloon_native_picture(balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS, balloon->closing_ticks > 0, pictures_shown(balloon), &picture)) {
+        draw_native_tap_picture(sheet, balloon, x, y, picture, 1.0f);
     }
-    for (index = -1; index <= 1 && balloon->kind != SCRIPT_BALLOON_KIND_TAP_HINT; index++) {
-        if (is_marks) {
-            draw_tap_balloon_art(art, x + (float)index * TAP_MARK_SPACING, y, TAP_MARK_SIZE, TAP_MARK_SIZE, TAP_MARK_CELL_X, TAP_MARK_CELL_Y, TAP_MARK_CELL_SIZE, TAP_MARK_CELL_SIZE, white);
+}
+
+static void draw_tap_check(const struct cached_texture *art, const struct tap_balloon *balloon, float x, float y, float width_scale, float height_scale)
+{
+    if (balloon->was_heard) {
+        draw_tap_balloon_art(art, x, y, TAP_CHECK_SIZE * width_scale, TAP_CHECK_SIZE * height_scale, TAP_CHECK_CELL_X, TAP_CHECK_CELL_Y, TAP_CHECK_CELL_SIZE, TAP_CHECK_CELL_SIZE, white);
+    }
+}
+
+static void draw_tap_ink(const struct cached_texture *art, float x, float y, const struct tap_balloon_shape *shape, float opacity)
+{
+    struct renderer_color black;
+    int index;
+
+    memset(&black, 0, sizeof(black));
+    black.alpha = opacity;
+    for (index = -1; index <= 1 && shape->ink_width > 0.0f; index++) {
+        if (shape->ink_is_crosses) {
+            draw_tap_balloon_art(art, x + (float)index * shape->ink_gap, y, shape->ink_width, shape->ink_height, TAP_MARK_CELL_X, TAP_MARK_CELL_Y, TAP_MARK_CELL_SIZE, TAP_MARK_CELL_SIZE, black);
         } else {
-            draw_tap_balloon_art(art, x + (float)index * TAP_DOT_SPACING, y - TAP_DOTS_ABOVE_MIDDLE, TAP_DOT_SIZE, TAP_DOT_SIZE, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_CELL_HEIGHT, black);
+            draw_tap_balloon_art(art, x + (float)index * shape->ink_gap, y, shape->ink_width, shape->ink_height, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_CELL_HEIGHT, black);
         }
     }
-    glyph.x = x + (is_marks ? TAP_MARKS_GLYPH_RIGHT_OF_MIDDLE : TAP_DOTS_GLYPH_RIGHT_OF_MIDDLE);
-    glyph.y = y + (is_marks ? TAP_MARKS_GLYPH_BELOW_MIDDLE : TAP_DOTS_GLYPH_BELOW_MIDDLE);
+}
+
+static void draw_tap_glyph(const struct cached_texture *sheet, float x, float y, int shows_square, float opacity)
+{
+    struct renderer_rect glyph;
+    struct renderer_rect part;
+    struct renderer_color tint;
+
+    glyph.x = x;
+    glyph.y = y;
     glyph.width = TAP_GLYPH_SIZE;
     glyph.height = TAP_GLYPH_SIZE;
     part.x = (shows_square ? TAP_SQUARE_GLYPH_X : TAP_TRIANGLE_GLYPH_X) / PILL_SHEET_WIDTH;
     part.y = 0.0f;
     part.width = TAP_GLYPH_CELL / PILL_SHEET_WIDTH;
     part.height = TAP_GLYPH_CELL / PILL_SHEET_HEIGHT;
+    tint = white;
+    tint.alpha = opacity;
+    renderer_draw_sprite(sheet->texture, glyph, part, tint);
+}
+
+static void draw_marks_balloon(const struct cached_texture *art, const struct cached_texture *sheet, const struct tap_balloon *balloon)
+{
+    struct tap_balloon_shape shape;
+    float opacity;
+    float size;
+    float x;
+    float y;
+
+    if (is_flying(balloon)) {
+        place_in_flight(balloon, &x, &y);
+        size = TAP_FLIGHT_FULL_SIZE * tap_balloon_share_of_the_flight(balloon->flight_ticks);
+        draw_tap_balloon_art(art, x, y, size, size, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_CELL_HEIGHT, white);
+        return;
+    }
+    tap_balloon_center(balloon, &x, &y);
+    if (balloon->closing_ticks == 0) {
+        shape = tap_balloon_marks_shape(pictures_shown(balloon));
+    } else if (!tap_balloon_marks_closing_shape(pictures_shown(balloon), &shape)) {
+        return;
+    }
+    draw_tap_balloon_art(art, x, y, shape.width, shape.height, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_CELL_HEIGHT, white);
+    //* the DS set has no glyph sheet, and its balloon picture already holds the dots
+    if (sheet == NULL) {
+        return;
+    }
+    draw_tap_ink(art, x, y, &shape, balloon->was_heard ? TAP_INK_UNDER_A_CHECK : 1.0f);
+    draw_tap_check(art, balloon, x, y, shape.width / TAP_OVAL_WIDTH, shape.height / TAP_OVAL_HEIGHT);
+    if (balloon->closing_ticks > 0 || balloon->age_ticks <= TAP_GLYPH_FADES_IN_AT) {
+        return;
+    }
+    if (tap_balloon_marks_have_opened(pictures_shown(balloon))) {
+        draw_tap_balloon_art(art, x + TAP_BUBBLE_RIGHT_OF_MIDDLE, y + TAP_BUBBLE_BELOW_MIDDLE, TAP_BUBBLE_SIZE, TAP_BUBBLE_SIZE, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_CELL_HEIGHT, white);
+    }
+    opacity = (float)(balloon->age_ticks - TAP_GLYPH_FADES_IN_AT) / (float)TAP_GLYPH_FADE_TICKS;
+    draw_tap_glyph(sheet, x + TAP_MARKS_GLYPH_RIGHT_OF_MIDDLE, y + TAP_MARKS_GLYPH_BELOW_MIDDLE, 1, opacity < 1.0f ? opacity : 1.0f);
+}
+
+static void draw_hint_mark(const struct cached_texture *sheet, float x, float y)
+{
+    struct renderer_rect glyph;
+    struct renderer_rect part;
+
+    glyph.x = x - HINT_MARK_LEFT_OF_MIDDLE - HINT_MARK_SIZE / 2.0f;
+    glyph.y = y - TAP_DOTS_ABOVE_MIDDLE - HINT_MARK_SIZE / 2.0f;
+    glyph.width = HINT_MARK_SIZE;
+    glyph.height = HINT_MARK_SIZE;
+    part.x = HINT_MARK_CELL_X / PILL_SHEET_WIDTH;
+    part.y = HINT_MARK_CELL_Y / PILL_SHEET_HEIGHT;
+    part.width = HINT_MARK_CELL_SIZE / PILL_SHEET_WIDTH;
+    part.height = HINT_MARK_CELL_SIZE / PILL_SHEET_HEIGHT;
     renderer_draw_sprite(sheet->texture, glyph, part, white);
+}
+
+static void draw_dots_balloon(const struct cached_texture *art, const struct cached_texture *sheet, const struct tap_balloon *balloon)
+{
+    struct tap_balloon_shape dots;
+    float width_scale;
+    float height_scale;
+    float x;
+    float y;
+    int is_a_hint;
+    int is_closing;
+
+    is_a_hint = balloon->kind == SCRIPT_BALLOON_KIND_TAP_HINT;
+    is_closing = balloon->closing_ticks > 0;
+    if (!is_closing) {
+        tap_balloon_dots_scale(balloon->age_ticks, &width_scale, &height_scale);
+    } else if (!tap_balloon_dots_closing_scale(pictures_shown(balloon), &width_scale, &height_scale)) {
+        return;
+    }
+    tap_balloon_center(balloon, &x, &y);
+    draw_tap_balloon_art(art, x, y, TAP_OVAL_WITH_TAIL_WIDTH * width_scale, TAP_OVAL_WITH_TAIL_HEIGHT * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_WITH_TAIL_CELL_HEIGHT, white);
+    if (sheet == NULL || balloon->age_ticks < TAP_CONTENT_SHOWS_AT || (is_a_hint && is_closing)) {
+        return;
+    }
+    if (is_a_hint) {
+        draw_hint_mark(sheet, x, y);
+    } else {
+        dots.ink_is_crosses = 0;
+        dots.ink_width = TAP_DOT_SIZE * width_scale;
+        dots.ink_height = TAP_DOT_SIZE * height_scale;
+        dots.ink_gap = TAP_DOT_SPACING * width_scale;
+        if (!balloon->was_heard) {
+            draw_tap_ink(art, x, y - TAP_DOTS_ABOVE_MIDDLE * height_scale, &dots, 1.0f);
+        }
+        draw_tap_check(art, balloon, x, y - TAP_DOTS_ABOVE_MIDDLE * height_scale, width_scale, height_scale);
+    }
+    if (!is_closing) {
+        draw_tap_glyph(sheet, x + TAP_DOTS_GLYPH_RIGHT_OF_MIDDLE, y + TAP_DOTS_GLYPH_BELOW_MIDDLE, is_a_hint && balloon->tap_group == SCRIPT_TAP_GROUP_RIGHT, 1.0f);
+    }
+}
+
+static void draw_tap_balloon(const struct tap_balloon *balloon)
+{
+    const struct cached_texture *native_sheet;
+    const struct cached_texture *art;
+    const struct cached_texture *sheet;
+
+    if (is_flying(balloon)) {
+        draw_the_start_of_the_flight(balloon);
+    }
+    //* native has no hint balloon, so the port's own keeps the plain picture
+    native_sheet = texture_cache_sharp_art_is_on() && balloon->kind != SCRIPT_BALLOON_KIND_TAP_HINT ? ready_texture(NATIVE_TAP_TEXTURE) : NULL;
+    if (native_sheet != NULL) {
+        draw_native_tap_balloon(native_sheet, balloon);
+        return;
+    }
+    art = ready_texture(TAP_ART_TEXTURE);
+    if (art == NULL) {
+        return;
+    }
+    sheet = ready_texture(PILL_SHEET_TEXTURE);
+    if (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS) {
+        draw_marks_balloon(art, sheet, balloon);
+    } else {
+        draw_dots_balloon(art, sheet, balloon);
+    }
 }
 
 static void draw_tap_balloons(void)
@@ -1229,7 +1429,7 @@ static void draw_tap_balloons(void)
         return;
     }
     for (index = 0; index < TAP_BALLOON_MAX; index++) {
-        if (tap_balloons[index].is_open && tap_balloons[index].age_ticks > 0) {
+        if (tap_balloons[index].is_open && (tap_balloons[index].age_ticks > 0 || tap_balloons[index].flight_ticks > 0)) {
             draw_tap_balloon(&tap_balloons[index]);
         }
     }
@@ -1321,7 +1521,7 @@ int script_ui_view_tap_balloon_kind_at(float x, float y)
         int is_hit;
 
         balloon = &tap_balloons[index];
-        if (!balloon->is_open || balloon->closing_ticks > 0) {
+        if (!balloon->is_open || balloon->closing_ticks > 0 || is_flying(balloon)) {
             continue;
         }
         tap_balloon_center(balloon, &center_x, &center_y);
@@ -1347,12 +1547,31 @@ void script_ui_view_tap_balloon_opened(int slot, int kind, float anchor_x, float
     if (slot < 0 || slot >= TAP_BALLOON_MAX) {
         return;
     }
+    memset(&tap_balloons[slot], 0, sizeof(tap_balloons[slot]));
     tap_balloons[slot].is_open = 1;
     tap_balloons[slot].kind = kind;
-    tap_balloons[slot].age_ticks = 0;
-    tap_balloons[slot].closing_ticks = 0;
+    tap_balloons[slot].entry = SCRIPT_TAP_BALLOON_OPENS;
     tap_balloons[slot].anchor_x = anchor_x;
     tap_balloons[slot].anchor_y = anchor_y;
+}
+
+void script_ui_view_tap_balloon_look(int slot, const struct script_tap_balloon_look *look)
+{
+    struct tap_balloon *balloon;
+
+    if (slot < 0 || slot >= TAP_BALLOON_MAX) {
+        return;
+    }
+    balloon = &tap_balloons[slot];
+    balloon->entry = look->entry;
+    balloon->was_heard = look->was_heard;
+    balloon->core_x = look->core_x;
+    balloon->core_y = look->core_y;
+    if (look->entry == SCRIPT_TAP_BALLOON_HIDDEN) {
+        balloon->is_open = 0;
+    } else if (look->entry == SCRIPT_TAP_BALLOON_COMES_BACK) {
+        balloon->age_ticks = TAP_OPENED_BY_THEN;
+    }
 }
 
 void script_ui_view_tap_balloon_moved(int slot, float anchor_x, float anchor_y)
@@ -1396,15 +1615,16 @@ static void advance_tap_balloons(void)
         struct tap_balloon *balloon;
 
         balloon = &tap_balloons[index];
-        if (!balloon->is_open || (!hud.world_is_running && balloon->closing_ticks == 0)) {
+        if (!balloon->is_open || (!hud.world_is_running && balloon->closing_ticks == 0) || (is_flying(balloon) && !hud.tap_balloons_are_live)) {
             continue;
         }
-        balloon->age_ticks = balloon->age_ticks + 1;
         if (balloon->closing_ticks > 0) {
             balloon->closing_ticks = balloon->closing_ticks + 1;
-            if (balloon->closing_ticks > TAP_BALLOON_CLOSE_TICKS) {
-                balloon->is_open = 0;
-            }
+            balloon->is_open = balloon->closing_ticks <= SCRIPT_TAP_BALLOON_CLOSE_TICKS;
+        } else if (is_flying(balloon)) {
+            balloon->flight_ticks = balloon->flight_ticks + 1;
+        } else {
+            balloon->age_ticks = balloon->age_ticks + 1;
         }
     }
 }

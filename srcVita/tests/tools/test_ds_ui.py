@@ -14,7 +14,7 @@ RED = bytes((255, 0, 0, 255))
 BLUE = bytes((0, 0, 255, 255))
 CLEAR = bytes(4)
 GAME_DESCRIPTION = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools", "assets", "game.json")
-TEXTURES_THE_APP_DRAWS_WITH_NO_PARTS_OF_ITS_OWN = ["talk_box_top", "talk_box_bottom", "ui_choice_buttons", "ui_select_button", "ui_tap_balloon", "rewind_rocks_far", "rewind_rocks_mid", "rewind_rocks_near", "soul_spokes", "hud_pills", "pause_backdrop", "title_logo", "soul_glow", "soul_orb", "soul_blob", "soul_beam"]
+TEXTURES_THE_APP_DRAWS_WITH_NO_PARTS_OF_ITS_OWN = ["talk_box_top", "talk_box_bottom", "ui_choice_buttons", "ui_select_button", "ui_tap_balloon", "ds_tap_balloons", "rewind_rocks_far", "rewind_rocks_mid", "rewind_rocks_near", "soul_spokes", "hud_pills", "pause_backdrop", "title_logo", "soul_glow", "soul_orb", "soul_blob", "soul_beam"]
 
 
 def image(width, height, pixels):
@@ -158,6 +158,16 @@ class DescriptionTests(unittest.TestCase):
                     self.assertGreater(part["height"], 0, description["name"])
                     self.assertLessEqual(part.get("x", 0) + part["width"], description["width"], description["name"])
                     self.assertLessEqual(part.get("y", 0) + part["height"], description["height"], description["name"])
+
+
+class TapBalloonTests(unittest.TestCase):
+    def test_the_sheet_holds_native_s_four_textures_at_their_own_size_in_the_column_the_app_reads(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            sheet = [description for description in json.load(source)["ds_textures"] if description["name"] == "ds_tap_balloons"][0]
+        self.assertEqual((sheet["width"], sheet["height"]), (256, 384))
+        self.assertEqual([part["texture"] for part in sheet["parts"]], [120, 121, 122, 123])
+        self.assertEqual([part["x"] for part in sheet["parts"]], [0, 64, 128, 192])
+        self.assertFalse([part for part in sheet["parts"] if "width" in part or "crop" in part])
 
 
 class PillSheetTests(unittest.TestCase):

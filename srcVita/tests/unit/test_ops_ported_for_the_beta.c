@@ -327,6 +327,15 @@ static void set_up_a_listener_and_a_talker(int talker_x)
     open_a_tap_balloon_on(1);
 }
 
+static void let_the_tapped_balloon_close(void)
+{
+    int tick;
+
+    for (tick = 0; tick < SCRIPT_TAP_BALLOON_CLOSE_TICKS; tick++) {
+        script_balloons_count_down(&machine);
+    }
+}
+
 static void test_the_listening_reach_is_kept_on_the_balloon(void)
 {
     set_up_a_listener_and_a_talker(100 + REACH_PX + 60);
@@ -334,6 +343,7 @@ static void test_the_listening_reach_is_kept_on_the_balloon(void)
     CHECK_INT(machine.balloons[0].reach_px, REACH_PX);
     run_media_op(0x49, 0);
     script_balloons_tap(&machine, SCRIPT_TAP_GROUP_LEFT);
+    let_the_tapped_balloon_close();
     CHECK(the_last_message_is(0, "EVENT", "keijitalk"));
 }
 
@@ -348,7 +358,7 @@ static void test_a_tap_pans_to_the_owner_first_unless_the_script_keeps_the_camer
         script_machine_update_camera(&machine);
     }
     CHECK_INT(machine.camera_x, 600 - LEFT_OF_THE_OWNER);
-    script_balloons_count_down(&machine);
+    let_the_tapped_balloon_close();
     CHECK(the_last_message_is(0, "EVENT", "keijitalk"));
     CHECK_INT(machine.balloons[0].in_use, 0);
 
@@ -356,6 +366,8 @@ static void test_a_tap_pans_to_the_owner_first_unless_the_script_keeps_the_camer
     run_media_op(0x49, 0);
     script_balloons_tap(&machine, SCRIPT_TAP_GROUP_LEFT);
     CHECK(!machine.pan_is_active);
+    CHECK_INT(machine.objects[0].message_count, 0);
+    let_the_tapped_balloon_close();
     CHECK(the_last_message_is(0, "EVENT", "keijitalk"));
 }
 

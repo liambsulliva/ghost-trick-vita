@@ -45,10 +45,21 @@ static void start_with_both_tap_balloons_open(int mode)
     machine.balloons[RIGHT_SLOT].tap_arg = "tapped";
 }
 
+static void let_the_tapped_balloons_close(void)
+{
+    int tick;
+
+    for (tick = 0; tick < SCRIPT_TAP_BALLOON_CLOSE_TICKS; tick++) {
+        script_balloons_count_down(&machine);
+    }
+}
+
 static void press_square_and_triangle(void)
 {
     script_soul_note_tap(&machine, SCRIPT_TAP_GROUP_RIGHT);
     script_soul_step_before_tasks(&machine);
+    CHECK_INT(script_soul_route_balloon_group(&machine, "EVENT:tapped"), 0);
+    let_the_tapped_balloons_close();
     script_soul_note_tap(&machine, SCRIPT_TAP_GROUP_LEFT);
     script_soul_step_before_tasks(&machine);
 }
@@ -59,8 +70,31 @@ static void test_square_and_triangle_tap_the_balloons_in_normal_play(void)
     CHECK(script_balloons_are_live(&machine));
     CHECK_INT(script_soul_route_balloon_group(&machine, "EVENT:tapped"), SCRIPT_TAP_GROUP_RIGHT);
     press_square_and_triangle();
+    let_the_tapped_balloons_close();
     CHECK(!machine.balloons[LEFT_SLOT].in_use);
     CHECK(!machine.balloons[RIGHT_SLOT].in_use);
+}
+
+static void test_the_other_balloon_takes_no_tap_while_a_tapped_one_closes(void)
+{
+    start_with_both_tap_balloons_open(NORMAL_PLAY_MODE);
+    script_soul_note_tap(&machine, SCRIPT_TAP_GROUP_RIGHT);
+    script_soul_step_before_tasks(&machine);
+    script_soul_note_tap(&machine, SCRIPT_TAP_GROUP_LEFT);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(machine.soul.taps_taken, 1);
+    let_the_tapped_balloons_close();
+    CHECK(!machine.balloons[RIGHT_SLOT].in_use);
+    CHECK(machine.balloons[LEFT_SLOT].in_use);
+}
+
+static void test_a_route_waits_for_a_flying_balloon_to_land(void)
+{
+    start_with_both_tap_balloons_open(NORMAL_PLAY_MODE);
+    machine.balloons[RIGHT_SLOT].lands_in_ticks = 1;
+    CHECK_INT(script_soul_route_balloon_group(&machine, "EVENT:tapped"), 0);
+    script_balloons_count_down(&machine);
+    CHECK_INT(script_soul_route_balloon_group(&machine, "EVENT:tapped"), SCRIPT_TAP_GROUP_RIGHT);
 }
 
 static void test_a_scripted_event_keeps_the_balloons_out_of_reach(void)
@@ -84,6 +118,7 @@ static void test_the_balloons_come_back_when_the_player_has_control_again(void)
     script_soul_step_before_tasks(&machine);
     CHECK(last_view.tap_balloons_are_live);
     press_square_and_triangle();
+    let_the_tapped_balloons_close();
     CHECK(!machine.balloons[RIGHT_SLOT].in_use);
 }
 
@@ -112,6 +147,8 @@ static void test_a_tap_balloon_op_in_a_scripted_event_only_closes_the_one_there(
 int main(void)
 {
     test_square_and_triangle_tap_the_balloons_in_normal_play();
+    test_the_other_balloon_takes_no_tap_while_a_tapped_one_closes();
+    test_a_route_waits_for_a_flying_balloon_to_land();
     test_a_scripted_event_keeps_the_balloons_out_of_reach();
     test_the_balloons_come_back_when_the_player_has_control_again();
     test_a_swirl_keeps_the_balloons_out_of_reach_in_normal_play();
