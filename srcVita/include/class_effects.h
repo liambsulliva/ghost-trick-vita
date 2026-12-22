@@ -88,6 +88,7 @@ struct class_effect_view {
     float camera_x;
     float camera_y;
     float pixels_per_unit;
+    float ds_screen_left;
 };
 
 const struct class_effect_spec *class_effects_find(int id);
