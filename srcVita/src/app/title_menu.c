@@ -30,23 +30,29 @@
 #define BOOT_LOGO_WIDTH 560.0f
 #define DS_PICTURE_SCALE 3.0f
 #define JUNKYARD_Y -160.0f
+#define HD_PLATE_SCALE (4.0f / 3.0f)
+#define HD_PLATE_LEFT 853.5f
+#define HD_PLATE_TOP 584.75f
+#define HD_BODY_X 326.0f
+#define HD_BODY_Y 207.0f
+#define HD_BODY_WIDTH 269.0f
+#define HD_BODY_HEIGHT 275.0f
 #define CURSOR_SOUND_KIND 1
 #define PICK_SOUND_KIND 26
 
 #define LOGO_CENTRE_Y 118.0f
 #define LOGO_WIDTH 600.0f
-#define LEFT_COLUMN_X 330.0f
-#define RIGHT_COLUMN_X 630.0f
-#define DS_LEFT_COLUMN_X 170.0f
-#define DS_RIGHT_COLUMN_X 790.0f
+#define LEFT_COLUMN_X 170.0f
+#define RIGHT_COLUMN_X 790.0f
 #define FIRST_ROW_Y 262.0f
 #define SECOND_ROW_Y 350.0f
 #define BOTTOM_ROW_Y 438.0f
 #define BUTTON_WIDTH 280.0f
 #define BUTTON_HEIGHT 68.0f
-#define LANGUAGE_HEIGHT 56.0f
+#define LOW_BUTTON_HEIGHT 56.0f
 #define ICON_SIZE 66.0f
 #define ERASE_X 900.0f
+#define ERASE_Y 60.0f
 #define RECORD_X 60.0f
 #define RECORD_Y 60.0f
 #define LABEL_ROOM 240.0f
@@ -56,7 +62,7 @@
 #define NOTEBOOK_SIZE 52.0f
 #define TOUCH_MARGIN 10.0f
 #define ACROSS_WEIGHT 2.0f
-#define CONE_SLOPE 0.5f
+#define CONE_SLOPE 0.55f
 
 #define JOB_NONE 0
 #define JOB_ERASE 1
@@ -69,9 +75,9 @@ struct title_place {
     float height;
 };
 
-static const char *const item_names[TITLE_MENU_ITEM_COUNT] = { "chapters", "continue", "erase", "language", "record", "new_game", "options" };
-static const char *const label_keys[TITLE_MENU_ITEM_COUNT] = { "title.chapter_select", "title.continue", NULL, "title.language", NULL, "title.new_game", "title.options" };
-static const char *const bar_keys[TITLE_MENU_ITEM_COUNT] = { "bar.title_chapters", "bar.title_continue", "bar.title_erase", "bar.title_language", "bar.title_record", "bar.title_new_game", "bar.title_options" };
+static const char *const item_names[TITLE_MENU_ITEM_COUNT] = { "chapters", "continue", "erase", "language", "record", "new_game", "options", "credits" };
+static const char *const label_keys[TITLE_MENU_ITEM_COUNT] = { "title.chapter_select", "title.continue", NULL, "title.language", NULL, "title.new_game", "title.options", "title.credits" };
+static const char *const bar_keys[TITLE_MENU_ITEM_COUNT] = { "bar.title_chapters", "bar.title_continue", "bar.title_erase", "bar.title_language", "bar.title_record", "bar.title_new_game", "bar.title_options", "bar.credits" };
 
 static title_save_check_function save_exists;
 static title_save_check_function game_is_cleared;
@@ -143,36 +149,35 @@ static void place(int item, float x, float y, float width, float height)
     places[item].height = height;
 }
 
-//* the DS junkyard has Sissel's body in its middle, so every button stands at the sides of it
+//* Sissel's body lies in the middle of both sets' junkyard, so every button stands at the sides of it
 static void lay_out(void)
 {
     int item;
     int has_save;
-    int is_ds;
-    float left;
-    float right;
+    float low_row;
 
     for (item = 0; item < TITLE_MENU_ITEM_COUNT; item++) {
         shown[item] = 0;
     }
     has_save = save_exists != NULL && save_exists();
-    is_ds = texture_cache_sharp_art_is_on();
-    left = is_ds ? DS_LEFT_COLUMN_X : LEFT_COLUMN_X;
-    right = is_ds ? DS_RIGHT_COLUMN_X : RIGHT_COLUMN_X;
+    low_row = has_save ? BOTTOM_ROW_Y : SECOND_ROW_Y;
     if (has_save) {
-        place(TITLE_ITEM_CHAPTERS, left, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_CONTINUE, right, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_NEW_GAME, left, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_OPTIONS, right, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_ERASE, ERASE_X, BOTTOM_ROW_Y, ICON_SIZE, ICON_SIZE);
+        place(TITLE_ITEM_CHAPTERS, LEFT_COLUMN_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_CONTINUE, RIGHT_COLUMN_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_NEW_GAME, LEFT_COLUMN_X, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_OPTIONS, RIGHT_COLUMN_X, SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_ERASE, ERASE_X, ERASE_Y, ICON_SIZE, ICON_SIZE);
         if (game_is_cleared != NULL && game_is_cleared() && pause_people_is_loaded()) {
             place(TITLE_ITEM_RECORD, RECORD_X, RECORD_Y, ICON_SIZE, ICON_SIZE);
         }
     } else {
-        place(TITLE_ITEM_NEW_GAME, is_ds ? left : CENTRE_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
-        place(TITLE_ITEM_OPTIONS, is_ds ? right : CENTRE_X, is_ds ? FIRST_ROW_Y : SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_NEW_GAME, LEFT_COLUMN_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
+        place(TITLE_ITEM_OPTIONS, RIGHT_COLUMN_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
     }
-    place(TITLE_ITEM_LANGUAGE, is_ds ? left : CENTRE_X, is_ds && !has_save ? SECOND_ROW_Y : BOTTOM_ROW_Y, BUTTON_WIDTH, LANGUAGE_HEIGHT);
+    place(TITLE_ITEM_LANGUAGE, LEFT_COLUMN_X, low_row, BUTTON_WIDTH, LOW_BUTTON_HEIGHT);
+    if (pause_options_credits_can_play()) {
+        place(TITLE_ITEM_CREDITS, RIGHT_COLUMN_X, low_row, BUTTON_WIDTH, LOW_BUTTON_HEIGHT);
+    }
     cursor = has_save ? TITLE_ITEM_CONTINUE : TITLE_ITEM_NEW_GAME;
 }
 
@@ -265,6 +270,10 @@ static int art_is_settled(void)
         settled = texture_is_settled(TITLE_GHOST_JUNKYARD_NAME) && settled;
     } else {
         settled = texture_is_settled(TITLE_HUD_ART_NAME) && settled;
+        settled = texture_is_settled(TITLE_HD_JUNKYARD_NAME) && settled;
+        settled = texture_is_settled(TITLE_HD_GHOST_JUNKYARD_NAME) && settled;
+        settled = texture_is_settled(TITLE_HD_BODY_NAME) && settled;
+        settled = texture_is_settled(TITLE_HD_GHOST_BODY_NAME) && settled;
     }
     settled = texture_is_settled(PAUSE_WIDGET_SHEET) && settled;
     settled = texture_is_settled(PAUSE_GLYPH_SHEET) && settled;
@@ -283,6 +292,10 @@ static void keep_art(void)
         texture_cache_keep_or_start_reading_ahead(TITLE_GHOST_JUNKYARD_NAME);
     } else {
         texture_cache_keep_or_start_reading_ahead(TITLE_HUD_ART_NAME);
+        texture_cache_keep_or_start_reading_ahead(TITLE_HD_JUNKYARD_NAME);
+        texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_JUNKYARD_NAME);
+        texture_cache_keep_or_start_reading_ahead(TITLE_HD_BODY_NAME);
+        texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_BODY_NAME);
     }
     texture_cache_keep_or_start_reading_ahead(PAUSE_WIDGET_SHEET);
     texture_cache_keep_or_start_reading_ahead(PAUSE_GLYPH_SHEET);
@@ -389,6 +402,11 @@ static void step_dialog(unsigned int pressed)
     }
 }
 
+static int opens_the_options(int item)
+{
+    return item == TITLE_ITEM_OPTIONS || item == TITLE_ITEM_LANGUAGE || item == TITLE_ITEM_CREDITS;
+}
+
 static void open_submenu(int item)
 {
     picked = item;
@@ -398,7 +416,7 @@ static void open_submenu(int item)
         pause_options_enter_on_language();
     } else if (item == TITLE_ITEM_CHAPTERS) {
         pause_chapters_enter(NULL);
-    } else {
+    } else if (item == TITLE_ITEM_RECORD) {
         pause_people_use_notes(pause_people_every_note());
         pause_people_use_reached_chapter(GAME_SAVE_CHAPTER_COUNT);
         pause_people_enter();
@@ -450,7 +468,7 @@ static int submenu_step(unsigned int pressed)
 {
     int result;
 
-    if (picked == TITLE_ITEM_OPTIONS || picked == TITLE_ITEM_LANGUAGE) {
+    if (opens_the_options(picked)) {
         return pause_options_step(pressed) == PAUSE_OPTIONS_LEAVES;
     }
     if (picked == TITLE_ITEM_CHAPTERS) {
@@ -498,6 +516,9 @@ static void advance_phase(unsigned int pressed)
         break;
     case TITLE_PHASE_PANNING_OUT:
         if (phase_ticks >= PAN_TICKS) {
+            if (picked == TITLE_ITEM_CREDITS) {
+                pause_options_enter_on_credits();
+            }
             enter(TITLE_PHASE_SUBMENU);
         }
         break;
@@ -533,7 +554,7 @@ static void title_menu_step(unsigned int pressed)
     if (phase == TITLE_PHASE_CLOSED) {
         return;
     }
-    if ((phase == TITLE_PHASE_PANNING_OUT || phase == TITLE_PHASE_SUBMENU || phase == TITLE_PHASE_PANNING_BACK) && (picked == TITLE_ITEM_OPTIONS || picked == TITLE_ITEM_LANGUAGE)) {
+    if ((phase == TITLE_PHASE_PANNING_OUT || phase == TITLE_PHASE_SUBMENU || phase == TITLE_PHASE_PANNING_BACK) && opens_the_options(picked)) {
         pause_options_tick();
     }
     phase_ticks = phase_ticks + 1;
@@ -589,7 +610,7 @@ static unsigned int touch_menu(int lands, int lifts, int is_down, float x, float
 
 static unsigned int touch_submenu(int lands, int lifts, int is_down, float x, float y)
 {
-    if (picked == TITLE_ITEM_OPTIONS || picked == TITLE_ITEM_LANGUAGE) {
+    if (opens_the_options(picked)) {
         return pause_options_touch(lands, lifts, is_down, x, y);
     }
     if (picked == TITLE_ITEM_CHAPTERS) {
@@ -661,8 +682,17 @@ enum title_menu_request title_menu_takes_request(int *chapter)
     return taken;
 }
 
+//* the credits open and close behind black, with no pan
+static int is_fading_to_the_credits(void)
+{
+    return picked == TITLE_ITEM_CREDITS && (phase == TITLE_PHASE_PANNING_OUT || phase == TITLE_PHASE_SUBMENU || phase == TITLE_PHASE_PANNING_BACK);
+}
+
 static float title_menu_camera_x(void)
 {
+    if (is_fading_to_the_credits()) {
+        return 0.0f;
+    }
     if (phase == TITLE_PHASE_PANNING_OUT) {
         return SCREEN_WIDTH * ease_snap((float)phase_ticks / (float)PAN_TICKS);
     }
@@ -677,6 +707,9 @@ static float title_menu_camera_x(void)
 
 static float menu_alpha(void)
 {
+    if (is_fading_to_the_credits()) {
+        return 1.0f;
+    }
     if (phase == TITLE_PHASE_PANNING_OUT) {
         return 1.0f - clamp01((float)phase_ticks / (float)LABEL_FADE_TICKS);
     }
@@ -698,6 +731,9 @@ float title_menu_cover_alpha(void)
 {
     if (is_behind_black()) {
         return 1.0f;
+    }
+    if (is_fading_to_the_credits()) {
+        return phase == TITLE_PHASE_PANNING_OUT ? clamp01((float)phase_ticks / (float)PAN_TICKS) : (phase == TITLE_PHASE_SUBMENU ? 1.0f : 1.0f - clamp01((float)phase_ticks / (float)PAN_TICKS));
     }
     switch (phase) {
     case TITLE_PHASE_SHOWING:
@@ -748,12 +784,48 @@ static void draw_logo(float camera_x, float alpha)
     draw_screen_texture(TITLE_LOGO_NAME, CENTRE_X - LOGO_WIDTH / 2.0f - camera_x, LOGO_CENTRE_Y - height / 2.0f, LOGO_WIDTH, alpha);
 }
 
+static void draw_part(const char *name, struct renderer_rect screen, struct renderer_rect pixels, struct renderer_color tint)
+{
+    const struct cached_texture *texture;
+    struct renderer_rect part;
+
+    texture = texture_cache_use_or_start_loading(name);
+    part = rect(pixels.x / (float)texture->width, pixels.y / (float)texture->height, pixels.width / (float)texture->width, pixels.height / (float)texture->height);
+    renderer_draw_sprite(texture->texture, screen, part, tint);
+}
+
+//* the first room's own plate, cut so the body lands where the DS title has it
+static int draw_hd_backdrop(float camera_x, int is_ghost)
+{
+    static const struct renderer_color plate_tint = { 0.62f, 0.62f, 0.62f, 1.0f };
+    static const struct renderer_color plain = { 1.0f, 1.0f, 1.0f, 1.0f };
+    static const struct renderer_color ghost_tint = { 0.45f, 0.8f, 1.0f, 1.0f };
+    const char *plate;
+    const char *body;
+    const struct cached_texture *texture;
+
+    plate = is_ghost ? TITLE_HD_GHOST_JUNKYARD_NAME : TITLE_HD_JUNKYARD_NAME;
+    body = is_ghost ? TITLE_HD_GHOST_BODY_NAME : TITLE_HD_BODY_NAME;
+    if (!texture_is_ready(plate) || !texture_is_ready(body)) {
+        return 0;
+    }
+    draw_part(plate, rect(-camera_x, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), rect(HD_PLATE_LEFT, HD_PLATE_TOP, SCREEN_WIDTH / HD_PLATE_SCALE, SCREEN_HEIGHT / HD_PLATE_SCALE), is_ghost ? plain : plate_tint);
+    texture = texture_cache_use_or_start_loading(body);
+    draw_part(body, rect(HD_BODY_X - camera_x, HD_BODY_Y, HD_BODY_WIDTH, HD_BODY_HEIGHT), rect(0.0f, 0.0f, (float)texture->width, (float)texture->height), is_ghost ? ghost_tint : plain);
+    return 1;
+}
+
 //* native func_ov005_020d40c0 swaps the junkyard for the ghost one on the white flash of a pick
 static void draw_title_backdrop(float camera_x)
 {
     const char *name;
+    int is_ghost;
 
-    name = phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING ? TITLE_GHOST_JUNKYARD_NAME : TITLE_JUNKYARD_NAME;
+    is_ghost = phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING;
+    if (!texture_cache_sharp_art_is_on() && draw_hd_backdrop(camera_x, is_ghost)) {
+        return;
+    }
+    name = is_ghost ? TITLE_GHOST_JUNKYARD_NAME : TITLE_JUNKYARD_NAME;
     if (!texture_cache_sharp_art_is_on() || !texture_is_ready(name)) {
         draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
         return;
@@ -795,8 +867,15 @@ static const char *item_style(int item, int is_icon)
     return is_icon ? "title_icon" : "title_button";
 }
 
+//* a set baked before the button existed has the word only in the Options size
+static const char *label_key(int item)
+{
+    return item == TITLE_ITEM_CREDITS && !pause_widgets_has(label_keys[item]) ? "row.credits" : label_keys[item];
+}
+
 static void draw_item(int item, float camera_x, float alpha)
 {
+    const char *label;
     const struct title_place *spot;
     const char *style;
     float x;
@@ -816,13 +895,14 @@ static void draw_item(int item, float camera_x, float alpha)
         }
         pause_draw_from(TITLE_HUD_ART_NAME, NOTEBOOK_U, NOTEBOOK_V, NOTEBOOK_TEXELS, NOTEBOOK_TEXELS, whole(x - NOTEBOOK_SIZE / 2.0f), whole(spot->y - NOTEBOOK_SIZE / 2.0f), NOTEBOOK_SIZE, NOTEBOOK_SIZE, alpha);
     } else {
-        pause_draw_text_within(label_keys[item], x - pause_text_width(label_keys[item]) * pause_fit_scale(label_keys[item], LABEL_ROOM) / 2.0f, spot->y, LABEL_ROOM, alpha);
+        label = label_key(item);
+        pause_draw_text_within(label, x - pause_text_width(label) * pause_fit_scale(label, LABEL_ROOM) / 2.0f, spot->y, LABEL_ROOM, alpha);
     }
 }
 
 static void draw_submenu(float side_x)
 {
-    if (picked == TITLE_ITEM_OPTIONS || picked == TITLE_ITEM_LANGUAGE) {
+    if (opens_the_options(picked)) {
         pause_options_draw(side_x);
     } else if (picked == TITLE_ITEM_CHAPTERS) {
         pause_chapters_draw(side_x);
@@ -833,7 +913,7 @@ static void draw_submenu(float side_x)
 
 static void draw_submenu_bar(float side_x)
 {
-    if (picked == TITLE_ITEM_OPTIONS || picked == TITLE_ITEM_LANGUAGE) {
+    if (opens_the_options(picked)) {
         pause_options_draw_bar(side_x);
     } else if (picked == TITLE_ITEM_CHAPTERS) {
         pause_chapters_draw_bar(side_x);
@@ -844,7 +924,7 @@ static void draw_submenu_bar(float side_x)
 
 static void draw_submenu_dialog(float side_x)
 {
-    if (picked == TITLE_ITEM_OPTIONS || picked == TITLE_ITEM_LANGUAGE) {
+    if (opens_the_options(picked)) {
         pause_options_draw_dialog(side_x);
     } else if (picked == TITLE_ITEM_CHAPTERS) {
         pause_chapters_draw_dialog(side_x);
@@ -908,6 +988,9 @@ void title_menu_draw(void)
         }
     }
     draw_cover(title_menu_cover_alpha());
+    if (phase == TITLE_PHASE_SUBMENU && picked == TITLE_ITEM_CREDITS) {
+        pause_options_draw_dialog(0.0f);
+    }
     if (phase == TITLE_PHASE_LOGO) {
         draw_boot_logo();
     }

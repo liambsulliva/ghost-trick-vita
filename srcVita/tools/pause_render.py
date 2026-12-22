@@ -29,6 +29,7 @@ SCREEN_WIDTH = 960
 SCREEN_HEIGHT = 544
 HEADER_SIZE = 20
 PACKED_FLAG = 0x100
+GREY_SUFFIX = "-mono"
 
 
 def expand_565(colors):
@@ -121,15 +122,20 @@ def blend(canvas, pixels, x, y, alpha):
     canvas[top:bottom, left:right] = canvas[top:bottom, left:right] * (1.0 - weight) + part[:, :, :3] * weight
 
 
+def greyed(pixels):
+    grey = pixels[:, :, :3].astype(np.float32) @ np.array([0.299, 0.587, 0.114], dtype=np.float32)
+    return np.dstack([grey, grey, grey, pixels[:, :, 3]]).astype(np.uint8)
+
+
 def draw_sprite(canvas, texture, fields):
-    x, y, width, height, u, v, u_size, v_size, alpha = (float(value) for value in fields)
+    x, y, width, height, u, v, u_size, v_size, alpha, red, green, blue = (float(value) for value in fields)
     target_width, target_height = int(round(width)), int(round(height))
     if target_width <= 0 or target_height <= 0:
         return
     texture_height, texture_width = texture.shape[:2]
     columns = np.clip(((u + (np.arange(target_width) + 0.5) / target_width * u_size) * texture_width).astype(int), 0, texture_width - 1)
     rows = np.clip(((v + (np.arange(target_height) + 0.5) / target_height * v_size) * texture_height).astype(int), 0, texture_height - 1)
-    blend(canvas, texture[rows][:, columns], int(round(x)), int(round(y)), alpha)
+    blend(canvas, texture[rows][:, columns] * np.array([red, green, blue, 1.0], dtype=np.float32), int(round(x)), int(round(y)), alpha)
 
 
 def draw_rect(canvas, fields):
@@ -171,7 +177,9 @@ def render(assets_folder, buttons, output_path, notes=None, clock=None, language
         elif parts[0] == "sprite":
             name = parts[1]
             if name not in textures:
-                textures[name] = read_texture(texture_path(assets_folder, name, language))
+                textures[name] = read_texture(texture_path(assets_folder, name.removesuffix(GREY_SUFFIX), language))
+                if name.endswith(GREY_SUFFIX):
+                    textures[name] = greyed(textures[name])
             draw_sprite(canvas, textures[name], parts[2:])
     raw_path = output_path + ".rgb"
     with open(raw_path, "wb") as output:

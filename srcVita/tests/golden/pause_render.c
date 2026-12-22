@@ -10,6 +10,7 @@
 #include "crc32.h"
 #include "pause_clock.h"
 #include "pause_menu.h"
+#include "pause_options.h"
 #include "pause_widgets.h"
 #include "pause_people.h"
 #include "script_machine.h"
@@ -29,9 +30,9 @@
 #define TEXTURE_BUCKETS_ON_DISK 64u
 #define DS_SET_VARIABLE "PAUSE_RENDER_DS_SET"
 
-static const char *const tables[] = { "pause/cat.txt", "pause/cat_track.txt", "pause/labels.txt", "pause/widgets.txt", "pause/people.txt", "pause/clock.txt" };
+static const char *const tables[] = { "pause/cat.txt", "pause/cat_track.txt", "pause/labels.txt", "pause/widgets.txt", "pause/people.txt", "pause/clock.txt", "scripts/effects.txt" };
 static const char *const fixed_textures[] = { "pause_backdrop", "pause_spotlight", "pause_labels", "pause_widgets", "hud_sheet", "pause_people_thumbs", "pause_people_spot", "pause_clock", "title_logo", "hud_button_art" };
-static const char *const title_textures[] = { "title_junkyard", "title_junkyard_ghost", "capcom_logo" };
+static const char *const title_textures[] = { TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, "title_junkyard", "title_junkyard_ghost", "capcom_logo" };
 static int drawing_the_title;
 static int drawing_the_loading_screen;
 static int title_has_save;
@@ -353,7 +354,7 @@ static void print_draws(void)
         } else if (draw->is_filled_rect) {
             printf("rect %g %g %g %g %g %g %g %g\n", draw->screen_area.x, draw->screen_area.y, draw->screen_area.width, draw->screen_area.height, draw->color.red, draw->color.green, draw->color.blue, draw->color.alpha);
         } else {
-            printf("sprite %s %g %g %g %g %.6f %.6f %.6f %.6f %g\n", name_of(draw->texture), draw->screen_area.x, draw->screen_area.y, draw->screen_area.width, draw->screen_area.height, draw->texture_area.x, draw->texture_area.y, draw->texture_area.width, draw->texture_area.height, draw->color.alpha);
+            printf("sprite %s %g %g %g %g %.6f %.6f %.6f %.6f %g %g %g %g\n", name_of(draw->texture), draw->screen_area.x, draw->screen_area.y, draw->screen_area.width, draw->screen_area.height, draw->texture_area.x, draw->texture_area.y, draw->texture_area.width, draw->texture_area.height, draw->color.alpha, draw->color.red, draw->color.green, draw->color.blue);
         }
     }
 }
@@ -416,6 +417,7 @@ int main(int argc, char **argv)
         note_clock(argv[4]);
     }
     pause_people_use_notes(&notes[0][0]);
+    (void)pause_options_read_credits(SET "/scripts");
     buttons = read_title_mode(argv[2]);
     if (drawing_the_loading_screen) {
         loading_screen_begin();

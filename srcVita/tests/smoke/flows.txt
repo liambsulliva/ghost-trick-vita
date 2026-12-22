@@ -29,7 +29,7 @@ wait 30
 block open_title_options
 until 900 title
 wait 30
-press down
+press right
 expect title_cursor 6
 press cross
 until 600 title_submenu
@@ -320,9 +320,7 @@ log_has save erased
 launch
 until 900 title
 wait 30
-press down
-press down
-press right
+press up
 expect title_cursor 2
 press cross
 wait 40
@@ -345,7 +343,6 @@ log_has language use=fr
 launch
 until 900 title
 wait 30
-press down
 press down
 expect title_cursor 3
 press cross
@@ -489,6 +486,29 @@ press circle
 until 600 log credits end
 wait 30
 expect title_submenu
+
+flow title_credits
+about The title's Credits button fades to the staff roll and CIRCLE fades back to the title.
+sets remastered
+shows credits back
+log_has title pick credits
+log_has credits start
+log_has credits end
+launch
+until 900 title
+wait 30
+press down
+press right
+expect title_cursor 7
+press cross
+until 600 log credits start
+wait 400
+capture credits
+press circle
+until 600 log credits end
+wait 60
+expect title_cursor 7
+capture back
 
 flow visual_filter_switch
 about With both sets installed, Visual Filter on the title asks, saves the choice on Yes and switches to the DS set in the same run, and from there back to the remastered one, without restarting the app.

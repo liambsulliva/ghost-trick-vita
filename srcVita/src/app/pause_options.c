@@ -153,6 +153,7 @@ static struct pause_dialog restore_dialog;
 static enum row_job dialog_job;
 static int unlock_row_is_shown;
 static int leaves_with_dropdown;
+static int leaves_with_credits;
 static struct staff_credits credits;
 
 void pause_options_show_unlock(int is_shown)
@@ -223,6 +224,11 @@ int pause_options_credits_are_playing(void)
     return staff_credits_is_playing(&credits);
 }
 
+int pause_options_credits_can_play(void)
+{
+    return staff_credits_can_play(&credits);
+}
+
 static void step_credits(void)
 {
     const struct script_staff_page_row *row;
@@ -291,6 +297,7 @@ void pause_options_enter(void)
     touched_option = PAUSE_DIALOG_NOTHING;
     settings_changed = 0;
     leaves_with_dropdown = 0;
+    leaves_with_credits = 0;
     restore_dialog.is_open = 0;
     restore_dialog.line_count = 1;
     restore_dialog.lines[0] = "row.restore_ask";
@@ -607,7 +614,7 @@ int pause_options_step(unsigned int pressed)
         }
         return PAUSE_OPTIONS_STAYS;
     }
-    if (leaves_with_dropdown && !dropdown_is_open) {
+    if ((leaves_with_dropdown && !dropdown_is_open) || leaves_with_credits) {
         pause_options_leave();
         return PAUSE_OPTIONS_LEAVES;
     }
@@ -704,6 +711,13 @@ void pause_options_enter_on_language(void)
     dropdown_is_open = 1;
     dropdown_hovered = asset_language_position_of(asset_language_carried_or_english(game_settings_now()->language));
     leaves_with_dropdown = 1;
+}
+
+void pause_options_enter_on_credits(void)
+{
+    pause_options_enter();
+    staff_credits_start(&credits);
+    leaves_with_credits = 1;
 }
 
 static int row_at(float y)
