@@ -57,6 +57,30 @@ class EffectFinishTest(unittest.TestCase):
         self.assertEqual(effect_file.frames_the_movie_reaches(main_sprite({}, 60), 2), 2)
 
 
+class SheetLongerThanItsMovieTest(unittest.TestCase):
+    def played(self, cells, movie_length, offsets=((224.0, 168.0), (0.0, 0.0))):
+        return effect_file.cells_the_movie_plays({"frame_cells": cells, "offsets": offsets}, movie_length)
+
+    def test_blank_cells_after_the_last_movie_frame_are_not_played(self):
+        self.assertEqual(self.played([0] * 210 + [1] * 2, 210), [0] * 210)
+        self.assertEqual(self.played([0] * 122 + [1] * 92, 61), [0] * 122)
+
+    def test_part_of_one_more_step_is_not_played(self):
+        self.assertEqual(self.played([0] * 19, 18), [0] * 18)
+        self.assertEqual(self.played([0] * 132, 65), [0] * 130)
+
+    def test_a_sheet_that_fits_its_movie_keeps_its_blank_end(self):
+        self.assertEqual(self.played([0] * 3 + [1], 4), [0] * 3 + [1])
+        self.assertEqual(self.played([0] * 6 + [1] * 2, 4), [0] * 6 + [1] * 2)
+
+    def test_a_sheet_that_follows_no_step_of_its_movie_is_left_alone(self):
+        self.assertEqual(self.played([0] * 69 + [1], 27), [0] * 69 + [1])
+        self.assertEqual(self.played([0] * 10 + [1], 20), [0] * 10 + [1])
+
+    def test_a_sheet_with_no_offsets_has_no_blank_cells(self):
+        self.assertEqual(self.played([0] * 5, 3, ((0.0, 0.0),)), [0] * 5)
+
+
 class SheetWithoutOffsetsTest(unittest.TestCase):
     def rect_of(self, shape, items, cell, sprites=()):
         main = main_sprite({}, 1, items=items)

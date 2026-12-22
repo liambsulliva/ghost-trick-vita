@@ -741,19 +741,30 @@ static int people_share_one_layer_of_color(const struct scene_stage *stage)
     return count > 1;
 }
 
+//* on the DS people in the ghost view are see-through 3D shapes in one layer with the sheets that darken the room
+static int ghost_view_needs_the_glass(const struct scene_stage *stage)
+{
+    return stage->soul_mode_is_on && texture_cache_sharp_art_is_on() && scene_effects_see_through_sheet_count(&stage->effects) > 0;
+}
+
 static void draw_objects_in_layer_order(const struct scene_stage *stage, const struct screen_view *view, int above_layer, int last_layer)
 {
     int layer;
     int next_layer;
     int index;
     int people_share;
+    int needs_the_glass;
 
     people_share = people_share_one_layer_of_color(stage);
+    needs_the_glass = ghost_view_needs_the_glass(stage);
     layer = above_layer;
     while (find_lowest_layer_above(stage, layer, &next_layer) && next_layer <= last_layer) {
         layer = next_layer;
         for (index = 0; index < SCENE_OBJECT_MAX; index++) {
             if (stage->objects[index].in_use && stage->objects[index].layer == layer) {
+                if (needs_the_glass && is_a_see_through_look(stage, &stage->objects[index])) {
+                    renderer_glass_begin();
+                }
                 if (people_share) {
                     renderer_set_overlap(is_a_see_through_look(stage, &stage->objects[index]) ? RENDERER_OVERLAP_PAINTS_ONCE : RENDERER_OVERLAP_IS_COVERED);
                 }
@@ -1418,6 +1429,7 @@ static void draw_layers_over_the_world(const struct scene_stage *stage)
     }
     draw_white_wipe(&stage->effects);
     draw_dim(&stage->effects);
+    renderer_glass_end();
 }
 
 static void draw_dissolve(const struct scene_effects *effects)

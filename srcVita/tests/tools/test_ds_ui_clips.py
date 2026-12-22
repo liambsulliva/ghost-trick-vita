@@ -93,13 +93,44 @@ class TrackTests(unittest.TestCase):
             meters = [item for item in banner["elements"] if item["kind"] == "fate_meter"]
             self.assertEqual([item["tracks"]["window"] for item in meters], [[(0.0, 2)]] if name == "KOSHIN" else [])
             _, _, line, band, words = [item["tracks"] for item in banner["elements"] if item["kind"] != "fate_meter"]
-            self.assertEqual(banner["frames"], starts + 114)
+            self.assertEqual(banner["frames"], starts + 114 + (11 if name in ("TRICK", "BANGO") else 0))
             self.assertEqual([app_value(line["w"], starts + index) for index in (0, 9)], [0.0, 960.0])
             self.assertEqual([app_value(band["alpha"], starts + index) for index in (7, 8, 93, 99)], [0.0, 1.0, 1.0, 0.0])
             for index, alpha in ((23, 0.0), (24, 0.09), (29, 0.55), (34, 1.0), (93, 1.0), (94, 0.83), (96, 0.5), (98, 0.17), (99, 0.0)):
                 self.assertAlmostEqual(app_value(words["alpha"], starts + index), alpha, places=2)
-            tall = ui_clips.BANNER_KINDS[name]["size"][1]
-            self.assertAlmostEqual(app_value(words["h"], starts + 93), tall * 192.0 / 84.0, places=3)
+            #* the canvas holds 60 of the picture's 80 rows, two rows low
+            for index, height in ((24, 222.3), (34, 84.0), (93, 192.0), (96, 105.0)):
+                self.assertAlmostEqual(app_value(words["h"], starts + index), 0.75 * height * 2.8125, places=3)
+                self.assertAlmostEqual(app_value(words["y"], starts + index), 272.0 + 0.025 * height * 2.8125, places=3)
+            star = next(item["tracks"] for item in banner["elements"] if item["texture"] == "banner_star")
+            self.assertAlmostEqual(app_value(star["w"], starts + 99), 225.0, places=3)
+
+    def test_the_words_are_placed_by_the_canvas_the_set_cuts_them_onto(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            cut = {entry["name"]: entry for entry in json.load(source)["ds_textures"]}
+        wide, tall = ds_ui_clips.WORDS_PICTURE
+        for name, (canvas, left) in ds_ui_clips.WORDS_CANVASES.items():
+            entry = cut[ui_clips.BANNER_KINDS[name]["texture"]]
+            part = entry["parts"][0]
+            self.assertEqual((entry["width"], entry["height"], part["crop"][2]), (canvas, ds_ui_clips.WORDS_ROWS, wide), name)
+            self.assertEqual(part["crop"][1] + entry["height"] / 2.0 - tall / 2.0, ds_ui_clips.WORDS_LOWER, name)
+            self.assertEqual(canvas / 2.0 - part["x"] - wide / 2.0, left, name)
+        for name, (width, rows, reach) in ds_ui_clips.HANDS.items():
+            entry = cut[name]
+            above = entry["parts"][0].get("y", 0)
+            self.assertEqual((entry["width"], entry["height"]), (width, rows), name)
+            self.assertAlmostEqual((above + 72.0 - rows / 2.0) * 80.0 / 72.0 - 16.0, reach, places=6)
+
+    def test_the_card_s_hands_grow_with_the_watch_and_leave_their_turn_to_the_clock(self):
+        hands = [item for item in ds_ui_clips.ds_card()["elements"] if item["kind"] == "card_hand"]
+        self.assertEqual([item["texture"] for item in hands], ["card_hand_hour", "card_hand_minute"])
+        for item in hands:
+            self.assertNotIn("rot", item["tracks"])
+            pin = app_value(item["tracks"]["window"], 40) + 16.0 * 0.875 * 2.8125
+            width = 16.0 if item["texture"] == "card_hand_minute" else 26.0
+            self.assertAlmostEqual(app_value(item["tracks"]["w"], 40), width * 0.875 * 2.8125, places=3)
+            self.assertAlmostEqual(app_value(item["tracks"]["window"], 1) / app_value(item["tracks"]["window"], 40), 623.0 / 128.0, places=3)
+            self.assertAlmostEqual(pin, app_value(item["tracks"]["h"], 40) / 2.0, places=3)
 
 
 @unittest.skipUnless(os.path.isfile(test_ds_effect_movies.ROM_PATH), "needs the cartridge")

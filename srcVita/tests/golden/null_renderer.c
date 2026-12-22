@@ -103,6 +103,19 @@ void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, fl
     (void)tint;
 }
 
+int renderer_glass_begin(void)
+{
+    return 1;
+}
+
+void renderer_glass_end(void)
+{
+}
+
+void renderer_glass_free(void)
+{
+}
+
 void renderer_set_overlap(enum renderer_overlap overlap)
 {
     (void)overlap;

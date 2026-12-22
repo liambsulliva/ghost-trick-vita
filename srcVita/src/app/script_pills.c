@@ -138,7 +138,7 @@ static enum pill_group current_group(const struct script_machine *machine)
         return GROUP_NONE;
     }
     if (soul->is_on) {
-        return machine->demo_soul_is_on ? GROUP_DEMO : GROUP_GHOST;
+        return machine->demo_soul_is_on || script_soul_the_boss_holds_the_view(soul) ? GROUP_DEMO : GROUP_GHOST;
     }
     if (!machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL) {
         return GROUP_NORMAL;

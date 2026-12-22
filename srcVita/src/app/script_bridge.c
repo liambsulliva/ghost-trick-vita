@@ -1269,6 +1269,7 @@ static const struct script_outputs bridge_outputs = {
     .named_sounds_stopped = on_named_sounds_stopped,
     .sound_played = on_sound_played,
     .sounds_stopped = on_sounds_stopped,
+    .ghost_changed = scene_stage_set_soul_ghost,
     .soul_vision_changed = on_soul_vision_changed,
     .soul_line_shown = soul_transition_show_sweep,
     .phone_view_ended = scene_stage_clear_room,

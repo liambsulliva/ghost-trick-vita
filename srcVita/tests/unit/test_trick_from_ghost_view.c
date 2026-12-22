@@ -13,6 +13,8 @@
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
+static int shown_ghost;
+static int ghost_as_the_view_opened;
 static const int trickless_core_infos[] = { CORE_INFO_WITHOUT_A_TRICK };
 
 static void step(int ticks)
@@ -173,6 +175,76 @@ static void test_circle_still_leaves_without_a_trick(void)
     CHECK_INT(machine.soul.tricks_fired, 0);
 }
 
+static void open_a_scripted_view_as(int ghost)
+{
+    start_in_the_ghost_view_on_a_core();
+    script_soul_note_ghost(&machine);
+    step(TICKS_TO_LEAVE_THE_VIEW + STEPS_FOR_A_PILL_TO_SLIDE_IN);
+    machine.soul.active_ghost = ghost;
+    script_soul_run_command(&machine, "CustomSoulVision", "Start");
+}
+
+//* the scene of st14_game050 waits 60 ticks between Start and DemoModeOn
+static void test_the_boss_never_gets_buttons_in_the_ghost_view(void)
+{
+    int tick;
+    int pill;
+
+    open_a_scripted_view_as(SCRIPT_GHOST_BOSS);
+    for (tick = 0; tick < TICKS_OF_THE_SCRIPTED_SEQUENCE; tick++) {
+        step(1);
+        CHECK_INT(machine.soul.pills[SCRIPT_PILL_BACK].state, 0);
+    }
+    for (pill = 0; pill < SCRIPT_PILL_COUNT; pill++) {
+        CHECK_INT(machine.soul.pills[pill].state, 0);
+    }
+    script_soul_note_ghost(&machine);
+    step(TICKS_TO_LEAVE_THE_VIEW);
+    CHECK(machine.soul.is_on);
+    CHECK(!script_soul_ghost_view_offers_a_trick(&machine));
+}
+
+static void test_the_same_view_offers_back_to_sissel(void)
+{
+    open_a_scripted_view_as(SCRIPT_GHOST_CICEL);
+    step(TICKS_OF_THE_SCRIPTED_SEQUENCE);
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_BACK));
+    CHECK(script_soul_ghost_view_offers_a_trick(&machine));
+}
+
+static void note_the_ghost(int ghost)
+{
+    shown_ghost = ghost;
+}
+
+static void note_the_view(int is_on, int with_effect)
+{
+    if (is_on && with_effect) {
+        ghost_as_the_view_opened = shown_ghost;
+    }
+}
+
+static void test_a_view_opens_in_the_color_of_the_ghost_chosen_that_tick(void)
+{
+    static const struct script_outputs outputs = { .ghost_changed = note_the_ghost, .soul_vision_changed = note_the_view };
+    static const char *const commands[] = { "Missile:On", "Boss:On", "Cicel:On" };
+    static const int ghosts[] = { SCRIPT_GHOST_MISSILE, SCRIPT_GHOST_BOSS, SCRIPT_GHOST_CICEL };
+    int index;
+
+    for (index = 0; index < 3; index++) {
+        start_in_the_ghost_view_on_a_core();
+        script_soul_note_ghost(&machine);
+        step(TICKS_TO_LEAVE_THE_VIEW);
+        machine.soul.active_ghost = ghosts[index] == SCRIPT_GHOST_CICEL ? SCRIPT_GHOST_BOSS : SCRIPT_GHOST_CICEL;
+        machine.outputs = &outputs;
+        shown_ghost = machine.soul.active_ghost;
+        ghost_as_the_view_opened = NOT_FOUND;
+        script_soul_run_command(&machine, "Exception", commands[index]);
+        script_soul_run_command(&machine, "CustomSoulVision", "Start");
+        CHECK_INT(ghost_as_the_view_opened, ghosts[index]);
+    }
+}
+
 int main(void)
 {
     test_the_ghost_view_shows_the_trick_pill_for_a_core_with_a_trick();
@@ -183,5 +255,8 @@ int main(void)
     test_a_busy_core_keeps_the_ghost_view_and_hides_the_pill();
     test_a_core_without_a_trick_keeps_the_ghost_view();
     test_circle_still_leaves_without_a_trick();
+    test_the_boss_never_gets_buttons_in_the_ghost_view();
+    test_the_same_view_offers_back_to_sissel();
+    test_a_view_opens_in_the_color_of_the_ghost_chosen_that_tick();
     return test_finish("unit/trick_from_ghost_view");
 }
