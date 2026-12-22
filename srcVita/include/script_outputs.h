@@ -293,6 +293,7 @@ struct script_outputs {
     void (*named_sounds_stopped)(const char *tag, int fade_ticks);
     void (*sound_kind_stopped)(int kind);
     void (*music_volume_changed)(int volume, int ticks);
+    void (*ghost_changed)(int ghost);
     void (*soul_vision_changed)(int is_on, int with_effect);
     void (*soul_line_shown)(int is_shown);
     void (*phone_view_ended)(void);
