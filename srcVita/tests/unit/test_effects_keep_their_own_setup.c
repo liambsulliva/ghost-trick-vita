@@ -121,11 +121,12 @@ static void test_a_movie_stands_still_while_the_world_is_halted(void)
 {
     open_a_room();
     spawn(STEAM, 0.0f, 1.0f, 0);
-    CHECK_INT(alpha_after(2), 8);
+    CHECK_INT(alpha_after(1), 10);
+    CHECK_INT(alpha_after(1), 9);
     script_view_set_world_is_halted(1);
-    CHECK_INT(alpha_after(5), 8);
+    CHECK_INT(alpha_after(5), 9);
     script_view_set_world_is_halted(0);
-    CHECK_INT(alpha_after(2), 6);
+    CHECK_INT(alpha_after(2), 7);
 }
 
 static void test_a_fade_waits_with_its_movie(void)
@@ -136,7 +137,9 @@ static void test_a_fade_waits_with_its_movie(void)
     script_view_set_world_is_halted(1);
     CHECK_INT(alpha_after(6), 10);
     script_view_set_world_is_halted(0);
-    CHECK_INT(alpha_after(4), 0);
+    CHECK_INT(alpha_after(1), 10);
+    CHECK_INT(alpha_after(3), 2);
+    CHECK_INT(alpha_after(1), 0);
 }
 
 static void test_the_script_and_a_short_list_keep_a_movie_running(void)
@@ -144,11 +147,11 @@ static void test_the_script_and_a_short_list_keep_a_movie_running(void)
     open_a_room();
     spawn(STEAM, 0.0f, 1.0f, 1);
     script_view_set_world_is_halted(1);
-    CHECK_INT(alpha_after(3), 7);
+    CHECK_INT(alpha_after(3), 8);
     open_a_room();
     spawn(FLASH_THAT_IGNORES_THE_HALT, 0.0f, 1.0f, 0);
     script_view_set_world_is_halted(1);
-    CHECK_INT(alpha_after(3), 7);
+    CHECK_INT(alpha_after(3), 8);
 }
 
 static void test_one_light_leaves_the_picture_while_the_world_is_halted(void)
@@ -158,6 +161,7 @@ static void test_one_light_leaves_the_picture_while_the_world_is_halted(void)
     script_view_set_world_is_halted(1);
     CHECK_INT(alpha_after(3), 0);
     script_view_set_world_is_halted(0);
+    CHECK_INT(alpha_after(1), 10);
     CHECK_INT(alpha_after(1), 9);
 }
 
