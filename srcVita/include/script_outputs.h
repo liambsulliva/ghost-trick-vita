@@ -235,6 +235,7 @@ struct script_outputs {
     void (*sound_kind_stopped)(int kind);
     void (*music_volume_changed)(int volume, int ticks);
     void (*soul_vision_changed)(int is_on, int with_effect);
+    void (*soul_line_shown)(int is_shown);
     void (*phone_view_ended)(void);
     void (*soul_chain_moved)(const float *x, const float *y, int is_out);
     void (*soul_exchange_changed)(const struct script_exchange_picture *picture);

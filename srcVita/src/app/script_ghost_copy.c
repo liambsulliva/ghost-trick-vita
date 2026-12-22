@@ -16,7 +16,7 @@ static void script_ghost_copy_fade_out(struct script_ghost_copy *copy)
     copy->vanish_ticks = 0;
 }
 
-void script_ghost_copies_show_for_a_moment(struct script_machine *machine)
+static void show_copies_for_a_moment(struct script_machine *machine, int with_the_hidden_ones)
 {
     int index;
 
@@ -24,7 +24,7 @@ void script_ghost_copies_show_for_a_moment(struct script_machine *machine)
         struct script_ghost_copy *copy;
 
         copy = &machine->objects[index].actor.ghost_copy;
-        if (!copy->exists || copy->is_gone || copy->vanishes) {
+        if (!copy->exists || copy->is_gone || copy->vanishes || (copy->level <= 0 && !with_the_hidden_ones)) {
             continue;
         }
         copy->hold_ticks = GHOST_COPY_MOMENT_TICKS;
@@ -32,6 +32,17 @@ void script_ghost_copies_show_for_a_moment(struct script_machine *machine)
         copy->is_fading_in = 0;
         copy->level = SCRIPT_GHOST_COPY_LEVEL_FULL;
     }
+}
+
+void script_ghost_copies_show_for_a_moment(struct script_machine *machine)
+{
+    show_copies_for_a_moment(machine, 1);
+}
+
+//* native func_020117a8 with 0 starts the fade only for the copies that still show
+void script_ghost_copies_fade_the_shown_ones(struct script_machine *machine)
+{
+    show_copies_for_a_moment(machine, 0);
 }
 
 int script_ghost_copy_shown_level(const struct script_ghost_copy *copy)

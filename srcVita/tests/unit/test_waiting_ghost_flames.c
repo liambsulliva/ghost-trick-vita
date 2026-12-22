@@ -173,6 +173,51 @@ static void test_a_script_puts_the_cores_and_flames_under_the_dark(void)
     CHECK(!flames[SCRIPT_GHOST_CICEL].is_under_the_dark);
 }
 
+static int line_changes;
+static int line_is_shown;
+
+static void on_soul_line_shown(int is_shown)
+{
+    line_changes = line_changes + 1;
+    line_is_shown = is_shown;
+}
+
+static void test_a_script_hides_and_shows_the_moving_line(void)
+{
+    struct script_outputs with_the_line;
+
+    put_three_ghosts_in_view();
+    with_the_line = *machine.outputs;
+    with_the_line.soul_line_shown = on_soul_line_shown;
+    machine.outputs = &with_the_line;
+    line_changes = 0;
+    script_soul_run_command(&machine, "Exception", "SoulLineOff");
+    CHECK(line_changes == 1 && !line_is_shown);
+    script_soul_run_command(&machine, "Exception", "SoulLineOn");
+    CHECK(line_changes == 2 && line_is_shown);
+}
+
+static void test_a_script_takes_the_mark_away_only_in_the_living_world(void)
+{
+    put_three_ghosts_in_view();
+    machine.soul.mark_age_ticks = 40;
+    script_soul_run_command(&machine, "Exception", "KillPlayerMark");
+    CHECK_INT(machine.soul.mark_age_ticks, 40);
+    machine.soul.is_on = 0;
+    script_soul_run_command(&machine, "Exception", "KillPlayerMark");
+    CHECK(machine.soul.mark_age_ticks < 0);
+    CHECK(!script_soul_mark_is_showing(&machine));
+}
+
+static void test_the_end_of_a_phone_call_asks_for_demo_mode(void)
+{
+    put_three_ghosts_in_view();
+    machine.mode_byte = SCRIPT_MODE_NORMAL;
+    script_soul_run_command(&machine, "Exception", "PhoneCancel");
+    CHECK_INT(machine.mode_byte, SCRIPT_MODE_DEMO);
+    CHECK_INT(machine.mode_a_script_asked_for, SCRIPT_MODE_DEMO);
+}
+
 static void test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair(void)
 {
     put_three_ghosts_in_view();
@@ -253,6 +298,9 @@ int main(void)
     test_a_waiting_flame_is_dim_until_the_script_brightens_it();
     test_a_script_turns_every_core_off_and_some_back_on();
     test_a_script_puts_the_cores_and_flames_under_the_dark();
+    test_a_script_hides_and_shows_the_moving_line();
+    test_a_script_takes_the_mark_away_only_in_the_living_world();
+    test_the_end_of_a_phone_call_asks_for_demo_mode();
     test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair();
     test_a_joined_corpse_hides_the_active_flame_and_every_dot_but_no_waiting_flame();
     test_the_view_draws_every_flame_and_the_last_objects_core();

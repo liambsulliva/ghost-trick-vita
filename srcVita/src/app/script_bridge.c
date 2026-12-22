@@ -15,6 +15,7 @@
 #include "script_player.h"
 #include "script_view.h"
 #include "sound_engine.h"
+#include "soul_transition.h"
 #include "texture_cache.h"
 #include "ds_units.h"
 #include "read_ahead.h"
@@ -1246,6 +1247,7 @@ static const struct script_outputs bridge_outputs = {
     .sound_played = on_sound_played,
     .sounds_stopped = on_sounds_stopped,
     .soul_vision_changed = on_soul_vision_changed,
+    .soul_line_shown = soul_transition_show_sweep,
     .phone_view_ended = scene_stage_clear_room,
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,

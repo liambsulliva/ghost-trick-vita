@@ -62,6 +62,7 @@ static enum transition_kind kind;
 static int tick;
 static int snapshot_is_ready;
 static int sweep_native_y = SWEEP_NATIVE_Y_START;
+static int sweep_is_hidden;
 static renderer_texture fine_lines_textures[GHOST_KINDS];
 static renderer_texture ring_texture;
 static const struct renderer_color sissel_red = { 1.0f, 0.0f, 0.0f, 1.0f };
@@ -118,6 +119,17 @@ static int known_ghost(int ghost)
 void soul_transition_restart_sweep(void)
 {
     sweep_native_y = SWEEP_NATIVE_Y_START;
+    sweep_is_hidden = 0;
+}
+
+//* native func_0205e2d0 deletes the ghost view's uSoulBGScanline, and func_0205e2dc makes a new one only when there is none
+void soul_transition_show_sweep(int is_shown)
+{
+    if (!is_shown) {
+        sweep_is_hidden = 1;
+    } else if (sweep_is_hidden) {
+        soul_transition_restart_sweep();
+    }
 }
 
 void soul_transition_advance(void)
@@ -404,6 +416,9 @@ void soul_transition_draw_ghost_lines(int ghost)
     whole_texture.width = 1.0f;
     whole_texture.height = 1.0f;
     renderer_draw_sprite(fine_lines_textures[ghost], area, whole_texture, white);
+    if (sweep_is_hidden) {
+        return;
+    }
     area.y = SCREEN_CENTER_Y - VITA_PIXELS_PER_DS_PIXEL * (float)sweep_native_y - SWEEP_FOOTAGE_NUDGE - SWEEP_HEIGHT / 2.0f;
     area.height = SWEEP_HEIGHT;
     renderer_draw_filled_rect(area, ghost_tint_turned(sissel_red, ghost));

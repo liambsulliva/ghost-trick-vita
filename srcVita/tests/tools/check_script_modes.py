@@ -15,8 +15,15 @@ BEAM_RAMP_OP = 0xBC
 LIGHT_RAMP_OP = 0xBF
 MODE_OPERAND = 7
 MOTION_WORDS_ALWAYS_HANDLED = (0xFFFE, 0xFFFF)
-#* root cause 571 lists these, a command that is neither here nor in the engine is a new gap
-EXCEPTIONS_NOT_PORTED = {"AnimFixed", "CloseSubScreen", "EnforceExchange", "FadeoutPastDead", "KillAllBalloonStrong", "KillPlayerHere", "KillPlayerMark", "OpenSubScreen", "PhoneCancel", "ShutterFadeIn", "SoulLineOff", "SoulLineOn"}
+#* root cause 573 gives the native code behind each reason, and a command that is neither here nor in the engine is a new gap
+EXCEPTIONS_NOT_PORTED = {
+    "AnimFixed": "sets bit 28 of game+0xc, which no native code reads",
+    "CloseSubScreen": "closes the DS bottom screen's panel, whose hourglass PC keeps up",
+    "EnforceExchange": "waits behind the event move4, which no script sends",
+    "KillPlayerHere": "is not in native's table, so native ignores it too",
+    "OpenSubScreen": "opens the DS bottom screen's panel",
+    "ShutterFadeIn": "fades the DS bottom screen to its shutter",
+}
 
 
 def source(name):
@@ -59,7 +66,7 @@ def modes_the_engine_lacks(script_name, strings, items, engine):
                 lacking.append((script_name, "GameApp", verb))
             elif verb == "EyeCatch" and strings.get(operands[2]) not in engine["eyecatch"]:
                 lacking.append((script_name, "EyeCatch", strings.get(operands[2])))
-            elif verb == "Exception" and strings.get(operands[2]) not in engine["exception"] | EXCEPTIONS_NOT_PORTED:
+            elif verb == "Exception" and strings.get(operands[2]) not in engine["exception"] | set(EXCEPTIONS_NOT_PORTED):
                 lacking.append((script_name, "Exception", strings.get(operands[2])))
         elif opcode == BEAM_CREATE_OP and operands[BEAM_PLACE_OPERAND] not in BEAM_PLACES:
             lacking.append((script_name, "beam place", str(operands[BEAM_PLACE_OPERAND])))

@@ -4750,9 +4750,40 @@ The view's `SYSTEM|SV_START` handler sends `GameApp Exception CoreAndFirePrio:On
 
 The DS set now follows native and draws the cores and the flame first, so the arcs of effect 0x20 (0x400) cover the flame. On PC the flame covers the arcs and the arcs cover the darkness, so the Remastered set puts only the other cores and the waiting flames behind the darkness. No rebake is needed.
 
-The class: a `GameApp Exception` command that the port ignores. The sweep of all 163 DS scripts found 12 more, which are still not ported: `AnimFixed`, `CloseSubScreen`, `EnforceExchange`, `FadeoutPastDead`, `KillAllBalloonStrong`, `KillPlayerHere`, `KillPlayerMark`, `OpenSubScreen`, `PhoneCancel`, `ShutterFadeIn`, `SoulLineOff` and `SoulLineOn`. No script sends `CoreAndFireDisp`, which hides the cores and flames.
+The class: a `GameApp Exception` command that the port ignores. The sweep of all 163 DS scripts found 12 more, which root causes 572 and 573 cover. No script sends `CoreAndFireDisp`, which hides the cores and flames.
 
 Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Seven mutations cover it.
+
+### 572. The moving line kept crossing the spotlights in the ghost view
+
+Five times the story puts a spotlight on something in the ghost view while the characters talk: the detective and the menu board (`st04_game010`), the bullet (`st02_game035`), the body in the grass (`st13_game010`) and the leaf, twice (`st13_game012`). The port's moving line kept running down the picture through all of them.
+
+The scripts send `GameApp Exception SoulLineOff` before the talk and `SoulLineOn` after it. Native `func_0205e2d0` deletes the ghost view's `uSoulBGScanline`. `func_0205e2dc` makes a new one, but only when there is none, so the line starts from its first place. `func_0205dea4` also calls it for every new ghost view. The fine lines are another object and stay.
+
+PC does the same. None of about 60 frames sampled from the five spotlights (3:35:34, 5:53:15, 6:01:42, 6:02:30 and 6:56:47) shows the moving line, and it comes back afterwards. The DS playthrough (`ds_longplay_360p30.mp4`) agrees in one frame a second at 3:43:50 to 3:44:10, 6:06:06 to 6:06:17, 6:14:09 to 6:14:12, 6:14:55 to 6:15:17 and 7:13:09 to 7:13:37. Both sets follow native, and no rebake is needed.
+
+The class: every script that hides the line. The five places above are all of them.
+
+Guard: `tests/unit/test_soul_transition.c` checks the hidden line, the fine lines, the new start, a `SoulLineOn` that changes nothing and a new ghost view. `test_waiting_ghost_flames.c` checks the two commands. Five mutations cover it.
+
+### 573. Ten more exception commands did nothing
+
+The port also ignored ten other `GameApp Exception` commands. Four do something a player can see or that later script lines depend on, and the port now runs them:
+
+- `KillPlayerMark` (`st02_game004`, 010, 022, 023, 032, 034 and 035, `st03_game032`, `st09_game003`). Native deletes `uLineStripCircleGimmick`, the ring that closes in on the player's core. The port let the ring and the core's name run on into the phone call or scene that follows. A new ghost view has already deleted the ring (`func_0205dea4`), so the port leaves the ghost view's own mark alone.
+- `KillAllBalloonStrong` (`st01_game021`, twice). `func_02010858` deletes balloon slots 2 to 7. The port could leave an older balloon up beside the officer's exclamation mark. In the DS playthrough the mark stands alone (1:52:16).
+- `FadeoutPastDead` (`st13_game013`). `func_020117a8` with 0 holds the bodies and start cores that still show for 45 ticks and then fades them. The port ignored it, so a body could stay up.
+- `PhoneCancel` (`st01_game014`, `st02_game022`). It calls `func_020110ec`, the function behind op 0x68, so the game enters demo mode after the call. It also fades the DS's bottom screen, which the port doesn't have.
+
+Six stay as they are, and `check_script_modes.py` keeps the reason beside each:
+
+- `AnimFixed` (`st13_game010` to 014, 020, 021 and 022) sets bit 28 of game+0xc (`func_02010028`). A search of the disassembled main code found no read of that bit.
+- `KillPlayerHere` (`st02_game004`, `st02_game010`) is not in the table of `func_02013b18`, so native ignores it too.
+- `EnforceExchange` (`st13_game013`) presses Swap for the player (bit 2 of `pGameMainExchange`+0x38). Its script needs flag 6, which only the event `move4` sets, and no script sends that event.
+- `CloseSubScreen` (11 `st03` scripts and `st13_game013`) closes the panel on the DS's bottom screen. The port shows one screen. The only part of the panel it draws is the hourglass, and PC keeps that up in `st13_game013` (6:07 to 6:08), as root cause 345 found for the other places where native closes the panel.
+- `OpenSubScreen` (`st06_game002`) opens that panel, and `ShutterFadeIn` (`st14_game061`) fades the bottom screen to its shutter.
+
+Guard: `test_waiting_ghost_flames.c`, `test_balloon_slots.c` and `test_ghost_copy.c` check the four commands. `check_script_modes.py` fails on a command that neither the engine nor its list knows. Five mutations cover it.
 
 ## Still open
 

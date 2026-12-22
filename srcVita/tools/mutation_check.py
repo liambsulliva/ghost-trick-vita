@@ -45,6 +45,16 @@ TEST_FILES_MOST_LIKELY_TO_CATCH = {
 }
 
 MUTATIONS = [
+    ("src/app/soul_transition.c", "    if (sweep_is_hidden) {\n        return;\n    }\n", ""),
+    ("src/app/soul_transition.c", "    } else if (sweep_is_hidden) {\n        soul_transition_restart_sweep();", "    } else {\n        soul_transition_restart_sweep();"),
+    ("src/app/soul_transition.c", "    sweep_native_y = SWEEP_NATIVE_Y_START;\n    sweep_is_hidden = 0;\n", "    sweep_native_y = SWEEP_NATIVE_Y_START;\n"),
+    ("src/app/script_soul.c", "        show_the_soul_line(machine, 0);\n", "        show_the_soul_line(machine, 1);\n"),
+    ("src/app/script_soul.c", "        show_the_soul_line(machine, 1);\n", ""),
+    ("src/app/script_soul.c", "        if (!machine->soul.is_on) {\n            machine->soul.mark_age_ticks = MARK_IS_OFF;\n        }\n", "        machine->soul.mark_age_ticks = MARK_IS_OFF;\n"),
+    ("src/app/script_soul.c", "        if (!machine->soul.is_on) {\n            machine->soul.mark_age_ticks = MARK_IS_OFF;\n        }\n", ""),
+    ("src/app/script_soul.c", "\"PhoneCancel\") == 0) {\n        script_machine_ask_for_demo_mode(machine);\n", "\"PhoneCancel\") == 0) {\n"),
+    ("src/app/script_ops_media.c", "for (slot = SCRIPT_TAP_BALLOON_SLOTS; slot < SCRIPT_BALLOON_MAX; slot++) {", "for (slot = 0; slot < SCRIPT_BALLOON_MAX; slot++) {"),
+    ("src/app/script_ghost_copy.c", "copy->level <= 0 && !with_the_hidden_ones", "copy->level <= 0 && with_the_hidden_ones"),
     ("tests/host/host_renderer.c", "(side == 0 && !(down < 0 || (down == 0 && across > 0)))", "0"),
     ("tests/host/host_renderer.c", "if (side < 0 || (side == 0 &&", "if (side <= 0 || (side == 0 &&"),
     ("tests/host/host_renderer.c", "            side = -side;\n", ""),
@@ -104,7 +114,7 @@ MUTATIONS = [
     ("src/app/command_file.c", "!character_is_safe_in_name(name[index])", "0"),
     ("src/app/script_player.c", "data->machine.room_was_just_loaded", "0"),
     ("src/app/script_machine.c", "    script_motion_report_gone(machine, &object->actor);\n", "    (void)machine;\n"),
-    ("src/app/script_soul.c", "        script_machine_ask_for_demo_mode(machine);\n", ""),
+    ("src/app/script_soul.c", "leaves the vortex up until op 0xdf\n        script_machine_ask_for_demo_mode(machine);\n", "leaves the vortex up until op 0xdf\n"),
     ("src/app/script_soul.c", "        put_up_the_dead_talk(machine, machine->soul.dead_talk_is_on", "        start_dead_talk(machine, machine->soul.dead_talk_is_on"),
     ("src/app/scene_stage.c", "stage.effects.ghost_view_is_up = is_on;", ""),
     ("src/app/viewer_app.c", "    script_player_begin_frame();\n", ""),
