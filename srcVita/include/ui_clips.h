@@ -5,7 +5,7 @@
 
 #define UI_CLIP_MAX 48
 #define UI_ELEMENT_MAX 320
-#define UI_KEY_MAX 4096
+#define UI_KEY_MAX 6144
 #define UI_CLIP_NAME_MAX 32
 
 enum ui_element_kind {
@@ -14,7 +14,9 @@ enum ui_element_kind {
     UI_ELEMENT_BAND,
     UI_ELEMENT_REVEAL,
     UI_ELEMENT_HOURGLASS,
-    UI_ELEMENT_CARD_PART
+    UI_ELEMENT_CARD_PART,
+    //* the texture field names the clip that holds the hourglass movie, and the window track is the tick it starts
+    UI_ELEMENT_FATE_METER
 };
 
 enum ui_element_prop {
@@ -66,6 +68,7 @@ struct ui_clips {
 };
 
 int ui_clips_read(struct ui_clips *clips, const char *text, unsigned int text_size);
+int ui_clips_ticks(const struct ui_clips *clips, const struct ui_clip *clip, int level_from, int level_to);
 const struct ui_clip *ui_clips_find(const struct ui_clips *clips, const char *name);
 float ui_element_value(const struct ui_clips *clips, const struct ui_element *element, enum ui_element_prop prop, float frame, float value_when_missing);
 

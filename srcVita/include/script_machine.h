@@ -18,6 +18,7 @@
 #include "script_staff_roll.h"
 #include "script_talk.h"
 #include "soul_chain.h"
+#include "ui_clips.h"
 
 #define SCRIPT_NO_OBJECT (-1)
 #define SCRIPT_COLOR_LEVEL_NORMAL 256
@@ -798,6 +799,7 @@ struct script_machine {
     int still_fade_total;
     int still_fade_left;
     const int *trickless_core_infos;
+    const struct ui_clips *ui_clips;
     int trickless_core_info_count;
     const char *scene_name;
     int route_furthest_acted_step;
