@@ -7,6 +7,7 @@
 int system_sounds_load(const char *scripts_folder);
 const char *system_sounds_name(int kind);
 void system_sounds_prepare(void);
+void system_sounds_prepare_first(int kind);
 void system_sounds_play(int kind);
 
 #endif

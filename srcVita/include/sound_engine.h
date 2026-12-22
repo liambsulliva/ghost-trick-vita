@@ -19,6 +19,8 @@ struct sound_request {
 
 void sound_engine_init(const char *sound_folder);
 void sound_request_prepare(const char *name);
+void sound_request_prepare_first(const char *name);
+int sound_is_prepared(const char *name);
 int sound_prepare_is_done(void);
 void sound_request_play(const char *name);
 unsigned int sound_request_start(const struct sound_request *request);

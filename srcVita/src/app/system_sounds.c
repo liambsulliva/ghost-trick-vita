@@ -89,6 +89,16 @@ void system_sounds_prepare(void)
     }
 }
 
+void system_sounds_prepare_first(int kind)
+{
+    const char *name;
+
+    name = system_sounds_name(kind);
+    if (name != NULL) {
+        sound_request_prepare_first(name);
+    }
+}
+
 void system_sounds_play(int kind)
 {
     const char *name;

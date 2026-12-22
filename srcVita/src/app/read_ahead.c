@@ -352,6 +352,85 @@ void read_ahead_set_lookahead_scale(int scale)
     lookahead_ticks = READ_AHEAD_LOOKAHEAD_TICKS * (unsigned int)(scale > 1 ? scale : 1);
 }
 
+//* finds the next sound or the first song a start waits for, and returns 0 when there are no more
+static int next_start_cue(int scene, unsigned int *line_start, int *is_song, int *song_is_found, char *name)
+{
+    const char *text;
+    unsigned int line_end;
+    unsigned int due_tick;
+    unsigned int length;
+    unsigned int start_tick;
+
+    start_tick = points[scene].tick;
+    while (*line_start < timeline_size) {
+        line_end = end_of_line(*line_start);
+        if (line_end > *line_start && read_line(*line_start, line_end, &due_tick, &text, &length)) {
+            if (due_tick > start_tick + READ_AHEAD_START_SONG_TICKS) {
+                return 0;
+            }
+            *is_song = !*song_is_found && line_is(*line_start, line_end, MUSIC_LINE);
+            if ((*is_song || (due_tick <= start_tick + READ_AHEAD_START_SOUND_TICKS && line_is(*line_start, line_end, SOUND_LINE))) && copy_name(name, text, length)) {
+                *song_is_found = *song_is_found || *is_song;
+                *line_start = line_end + 1;
+                return 1;
+            }
+        }
+        *line_start = line_end + 1;
+    }
+    return 0;
+}
+
+static int scene_of_start(const char *script_name)
+{
+    return nearest_point(hash_of(script_name, (unsigned int)strlen(script_name)), 1, 0u);
+}
+
+int read_ahead_prepare_the_start_of(const char *script_name)
+{
+    char name[ASSET_NAME_MAX];
+    unsigned int line_start;
+    int scene;
+    int is_song;
+    int song_is_found;
+
+    scene = scene_of_start(script_name);
+    if (scene == NO_POINT) {
+        return 0;
+    }
+    song_is_found = 0;
+    line_start = points[scene].line_start;
+    while (next_start_cue(scene, &line_start, &is_song, &song_is_found, name)) {
+        if (is_song) {
+            music_request_prepare(name);
+        } else {
+            sound_request_prepare_first(name);
+        }
+    }
+    return 1;
+}
+
+int read_ahead_start_is_ready(const char *script_name)
+{
+    char name[ASSET_NAME_MAX];
+    unsigned int line_start;
+    int scene;
+    int is_song;
+    int song_is_found;
+
+    scene = scene_of_start(script_name);
+    if (scene == NO_POINT) {
+        return 1;
+    }
+    song_is_found = 0;
+    line_start = points[scene].line_start;
+    while (next_start_cue(scene, &line_start, &is_song, &song_is_found, name)) {
+        if (!(is_song ? music_prepare_is_done(name) : sound_is_prepared(name))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int read_ahead_step(unsigned int tick)
 {
     char asset_name[ASSET_NAME_MAX];

@@ -294,8 +294,47 @@ static void test_a_roots_plan_names_the_first_scene_for_each_chapter_mark(void)
     CHECK_TEXT(read_ahead_next_script(), "game003");
 }
 
+static void test_a_start_waits_for_its_own_first_song_and_sounds(void)
+{
+    static const char cues[] = "scene 0 other\nmusic 5 other_song\nscene 900 saved\nsound 920 early\nmusic 1100 song\nmusic 1110 second_song\nsound 1120 later\nmusic 1500 far_song\n";
+    const char *log;
+    unsigned int size;
+
+    start_songs(cues);
+    sound_engine_init("sounds");
+    CHECK_INT(read_ahead_prepare_the_start_of("unknown"), 0);
+    CHECK(read_ahead_start_is_ready("unknown"));
+    CHECK_INT(read_ahead_prepare_the_start_of("saved"), 1);
+    CHECK(!read_ahead_start_is_ready("saved"));
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 4);
+    CHECK(!read_ahead_start_is_ready("saved"));
+    fake_audio_thread_pump(AUDIO_THREAD_SOUND, 3);
+    CHECK(read_ahead_start_is_ready("saved"));
+    log = (const char *)fake_files_contents("run.log", &size);
+    CHECK_HAS_TEXT(log, "music file_missing name=song ");
+    CHECK_HAS_TEXT(log, "sound file_missing name=early");
+    CHECK(strstr(log, "name=later") == NULL);
+    CHECK(strstr(log, "name=other_song") == NULL && strstr(log, "name=second_song") == NULL && strstr(log, "name=far_song") == NULL);
+    sound_shutdown();
+    music_shutdown();
+}
+
+static void test_a_start_does_not_wait_for_a_song_the_scene_has_time_to_load(void)
+{
+    start_songs("scene 0 saved\nmusic 241 song\n");
+    CHECK_INT(read_ahead_prepare_the_start_of("saved"), 1);
+    CHECK(read_ahead_start_is_ready("saved"));
+    music_shutdown();
+    start_songs("scene 0 saved\nmusic 240 song\n");
+    CHECK_INT(read_ahead_prepare_the_start_of("saved"), 1);
+    CHECK(!read_ahead_start_is_ready("saved"));
+    music_shutdown();
+}
+
 int main(void)
 {
+    test_a_start_waits_for_its_own_first_song_and_sounds();
+    test_a_start_does_not_wait_for_a_song_the_scene_has_time_to_load();
     test_a_roots_plan_names_the_first_scene_for_each_chapter_mark();
     test_a_plan_names_the_script_that_comes_next();
     test_pages_due_soon_after_the_act_are_read_ahead();

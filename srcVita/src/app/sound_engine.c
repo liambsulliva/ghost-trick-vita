@@ -527,16 +527,26 @@ static struct sound_clip *least_recent_idle_clip(void)
     return oldest;
 }
 
+static struct sound_clip *unused_clip_in(enum clip_state state)
+{
+    int index;
+
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        if (state_of(&clips[index]) == state && voices_on(&clips[index]) == 0) {
+            return &clips[index];
+        }
+    }
+    return NULL;
+}
+
 static struct sound_clip *claim_clip(const char *name)
 {
     struct sound_clip *clip;
-    int index;
 
-    clip = NULL;
-    for (index = 0; index < SOUND_CLIP_MAX && clip == NULL; index++) {
-        if ((state_of(&clips[index]) == CLIP_EMPTY || state_of(&clips[index]) == CLIP_FAILED) && voices_on(&clips[index]) == 0) {
-            clip = &clips[index];
-        }
+    //* a missing file keeps its place while there is room, so nothing waits for it or reads it twice
+    clip = unused_clip_in(CLIP_EMPTY);
+    if (clip == NULL) {
+        clip = unused_clip_in(CLIP_FAILED);
     }
     if (clip == NULL) {
         clip = least_recent_idle_clip();
@@ -550,6 +560,36 @@ static struct sound_clip *claim_clip(const char *name)
         set_state(clip, CLIP_WANTED);
     }
     return clip;
+}
+
+//* a clip marked as wanted is read before the whole prepare list, the same way as one a voice waits for
+void sound_request_prepare_first(const char *name)
+{
+    int is_taken;
+
+    audio_mailbox_lock();
+    is_taken = touch_a_clip_already_read(name) || claim_clip(name) != NULL;
+    mailbox.port_is_wanted = 1;
+    audio_mailbox_unlock();
+    if (!is_taken) {
+        sound_request_prepare(name);
+    }
+}
+
+int sound_is_prepared(const char *name)
+{
+    enum clip_state state;
+    int index;
+    int is_prepared;
+
+    is_prepared = !worker_is_running;
+    audio_mailbox_lock();
+    for (index = 0; index < SOUND_CLIP_MAX; index++) {
+        state = state_of(&clips[index]);
+        is_prepared = is_prepared || ((state == CLIP_READY || state == CLIP_FAILED) && strcmp(clips[index].name, name) == 0);
+    }
+    audio_mailbox_unlock();
+    return is_prepared;
 }
 
 static void free_frames_of(struct sound_clip *clip)

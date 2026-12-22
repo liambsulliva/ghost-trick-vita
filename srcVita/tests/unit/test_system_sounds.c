@@ -46,8 +46,40 @@ static void test_the_sounds_a_press_can_ask_for_are_read_before_it(void)
     sound_shutdown();
 }
 
+static void test_a_sound_asked_for_first_is_read_before_the_list(void)
+{
+    const char *log;
+    const char *first;
+    const char *second;
+    unsigned int size;
+
+    fake_files_reset();
+    fake_audio_reset();
+    run_log_open("run.log");
+    fake_files_add("set/scripts/audio_names.txt", (const unsigned char *)audio_names, (unsigned int)strlen(audio_names));
+    system_sounds_load("set/scripts");
+    sound_engine_init("sounds");
+    system_sounds_prepare();
+    system_sounds_prepare_first(26);
+    system_sounds_prepare_first(99);
+    CHECK(!sound_is_prepared("sys_026"));
+    fake_audio_thread_pump(AUDIO_THREAD_SOUND, 1);
+    CHECK(sound_is_prepared("sys_026"));
+    CHECK(!sound_is_prepared("sys_001"));
+    fake_audio_thread_pump(AUDIO_THREAD_SOUND, 3);
+    CHECK(sound_is_prepared("sys_001"));
+    CHECK(sound_prepare_is_done());
+    log = (const char *)fake_files_contents("run.log", &size);
+    first = strstr(log, "sound file_missing name=sys_026");
+    second = strstr(log, "sound file_missing name=sys_001");
+    CHECK(first != NULL && second != NULL && first < second);
+    sound_shutdown();
+    CHECK(sound_is_prepared("sys_001"));
+}
+
 int main(void)
 {
+    test_a_sound_asked_for_first_is_read_before_the_list();
     test_the_sounds_a_press_can_ask_for_are_read_before_it();
     test_the_kinds_are_read_from_the_scripts_audio_names();
     test_a_missing_file_leaves_no_sounds();

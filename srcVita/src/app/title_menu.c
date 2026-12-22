@@ -32,8 +32,6 @@
 #define GLOW_DIRECTIONS 8
 #define GLOW_RINGS 2
 #define GLOW_STEP 5.0f
-#define CURSOR_SOUND_KIND 1
-#define PICK_SOUND_KIND 26
 
 #define LOGO_CENTRE_Y 118.0f
 #define LOGO_WIDTH 600.0f
@@ -364,7 +362,7 @@ static int next_in_direction(int from, float dx, float dy)
 static void steer(unsigned int pressed)
 {
     if (pressed & (INPUT_UP | INPUT_DOWN | INPUT_LEFT | INPUT_RIGHT)) {
-        sound(CURSOR_SOUND_KIND);
+        sound(TITLE_CURSOR_SOUND_KIND);
     }
     if (pressed & INPUT_UP) {
         cursor = next_in_direction(cursor, 0.0f, -1.0f);
@@ -394,7 +392,7 @@ static void leave_with(enum title_menu_request wanted, int chapter)
     request = wanted;
     request_chapter = chapter;
     run_log_write("title leave request=%d chapter=%d", (int)wanted, chapter);
-    sound(PICK_SOUND_KIND);
+    sound(TITLE_PICK_SOUND_KIND);
     enter(TITLE_PHASE_HOLDING);
 }
 
@@ -454,18 +452,18 @@ static void pick(void)
         break;
     case TITLE_ITEM_NEW_GAME:
         if (shown[TITLE_ITEM_CONTINUE]) {
-            sound(CURSOR_SOUND_KIND);
+            sound(TITLE_CURSOR_SOUND_KIND);
             ask(JOB_NEW_GAME, "row.new_game_ask", NULL);
         } else {
             leave_with(TITLE_REQUEST_NEW_GAME, 0);
         }
         break;
     case TITLE_ITEM_ERASE:
-        sound(CURSOR_SOUND_KIND);
+        sound(TITLE_CURSOR_SOUND_KIND);
         ask(JOB_ERASE, "row.reset_ask", "bar.reset_warning");
         break;
     default:
-        sound(CURSOR_SOUND_KIND);
+        sound(TITLE_CURSOR_SOUND_KIND);
         open_submenu(cursor);
         break;
     }
