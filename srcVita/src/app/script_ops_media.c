@@ -258,12 +258,43 @@ static int a_tap_opens_its_talk(const struct script_balloon *balloon)
     return balloon->label != NULL && (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS || balloon->kind == SCRIPT_BALLOON_KIND_TAP_DOTS);
 }
 
+static void balloon_anchor(const struct script_machine *machine, const struct script_balloon *balloon, float *x, float *y)
+{
+    const struct script_actor *actor;
+
+    actor = &machine->objects[balloon->owner_object].actor;
+    if (balloon->placement == SCRIPT_BALLOON_AT_WORLD_POINT) {
+        *x = balloon->offset_x;
+        *y = balloon->offset_y;
+    } else if (balloon->placement == SCRIPT_BALLOON_AT_SCREEN_POINT) {
+        *x = (float)(machine->camera_x - machine->world_origin_x) + balloon->offset_x;
+        *y = (float)(machine->camera_y - machine->world_origin_y) + balloon->offset_y;
+    } else {
+        *x = (float)(actor->x + actor->points[0][0]) + balloon->offset_x;
+        *y = (float)(actor->y + actor->points[0][1]) + balloon->offset_y;
+    }
+}
+
+int script_balloon_is_in_view(const struct script_machine *machine, const struct script_balloon *balloon)
+{
+    float x;
+    float y;
+
+    if (balloon->tap_group != SCRIPT_TAP_GROUP_LEFT || balloon->owner_object == SCRIPT_NO_OBJECT || machine->outputs->tap_balloon_can_be_seen == NULL) {
+        return 1;
+    }
+    balloon_anchor(machine, balloon, &x, &y);
+    return machine->outputs->tap_balloon_can_be_seen(x, y);
+}
+
 static void deliver_the_tap(struct script_machine *machine, int slot)
 {
     struct script_balloon *balloon;
 
     balloon = &machine->balloons[slot];
-    if (a_tap_opens_its_talk(balloon)) {
+    if (balloon->is_out_of_reach) {
+        script_machine_send(machine, "*", "talk", "out of range");
+    } else if (a_tap_opens_its_talk(balloon)) {
         script_talk_open(machine, balloon->label);
     } else if (balloon->tap_sets_a_flag) {
         (void)script_flags_write_known(&machine->flags, balloon->tap_flag, 1);
@@ -306,14 +337,16 @@ int script_balloons_tap(struct script_machine *machine, int tap_group)
         struct script_balloon *balloon;
 
         balloon = &machine->balloons[index];
-        if (balloon->tap_group != tap_group || !script_balloon_takes_a_tap(balloon)) {
+        if (balloon->tap_group != tap_group || !script_balloon_takes_a_tap(balloon) || !script_balloon_is_in_view(machine, balloon)) {
             continue;
         }
-        script_hints_player_did(machine, SCRIPT_ROUTE_TAP_BALLOON, NULL);
+        if (!balloon->is_out_of_reach) {
+            script_hints_player_did(machine, SCRIPT_ROUTE_TAP_BALLOON, NULL);
+        }
         taken = 1;
         balloon->was_tapped = 1;
         balloon->closes_in_ticks = SCRIPT_TAP_BALLOON_CLOSE_TICKS;
-        if (balloon->has_a_heard_flag) {
+        if (balloon->has_a_heard_flag && !balloon->is_out_of_reach) {
             script_flags_write(&machine->flags, balloon->heard_flag, 1);
         }
         if (machine->outputs->sound_played != NULL) {
@@ -330,23 +363,6 @@ int script_balloons_tap(struct script_machine *machine, int tap_group)
         }
     }
     return taken;
-}
-
-static void balloon_anchor(const struct script_machine *machine, const struct script_balloon *balloon, float *x, float *y)
-{
-    const struct script_actor *actor;
-
-    actor = &machine->objects[balloon->owner_object].actor;
-    if (balloon->placement == SCRIPT_BALLOON_AT_WORLD_POINT) {
-        *x = balloon->offset_x;
-        *y = balloon->offset_y;
-    } else if (balloon->placement == SCRIPT_BALLOON_AT_SCREEN_POINT) {
-        *x = (float)(machine->camera_x - machine->world_origin_x) + balloon->offset_x;
-        *y = (float)(machine->camera_y - machine->world_origin_y) + balloon->offset_y;
-    } else {
-        *x = (float)(actor->x + actor->points[0][0]) + balloon->offset_x;
-        *y = (float)(actor->y + actor->points[0][1]) + balloon->offset_y;
-    }
 }
 
 int script_balloons_are_live(const struct script_machine *machine)
@@ -476,10 +492,40 @@ static void report_the_look(struct script_machine *machine, int slot, enum scrip
     memset(&look, 0, sizeof(look));
     look.entry = entry;
     look.was_heard = machine->balloons[slot].was_heard;
+    look.is_out_of_reach = machine->balloons[slot].is_out_of_reach;
     if (entry == SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE) {
         script_soul_core_position(machine, machine->soul.active_object, machine->soul.active_slot, &look.core_x, &look.core_y);
     }
     machine->outputs->tap_balloon_look(slot, &look);
+}
+
+//* native func_020451ec measures from the ghost's core each tick until the tap, and a change only recolors the balloon
+static void measure_the_reach(struct script_machine *machine, int slot)
+{
+    struct script_balloon *balloon;
+    float core_x;
+    float core_y;
+    float x;
+    float y;
+    int is_out_of_reach;
+    int core_object;
+    int core_slot;
+
+    balloon = &machine->balloons[slot];
+    core_object = script_soul_core_the_scripts_see(machine, &core_slot);
+    if (balloon->reach_px == 0 || balloon->was_tapped || balloon->owner_object == SCRIPT_NO_OBJECT || core_object < 0) {
+        return;
+    }
+    script_soul_core_position(machine, core_object, core_slot, &core_x, &core_y);
+    balloon_anchor(machine, balloon, &x, &y);
+    is_out_of_reach = (x - core_x) * (x - core_x) + (y - core_y) * (y - core_y) >= (float)balloon->reach_px * (float)balloon->reach_px;
+    if (is_out_of_reach == balloon->is_out_of_reach) {
+        return;
+    }
+    balloon->is_out_of_reach = is_out_of_reach;
+    if (!balloon->open_is_pending && !balloon->is_hidden) {
+        report_the_look(machine, slot, SCRIPT_TAP_BALLOON_OPENS);
+    }
 }
 
 static enum script_tap_balloon_entry take_off(struct script_machine *machine, struct script_balloon *balloon)
@@ -507,6 +553,7 @@ void script_balloons_report_changes(struct script_machine *machine)
             continue;
         }
         play_the_sound_of(machine, balloon);
+        measure_the_reach(machine, index);
         if (!balloon->open_is_pending) {
             report_moved(machine, index);
             continue;

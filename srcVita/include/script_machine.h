@@ -276,6 +276,7 @@ struct script_balloon {
     unsigned int tap_flag;
     int is_hidden;
     int reach_px;
+    int is_out_of_reach;
     int tap_keeps_the_camera;
     int was_tapped;
     int closes_in_ticks;
@@ -901,6 +902,7 @@ void script_balloons_count_down(struct script_machine *machine);
 void script_balloons_close_the_timed_ones(struct script_machine *machine);
 void script_balloons_report_changes(struct script_machine *machine);
 int script_balloons_tap(struct script_machine *machine, int tap_group);
+int script_balloon_is_in_view(const struct script_machine *machine, const struct script_balloon *balloon);
 int script_balloon_takes_a_tap(const struct script_balloon *balloon);
 int script_balloons_one_is_closing_after_a_tap(const struct script_machine *machine);
 int script_balloons_can_be_tapped(const struct script_machine *machine, int tap_group);

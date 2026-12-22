@@ -230,6 +230,7 @@
 #define NATIVE_TAP_COLUMN_PIXELS 64.0f
 #define NATIVE_TAP_SHEET_HEIGHT 384.0f
 #define NATIVE_TAP_DOTS_COLUMN 2
+#define OUT_OF_REACH_BRIGHTNESS (16.0f / 31.0f)
 #define TAP_MARKS_X 480.0f
 #define TAP_MARKS_Y 52.5f
 #define TAP_DOT_SIZE 12.0f
@@ -325,6 +326,7 @@ struct tap_balloon {
     int tap_group;
     enum script_tap_balloon_entry entry;
     int was_heard;
+    int is_out_of_reach;
     int flight_ticks;
     float core_x;
     float core_y;
@@ -1231,6 +1233,20 @@ static void place_in_flight(const struct tap_balloon *balloon, float *x, float *
     *y = start_y + (TAP_MARKS_Y - start_y) * along;
 }
 
+//* native func_020451ec gives a balloon out of reach the color 0x10 of 0x1f, and the PC shows the same grey at 4693 s
+static struct renderer_color tap_balloon_tint(const struct tap_balloon *balloon)
+{
+    struct renderer_color tint;
+
+    tint = white;
+    if (balloon->is_out_of_reach) {
+        tint.red = OUT_OF_REACH_BRIGHTNESS;
+        tint.green = OUT_OF_REACH_BRIGHTNESS;
+        tint.blue = OUT_OF_REACH_BRIGHTNESS;
+    }
+    return tint;
+}
+
 static void draw_native_tap_picture(const struct cached_texture *sheet, const struct tap_balloon *balloon, float x, float y, struct tap_balloon_picture picture, float scale)
 {
     float width;
@@ -1240,7 +1256,7 @@ static void draw_native_tap_picture(const struct cached_texture *sheet, const st
     column = (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS ? 0 : NATIVE_TAP_DOTS_COLUMN) + (balloon->was_heard ? 1 : 0);
     width = NATIVE_TAP_COLUMN_PIXELS * VITA_PIXELS_PER_DS_PIXEL * scale;
     height = (float)picture.rows * VITA_PIXELS_PER_DS_PIXEL * scale;
-    draw_slice(sheet, x - width / 2.0f, y - height / 2.0f, width, height, (float)column / NATIVE_TAP_COLUMNS, (float)picture.row / NATIVE_TAP_SHEET_HEIGHT, 1.0f / NATIVE_TAP_COLUMNS, (float)picture.rows / NATIVE_TAP_SHEET_HEIGHT, white);
+    draw_slice(sheet, x - width / 2.0f, y - height / 2.0f, width, height, (float)column / NATIVE_TAP_COLUMNS, (float)picture.row / NATIVE_TAP_SHEET_HEIGHT, 1.0f / NATIVE_TAP_COLUMNS, (float)picture.rows / NATIVE_TAP_SHEET_HEIGHT, tap_balloon_tint(balloon));
 }
 
 static void draw_native_tap_balloon(const struct cached_texture *sheet, const struct tap_balloon *balloon)
@@ -1373,7 +1389,7 @@ static void draw_dots_balloon(const struct cached_texture *art, const struct cac
         return;
     }
     tap_balloon_center(balloon, &x, &y);
-    draw_tap_balloon_art(art, x, y, TAP_OVAL_WITH_TAIL_WIDTH * width_scale, TAP_OVAL_WITH_TAIL_HEIGHT * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_WITH_TAIL_CELL_HEIGHT, white);
+    draw_tap_balloon_art(art, x, y, TAP_OVAL_WITH_TAIL_WIDTH * width_scale, TAP_OVAL_WITH_TAIL_HEIGHT * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, TAP_OVAL_WITH_TAIL_CELL_HEIGHT, tap_balloon_tint(balloon));
     if (sheet == NULL || balloon->age_ticks < TAP_CONTENT_SHOWS_AT || (is_a_hint && is_closing)) {
         return;
     }
@@ -1565,6 +1581,7 @@ void script_ui_view_tap_balloon_look(int slot, const struct script_tap_balloon_l
     balloon = &tap_balloons[slot];
     balloon->entry = look->entry;
     balloon->was_heard = look->was_heard;
+    balloon->is_out_of_reach = look->is_out_of_reach;
     balloon->core_x = look->core_x;
     balloon->core_y = look->core_y;
     if (look->entry == SCRIPT_TAP_BALLOON_HIDDEN) {
@@ -1572,6 +1589,18 @@ void script_ui_view_tap_balloon_look(int slot, const struct script_tap_balloon_l
     } else if (look->entry == SCRIPT_TAP_BALLOON_COMES_BACK) {
         balloon->age_ticks = TAP_OPENED_BY_THEN;
     }
+}
+
+//* native func_020453fc refuses a tap past the DS screen, and the port's picture is wider, so any part of the balloon in it counts
+int script_ui_view_tap_balloon_can_be_seen(float anchor_x, float anchor_y)
+{
+    float half;
+    float x;
+    float y;
+
+    half = NATIVE_TAP_COLUMN_PIXELS * VITA_PIXELS_PER_DS_PIXEL / 2.0f;
+    scene_view_world_to_screen(scene_stage_view(), anchor_x, anchor_y, &x, &y);
+    return x > -half && x < (float)RENDERER_WIDTH + half && y > -half && y < (float)RENDERER_HEIGHT + half;
 }
 
 void script_ui_view_tap_balloon_moved(int slot, float anchor_x, float anchor_y)

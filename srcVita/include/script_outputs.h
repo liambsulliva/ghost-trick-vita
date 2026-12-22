@@ -92,6 +92,7 @@ enum script_tap_balloon_entry {
 struct script_tap_balloon_look {
     enum script_tap_balloon_entry entry;
     int was_heard;
+    int is_out_of_reach;
     float core_x;
     float core_y;
 };
@@ -278,6 +279,7 @@ struct script_outputs {
     void (*balloon_closed)(int slot);
     void (*balloon_shaken)(int slot, int strength, int ticks);
     void (*tap_balloon_look)(int slot, const struct script_tap_balloon_look *look);
+    int (*tap_balloon_can_be_seen)(float anchor_x, float anchor_y);
     void (*music_prepared)(int id);
     void (*music_started)(int id);
     void (*music_started_at)(int id, int volume, int fade_in_ticks);

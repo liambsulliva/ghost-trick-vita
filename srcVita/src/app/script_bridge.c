@@ -1255,6 +1255,7 @@ static const struct script_outputs bridge_outputs = {
     .balloon_closed = on_balloon_closed,
     .balloon_shaken = on_balloon_shaken,
     .tap_balloon_look = script_ui_view_tap_balloon_look,
+    .tap_balloon_can_be_seen = script_ui_view_tap_balloon_can_be_seen,
     .music_prepared = on_music_prepared,
     .music_started = on_music_started,
     .music_started_at = on_music_started_at,
