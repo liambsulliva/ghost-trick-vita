@@ -426,6 +426,9 @@ static void open_title(int with_the_logo)
         play_opening();
         return;
     }
+    //* a press can come a second after the title does, and the whole list of system sounds takes several to read
+    system_sounds_prepare_first(TITLE_PICK_SOUND_KIND);
+    system_sounds_prepare_first(TITLE_CURSOR_SOUND_KIND);
     if (with_the_logo) {
         title_menu_open_after_the_logo();
     } else {

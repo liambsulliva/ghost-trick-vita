@@ -7,6 +7,9 @@
 //* a player who skips through talk covers one window in about a second, and a song can take two to load
 #define READ_AHEAD_SONG_WINDOWS 3u
 #define READ_AHEAD_KEEP_BEHIND_TICKS 30
+//* a start waits for the sounds of its first second, and for a song due before a slow read of two seconds could end
+#define READ_AHEAD_START_SOUND_TICKS 60u
+#define READ_AHEAD_START_SONG_TICKS 240u
 #define READ_AHEAD_STEPS_BETWEEN_SOUND_ASKS 15
 
 void read_ahead_clear(void);
@@ -14,6 +17,8 @@ int read_ahead_use_timeline(const char *text, unsigned int text_size);
 void read_ahead_add_text(const char *script_name, const char *text, unsigned int text_size);
 void read_ahead_note_song(const char *name, unsigned int tick);
 void read_ahead_note_mark(const char *what, const char *name, unsigned int tick);
+int read_ahead_prepare_the_start_of(const char *script_name);
+int read_ahead_start_is_ready(const char *script_name);
 int read_ahead_step(unsigned int tick);
 unsigned int read_ahead_planned_tick(unsigned int tick);
 const char *read_ahead_next_script(void);

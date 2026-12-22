@@ -754,6 +754,9 @@ static void request_audio(void)
     int index;
 
     preload_music_name = NULL;
+    if (read_ahead_prepare_the_start_of(entry)) {
+        return;
+    }
     for (index = 0; index < data->tables.preload_row_count; index++) {
         const struct script_preload_row *row;
 
@@ -888,7 +891,7 @@ static int audio_is_ready(void)
 {
     int is_ready;
 
-    is_ready = preload_music_name == NULL || music_prepare_is_done(preload_music_name);
+    is_ready = preload_music_name != NULL ? music_prepare_is_done(preload_music_name) : read_ahead_start_is_ready(entry);
     if (!is_ready && clock_now_us() - audio_wait_started_us > LONGEST_AUDIO_PRELOAD_US) {
         run_log_write("script audio_wait_gave_up name=%s", entry);
         return 1;

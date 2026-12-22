@@ -5293,6 +5293,32 @@ The class: anything in front of a closed beam. The autoplay route has ten effect
 
 Guard: `tests/unit/test_effects_show_in_their_view.c` checks 18 effects, the flame and the cores against an open and a closed beam at each key in both sets, and that a faded beam covers nothing. Four mutations cover it.
 
+### 692. The title's confirm sound started late
+
+A press on Continue about 1.5 seconds after the title opened played `sys_026` 106 to 269 ms late in nine of ten Vita logs on 738f5a3c, 589e2271 and 8cdea5b9.
+
+**Native:** op 0x10b (`func_0202a0c0`, `func_0202a890`) starts an effect that is already in memory, so a press sounds at once.
+
+**Cause:** the app asked for every system sound in the order of `audio_names.txt`. Each takes 150 to 300 ms to read and decode, and `sys_026` is near the end of the list.
+
+**Fix:** `sound_request_prepare_first` puts a sound in front of the whole prepare list. The title asks that way for the two sounds its own presses play, each time it opens. A missing file also keeps its slot while others are free, so nothing waits for it.
+
+Guard: `tests/unit/test_system_sounds.c` and `tests/integration/test_viewer_app.c` check the reading order.
+
+### 693. A loaded save started without its own first song
+
+After Continue or a chapter pick, the first song of the new scene was late in 12 of 135 scenes. The worst is `bgm23_new` in `st02_game023`, 1.9 seconds. These numbers come from a model of the sound loader, with load times taken from the Vita logs and the new Remastered plan. The same model found an effect 101 to 169 ms late in three scenes.
+
+**Native:** op 0x106 (`func_0202a044`, `func_0202a450`) loads the song inside the script call, so the scene can't run ahead of it.
+
+**Cause:** the start waited for the first song in `chain.preload`, which belongs to the opening scene. A save starts at a later scene, so its songs and effects were asked for on the first tick.
+
+**Fix:** `read_ahead_prepare_the_start_of` looks up the scene about to start in the art plan. The start asks for its effects in the first 60 ticks and its first song in the first 240, and `audio_is_ready` waits for those, up to the old limit of ten seconds. A scene the plan doesn't name still uses `chain.preload`.
+
+The class: any scene a player can start from, in both sets, because both go through the same plan. In one pass from start to credits the model has no effect and no song 100 ms late.
+
+Guard: `tests/unit/test_read_ahead.c` checks which cues a start waits for, and `tests/integration/test_viewer_app.c` checks that a saved scene doesn't begin before its own song is in memory. Twelve mutations cover both root causes.
+
 ## Still open
 
 A player can see or hear these:
