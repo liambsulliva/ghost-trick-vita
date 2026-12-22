@@ -1507,6 +1507,7 @@ static void draw_dark_cover_effects(void)
     struct class_effect_view view;
     const struct scene_stage *stage;
     struct renderer_rect whole;
+    float ds_screen_top;
     int count;
     int index;
 
@@ -1523,6 +1524,8 @@ static void draw_dark_cover_effects(void)
     }
     stage = scene_stage_view();
     scene_view_world_to_screen(stage, 0.0f, 0.0f, &view.center_x, &view.center_y);
+    scene_view_world_to_screen(stage, stage->camera_x + stage->shake_x - stage->object_origin_x, 0.0f, &view.ds_screen_left, &ds_screen_top);
+    view.ds_screen_left = view.ds_screen_left * COVER_PIXELS_PER_SCREEN_PIXEL;
     view.center_x = view.center_x * COVER_PIXELS_PER_SCREEN_PIXEL;
     view.center_y = view.center_y * COVER_PIXELS_PER_SCREEN_PIXEL;
     view.camera_x = 0.0f;

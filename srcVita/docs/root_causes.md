@@ -4824,6 +4824,16 @@ The class: every DS narration where some pages have the tag and others don't. A 
 
 Guard: `narration_message` reads each page's own tag, and a narration line that would leave the bottom of the screen stops the bake. `test_ds_set_text.py` covers a tag on either page and the last height that fits. Three mutations cover it.
 
+### 591. The minister's half of the kidnappers' call was black
+
+In Chapter 10 the kidnappers ring the minister (DS video 4:48:59). In both sets most of his half of the split screen was black, and the kidnappers' dark house was fully lit. T9 saw it in Mac renders of `st09_game003`.
+
+Effect 229 darkens half of the screen. Native `func_0204c5c4` gives kind 0x8014 a sheet 128 pixels wide, and `func_02061e90` places it on the screen without the camera. At x 128 it covers the right half, and the candle opens it. The port darkened everything left of x, and measured x in the room, whose objects stand 70 pixels to the left there.
+
+The class: every spawn of effect 229, in both sets. Effects 151 and 228 are the same native class with a sheet as large as the screen, so they were right. The fix needs no bake.
+
+Guard: `tests/unit/test_circles_open_the_darkness.c` checks both halves at two cameras and with the objects moved 70 pixels. Two mutations cover it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
