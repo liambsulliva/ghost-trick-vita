@@ -75,8 +75,8 @@ def message(*lines):
     return {"pages": [[[{"items": items} for items in lines]]]}
 
 
-def letters(count, centered=False):
-    return ([("control", ds_balloons.CENTER_LINE_CODE, ())] if centered else []) + [("char", LETTER)] * count
+def letters(count):
+    return [("char", LETTER)] * count
 
 
 def solid_columns(picture, row):
@@ -112,11 +112,16 @@ class OvalTests(unittest.TestCase):
         rows, images, _ = compose_one(0, letters(30))
         self.assertEqual(images[rows[0]["parts"][0]["texture"]].width, 256)
 
-    def test_a_centred_line_sits_in_the_middle_and_a_plain_line_at_the_left(self):
-        text = ds_balloons.text_picture(fake_font(), message(letters(2, centered=True), letters(2))["pages"][0][0], ds_balloons.shape_for(0, [30, 10], FakeTables(), pictures))
-        first = solid_columns(text, ds_balloons.MORE_LINES_TOP + 6 + LETTER_ROWS[0])
-        second = solid_columns(text, ds_balloons.MORE_LINES_TOP + 6 + 16 + LETTER_ROWS[0])
-        self.assertGreater(first[0], second[0])
+    def test_every_line_of_every_kind_sits_in_the_middle_with_no_centre_code(self):
+        for kind in ds_balloons.OVAL_KINDS + ds_balloons.THORN_KINDS:
+            widths = [2 * LETTER_WIDTH, 8 * LETTER_WIDTH]
+            shape = ds_balloons.shape_for(kind, widths, FakeTables(), pictures)
+            text = ds_balloons.text_picture(fake_font(), message(letters(2), letters(8))["pages"][0][0], shape)
+            left = shape["left"] + shape["text_left"]
+            top = shape["top"] + shape["space"][3]
+            for row, width in enumerate(widths):
+                columns = solid_columns(text, top + row * (16 + shape["space"][0]) + LETTER_ROWS[0])
+                self.assertEqual(columns[0], left + (shape["span"] - width - 1) // 2, (kind, row))
 
 
 class ThornTests(unittest.TestCase):

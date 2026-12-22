@@ -49,7 +49,6 @@ MANY_LINES_GAP = 1
 LINE_LIMIT = 3
 LINE_SLOT_WIDTH = 0x100
 LINE_SLOT_HEIGHT = 0x14
-CENTER_LINE_CODE = 3
 INK_COLOR = 15
 CLEAR_INDEX = 0
 OPAQUE = 255
@@ -166,10 +165,6 @@ def balloon_lines(message):
     return lines[:LINE_LIMIT]
 
 
-def line_is_centered(line):
-    return any(item[0] == "control" and item[1] == CENTER_LINE_CODE for item in line["items"])
-
-
 def shape_for(kind, widths, tables, pictures):
     if kind in OVAL_KINDS:
         return oval_shape(kind, len(widths), widths, tables, pictures)
@@ -187,7 +182,7 @@ def text_picture(font, lines, shape):
     color = INK_COLOR
     for row_index, line in enumerate(lines):
         pixels, width, _icons, color = ds_text.draw_items(font, line["items"], color)
-        offset = (int((shape["span"] - (width + 1)) / 2) & 0xff) if line_is_centered(line) else 0
+        offset = int((shape["span"] - (width + 1)) / 2) & 0xff
         left = shape["left"] + shape["text_left"] + offset
         top = shape["top"] + shift + row_index * (font.shape["line_height"] + margin)
         for x, y, index in pixels:

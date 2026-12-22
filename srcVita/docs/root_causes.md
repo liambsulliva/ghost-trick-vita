@@ -2053,7 +2053,7 @@ Guard: with sharp art on, the app draws the rewind button whole from `rewind_but
 
 ### 270. Thought and shout balloons did not draw in DS mode
 
-The remastered set builds its balloon rows in `chapter_assets.expand` from Android bubble art and a text texture per label; `ds_set.expand` never built them, so the DS set wrote an empty `balloons.txt` and every op 0x51 balloon logged `no_balloon_row`. Native draws a worded balloon (`uBalloonPicture`, `func_02044b48`) as one texture that text parser type 1 composes: ovals (`func_0201a254`, `func_0201a680`) from pieces 110 to 113 for one line or 116 to 119 for two or three on canvas 109 or 115, the middle a run of 6-pixel segments as wide as the widest line; thorns (`func_0201a3ac`) from 114, 108 or 107 by width; the palette from `cpac_2d.bin` block 0 entry 7 (`func_0201a97c`); text in the balloon font placed by `func_0201aa88`, control code 3 centring a line (`func_0201a1b4`). The shape grows white over 8 ticks, then the real palette shows the text (`func_02044800`, `func_02044d7c`).
+The remastered set builds its balloon rows in `chapter_assets.expand` from Android bubble art and a text texture per label; `ds_set.expand` never built them, so the DS set wrote an empty `balloons.txt` and every op 0x51 balloon logged `no_balloon_row`. Native draws a worded balloon (`uBalloonPicture`, `func_02044b48`) as one texture that text parser type 1 composes: ovals (`func_0201a254`, `func_0201a680`) from pieces 110 to 113 for one line or 116 to 119 for two or three on canvas 109 or 115, the middle a run of 6-pixel segments as wide as the widest line; thorns (`func_0201a3ac`) from 114, 108 or 107 by width; the palette from `cpac_2d.bin` block 0 entry 7 (`func_0201a97c`); text in the balloon font placed by `func_0201aa88`, which centres every line (root cause 594). The shape grows white over 8 ticks, then the real palette shows the text (`func_02044800`, `func_02044d7c`).
 
 The class: a table the app reads that one set builds and the other never does. And a second: a balloon row found by its label alone, though six labels open with two different kinds.
 
@@ -4853,6 +4853,16 @@ The label followed script flag 0x1020 alone. Native `func_02011454` also reads t
 The class: a scene that sets the flag while a call splits the screen. In a replay of the whole story on each set, the flag came on and stayed on 12 times, and only this one was during a split call. The fix needs no bake.
 
 Guard: `tests/unit/test_side_hourglass.c` sets the flag during a split call and expects no label, then starts a rescue and expects it. It also checks that a call during a rescue keeps the label. One mutation covers it.
+
+### 594. The words in the DS balloons sat at the left
+
+In the DS set, "This way!", "Ouch!", "Achoo!" and "Who are you?!" sat against the left side of their balloon. In balloons with two lines, such as "Whew! / That was close!", the shorter line did too. The DS video shows every line centred (17:27, 25:56 and 8:12:00). T9 saw it in Mac renders of `st14_game033`.
+
+The baker centred only the lines that hold text code 3. Native code 3 marks its line through `func_0201a1b4`, and `func_0201aa78` marks every line the same way. `func_0201a04c` calls it before the first line and `func_0201a148` calls it after each newline, through a slot of the class table, so a search for the function's address doesn't show the call. Running the cartridge's code on these messages in an ARM interpreter gave a mark on every line.
+
+The class: every balloon line without code 3, in every language of the DS set. The fix needs a DS bake.
+
+Guard: `tests/tools/test_ds_balloons.py` checks the left edge of both lines of a two-line balloon of every kind, with no code in the text. One mutation covers it.
 
 ## Still open
 
