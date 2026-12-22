@@ -15,6 +15,11 @@
 
 #define BLACK_DARKNESS 151
 #define DARK_HALF 229
+#define CHANDELIER_DARKNESS 193
+#define LAMP_IN_THE_DARK 192
+#define LAMP_RADIUS 64.0f
+#define TICKS_TO_LIGHT_UP 70
+#define CHANDELIER_IS_LIT 1
 #define NIGHT_GOGGLES 57
 #define DOOR_LIGHT 64
 #define LANTERN 227
@@ -196,8 +201,35 @@ static void test_the_dark_half_stays_on_the_screen(void)
     }
 }
 
+//* the glow's edge has to be as dark as the room around it, before and after the chandelier is lit
+static void test_the_lamp_dims_with_the_room(void)
+{
+    int room;
+    int tick;
+
+    set_up_a_dark_room();
+    script_view_effect_deleted("dark");
+    script_view_class_effect_spawned(class_effects_find(CHANDELIER_DARKNESS), "room", 0.0f, 0.0f);
+    script_view_class_effect_spawned(class_effects_find(LAMP_IN_THE_DARK), "lamp", MIDDLE_X, MIDDLE_Y);
+    draw_the_room();
+    room = darkness_at(4.0f, 4.0f);
+    CHECK(room > 0);
+    script_view_effect_status_set("room", CHANDELIER_IS_LIT);
+    for (tick = 0; tick < TICKS_TO_LIGHT_UP; tick++) {
+        float x;
+
+        script_view_advance();
+        draw_the_room();
+        for (x = MIDDLE_X; x < MIDDLE_X + LAMP_RADIUS; x += 1.0f) {
+            CHECK(darkness_at(x, MIDDLE_Y) <= darkness_at(4.0f, 4.0f));
+        }
+    }
+    CHECK(darkness_at(4.0f, 4.0f) < room);
+}
+
 int main(void)
 {
+    test_the_lamp_dims_with_the_room();
     test_the_dark_half_stays_on_the_screen();
     test_a_light_opens_the_darkness_where_it_stands();
     test_a_door_s_light_falls_to_its_left();
