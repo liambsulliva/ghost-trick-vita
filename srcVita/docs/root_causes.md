@@ -4238,9 +4238,9 @@ The DS has one soundtrack. Native `func_0202a080` sets the volume of the playing
 
 In Chapter 13 on Remastered, song 22 stopped at 46.379 s. The player waited until the cue at 68.358 s to load song 32. Reading and opening it took 514 ms. Playback started 524 ms late.
 
-Native `func_0202a044` calls `func_0202a450`, which reuses the selected song. The Vita has room for one music file. The replay now records each music cue in the scene plan. During silence the player prepares the first upcoming song in the window. A script request takes priority, and an outgoing song finishes its fade before the loader uses its space.
+Native `func_0202a044` calls `func_0202a450`, which reuses the selected song. The replay now records each music cue in the scene plan. During silence the player prepares the first upcoming song in the window. A script request takes priority.
 
-`test_read_ahead.py` and `test_read_ahead.c` check the song rows and which one to load. `test_music_engine` checks the fade, a competing script request and playback without a second read. Rebuild both read-ahead plans and check song 32 at Jowd’s confession. Measure direct changes between songs separately. The same buffer holds the outgoing song until it stops.
+`test_read_ahead.py` and `test_read_ahead.c` check the song rows and which one to load. `test_music_engine` checks the fade, a competing script request and playback without a second read. Rebuild both read-ahead plans and check song 32 at Jowd’s confession. Root cause 553 covers direct changes between songs.
 
 ### 520. Narration crossed the gunman’s coat at the edge of the lab
 
@@ -4541,6 +4541,30 @@ With DS art, ten seconds of the flashlight scene in Chapter 16 ran at 23 to 27 f
 The class: every capped frame in either set whose work passes a vblank. The Chapter 10 phone call and the Chapter 16 light trick ran at 20 fps for the same reason, and only making them draw in under 16.7 ms helped.
 
 Guard: `renderer_end_frame` counts the vblanks since the last frame ended and waits for the ones that are left. `tests/unit/test_vita_renderer.c` checks frames that pass none, one, two and five vblanks, and the wrap of the 16-bit count. Four mutations cover it. Only a device log proves the pacing.
+
+### 553. A new song started a second late when it replaced another
+
+In Chapter 3 on the Vita with the DS set (`chk-r1c3m-120742`), ten songs started 535 to 1,317 ms after their cue and eight sounds started 105 to 243 ms late.
+
+**Native:** op 0x106 calls `func_0202a044`, which calls `func_0202a450`. That stops the old song with no fade (`func_0202a714`), frees it, and loads the new song into the sound heap. `func_0202a6d8` then starts it, all inside the same script call. A song that is already loaded isn't read again. Op 0x10a calls `func_0202a450` alone, so it stops the old song and loads the new one without starting it.
+
+**Songs:** the port had memory for one song. The next one couldn't load until the old one had faded out and closed its port, about 260 ms after the cue, and a read then took up to two seconds. Hints from the art plan were ignored while a song played. The player now holds two songs. The loader fills the second while the first plays, and a loaded song takes over inside one block of audio (93 ms at most) with a crossfade of 512 frames.
+
+**Memory:** the second song adds 15 MiB to the heap, which is reserved at launch. vitaGL then takes the main memory that is left, less a fixed amount, so its pool shrinks from 207.6 to about 191.9 MB. The picture cache may use what is free at the title less 92 MiB, so it would have lost the 15 MiB. In the replay that made Remastered wait 33.8 s for pictures across the game instead of 25.9 s, and DS the same 7.3 s. The lowest free main memory in the round 1 logs was 73.2 MB on Remastered and 75.9 MB on DS, and 62.3 MB in a longer Remastered run of build `be181080`. The app now keeps 77 MiB free instead of 92, so the cache keeps its 148.9 MB and those lows should fall to about 57, 60 and 47 MB. Every one of those logs has the recorder module loaded. The recorder's own buffers, 7 MB, are in video memory.
+
+**When the memory is missing:** the title's memory limit is fixed, so the heap is the same size at each launch. If the whole heap can't be reserved, newlib refuses every allocation and the app can't start. If only the second song's block is missing, the log says `memory held_blocks=0`. The player then frees the last song before it reads the next one, so songs start late as before but still play. If neither fits, it tries again every second.
+
+**Prepared songs:** op 0x10a at the start of `st15_demo000` prepares song 13, and the script plays song 30 three ticks later. The prepare overwrote song 30, which was loaded and waiting, so it would have started 2.4 s late. The loader now overwrites a song that has already played before one that still waits for its cue.
+
+**Hints:** the plan's clock follows the acts a player passes, and it can reach a cue before the player does. The hint then moved on to a later song, which overwrote the one still waiting. A player who skipped through talk had the opposite problem, because 600 ticks of the plan passed in 1.4 s and the hint came too late. The read-ahead now keeps a song until the script plays it, or until the plan is 600 ticks past its cue. It looks 1,800 ticks ahead for the next song.
+
+**Sounds:** the late ones come from an old plan with no sound rows, so the player first read each sound at its cue. A fresh plan fixes these without a code change.
+
+Sweep on the full DS set baked from `5e482b34`: 382 song starts, 41 of them while another song plays, and 18,039 sounds. One buffer started 59 songs late, and two buffers none. No sound was late. Six more replays at varied player paces started none late either.
+
+Sweep with a fresh plan on Remastered: 379 song starts, 41 of them while another song plays, and 18,024 sounds. One buffer started 58 songs late and no sounds. With two buffers none are late, with original or arranged music and at a varied pace. The installed plan, which lists no sounds or songs, gave 241 late songs and 628 late sounds.
+
+Guard: `make audio-timing` replays the whole game with the set's plan and load times measured on the Vita, and fails when a song or sound would start 100 ms or more after its cue. Run it after each `make read-ahead`. `test_music_engine` checks the handover sample by sample, which song the loader overwrites, and that a missing file never starts another song, and that each song still plays with memory for one. `test_read_ahead` checks how long a hint waits. `test_memory_plan` checks that the picture budget stays the same. After installing both sets, check on the Vita that songs 15, 16, 17 and 20 in Chapter 3 and song 30 in the ending start on their cue. Also check that `main_free` stays well above zero in a long Remastered run. The replay models load times, so it doesn't replace these checks.
 
 ### 554. The remastered choices were black, where the DS ones are orange
 

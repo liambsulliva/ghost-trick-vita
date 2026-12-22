@@ -18,6 +18,7 @@ void fake_files_fail_folder_listing(int should_fail);
 
 void fake_memory_reset(void);
 void fake_memory_set_largest_block(unsigned int bytes);
+void fake_memory_set_most_blocks(int count);
 int fake_memory_blocks_in_use(void);
 
 #endif

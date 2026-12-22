@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <string.h>
 #include "audio_thread.h"
 #include "fakes/fake_audio.h"
@@ -60,6 +61,7 @@ static void test_pages_due_soon_after_the_act_are_read_ahead(void)
 static void test_only_the_next_song_in_the_window_is_prepared(void)
 {
     static const char songs[] = "scene 0 scene\nmusic 5 past\nmusic 300 first\nmusic 400 second\nact 500 waiting\n";
+    unsigned int size;
 
     set_up();
     CHECK_INT(read_ahead_use_timeline(songs, (unsigned int)strlen(songs)), 2);
@@ -69,8 +71,105 @@ static void test_only_the_next_song_in_the_window_is_prepared(void)
     read_ahead_note_mark("script_begun", "scene", 0);
     CHECK_INT(read_ahead_step(10), 1);
     fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 3);
-    CHECK(music_prepare_is_done("first"));
+    CHECK_HAS_TEXT((const char *)fake_files_contents("run.log", &size), "music file_missing name=first");
+    CHECK(strstr((const char *)fake_files_contents("run.log", &size), "name=second") == NULL);
     CHECK(!fake_audio_port_is_open(AUDIO_PORT_MUSIC));
+    music_shutdown();
+}
+
+static void test_the_next_song_is_loaded_before_the_pictures_beside_it(void)
+{
+    static const char songs[] = "scene 0 scene\nart 1700 page_far\nmusic 1750 far\nmusic 1760 farther\n";
+    static const char later[] = "scene 0 scene\nmusic 1900 far\n";
+    unsigned int size;
+
+    set_up();
+    CHECK_INT(read_ahead_use_timeline(songs, (unsigned int)strlen(songs)), 1);
+    fake_audio_reset();
+    run_log_open("run.log");
+    music_engine_init("music");
+    read_ahead_note_mark("script_begun", "scene", 0);
+    CHECK_INT(read_ahead_step(0), 1);
+    CHECK(!pending_path_mentions("page_far"));
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 3);
+    CHECK_HAS_TEXT((const char *)fake_files_contents("run.log", &size), "music file_missing name=far ");
+    CHECK_INT(read_ahead_use_timeline(later, (unsigned int)strlen(later)), 1);
+    read_ahead_note_mark("script_begun", "scene", 0);
+    CHECK_INT(read_ahead_step(0), 0);
+    music_shutdown();
+}
+
+static int tries_to_load(const char *name)
+{
+    char wanted[64];
+    const char *found;
+    unsigned int size;
+    int count;
+
+    snprintf(wanted, sizeof(wanted), "music file_missing name=%s ", name);
+    count = 0;
+    for (found = strstr((const char *)fake_files_contents("run.log", &size), wanted); found != NULL; found = strstr(found + 1, wanted)) {
+        count = count + 1;
+    }
+    return count;
+}
+
+static void step_to(unsigned int from, unsigned int to)
+{
+    for (; from <= to; from++) {
+        read_ahead_step(from);
+    }
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 3);
+}
+
+static void start_songs(const char *songs)
+{
+    set_up();
+    (void)read_ahead_use_timeline(songs, (unsigned int)strlen(songs));
+    fake_audio_reset();
+    run_log_open("run.log");
+    music_engine_init("music");
+    read_ahead_note_mark("script_begun", "scene", 0);
+}
+
+static void test_a_song_the_plan_has_passed_waits_until_it_is_played(void)
+{
+    start_songs("scene 0 scene\nmusic 300 first\nmusic 900 second\nmusic 1000 first\nscene 9000 next_scene\n");
+    step_to(0, 500);
+    CHECK_INT(tries_to_load("first"), 1);
+    CHECK_INT(tries_to_load("second"), 0);
+    read_ahead_note_song("first", 500);
+    step_to(501, 520);
+    CHECK_INT(tries_to_load("second"), 1);
+    read_ahead_note_song("second", 520);
+    step_to(521, 540);
+    CHECK_INT(tries_to_load("first"), 2);
+    music_shutdown();
+}
+
+static void test_a_song_whose_cue_was_skipped_gives_way(void)
+{
+    start_songs("scene 0 scene\nmusic 300 first\nmusic 1500 second\nscene 2000 next_scene\nmusic 2300 third\n");
+    step_to(0, 890);
+    CHECK_INT(tries_to_load("second"), 0);
+    step_to(891, 930);
+    CHECK_INT(tries_to_load("second"), 1);
+    read_ahead_note_mark("script_begun", "next_scene", 931);
+    step_to(931, 950);
+    CHECK_INT(tries_to_load("third"), 1);
+    music_shutdown();
+}
+
+static void test_a_scene_played_again_hints_its_song_again(void)
+{
+    start_songs("scene 0 scene\nmusic 300 first\nmusic 900 second\nscene 9000 next_scene\n");
+    step_to(0, 10);
+    read_ahead_note_song("first", 300);
+    step_to(300, 320);
+    CHECK_INT(tries_to_load("second"), 1);
+    read_ahead_note_mark("script_begun", "scene", 400);
+    step_to(400, 420);
+    CHECK_INT(tries_to_load("first"), 2);
     music_shutdown();
 }
 
@@ -200,6 +299,10 @@ int main(void)
     test_a_roots_plan_names_the_first_scene_for_each_chapter_mark();
     test_a_plan_names_the_script_that_comes_next();
     test_pages_due_soon_after_the_act_are_read_ahead();
+    test_the_next_song_is_loaded_before_the_pictures_beside_it();
+    test_a_song_the_plan_has_passed_waits_until_it_is_played();
+    test_a_song_whose_cue_was_skipped_gives_way();
+    test_a_scene_played_again_hints_its_song_again();
     test_sounds_due_soon_are_decoded_before_their_cue();
     test_only_the_next_song_in_the_window_is_prepared();
     test_sounds_are_asked_for_a_few_times_a_second_and_at_once_in_a_new_scene();

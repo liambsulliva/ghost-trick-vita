@@ -18,7 +18,8 @@
 #include "update_steps.h"
 
 #define READS_WAITING_MOST_WHEN_READING_AHEAD 2
-#define MEMORY_KEPT_FREE_BYTES (92u * 1024u * 1024u)
+//* the lowest free memory seen on the device is 73 MB with 92 MiB kept, and the second song took 15 of those
+#define MEMORY_KEPT_FREE_BYTES (92u * 1024u * 1024u - MEMORY_NEXT_TRACK_BYTES)
 #define BUDGET_MOST_BYTES (256u * 1024u * 1024u)
 #define RETRY_AFTER_FRAMES 15u
 #define LOAD_NOW_MOST_ROUNDS 64u

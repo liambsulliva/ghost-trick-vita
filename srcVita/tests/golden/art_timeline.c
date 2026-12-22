@@ -3,6 +3,7 @@
 #include <string.h>
 #include "host/host_platform.h"
 #include "art_timeline_parts.h"
+#include "audio_timeline.h"
 #include "background_reader.h"
 #include "clock.h"
 #include "file.h"
@@ -19,7 +20,7 @@
 
 #define FRAME_US 16667ULL
 #define HELD_LOOP_US 5000ULL
-#define DEVICE_BUDGET_BYTES 150011888u
+#define DEVICE_BUDGET_BYTES 148897760u
 #define NO_LIMIT_BUDGET_BYTES 4000000000u
 #define WARM_UP_TICKS 1200u
 #define QUIET_TICKS_BEFORE_A_NEW_USE 120u
@@ -238,6 +239,17 @@ void background_reader_wait_for_finished(struct finished_read *finished)
     pop_first_read(finished);
 }
 
+struct audio_timeline_moment audio_timeline_now(void)
+{
+    struct audio_timeline_moment moment;
+
+    moment.now_us = clock_us;
+    moment.tick = script_player_tick();
+    moment.script_name = script_player_script_name();
+    moment.is_counting = is_counting && !records_uses;
+    return moment;
+}
+
 static void record_audio(const char *line)
 {
     struct art_name *sound;
@@ -334,7 +346,7 @@ int main(int argument_count, char **arguments)
     int index;
 
     if (argument_count < 2) {
-        fprintf(stderr, "usage: art_timeline <set folder> [--record 1] [--from tick] [--to tick] [--pace-seed N]\n");
+        fprintf(stderr, "usage: art_timeline <set folder> [--record 1] [--from tick] [--to tick] [--pace-seed N] [--one-song-buffer 1] [--arranged-music 1] [--picture-bytes N]\n");
         return 2;
     }
     records_uses = number_after(argument_count, arguments, "--record", 0);
@@ -347,8 +359,11 @@ int main(int argument_count, char **arguments)
     run_log_watch(note_log_line);
     renderer_init();
     game_settings_defaults(game_settings_now());
+    audio_timeline_use_one_song_buffer(number_after(argument_count, arguments, "--one-song-buffer", 0));
     viewer_app_start(arguments[1]);
-    texture_cache_set_budget(records_uses ? NO_LIMIT_BUDGET_BYTES : DEVICE_BUDGET_BYTES);
+    game_settings_now()->music_type = number_after(argument_count, arguments, "--arranged-music", 0) ? GAME_MUSIC_ARRANGED : GAME_MUSIC_ORIGINAL;
+    game_settings_apply();
+    texture_cache_set_budget(records_uses ? NO_LIMIT_BUDGET_BYTES : (unsigned int)number_after(argument_count, arguments, "--picture-bytes", DEVICE_BUDGET_BYTES));
     viewer_app_play_script("route");
     script_player_set_auto_play(1);
     elapsed_us = FRAME_US;
@@ -364,6 +379,7 @@ int main(int argument_count, char **arguments)
         is_counting = script_player_tick() >= from_tick && script_player_status() == SCENE_PLAYER_RUNNING;
         late_name_count = 0;
         advance_clock(elapsed_us);
+        audio_timeline_step();
         viewer_app_update(&no_input, elapsed_us);
         if (script_player_is_holding_for_art() && is_drawing) {
             if (is_counting && !records_uses) {
@@ -387,6 +403,9 @@ int main(int argument_count, char **arguments)
     }
     for (index = 0; index < script_count && !records_uses; index++) {
         printf("scene %s held_us=%llu holds=%u longest_us=%llu\n", scripts[index].name, scripts[index].held_us, scripts[index].holds, scripts[index].longest_us);
+    }
+    if (!records_uses) {
+        audio_timeline_print_totals();
     }
     fprintf(stderr, "ended tick=%u held_us=%llu\n", script_player_tick(), counted_us);
     return 0;

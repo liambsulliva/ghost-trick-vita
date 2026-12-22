@@ -18,6 +18,7 @@
 #define SOUND_LINE "sound "
 #define MUSIC_LINE "music "
 #define NO_POINT -1
+#define NO_LINE 0xffffffffu
 #define NO_CHAPTER_MARK -1
 
 /*
@@ -47,13 +48,23 @@ static int current_point = NO_POINT;
 static unsigned int reached_at_tick;
 static unsigned int window_start;
 static int steps_until_sounds_are_asked;
+//* the plan's clock can pass a cue before the player does, so a song waits here until the script plays it
+static unsigned int waiting_song_line = NO_LINE;
+static unsigned int first_unplayed_line;
 static struct read_ahead_plan plans[READ_AHEAD_PLAN_MAX];
 static int plan_count;
 static char next_script[READ_AHEAD_NAME_MAX];
 static unsigned int lookahead_ticks = READ_AHEAD_LOOKAHEAD_TICKS;
 
+static void forget_the_songs(void)
+{
+    waiting_song_line = NO_LINE;
+    first_unplayed_line = 0;
+}
+
 void read_ahead_clear(void)
 {
+    forget_the_songs();
     point_count = 0;
     timeline = NULL;
     timeline_size = 0;
@@ -115,6 +126,7 @@ int read_ahead_use_timeline(const char *text, unsigned int text_size)
     timeline_size = text_size;
     point_count = 0;
     current_point = NO_POINT;
+    forget_the_songs();
     scene = NO_POINT;
     for (line_start = 0; line_start < text_size; line_start = line_end + 1) {
         struct timeline_point *point;
@@ -252,6 +264,68 @@ static void move_to(int point, unsigned int tick)
     for (index = point; index > 0 && points[index].tick > kept_from; index--) {
     }
     window_start = points[index].line_start;
+    if (first_unplayed_line > points[point].line_start) {
+        forget_the_songs();
+    }
+    if (waiting_song_line != NO_LINE && waiting_song_line < points[points[point].scene].line_start) {
+        waiting_song_line = NO_LINE;
+    }
+}
+
+static int copy_name(char *copy, const char *name, unsigned int name_length)
+{
+    if (name_length >= ASSET_NAME_MAX) {
+        return 0;
+    }
+    memcpy(copy, name, name_length);
+    copy[name_length] = '\0';
+    return 1;
+}
+
+void read_ahead_note_song(const char *name, unsigned int tick)
+{
+    char planned_name[ASSET_NAME_MAX];
+    const char *text;
+    unsigned int last_tick;
+    unsigned int line_start;
+    unsigned int line_end;
+    unsigned int due_tick;
+    unsigned int length;
+
+    if (current_point == NO_POINT) {
+        return;
+    }
+    last_tick = read_ahead_planned_tick(tick) + lookahead_ticks;
+    line_start = waiting_song_line < window_start ? waiting_song_line : window_start;
+    waiting_song_line = NO_LINE;
+    for (; line_start < timeline_size; line_start = line_end + 1) {
+        line_end = end_of_line(line_start);
+        if (line_end == line_start || !read_line(line_start, line_end, &due_tick, &text, &length)) {
+            continue;
+        }
+        if (due_tick > last_tick) {
+            return;
+        }
+        if (line_start >= first_unplayed_line && line_is(line_start, line_end, MUSIC_LINE) && copy_name(planned_name, text, length) && strcmp(planned_name, name) == 0) {
+            first_unplayed_line = line_end + 1;
+            return;
+        }
+    }
+}
+
+static int keep_the_waiting_song(unsigned int planned_tick)
+{
+    char name[ASSET_NAME_MAX];
+    const char *text;
+    unsigned int due_tick;
+    unsigned int length;
+
+    if (waiting_song_line == NO_LINE || !read_line(waiting_song_line, end_of_line(waiting_song_line), &due_tick, &text, &length) || due_tick + lookahead_ticks < planned_tick || !copy_name(name, text, length)) {
+        waiting_song_line = NO_LINE;
+        return 0;
+    }
+    music_read_ahead(name);
+    return 1;
 }
 
 void read_ahead_note_mark(const char *what, const char *name, unsigned int tick)
@@ -285,7 +359,7 @@ int read_ahead_step(unsigned int tick)
     unsigned int line_start;
     unsigned int line_end;
     int asks_for_sounds;
-    int asked_for_music = 0;
+    int asked_for_music;
     int requested;
 
     if (current_point == NO_POINT) {
@@ -295,7 +369,8 @@ int read_ahead_step(unsigned int tick)
     asks_for_sounds = steps_until_sounds_are_asked == 0;
     steps_until_sounds_are_asked = asks_for_sounds ? READ_AHEAD_STEPS_BETWEEN_SOUND_ASKS - 1 : steps_until_sounds_are_asked - 1;
     planned_tick = read_ahead_planned_tick(tick);
-    requested = 0;
+    asked_for_music = asks_for_sounds && keep_the_waiting_song(planned_tick);
+    requested = asked_for_music;
     for (line_start = window_start; line_start < timeline_size; line_start = line_end + 1) {
         const char *name;
         unsigned int name_length;
@@ -306,23 +381,27 @@ int read_ahead_step(unsigned int tick)
             continue;
         }
         if (due_tick > planned_tick + lookahead_ticks) {
-            break;
+            if (!asks_for_sounds || asked_for_music || due_tick > planned_tick + lookahead_ticks * READ_AHEAD_SONG_WINDOWS) {
+                break;
+            }
+            if (!line_is(line_start, line_end, MUSIC_LINE)) {
+                continue;
+            }
         }
         if (due_tick + READ_AHEAD_KEEP_BEHIND_TICKS < planned_tick) {
             window_start = line_end + 1;
             continue;
         }
-        if (name_length >= sizeof(asset_name)) {
+        if (!copy_name(asset_name, name, name_length)) {
             continue;
         }
-        memcpy(asset_name, name, name_length);
-        asset_name[name_length] = '\0';
         if (line_is(line_start, line_end, ART_LINE)) {
             texture_cache_keep_or_start_reading_ahead(asset_name);
         } else if (asks_for_sounds && line_is(line_start, line_end, SOUND_LINE)) {
             sound_request_prepare(asset_name);
-        } else if (asks_for_sounds && !asked_for_music && due_tick > planned_tick && line_is(line_start, line_end, MUSIC_LINE)) {
+        } else if (asks_for_sounds && !asked_for_music && due_tick >= planned_tick && line_start >= first_unplayed_line && line_is(line_start, line_end, MUSIC_LINE)) {
             music_read_ahead(asset_name);
+            waiting_song_line = line_start;
             asked_for_music = 1;
         } else {
             continue;

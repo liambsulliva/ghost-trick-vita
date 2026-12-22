@@ -21,6 +21,7 @@ static unsigned long long fake_now_us;
 static unsigned long long tick_per_read_us;
 static unsigned int largest_block_bytes;
 static int blocks_in_use;
+static int most_blocks;
 static int writes_should_fail;
 #define MISSED_PATH_MAX 256
 
@@ -79,11 +80,17 @@ void fake_memory_reset(void)
 {
     largest_block_bytes = 0;
     blocks_in_use = 0;
+    most_blocks = 0;
 }
 
 void fake_memory_set_largest_block(unsigned int bytes)
 {
     largest_block_bytes = bytes;
+}
+
+void fake_memory_set_most_blocks(int count)
+{
+    most_blocks = count;
 }
 
 int fake_memory_blocks_in_use(void)
@@ -95,7 +102,7 @@ void *mem_alloc(unsigned int size)
 {
     void *block;
 
-    if (size == 0 || (largest_block_bytes > 0 && size > largest_block_bytes)) {
+    if (size == 0 || (most_blocks > 0 && blocks_in_use >= most_blocks) || (largest_block_bytes > 0 && size > largest_block_bytes)) {
         return NULL;
     }
     block = malloc(size);
