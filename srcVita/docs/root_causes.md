@@ -4973,7 +4973,7 @@ The DS look drew the banners, "Fate Changed!" and the card before a death with k
 
 The class: every banner and death card in the DS set, in all five languages.
 
-Still the PC's: the size of the banner words, the turn of the watch's hands (`func_0204776c` sets them from the clock), and the timing of the "Me" mark on the core (effects 246 and 247, `func_02067260`).
+The sizes of the banner pictures and the watch's hands are root cause 589, and the pause before play returns is 700.
 
 Guard: `test_fate_meter.c` checks the hourglass at each tick of every single step. `test_ds_ui_clips.py` checks the start of each piece of the banners and the card. `test_banners_wait_for_play.c` checks the hold, and `test_script_ui_view.c` checks that the banner's hourglass plays to its end. Twenty-two mutations cover it.
 
@@ -4984,6 +4984,20 @@ The converter sorted a movie's pieces by when they first appeared. In "Time Till
 The class: every interface clip baked from a cartridge movie. Only the four countdowns changed. The three time wipes came out the same.
 
 Guard: `pieces_of` in `ds_ui_clips.py` puts a piece that joins later where the movie draws it. `test_ds_ui_clips.py` checks the order of the four countdowns, and one mutation covers it.
+
+### 589. The DS banners and watch hands kept the PC's sizes and turns
+
+The DS look drew the banner words, the star and the line at sizes measured from PC, and the hands of the card's watch spun as they do there.
+
+- **Words:** the picture is 256 by 80 DS pixels, and effects 326, 331, 241 and 211 draw it 84 tall. Its width and height grow at different rates. The set keeps 60 of its 80 rows on a wider canvas, so the clip takes the canvas's own width and offset.
+- **Star and line:** the star grows from 80 DS pixels to 154, and the line shrinks from 8 to 1, one pixel below the middle.
+- **Hands:** `func_0204776c` works out both angles from the clock once, 6 degrees a minute and 30 an hour plus half a degree a minute. `func_0204791c` draws each hand 16 by 80 around a pin 16 from its end, at 0.875 of the watch's scale. Nothing turns them, so they only shrink with the watch. The minute hand is in front.
+
+The clip table has a new kind, `card_hand`. Its x and y are the pin and its window track is the distance from the pin to the middle of the picture. The app works out the turn from the card's time.
+
+The class: the four banners and every death card in the DS set.
+
+Guard: `test_ds_ui_clips.py` checks the sizes and that the canvases match `game.json`. `test_script_ui_view.c` checks both hands at five times of day while the watch shrinks. Eight mutations cover it.
 
 ### 590. One page's height tag moved every page of a DS narration
 
@@ -5407,6 +5421,34 @@ The class: every core's glow in both looks, the ghost's own core and the two end
 
 Guard: `test_swirl_hides_soul_view.c` checks the size, the lowest and highest alpha and the 42 ticks. Three mutations cover it.
 
+### 627. A darkness dimmed the water, smoke and light a second time in the DS set
+
+In the dark submarine (Chapter 17), anything under the water was about half as bright as on the DS. One pillar was (20,48,51) and (15,33,35) in the port, and it is (30,68,73) and (27,53,59) in the DS video at 8:05:10. The PC version is as dark as the port was (7:47:40), so only the DS set was wrong.
+
+**Native:** room plates are 2D backgrounds. Characters and objects are hardware sprites (`func_0200bf54`). The water (`func_0204b774`), the drawn effects, the darkness, the fades and the dim under a narration are see-through shapes in the 3D layer above them. `func_020303c0` calls `func_02030444(1)`, which sets the blending bit of DISP3DCNT. With that bit on, the DS writes a see-through shape as it is onto a pixel of the layer that nothing has painted. On a painted pixel it mixes the two colors by the new shape's alpha and keeps the larger of the two alphas. The finished layer then goes over the plates and sprites once. So two dark sheets dim the room as much as the darker of them, and a darkness over the water dims the room once.
+
+**Cause:** the port laid each shape straight over the room, so every sheet dimmed it again.
+
+**Fix:** the DS set draws these shapes into a layer of their own and lays it over the room once (`renderer_glass_begin`, `renderer_glass_end`). A stencil bit marks the pixels that have been painted. Each batch is written as it is where the bit is clear, then blended with the DS's rule where it is set. The layer is used only on frames where a partly dark sheet or the water meets another see-through shape, and in the ghost view when a partly dark sheet meets people. A sheet that is fully dark looks the same either way. Giving the light back with an additive draw can't match the DS, because the effects have pixels both above and below the darkness's alpha.
+
+**Proof:** the pillar now reads (32,68,75) and (26,45,49). The steam in the same room turns from faint puffs into the flat pale discs of the DS video at 8:07:42. At the last spotlight (DS 8:12:01) the room beside the beam can be seen through the water again, as on the DS. In the ghost view under a narration (DS 0:33:59) a red panel is (130,14,10), against (93,9,5) before and (124,10,10) in the video. The Chapter 9 blackout changes by a few levels, and the masked man's lamp doesn't change, because the sheet around it is fully black. In Chapter 1 the narration over the spotlight no longer dims the room twice (DS 0:22:51 to 0:22:59). In Remastered, 125 of 125 moments across the route have the same pixels as before.
+
+The class: every see-through 3D shape in the DS set that meets a partly dark sheet. A scan of the route found it with the water, steam, rain, sparks, smoke, flashes and light circles, and with the people of the ghost view under a beam or a fade.
+
+Guard: `test_vita_renderer` runs the draws through one pixel of a simulated GPU and compares the result with the DS's rule. `test_host_renderer` checks the Mac renderer the same way. `test_submarine_water`, `test_scene_effects` and `test_ds_ghost_looks` check when the layer is used, that it always ends before the covers, and that Remastered never uses it. Sixteen mutations cover it. No bake is needed.
+
+### 670. The guard room's monitors went black between pictures, and the torpedo's effect ran too fast
+
+In the Remastered look the two monitors in the guard room (`st03_game004`, `st15_demo080`) went black for 2 ticks each time their three pictures started over. PC (33353 to 33359 s) and the DS look never do. The torpedo's effect (effect 261, `st14_gyorai_00`) finished in 139 ticks and then drew nothing.
+
+Native plays a movie by its timeline (`func_020670bc`). The monitors have 210 frames in both the DS file and the remaster's, and the torpedo has 61 frames of 4 ticks, which is 244.
+
+The cause: the remaster keeps an effect as a timeline and a sheet of cells, and the sheet can run on after the timeline ends. The monitors have 2 blank cells too many and the torpedo has 92. `read_effect` played every cell and squeezed them all into the length of the timeline.
+
+The class: every sheet whose cells do not divide over its movie. A sweep of all 166 effect movies found two more. The fire `st05_fire_00` has 1 cell too many and the fountain `st13_funsui_00` has 2, so each ran at a little under 2 ticks a frame. `cells_the_movie_plays` drops blank cells after the last movie frame and up to one movie frame's worth of extra ones. The core swap's sheet (`coreactionexchangecore`) has 70 cells for 27 frames and keeps its own time.
+
+Guard: `tests/tools/test_effect_loops.py` checks each kind of sheet. `tests/tools/check_effect_scripts.py` fails on any movie whose baked frames do not divide over its timeline. Three mutations cover the rule. It needs a Remastered bake.
+
 ### 690. The tap's own effect never shows on the DS
 
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.
@@ -5485,7 +5527,7 @@ Guard: `test_trick_from_ghost_view` sends each of the three ghost commands with 
 
 A jump to `st14_game060` started `bgm34_new` 429 ms late in the DS set and 499 ms late in Remastered, on a build with root 693. The log shows no read of the song before its cue at tick 220. In normal play the song is on time, because `st14_game022` started it and it is still playing.
 
-**Native:** op 0x106 (`func_0202a044`, `func_0202a450`) does nothing when the song is already playing, and loads it inside the script call when it isn't.
+**Native:** op 0x106 reaches `func_020120b0`, which does nothing when the song is already playing. Otherwise `func_0202a450` loads it inside the script call, unless it is the song already in memory.
 
 **Cause:** the plan comes from one pass from start to credits. A script that asks for the song already playing changes nothing in that pass, so the plan names the song in the earlier scene only. A save or a jump begins in silence, and nothing asked for the song until its cue.
 
@@ -5499,7 +5541,7 @@ Guard: `tests/unit/test_read_ahead.c` checks that a start asks for the song left
 
 Root 693 made a start wait for its first song. In scenes with an early song that added up to about 0.55 s, for example 1.1 s to between 1.55 and 1.7 s in `st01_game020`. A jump into `st14_game060` in Remastered also held a black picture for about 2 s at tick 5, where the ghost view opens. That scene has no early song and read no music during the hold, so the hold wasn't root 693. It was the ghost view's art, and 735c201c, which didn't have root 693, held the picture for 1.6 s in the same scene.
 
-**Native:** the DS loads a scene's rooms and effects inside the script calls and doesn't start a scene ahead of its data. It has no wait for a song.
+**Native:** op 0x106 (`func_0202a450`) loads the song inside the script call. The waits before a scene and the reads ahead belong to the port.
 
 **Cause:** the loading thread parsed the script tables for about 2.9 s with the card idle. The song, the effects and the first art were asked for only after that.
 
@@ -5508,6 +5550,18 @@ Root 693 made a start wait for its first song. In scenes with an early song that
 The class: every start from the title, a save, a chapter pick or a jump, in both sets. The times after this fix still need a Vita, because the Mac reads its disk too fast to show them.
 
 Guard: `tests/integration/test_viewer_app.c` checks that a start asks for its song and art while the tables load and that it never waits longer than a second. Six mutations cover root causes 696 and 697.
+
+### 700. Play came back too soon after a DS banner
+
+After "Trick Time!" the DS usually takes about 11 ticks longer than the port to return to play. In rooms with rain the DS video shows why. The rain falls through the whole banner, then the whole picture stops for 6 to 8 ticks as the game changes to play, and the countdown starts 11 ticks later than in the port. That is loading, so no native timer names it. "Trace Complete!" has the same pause. The length varies with the load: at least three "Trick Time!" banners late in the video come back 6 to 8 ticks sooner than the rest. The port uses the usual length for all of them.
+
+"Fate Averted!" and "Fate Changed!" don't get it. They hand over to a scene, and in two of the four "Fate Averted!" banners in the video the scene moves on almost at once. After "Fate Changed!" the picture stands still until the scene cuts, so the video can't show whether there is one.
+
+The two DS clips now last 11 ticks longer (`PLAY_LOADS` in `ds_ui_clips.py`), and the world already waits for the length of the clip. The "Me" mark starts when play returns, so it moves with it. The script's tick count stands still during a banner, so the route and `game_ds_pacing.txt` stay the same.
+
+The class: every "Trick Time!" and "Trace Complete!" in the DS set. The Remastered set keeps the PC's timing.
+
+Guard: `test_ds_ui_clips.py` checks the length of all four banners, and one mutation covers it.
 
 ## Still open
 

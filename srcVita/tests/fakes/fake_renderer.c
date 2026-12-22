@@ -6,6 +6,8 @@
 #define FAKE_KEPT_PIXELS (512 * 512)
 
 static enum renderer_overlap overlap_now;
+static int glass_is_on;
+static int glass_begin_count;
 static struct fake_draw draws[FAKE_DRAW_MAX];
 static int draw_count;
 static struct fake_draw snapshot_draws[FAKE_DRAW_MAX];
@@ -28,6 +30,32 @@ static int vblanks_per_frame = 1;
 static int vsync_is_on = 1;
 static fake_triangle_watcher triangle_watcher;
 
+int renderer_glass_begin(void)
+{
+    glass_begin_count = glass_begin_count + !glass_is_on;
+    glass_is_on = 1;
+    return 1;
+}
+
+void renderer_glass_end(void)
+{
+    glass_is_on = 0;
+}
+
+void renderer_glass_free(void)
+{
+}
+
+int fake_renderer_glass_is_on(void)
+{
+    return glass_is_on;
+}
+
+int fake_renderer_glass_begin_count(void)
+{
+    return glass_begin_count;
+}
+
 void renderer_set_overlap(enum renderer_overlap overlap)
 {
     overlap_now = overlap;
@@ -45,6 +73,8 @@ void fake_renderer_reset(void)
     vblanks_per_frame = 1;
     vsync_is_on = 1;
     overlap_now = RENDERER_OVERLAP_BLENDS;
+    glass_is_on = 0;
+    glass_begin_count = 0;
     memset(texture_widths, 0, sizeof(texture_widths));
     memset(texture_is_alive, 0, sizeof(texture_is_alive));
     memset(texture_is_filled, 0, sizeof(texture_is_filled));
@@ -330,6 +360,7 @@ static struct fake_draw *record_draw(renderer_texture texture, int is_filled_rec
     draw->is_snapshot = 0;
     draw->is_contrast = 0;
     draw->overlap = overlap_now;
+    draw->is_on_the_glass = glass_is_on;
     draw->is_flat = 0;
     return draw;
 }

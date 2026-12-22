@@ -182,6 +182,7 @@
 #define TAP_BALLOON_MAX 9
 #define DEATH_CARD_NOON 1200
 #define DEATH_CARD_ONE_HOUR 100
+#define CARD_MINUTE_HAND "card_hand_minute"
 #define HINT_BALLOON_SLOT 8
 #define HINT_MARK_CELL_X 448.0f
 #define HINT_MARK_CELL_Y 192.0f
@@ -912,6 +913,18 @@ static int name_card_part(const char *part, const struct playing_clip *clip, cha
     return 0;
 }
 
+//* native func_0204776c sets both hands from the clock once, and nothing turns them after
+static float card_hand_turn(const char *hand, int clock)
+{
+    float minutes;
+
+    minutes = (float)(clock % DEATH_CARD_ONE_HOUR);
+    if (strcmp(hand, CARD_MINUTE_HAND) == 0) {
+        return minutes * 6.0f;
+    }
+    return (float)(clock / DEATH_CARD_ONE_HOUR % 12) * 30.0f + minutes * 0.5f;
+}
+
 static int draw_element(const struct ui_element *element, const struct playing_clip *clip, float frame, float opacity)
 {
     const struct ui_clips *clips;
@@ -946,6 +959,14 @@ static int draw_element(const struct ui_element *element, const struct playing_c
     width = ui_element_value(clips, element, UI_PROP_WIDTH, frame, 0.0f);
     height = ui_element_value(clips, element, UI_PROP_HEIGHT, frame, 0.0f);
     rotation = ui_element_value(clips, element, UI_PROP_ROTATION, frame, 0.0f);
+    if (element->kind == UI_ELEMENT_CARD_HAND) {
+        float reach;
+
+        reach = ui_element_value(clips, element, UI_PROP_WINDOW, frame, 0.0f);
+        rotation = card_hand_turn(element->texture_name, clip->card_clock);
+        x = x + reach * sinf(rotation * DEGREES_TO_RADIANS);
+        y = y - reach * cosf(rotation * DEGREES_TO_RADIANS);
+    }
     switch (element->kind) {
     case UI_ELEMENT_RECT:
         renderer_draw_filled_rect(centered_area(x, y, width, height), tint);

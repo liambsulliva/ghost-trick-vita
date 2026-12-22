@@ -562,3 +562,26 @@ void scene_effects_start_dissolve(struct scene_effects *effects, float end_zoom,
     ramp_set(&effects->dissolve_progress, 0.0f);
     ramp_begin(&effects->dissolve_progress, 1.0f, ticks);
 }
+
+static int is_see_through(float alpha)
+{
+    return alpha > 0.0f && alpha < 1.0f;
+}
+
+int scene_effects_see_through_sheet_count(const struct scene_effects *effects)
+{
+    int has_an_iris;
+    int count;
+    int index;
+
+    has_an_iris = 0;
+    for (index = 0; index < SCENE_IRIS_MAX; index++) {
+        has_an_iris = has_an_iris || (scene_effects_iris_is_drawn(effects, &effects->irises[index]) && is_see_through(effects->irises[index].alpha.value));
+    }
+    count = has_an_iris + is_see_through(1.0f - effects->brightness.value);
+    if (effects->mask_is_on && effects->mask_uses_cover_alpha) {
+        count = count + is_see_through(effects->mask_fade_alpha);
+        count = count + (!effects->mask_is_opaque && !scene_effects_any_iris(effects) && is_see_through(scene_effects_strongest_beam_cover(effects)));
+    }
+    return count;
+}

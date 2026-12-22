@@ -399,6 +399,40 @@ static void test_people_share_one_layer_of_color_in_the_ds_sets_ghost_view(void)
     texture_cache_use_sharp_art(0);
 }
 
+static void check_people_on_the_glass(int people_are, int is_on_after)
+{
+    renderer_texture vase;
+    int index;
+
+    vase = loaded("vase_00");
+    first_draw();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        if (draw->texture == vase && draw->color.alpha < 1.0f) {
+            CHECK_INT(draw->is_on_the_glass, people_are);
+        }
+    }
+    CHECK_INT(fake_renderer_glass_is_on(), is_on_after);
+    renderer_glass_end();
+}
+
+static void test_people_join_the_sheets_in_one_layer_in_the_ds_sets_ghost_view(void)
+{
+    scene_stage_set_soul_mode(1);
+    texture_cache_use_sharp_art(1);
+    place_person("a", 118.0f, 0.5f);
+    check_people_on_the_glass(0, 0);
+    scene_stage_effects()->brightness.value = 0.35f;
+    check_people_on_the_glass(1, 1);
+    texture_cache_use_sharp_art(0);
+    check_people_on_the_glass(0, 0);
+    texture_cache_use_sharp_art(1);
+    scene_stage_set_soul_mode(0);
+    check_people_on_the_glass(0, 0);
+    scene_stage_effects()->brightness.value = 1.0f;
+}
+
 int main(void)
 {
     test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set();
@@ -410,6 +444,7 @@ int main(void)
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
     test_an_outline_is_two_flat_copies_behind_the_object();
     test_people_share_one_layer_of_color_in_the_ds_sets_ghost_view();
+    test_people_join_the_sheets_in_one_layer_in_the_ds_sets_ghost_view();
     animation_library_clear();
     fake_files_reset();
     return test_finish("unit/ds_ghost_looks");
