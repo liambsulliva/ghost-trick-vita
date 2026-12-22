@@ -38,6 +38,7 @@ static void fill_machine(void)
     machine.note_levels[1][3] = 41;
     machine.note_levels[2][1] = 11;
     machine.new_places = 1u << 12;
+    machine.place_orders[12] = 3;
     machine.soul.pills_registered = 16;
     machine.soul.trick_is_on = 1;
 }
@@ -66,6 +67,7 @@ static void test_a_save_survives_text_and_restores_the_machine(void)
     CHECK_INT(machine.flags.game_bank_saved[1], 0x22);
     CHECK_INT(machine.note_levels[2][1], 11);
     CHECK_INT((int)machine.new_places, 1 << 12);
+    CHECK_INT(machine.place_orders[12], 3);
     CHECK_INT((int)machine.soul.pills_registered, 0);
     game_save_apply_after_start(&read_back, &machine);
     CHECK_INT((int)machine.soul.pills_registered, 16);

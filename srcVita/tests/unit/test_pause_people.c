@@ -238,13 +238,15 @@ static void test_the_phone_book_uses_only_the_name_and_number_of_the_selected_pl
     fake_files_reset();
     fake_reader_reset();
     fake_renderer_reset();
-    fake_files_add_rgba_texture("tex/pause_note_2_01_010.gtex", 448, 304);
+    fake_files_add_rgba_texture("tex/pause_note_2_01_030.gtex", 448, 304);
+    fake_files_add_rgba_texture("tex/pause_note_2_04_030.gtex", 448, 304);
     texture_cache_init("tex", 64u * 1024u * 1024u);
     start_people();
     for (frame = 0; frame < 4; frame++) {
         texture_cache_begin_frame();
         fake_renderer_clear_draws();
         pause_people_draw_phone_row(1, 11, 480.0f, 240.0f, 1);
+        pause_people_read_phone_row(4, 0);
         texture_cache_upload_finished_reads(4);
     }
     CHECK_INT(fake_renderer_draw_count(), 4);
@@ -256,10 +258,17 @@ static void test_the_phone_book_uses_only_the_name_and_number_of_the_selected_pl
     }
     fake_renderer_clear_draws();
     pause_people_draw_phone_row(1, 0, 480.0f, 240.0f, 0);
+    CHECK_INT(fake_renderer_draw_count(), 4);
+    fake_renderer_clear_draws();
+    pause_people_draw_phone_row(4, 0, 480.0f, 240.0f, 0);
     CHECK_INT(fake_renderer_draw_count(), 2);
     fake_renderer_clear_draws();
-    pause_people_draw_phone_row(1, 21, 480.0f, 240.0f, 0);
-    CHECK_INT(fake_renderer_draw_count(), 0);
+    pause_people_draw_phone_row(4, 20, 480.0f, 240.0f, 0);
+    CHECK_INT(fake_renderer_draw_count(), 2);
+    fake_renderer_clear_draws();
+    pause_people_draw_phone_row(4, 21, 480.0f, 240.0f, 0);
+    CHECK_INT(fake_renderer_draw_count(), 4);
+    fake_renderer_clear_draws();
     pause_people_draw_phone_row(7, 0, 480.0f, 240.0f, 0);
     CHECK_INT(fake_renderer_draw_count(), 0);
     texture_cache_clear();

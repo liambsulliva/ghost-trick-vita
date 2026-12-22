@@ -7,6 +7,8 @@
 #include "fakes/fake_texture_files.h"
 #include "texture_cache.h"
 #include "pause_people.h"
+#include "pause_widgets.h"
+#include "phone_book_plates.h"
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_ui_view.h"
@@ -145,6 +147,76 @@ static void test_phone_rows_are_ready_across_both_ends(void)
         CHECK(texture_cache_use_or_start_loading("last")->state == CACHED_TEXTURE_READY);
         texture_cache_clear();
     }
+}
+
+static int draws_of_width(float width)
+{
+    int index;
+    int found;
+
+    found = 0;
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw;
+
+        draw = fake_renderer_draw(index);
+        found = found + (!draw->is_filled_rect && draw->screen_area.width == width);
+    }
+    return found;
+}
+
+static void test_the_new_number_notice_follows_each_set(void)
+{
+    static const char words[] = "text bar.phone_tab 0 0 101 30\ntext bar.new_number 0 40 203 30\n";
+    static const char plates[] = "sheet ds_phone_book\nplate 32777 0 0 256 24 -128 72\nplate 32784 0 30 168 24 -72 72\nplate 32785 0 60 128 32 -64 -16\nplace 1 32785 32785 32785 20 255\nprompt bar 32777\n";
+    static const char notice[] = "prompt new_number 32784\n";
+    static struct script_tables tables;
+    char with_notice[sizeof(plates) + sizeof(notice)];
+    struct script_hud_view view;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("tex/pause_widgets.gtex", 512, 512);
+    fake_files_add_rgba_texture("tex/ds_phone_book.gtex", 512, 512);
+    texture_cache_init("tex", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("pause_widgets")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("ds_phone_book")->state == CACHED_TEXTURE_READY);
+    CHECK_INT(pause_widgets_read_text(words, sizeof(words) - 1), 2);
+    memset(&tables, 0, sizeof(tables));
+    script_ui_view_start(&tables);
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    memset(&view, 0, sizeof(view));
+    view.phone_book_is_up = 1;
+    view.phone_book_shows_new_number = 1;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(101.0f), 1);
+    CHECK_INT(draws_of_width(203.0f), 1);
+    view.phone_book_is_update = 1;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(203.0f), 0);
+    snprintf(with_notice, sizeof(with_notice), "%s%s", plates, notice);
+    CHECK_INT(phone_book_plates_read_text(with_notice, (unsigned int)strlen(with_notice)), 1);
+    CHECK_INT(draws_of_width(336.0f), 1);
+    CHECK_INT(draws_of_width(512.0f), 1);
+    CHECK_INT(draws_of_width(101.0f) + draws_of_width(203.0f), 0);
+    view.phone_book_is_update = 0;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(336.0f), 1);
+    view.phone_book_shows_new_number = 0;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(draws_of_width(336.0f), 0);
+    CHECK_INT(draws_of_width(101.0f), 1);
+    view.phone_book_shows_new_number = 1;
+    script_ui_view_hud_changed(&view);
+    CHECK_INT(phone_book_plates_read_text(plates, sizeof(plates) - 1), 1);
+    CHECK_INT(draws_of_width(101.0f), 1);
+    CHECK_INT(phone_book_plates_read_text("", 0), 0);
+    CHECK_INT(pause_widgets_read_text("", 0), 0);
+    script_ui_view_stop_clips();
+    texture_cache_clear();
 }
 
 static void test_pills_hide_under_a_card_or_a_full_fade(void)
@@ -1009,6 +1081,7 @@ int main(void)
     test_pills_stay_quiet_during_a_movie();
     test_phone_rows_load_while_the_book_is_hidden();
     test_phone_rows_are_ready_across_both_ends();
+    test_the_new_number_notice_follows_each_set();
     test_pills_hide_under_a_card_or_a_full_fade();
     test_start_presses_the_start_button_down_and_it_rises_again();
     test_every_pill_has_a_place_and_draws();

@@ -58,6 +58,7 @@ void game_save_capture(struct game_save *save, const struct script_machine *mach
     save->phone_book_place = machine->phone_book_place;
     save->fate_level = machine->fate_level;
     save->new_places = machine->new_places;
+    memcpy(save->place_orders, machine->place_orders, sizeof(save->place_orders));
     save->pills_registered = machine->soul.pills_registered;
     save->trick_is_on = machine->soul.trick_is_on;
     save->rollback_is_on = machine->soul.rollback_is_on;
@@ -154,6 +155,7 @@ unsigned int game_save_write_text(const struct game_save *save, char *text, unsi
     used = add_bytes(text, text_size, used, "game_flags", save->game_flags, sizeof(save->game_flags));
     used = add_bytes(text, text_size, used, "chapter_flags", save->chapter_flags, sizeof(save->chapter_flags));
     used = add_bytes(text, text_size, used, "game_bank_saved", save->game_bank_saved, sizeof(save->game_bank_saved));
+    used = add_bytes(text, text_size, used, "place_orders", save->place_orders, sizeof(save->place_orders));
     used = add_bytes(text, text_size, used, "note_levels", &save->note_levels[0][0], NOTE_BYTES);
     return used < text_size ? used : 0;
 }
@@ -220,6 +222,8 @@ int game_save_read_text(struct game_save *save, const char *text, unsigned int t
             is_whole = is_whole && read_bytes(value, save->chapter_flags, sizeof(save->chapter_flags));
         } else if (strcmp(line, "game_bank_saved") == 0) {
             is_whole = is_whole && read_bytes(value, save->game_bank_saved, sizeof(save->game_bank_saved));
+        } else if (strcmp(line, "place_orders") == 0) {
+            is_whole = is_whole && read_bytes(value, save->place_orders, sizeof(save->place_orders));
         } else if (strcmp(line, "note_levels") == 0) {
             is_whole = is_whole && read_bytes(value, &save->note_levels[0][0], NOTE_BYTES);
         } else {
@@ -236,6 +240,7 @@ void game_save_apply_before_start(const struct game_save *save, struct script_ma
     machine->phone_book_place = save->phone_book_place;
     script_soul_set_fate_level(machine, save->fate_level);
     machine->new_places = save->new_places;
+    memcpy(machine->place_orders, save->place_orders, sizeof(save->place_orders));
     machine->ghost_rules = save->ghost_rules;
     memcpy(machine->flags.game, save->game_flags, sizeof(save->game_flags));
     memcpy(machine->flags.chapter, save->chapter_flags, sizeof(save->chapter_flags));

@@ -24,6 +24,8 @@ static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + SCENE_WORD_MAX * 2 + 2];
 static int time_banners;
 static int trace_banners;
 static int trace_sounds;
+static int red_room_turns;
+static int room_is_red;
 
 static void on_ui_clip(const char *name, int level_from, int level_to)
 {
@@ -42,7 +44,14 @@ static void on_sound(int sound)
     trace_sounds = trace_sounds + 1;
 }
 
-static const struct script_outputs outputs = { .ui_clip_started = on_ui_clip, .sound_played = on_sound };
+static void on_soul_vision(int is_on, int with_effect)
+{
+    (void)with_effect;
+    red_room_turns = red_room_turns + 1;
+    room_is_red = is_on;
+}
+
+static const struct script_outputs outputs = { .soul_vision_changed = on_soul_vision, .ui_clip_started = on_ui_clip, .sound_played = on_sound };
 
 static void run_ticks(int ticks)
 {
@@ -69,6 +78,8 @@ static void play(const unsigned int *words, unsigned int word_count)
     time_banners = 0;
     trace_banners = 0;
     trace_sounds = 0;
+    red_room_turns = 0;
+    room_is_red = 0;
     script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     script_flags_write(&machine.flags, FATE_SECTION_FLAG, 1);
     script_soul_set_fate_level(&machine, 5);
@@ -193,29 +204,47 @@ static void test_trace_complete_shows_each_new_place_without_taking_input(void)
     run_ticks(116);
     script_phone_book_fill_view(&machine, &view);
     CHECK(!view.phone_book_is_up);
-    CHECK_INT(view.phone_book_count, 2);
-    CHECK_INT(view.phone_book_places[view.phone_book_cursor], OTHER_PLACE);
+    CHECK_INT(view.phone_book_count, 1);
+    CHECK_INT(view.phone_book_places[view.phone_book_cursor], PLACE);
+    CHECK(!room_is_red);
     run_ticks(1);
     script_phone_book_fill_view(&machine, &view);
-    CHECK(view.phone_book_is_up && view.phone_book_is_update);
+    CHECK(!view.phone_book_is_up && view.phone_book_is_update);
+    CHECK(room_is_red);
+    CHECK_INT(red_room_turns, 1);
+    run_ticks(14);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_is_up);
+    run_ticks(1);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_is_up && view.phone_book_count == 1);
     CHECK(!view.phone_book_is_traced && !view.phone_book_offers_stay);
     CHECK(!view.phone_book_shows_new_number);
     CHECK(!script_phone_book_takes_input(&machine));
-    CHECK_INT(view.phone_book_places[view.phone_book_cursor], OTHER_PLACE);
-    run_ticks(75);
-    script_phone_book_fill_view(&machine, &view);
-    CHECK(view.phone_book_shows_new_number);
-    run_ticks(82);
-    script_phone_book_fill_view(&machine, &view);
     CHECK_INT(view.phone_book_places[view.phone_book_cursor], PLACE);
-    CHECK(view.phone_book_shows_new_number);
-    run_ticks(82);
+    run_ticks(29);
     script_phone_book_fill_view(&machine, &view);
     CHECK(!view.phone_book_shows_new_number);
+    run_ticks(1);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_shows_new_number);
+    run_ticks(30);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_shows_new_number);
+    run_ticks(82);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_book_count, 2);
+    CHECK_INT(view.phone_book_places[view.phone_book_cursor], OTHER_PLACE);
+    CHECK(view.phone_book_shows_new_number);
+    run_ticks(82);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_shows_new_number);
     CHECK(view.phone_book_is_update);
     run_ticks(20);
     script_phone_book_fill_view(&machine, &view);
-    CHECK(!view.phone_book_is_up && !view.phone_book_is_update);
+    CHECK(!view.phone_book_is_up && !view.phone_book_is_update && !view.phone_book_shows_new_number);
+    CHECK(!room_is_red && !machine.phone_view_is_on);
+    CHECK_INT(red_room_turns, 2);
     CHECK_INT(machine.tick, before);
     CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
     run_ticks(1);
@@ -240,9 +269,10 @@ static void test_the_forced_trace_renames_the_entry_once(void)
     script_phone_book_fill_view(&machine, &view);
     CHECK_INT(view.phone_book_note_levels[view.phone_book_cursor], 31);
     CHECK_INT(machine.note_levels[2][22], 31);
+    CHECK(view.phone_book_shows_new_number);
     run_ticks(100);
     script_phone_book_fill_view(&machine, &view);
-    CHECK(view.phone_book_is_update && !view.phone_book_shows_new_number);
+    CHECK(view.phone_book_is_update && view.phone_book_shows_new_number);
     run_ticks(40);
     CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
     script_soul_run_command(&machine, "EyeCatch", "NumberGetForce");
