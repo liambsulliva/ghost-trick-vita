@@ -348,7 +348,7 @@ static void blend(int x, int y, const float *rgba)
     }
     pixel = &target[(y * RENDERER_WIDTH + x) * CHANNELS];
     for (channel = 0; channel < 3; channel++) {
-        pixel[channel] = rgba[channel] * rgba[3] + pixel[channel] * (1.0f - rgba[3]);
+        pixel[channel] = fminf(rgba[channel] * rgba[3] + pixel[channel] * (1.0f - rgba[3]), 1.0f);
     }
 }
 

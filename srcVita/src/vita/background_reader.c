@@ -11,7 +11,7 @@
 struct read_request {
     unsigned int request_id;
     char path[FILE_PATH_MAX];
-    int wants_grayscale;
+    int grayscale_level;
 };
 
 static struct read_request requests[BACKGROUND_READER_QUEUE_MAX];
@@ -42,7 +42,7 @@ static int reader_thread(SceSize argument_size, void *arguments)
         sceKernelUnlockMutex(queue_lock, 1);
 
         finished.request_id = request.request_id;
-        texture_read_whole(request.path, request.wants_grayscale, &finished);
+        texture_read_whole(request.path, request.grayscale_level, &finished);
 
         sceKernelLockMutex(queue_lock, 1, NULL);
         finished_reads[next_finished_to_add] = finished;
@@ -76,7 +76,7 @@ int background_reader_start(void)
     return 1;
 }
 
-int background_reader_submit(unsigned int request_id, const char *path, int wants_grayscale)
+int background_reader_submit(unsigned int request_id, const char *path, int grayscale_level)
 {
     if (!reader_started || reads_in_flight >= BACKGROUND_READER_QUEUE_MAX || strlen(path) >= FILE_PATH_MAX) {
         return 0;
@@ -86,7 +86,7 @@ int background_reader_submit(unsigned int request_id, const char *path, int want
     sceKernelLockMutex(queue_lock, 1, NULL);
     requests[next_request_to_add].request_id = request_id;
     strcpy(requests[next_request_to_add].path, path);
-    requests[next_request_to_add].wants_grayscale = wants_grayscale;
+    requests[next_request_to_add].grayscale_level = grayscale_level;
     next_request_to_add = (next_request_to_add + 1) % BACKGROUND_READER_QUEUE_MAX;
     sceKernelUnlockMutex(queue_lock, 1);
 

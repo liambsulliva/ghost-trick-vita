@@ -9,6 +9,8 @@ import chapter_assets
 import convert_assets
 import packed_file
 import read_ahead
+import script_pack
+import smoke_test
 import synthetic_files
 
 OLD_FRAME = "frame ds_sprite_9 4 -256 -112 416 240 0 0 0.418511 0.03963\n"
@@ -72,6 +74,42 @@ class ConvertedBundlesFollowTheirAnimations(unittest.TestCase):
             self.assertIn("animation %s\n" % name, bundle)
         with open(os.path.join(self.folder, "scripts", "scripts.pack"), "rb") as pack, open(self.bundle_path, "rb") as source:
             self.assertIn(source.read(), pack.read())
+
+    def problems(self):
+        return smoke_test.check_animation_bundles("remastered", self.folder).problems
+
+    def write_the_bundle(self, text):
+        with open(self.bundle_path, "wb") as output:
+            output.write(packed_file.packed(text.encode("ascii")))
+        script_pack.write_pack(os.path.join(self.folder, "scripts"))
+
+    def test_a_set_whose_bundle_leaves_out_a_light_is_found_and_names_it(self):
+        self.convert_a_scene_with_both_lights(["neon_a", "neon_b"])
+        self.assertEqual(self.problems(), [])
+        whole = unpacked(self.bundle_path)
+        self.write_the_bundle(whole.replace("animation neon_b\nloops 0\n" + NEW_FRAME, ""))
+        self.assertEqual(self.problems(), ["scene's bundle leaves out neon_b; convert the set again"])
+        self.write_the_bundle(whole.replace("animation t_crane\n", ""))
+        self.assertEqual(self.problems(), ["scene's bundle leaves out t_crane; convert the set again"])
+        self.write_the_bundle(whole.replace(NEW_FRAME, OLD_FRAME, 1))
+        self.assertEqual(self.problems(), ["scene's bundle differs from the set's animations; convert the set again"])
+
+    def test_a_scene_with_lights_and_no_bundle_is_found(self):
+        self.convert_a_scene_with_both_lights(["neon_a", "neon_b"])
+        scripts = os.path.join(self.folder, "scripts")
+        os.remove(self.bundle_path)
+        os.remove(os.path.join(scripts, "scene.motions"))
+        script_pack.write_pack(scripts)
+        self.assertEqual(self.problems(), ["scene has no bundle for neon_a, neon_b; convert the set again"])
+
+    def test_a_pack_older_than_its_files_or_missing_is_found(self):
+        self.convert_a_scene_with_both_lights(["neon_a", "neon_b"])
+        pack = os.path.join(self.folder, "scripts", "scripts.pack")
+        with open(pack, "ab") as output:
+            output.write(b"old")
+        self.assertRegex(self.problems()[0], "^scripts/scripts.pack differs")
+        os.remove(pack)
+        self.assertEqual(self.problems(), ["no scripts/scripts.pack"])
 
     def test_an_animation_the_set_never_baked_stops_the_bundles_and_is_named(self):
         with self.assertRaisesRegex(read_ahead.ReadAheadError, "scene shows .*neon_b"):

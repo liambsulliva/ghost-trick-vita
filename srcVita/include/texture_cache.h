@@ -3,6 +3,7 @@
 #define TEXTURE_CACHE_H
 
 #define TEXTURE_CACHE_GRAYSCALE_SUFFIX "-mono"
+#define TEXTURE_CACHE_LEVEL_MARK "-lit"
 
 #include "asset_name.h"
 #include "renderer.h"
@@ -71,5 +72,9 @@ void texture_cache_use_sharp_art(int is_on);
 int texture_cache_sharp_art_is_on(void);
 int texture_cache_read_absent_names(const char *path);
 int texture_cache_name_asks_for_grayscale(const char *name);
+//* 0 for art in its colors, 256 for plain grey, and more for art brightened before its grey
+int texture_cache_grayscale_level_of(const char *name);
+//* a name with no room for the suffix stays in its colors
+void texture_cache_name_the_grey_art(const char *name, int level, char *grey_name);
 
 #endif

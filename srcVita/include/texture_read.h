@@ -3,6 +3,6 @@
 
 #include "background_reader.h"
 
-void texture_read_whole(const char *path, int wants_grayscale, struct finished_read *finished);
+void texture_read_whole(const char *path, int grayscale_level, struct finished_read *finished);
 
 #endif

@@ -143,11 +143,45 @@ static void test_grayscale_averages_rgba_and_keeps_alpha(void)
     struct texture_file_header header;
 
     header = header_of_one_block(TEXTURE_FILE_FORMAT_RGBA8888, 4);
-    texture_file_make_grayscale(&header, pixel);
+    texture_file_make_grayscale(&header, pixel, TEXTURE_FILE_LEVEL_NORMAL);
     CHECK_INT(pixel[0], 53);
     CHECK_INT(pixel[1], 53);
     CHECK_INT(pixel[2], 53);
     CHECK_INT(pixel[3], 128);
+}
+
+static void check_a_lit_pixel(unsigned char red, unsigned char green, unsigned char blue, int gray)
+{
+    struct texture_file_header header;
+    unsigned char pixel[4];
+
+    memset(&header, 0, sizeof(header));
+    header.format = TEXTURE_FILE_FORMAT_RGBA8888;
+    header.pixel_data_size = sizeof(pixel);
+    pixel[0] = red;
+    pixel[1] = green;
+    pixel[2] = blue;
+    pixel[3] = 77;
+    texture_file_make_grayscale(&header, pixel, 400);
+    CHECK_INT(pixel[0], gray);
+    CHECK_INT(pixel[1], gray);
+    CHECK_INT(pixel[2], gray);
+    CHECK_INT(pixel[3], 77);
+}
+
+static void test_a_raised_level_stops_each_channel_at_full_before_the_gray(void)
+{
+    struct texture_file_header header;
+    unsigned char block[8] = { 0xc0, 0xfc, 0, 0, 0, 0, 0, 0 };
+
+    check_a_lit_pixel(255, 153, 0, 224);
+    check_a_lit_pixel(255, 204, 68, 243);
+    check_a_lit_pixel(255, 255, 255, 255);
+    memset(&header, 0, sizeof(header));
+    header.format = TEXTURE_FILE_FORMAT_DXT1;
+    header.pixel_data_size = sizeof(block);
+    texture_file_make_grayscale(&header, block, 400);
+    CHECK_INT(u16_of(block) >> 11, 28);
 }
 
 static void test_grayscale_keeps_dxt5_alpha_and_the_four_color_order(void)
@@ -161,7 +195,7 @@ static void test_grayscale_keeps_dxt5_alpha_and_the_four_color_order(void)
     }
     write_dxt1_block(&block[8], PURE_RED_565, PURE_GREEN_565, 0xe4u);
     header = header_of_one_block(TEXTURE_FILE_FORMAT_DXT5, 16);
-    texture_file_make_grayscale(&header, block);
+    texture_file_make_grayscale(&header, block, TEXTURE_FILE_LEVEL_NORMAL);
     for (index = 0; index < 8; index++) {
         CHECK_INT(block[index], index + 1);
     }
@@ -178,7 +212,7 @@ static void test_grayscale_points_every_dxt5_index_at_one_gray_when_both_ends_ma
     memset(block, 0xff, 8);
     write_dxt1_block(&block[8], PURE_RED_565, PURE_RED_565, 0xffu);
     header = header_of_one_block(TEXTURE_FILE_FORMAT_DXT5, 16);
-    texture_file_make_grayscale(&header, block);
+    texture_file_make_grayscale(&header, block, TEXTURE_FILE_LEVEL_NORMAL);
     CHECK(u16_of(&block[8]) == u16_of(&block[10]));
     CHECK_INT(block[12], 0);
     CHECK_INT(block[15], 0);
@@ -191,7 +225,7 @@ static void test_grayscale_keeps_a_four_color_dxt1_block_opaque(void)
 
     write_dxt1_block(block, PURE_RED_565, PURE_GREEN_565, 0xe4u);
     header = header_of_one_block(TEXTURE_FILE_FORMAT_DXT1, 8);
-    texture_file_make_grayscale(&header, block);
+    texture_file_make_grayscale(&header, block, TEXTURE_FILE_LEVEL_NORMAL);
     CHECK_INT(u16_of(block), GRAY_22_AS_565);
     CHECK_INT(u16_of(&block[2]), GRAY_6_AS_565);
     CHECK_INT(block[4], 0xb1);
@@ -204,7 +238,7 @@ static void test_grayscale_never_leaves_a_transparent_index_in_an_opaque_dxt1_bl
 
     write_dxt1_block(block, PURE_RED_565, NEARLY_RED_565, 0xe4u);
     header = header_of_one_block(TEXTURE_FILE_FORMAT_DXT1, 8);
-    texture_file_make_grayscale(&header, block);
+    texture_file_make_grayscale(&header, block, TEXTURE_FILE_LEVEL_NORMAL);
     CHECK_INT(u16_of(block), GRAY_6_AS_565);
     CHECK_INT(u16_of(&block[2]), GRAY_6_AS_565);
     CHECK_INT(block[4], 0);
@@ -217,7 +251,7 @@ static void test_grayscale_keeps_a_three_color_dxt1_block_transparent(void)
 
     write_dxt1_block(block, PURE_GREEN_565, PURE_RED_565, 0xe4u);
     header = header_of_one_block(TEXTURE_FILE_FORMAT_DXT1, 8);
-    texture_file_make_grayscale(&header, block);
+    texture_file_make_grayscale(&header, block, TEXTURE_FILE_LEVEL_NORMAL);
     CHECK_INT(u16_of(block), GRAY_6_AS_565);
     CHECK_INT(u16_of(&block[2]), GRAY_22_AS_565);
     CHECK_INT(block[4], 0xe1);
@@ -363,6 +397,7 @@ int main(void)
     test_unpack_copies_a_distant_run_in_one_piece();
     test_unpack_rejects_broken_files();
     test_grayscale_averages_rgba_and_keeps_alpha();
+    test_a_raised_level_stops_each_channel_at_full_before_the_gray();
     test_grayscale_keeps_dxt5_alpha_and_the_four_color_order();
     test_grayscale_points_every_dxt5_index_at_one_gray_when_both_ends_match();
     test_grayscale_keeps_a_four_color_dxt1_block_opaque();

@@ -74,7 +74,7 @@ static int unpack_texture(struct read_place *place, struct finished_read *finish
     return FILE_OK;
 }
 
-void texture_read_whole(const char *path, int wants_grayscale, struct finished_read *finished)
+void texture_read_whole(const char *path, int grayscale_level, struct finished_read *finished)
 {
     struct read_place place;
     struct file_buffers buffers;
@@ -95,9 +95,9 @@ void texture_read_whole(const char *path, int wants_grayscale, struct finished_r
         finished->result = unpack_texture(&place, finished);
         finished->unpack_us = clock_now_us() - started_us;
     }
-    if (finished->result == FILE_OK && wants_grayscale) {
+    if (finished->result == FILE_OK && grayscale_level > 0) {
         started_us = clock_now_us();
-        background_reader_make_grayscale(finished);
+        background_reader_make_grayscale(finished, grayscale_level);
         finished->unpack_us = finished->unpack_us + clock_now_us() - started_us;
     }
 }

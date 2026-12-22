@@ -1062,6 +1062,9 @@ static void set_color_level(struct script_machine *machine, struct script_vm *vm
             machine->objects[index].actor.color_level = level;
         }
     }
+    if (machine->outputs->effect_color_level_changed != NULL) {
+        machine->outputs->effect_color_level_changed(name, level);
+    }
 }
 
 static void set_color_filter(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
