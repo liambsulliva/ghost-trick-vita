@@ -156,10 +156,13 @@ static void test_the_warm_up_draws_every_kind_of_primitive_unseen(void)
     start_screen();
     fake_renderer_clear_draws();
     loading_screen_warm_up_the_renderer();
-    CHECK_INT(fake_renderer_draw_count(), 5);
+    CHECK_INT(fake_renderer_draw_count(), 7);
     for (index = 0; index < fake_renderer_draw_count(); index++) {
         CHECK_NEAR(fake_renderer_draw(index)->color.alpha, 0.0f);
+        CHECK(fake_renderer_draw(index)->overlap == (index < 5 ? RENDERER_OVERLAP_BLENDS : RENDERER_OVERLAP_PAINTS_ONCE));
     }
+    CHECK(fake_renderer_draw(5)->is_flat != fake_renderer_draw(6)->is_flat);
+    CHECK(fake_renderer_overlap() == RENDERER_OVERLAP_BLENDS);
 }
 
 static int cat_draws_at(float x)

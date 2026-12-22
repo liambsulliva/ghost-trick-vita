@@ -5308,6 +5308,20 @@ The class: every word and button color, in both sets. The pause screens, Options
 
 Guard: `test_words_and_buttons_wear_the_games_colors.c` checks the words of both sets, both ghosts' buttons at the top, middle and bottom of the pulse, the pressed button, and the Rewind Time button at rest and pressed. Seven mutations cover it. No bake is needed.
 
+### 625. People who overlap in the DS ghost view got brighter where they crossed
+
+In the DS look's ghost view, two people who overlap showed a brighter orange patch where they cross. The DS game draws them as one flat color (DS 5:33:24 and 5:37:30).
+
+**Native:** `func_0205c7b8` draws every person through `func_02029030`, which passes `func_02029314` the same polygon id each time, 0x31. The DS never blends two see-through polygons with the same id on one pixel, so the first person drawn there keeps it. A person behind an opaque object is hidden there, so an object between two people keeps their colors apart.
+
+**Cause:** the port blended every see-through sprite over the last one. That is right for the Remastered look, because the PC version shows the overlap twice as strong (PC 5:15:22 and 5:25:02), so that look keeps it.
+
+**Fix:** `renderer_set_overlap` marks painted pixels in the stencil. `draw_objects_in_layer_order` in `scene_view.c` uses it when the DS set's ghost view has two or more see-through people, and every other object wipes the mark where it paints. The loading screen's warm-up draws a sprite in this mode too, because its alpha test needs shaders of its own (root cause 193).
+
+The class: every room where people cross in the ghost view. The autoplay route has 14 such rooms, and the check goes by the look, never by a name. No bake is needed.
+
+Guard: `test_ds_ghost_looks` checks when the mode is on, `test_vita_renderer` checks the stencil calls, `test_host_renderer` checks the colors and `test_loading_screen` checks the warm-up. Seven mutations cover it.
+
 ### 690. The tap's own effect never shows on the DS
 
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.
