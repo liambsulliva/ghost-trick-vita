@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_renderer.h"
@@ -172,7 +173,7 @@ static void test_a_core_has_native_size_and_only_its_solid_middle_on_the_ds(void
     scene_view_world_to_screen(scene_stage_view(), 200.0f, 120.0f, &screen_x, &screen_y);
     draw_with_a_core_marked();
     draw = draw_at(screen_x, glow);
-    CHECK(draw != NULL && draw->screen_area.width == 32.0f * VITA_PIXELS_PER_DS_PIXEL);
+    CHECK(draw != NULL && fabsf(draw->screen_area.width - 22.4f * VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
     draw = draw_at(screen_x, orb);
     CHECK(draw != NULL && draw->screen_area.width == 16.0f * VITA_PIXELS_PER_DS_PIXEL);
     texture_cache_use_sharp_art(1);
@@ -186,12 +187,43 @@ static void test_a_core_has_native_size_and_only_its_solid_middle_on_the_ds(void
     texture_cache_use_sharp_art(0);
 }
 
+static void test_every_glow_swings_between_native_alphas_and_keeps_its_size(void)
+{
+    float alphas[84];
+    float screen_x;
+    float screen_y;
+    renderer_texture glow;
+    int tick;
+    int at_the_top;
+
+    start_in_the_ghost_view_on_a_dead_core();
+    glow = loaded("soul_glow");
+    scene_view_world_to_screen(scene_stage_view(), 200.0f, 120.0f, &screen_x, &screen_y);
+    at_the_top = 0;
+    for (tick = 0; tick < 84; tick++) {
+        const struct fake_draw *draw;
+
+        script_view_advance();
+        draw_with_a_core_marked();
+        draw = draw_at(screen_x, glow);
+        CHECK(draw != NULL);
+        alphas[tick] = draw == NULL ? 0.0f : draw->color.alpha * 31.0f;
+        CHECK(alphas[tick] > 23.99f && alphas[tick] < 31.01f);
+        CHECK(draw != NULL && fabsf(draw->screen_area.width - 22.4f * VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+        CHECK(tick == 0 || fabsf(alphas[tick] - alphas[tick - 1]) < 1.01f);
+        CHECK(tick < 42 || fabsf(alphas[tick] - alphas[tick - 42]) < 0.01f);
+        at_the_top = at_the_top + (alphas[tick] > 30.5f);
+    }
+    CHECK_INT(at_the_top, 2);
+}
+
 int main(void)
 {
     test_a_core_has_native_size_and_only_its_solid_middle_on_the_ds();
     test_the_ghost_view_draws_its_cores_without_the_swirl();
     test_the_swirl_hides_every_part_of_the_ghost_view();
     test_the_ds_soul_shows_its_core_orb_over_its_cloud();
+    test_every_glow_swings_between_native_alphas_and_keeps_its_size();
     fake_files_reset();
     return test_finish("unit/swirl_hides_soul_view");
 }

@@ -90,7 +90,9 @@
 #define START_RING_FAINTEST 0.27f
 #define START_RING_LINE_FRACTION 0.94f
 #define SOUL_TWO_PI 6.2831853f
-#define CORE_GLOW_SIZE (32.0f * VITA_PIXELS_PER_DS_PIXEL)
+#define CORE_GLOW_SIZE (32.0f * 0.7f * VITA_PIXELS_PER_DS_PIXEL)
+#define CORE_GLOW_FAINTEST 72u
+#define CORE_GLOW_PULSE_HALF_TICKS 21u
 #define HINT_PULSE_FAINTEST 0.25f
 #define HINT_PULSE_SIZE 84.0f
 #define HINT_PULSE_GROWTH 0.8f
@@ -2159,14 +2161,26 @@ static void draw_centered(const char *texture_name, float center_x, float center
     draw_named_texture(texture_name, center_x - size / 2.0f, center_y - size / 2.0f, size, size, tint);
 }
 
-//* native func_0205d0d4 colors a glow 0x7e60, 0x17bf on a corpse or 0x19f on a dead talk body, at alpha 24 of 31 (func_0205cbd4)
+//* native func_0205cdac holds every glow at 0xb33 of 0x1000 and swings its alpha from 24 to 31 of 31 and back
+static float core_glow_alpha(void)
+{
+    unsigned int step;
+
+    step = age_ticks % (CORE_GLOW_PULSE_HALF_TICKS * 2u);
+    if (step > CORE_GLOW_PULSE_HALF_TICKS) {
+        step = CORE_GLOW_PULSE_HALF_TICKS * 2u - step;
+    }
+    return (float)((CORE_GLOW_FAINTEST + step) / 3u) / (float)NATIVE_ALPHA_FULL;
+}
+
+//* native func_0205d0d4 colors a glow 0x7e60, 0x17bf on a corpse or 0x19f on a dead talk body
 static void draw_core_glow(float screen_x, float screen_y, enum script_core_color color, float opacity)
 {
-    static const struct renderer_color glow_of_color[] = { { 0.0f, 0.61f, 1.0f, 0.774f }, { 1.0f, 0.94f, 0.16f, 0.774f }, { 1.0f, 0.39f, 0.0f, 0.774f } };
+    static const struct renderer_color glow_of_color[] = { { 0.0f, 0.61f, 1.0f, 1.0f }, { 1.0f, 0.94f, 0.16f, 1.0f }, { 1.0f, 0.39f, 0.0f, 1.0f } };
     struct renderer_color tint;
 
     tint = glow_of_color[color];
-    tint.alpha = tint.alpha * opacity;
+    tint.alpha = core_glow_alpha() * opacity;
     draw_centered(SOUL_GLOW_TEXTURE, screen_x, screen_y, CORE_GLOW_SIZE, tint);
 }
 
