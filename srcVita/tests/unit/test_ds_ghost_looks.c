@@ -216,6 +216,28 @@ static void test_the_line_outlines_the_object_it_would_pick_in_the_ds_set_alone(
     CHECK(!is_outlined[1] && !is_outlined[2]);
 }
 
+static void test_the_outline_lasts_through_the_tick_of_a_connection(void)
+{
+    int tick;
+
+    ds_art = 1;
+    aim_from_the_first_object(140.0f, 700.0f);
+    machine.objects[1].is_dead = 1;
+    script_soul_set_held(&machine, 1.0f, 0.0f);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(machine.soul.chain.state, SOUL_CHAIN_AIMING);
+    CHECK(!is_outlined[1]);
+    for (tick = 0; tick < 60 && machine.soul.chain.state != SOUL_CHAIN_CONNECTED; tick++) {
+        script_soul_step_before_tasks(&machine);
+        CHECK(is_outlined[1]);
+    }
+    CHECK_INT(machine.soul.chain.state, SOUL_CHAIN_CONNECTED);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(machine.soul.chain.state, SOUL_CHAIN_CONNECTED);
+    CHECK(!is_outlined[1]);
+    ds_art = 0;
+}
+
 static const char vase_animation[] =
     "animation t_vase\n"
     "loops 0\n"
@@ -338,6 +360,7 @@ int main(void)
     test_every_human_is_orange_in_both_ghost_views();
     test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets();
     test_the_line_outlines_the_object_it_would_pick_in_the_ds_set_alone();
+    test_the_outline_lasts_through_the_tick_of_a_connection();
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
     test_an_outline_is_two_flat_copies_behind_the_object();
     animation_library_clear();

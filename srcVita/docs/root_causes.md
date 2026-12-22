@@ -5117,6 +5117,16 @@ The class: every view that opens together with a change of ghost, core or room.
 
 Guard: `test_effects_show_in_their_view.c` moves the soul on the tick after a view opens and looks for discs at the old place. Two mutations cover it.
 
+### 619. The DS outline went off a tick too early
+
+On the DS, the body keeps its outline through the lime frame of a connection (706.35 s). The port's was gone on that frame. The outline also came on a tick early when the line went out.
+
+Native's `func_0205f7c0` picks the outlined object (`func_02061388`) before it moves the line, so the outline always follows the line's state one tick later. The port picked the object after it had moved the line. It now picks first and keeps the answer for the frame.
+
+The class: every start and end of an outline, at a jump, a connection or a refused reach, on the DS set.
+
+Guard: `test_ds_ghost_looks.c` checks the first tick of a line, the tick it connects and the tick after. One mutation covers it.
+
 ## Still open
 
 A player can see or hear these:

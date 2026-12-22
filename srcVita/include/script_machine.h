@@ -502,6 +502,7 @@ struct script_soul {
     struct soul_chain chain;
     int chain_needs_reset;
     int chain_pick_object;
+    int outlined_object;
     int chain_pick_slot;
     int chain_is_sent;
     int chain_sent_object;
