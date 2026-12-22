@@ -13,6 +13,7 @@
 #define CONTRAST_GAIN 0.3f
 #define DEGREES_TO_RADIANS 0.01745329252f
 #define SNAPSHOT_TEXTURE (TEXTURE_MAX - 1)
+#define EDGE_STEPS_PER_PIXEL 256
 
 struct host_texture {
     int in_use;
@@ -357,6 +358,48 @@ static float edge(const struct renderer_vertex *from, const struct renderer_vert
     return (to->x - from->x) * (y - from->y) - (to->y - from->y) * (x - from->x);
 }
 
+//* the GPU gives a pixel on a shared edge to one triangle, so the test counts in whole steps and never rounds
+static int covers_the_pixel(const struct renderer_vertex *corners, int x, int y)
+{
+    long long corner_x[3];
+    long long corner_y[3];
+    long long centre_x;
+    long long centre_y;
+    long long doubled_area;
+    int index;
+
+    for (index = 0; index < 3; index++) {
+        corner_x[index] = llroundf(corners[index].x * EDGE_STEPS_PER_PIXEL);
+        corner_y[index] = llroundf(corners[index].y * EDGE_STEPS_PER_PIXEL);
+    }
+    centre_x = (long long)x * EDGE_STEPS_PER_PIXEL + EDGE_STEPS_PER_PIXEL / 2;
+    centre_y = (long long)y * EDGE_STEPS_PER_PIXEL + EDGE_STEPS_PER_PIXEL / 2;
+    doubled_area = (corner_x[1] - corner_x[0]) * (corner_y[2] - corner_y[0]) - (corner_y[1] - corner_y[0]) * (corner_x[2] - corner_x[0]);
+    if (doubled_area == 0) {
+        return 0;
+    }
+    for (index = 0; index < 3; index++) {
+        long long across;
+        long long down;
+        long long side;
+        int next;
+
+        next = (index + 1) % 3;
+        across = corner_x[next] - corner_x[index];
+        down = corner_y[next] - corner_y[index];
+        side = across * (centre_y - corner_y[index]) - down * (centre_x - corner_x[index]);
+        if (doubled_area < 0) {
+            across = -across;
+            down = -down;
+            side = -side;
+        }
+        if (side < 0 || (side == 0 && !(down < 0 || (down == 0 && across > 0)))) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 static void fill_triangle(renderer_texture texture, const struct renderer_vertex *corners, struct renderer_color tint, int is_flat)
 {
     float area;
@@ -391,14 +434,14 @@ static void fill_triangle(renderer_texture texture, const struct renderer_vertex
             float centre_x;
             float centre_y;
 
+            if (!covers_the_pixel(corners, x, y)) {
+                continue;
+            }
             centre_x = (float)x + 0.5f;
             centre_y = (float)y + 0.5f;
             weights[0] = edge(&corners[1], &corners[2], centre_x, centre_y) / area;
             weights[1] = edge(&corners[2], &corners[0], centre_x, centre_y) / area;
             weights[2] = edge(&corners[0], &corners[1], centre_x, centre_y) / area;
-            if (weights[0] < 0.0f || weights[1] < 0.0f || weights[2] < 0.0f) {
-                continue;
-            }
             sample(texture, weights[0] * corners[0].u + weights[1] * corners[1].u + weights[2] * corners[2].u, weights[0] * corners[0].v + weights[1] * corners[1].v + weights[2] * corners[2].v, rgba);
             if (is_flat) {
                 rgba[0] = tint.red;
