@@ -80,7 +80,7 @@ class EveryLanguageIsComplete(unittest.TestCase):
 
 class LocalizedSets(unittest.TestCase):
     def test_fonts_art_and_text_are_swapped_and_the_ds_language_follows(self):
-        base = {"font": FONT_A, "screen_textures": [{"name": "card", "source": "x/card_iml3.tex.691230823.en"}, {"name": "room", "source": "x/room.tex.691230823"}], "scripts": {"language": "en"}, "pause": {"labels": ["RESUME"], "widgets": {"row": {"yes": "Yes", "no": "No"}}}, "talk": {"system_lines": {"sys": {"file": "system/system_0000.en.msg.xml.lz"}}}}
+        base = {"font": FONT_A, "screen_textures": [{"name": "card", "source": "x/card_iml3.tex.691230823.en"}, {"name": "room", "source": "x/room.tex.691230823"}], "scripts": {"language": "en"}, "pause": {"labels": ["RESUME"], "widgets": {"row": {"yes": "Yes", "no": "No"}}}, "talk": {"system_lines": {"sys": {"file": "system/system_0000.en.msg.xml.lz"}}, "system_talks": {"phone": {"file": "system/system_0000.en.msg.xml.lz"}}}}
         localized = languages.localized_set(base, ENGLISH, FRENCH)
         self.assertEqual(localized["font"], FONT_B)
         self.assertEqual(localized["screen_textures"][0]["source"], "x/card_iml3.tex.691230823.fr")
@@ -89,6 +89,7 @@ class LocalizedSets(unittest.TestCase):
         self.assertEqual(localized["pause"]["labels"], ["REPRENDRE"])
         self.assertEqual(localized["pause"]["widgets"]["row"], {"yes": "Oui", "no": "No"})
         self.assertEqual(localized["talk"]["system_lines"]["sys"]["file"], "system/system_0000.fr.msg.xml.lz")
+        self.assertEqual(localized["talk"]["system_talks"]["phone"]["file"], "system/system_0000.fr.msg.xml.lz")
         self.assertEqual(base["font"], FONT_A)
 
     def test_the_language_list_and_the_button_keys_keep_their_fonts(self):

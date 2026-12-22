@@ -2155,7 +2155,7 @@ The class: a DS-mode screen whose content comes only from a table the remastered
 
 Guard: `ds_phone_book.py` reads both native tables from the arm9 and bakes every place's resting and selected plates, per cartridge language, into `ds_phone_book` and `pause/phone_book.txt`; the app draws them on the native arc at twice DS size through `phone_book_plates` when that table is loaded, the remastered path unchanged. To fit five slots, the title moves up to y 72 and the hints down to y 472 when the plates draw. `tests/tools/test_ds_phone_book.py` checks that every language's text-and-menu pass bakes the book and that every place, level and state has a plate in all five languages; `tests/unit/test_phone_book_plates.c` checks the reveal levels, the plate choice and the view's note levels. The traced call's Go There and Stay Here plates (resting and selected) and the three prompt plates (0x8009 bar, 0x800e, 0x800f) bake into the same sheet as `choice` and `prompt` lines, and the traced face draws them (root cause 206); the tool test checks every language bakes them, and the unit test reads them back.
 
-Not done: five slots shown, not native's seven; the list face still shows the port's title instead of native's "Where to now?" plate 0x800e (now baked); the highlight and reveal animations (`func_020396ac`, `func_02039500`) are not ported. The DS set still bakes no `people.txt`, so the pause menu's People tab is empty in DS mode. Not checked on the device.
+Root cause 577 adds the dial wheel, native's own title and the movements. The DS set still bakes no `people.txt`, so the pause menu's People tab is empty in DS mode. Not checked on the device.
 
 ### 281. DS cutscene movies skipped
 
@@ -4834,6 +4834,32 @@ The first call of autoplay now goes to the Parlor, because its step takes the ro
 
 Guard: `test_phone_book` checks the order and the cursor, `test_banners_wait_for_play` checks the red room, the wait and the rows of an update, and `test_game_save` checks that a save keeps the order.
 
+### 577. The phone book had no dial wheel and none of its movements
+
+The DS list was a column of five plates in the middle of the screen under the port's "Phone Book" title. In the DS footage at 0:32:45 a dial wheel slides in from the right with the plates around it, the title says "Where to now?", and each new number flips into its row. The update at 0:42:10 does the same twice. The port showed each list whole at once, made no sound in it, and went to the ride as soon as the player pressed the button.
+
+**Native:** `func_02037408` is the timetable. The rows, dial and frame slide in, the title bar follows at tick 50 and the first number turns over at tick 81. The turn takes 84 ticks, or 122 for a rename, and each later number adds 96. A list with nothing new takes input at tick 51. One new number makes an update of 204 ticks, which matches the footage, where the port took 177. `func_02039074` moves the parts, `func_020397a0` the rows of a turn, `func_0203a6c4` the dial and `func_02039890` the flip. `func_02037d8c` darkens the screen before the ride. `func_02038424` only buzzes when the player picks the place the call comes from, and `func_020396ac` draws that place in gray. `func_0202a0c0` plays the four sounds.
+
+**Causes:** the converter baked only the resting and selected plates, and the port had the book's rows but not its timetable.
+
+**Fix:** `script_phone_book_step_show` runs the timetable and holds the machine's tick while it runs, so route pacing and the chapter starts stay as they were. `phone_book_wheel.c` holds the movements as plain functions of the age of each part. The DS set bakes the dial, the frame, the title bar, the arrows, and a touched and a gray plate for every place. The remastered list has no dial, so it keeps its layout and takes the timing, the turns, the sounds and the darkening.
+
+The DS set needs a new bake of `ds_phone_book.gtex` and `pause/phone_book.txt`. With the older table the list keeps its column of plates and takes only the timing. Sounds 2 and 3, for a pick and for going back, are new in `NATIVE_SOUND_KINDS`, so both sets need them baked as well.
+
+Guard: `test_phone_book_wheel` checks every movement against native's numbers. `test_phone_book` checks the length of each opening and leaving, the sounds and the place that only buzzes. `test_banners_wait_for_play` checks the length of an update, `test_script_ui_view` checks both layouts and the older table, and `test_ds_phone_book.py` checks that every language bakes every part. The mutation run covers the timetable and the movements.
+
+### 578. The phone book connected to lines the story had closed
+
+The player could ride to a place before the story allowed it, in any chapter where the place was already in the list.
+
+**Native:** `func_02038b3c` refuses three places until the story sets a flag. Place 0x0f needs 0x1023, 0x16 needs 0x1024 and 0x03 needs 0x1025. The list then leaves, the message `phonebook_00` says "This line doesn't seem to be working.", and the list comes back.
+
+**Cause:** the port had no such check. It connected every place in the list.
+
+**Fix:** `place_is_reachable` checks the same three pairs for every list, and a refused place opens the message and brings the list back. No script names `phonebook_00`, so neither set had it. `system_talks` in `game.json` now lists the messages the game opens itself, and both converters bake them with their portrait, pages and languages. Both sets need a new bake of the talk text. Until then a closed line is refused without the message.
+
+Guard: `test_phone_book` refuses each of the three places without its flag, checks that the list comes back on the same row, and rides there once the flag is set. `test_system_lines.py` checks that every message the app opens itself is listed in `game.json`. The whole-game route never picks a closed line, so it doesn't cover this.
+
 ### 580. Kitchen smoke was a flat grey sheet
 
 In the kitchen scenes of Chapter 7, the port laid one even grey over the whole picture, and over the black beside the room too. On the PC (3:27:30 to 3:30:30) the smoke is thick at the ceiling and clears toward the floor. Root cause 333 drew it from a made-up shape and left the comparison open.
@@ -4860,9 +4886,9 @@ In the prison cells of Chapter 5 and the credits, a dark teal bar crossed the bl
 
 Native `func_0204b560` moves 17 points, 16 pixels apart, so its water is 256 pixels wide, the width of a DS screen. The port repeats the points across the wider view. It also painted the black beside a narrow room before it drew the room's effects, so any effect could reach past the art.
 
-The app now paints that black again after the room's effects (`draw_effects`). The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
+The app now paints the black at the sides again after the room's effects (`scene_view_draw_black_beside_art`, called from `draw_effects`). It leaves the top and bottom alone, because the sea in the torpedo room (`st14_04`) runs a few pixels past its art there. The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the sides of the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
 
-Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
+Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect, and movies 134 and 135, in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades at the side and at the top. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
 
 ### 590. One page's height tag moved every page of a DS narration
 
@@ -4913,6 +4939,50 @@ The baker centred only the lines that hold text code 3. Native code 3 marks its 
 The class: every balloon line without code 3, in every language of the DS set. The fix needs a DS bake.
 
 Guard: `tests/tools/test_ds_balloons.py` checks the left edge of both lines of a two-line balloon of every kind, with no code in the text. One mutation covers it.
+
+### 595. Steam jets took each other's size and moved while people talked
+
+The submarine's engine room starts six steam jets (`pipe_efc`) that share the name `iEffect::ST14_STEAM_00`. The port gave each new jet's turn, mirror, size and level to every live effect with that name, so all six ended up with the last jet's size and direction. Native `func_02052ad8` sets them on the new sprite only. Later commands by name (`func_02026d34`) still reach every match, and the port keeps that.
+
+The jets also moved behind an open text box. Native `func_02066fdc` skips a movie effect's whole step, with its fade and size change, while `func_0200f330` says the world is halted, and an open message halts it. A spawn whose last word is above 0 keeps running, and so do the 24 effects that `func_02066b80` lists. Effect 0xeb always stops, and `func_0206705c` hides it until the world runs again. The lamps, smoke, curtains, goggles and water have the same check in their own steps. The port stepped all of them on every tick.
+
+Both videos agree. The red alarm pulses with no box open (89 to 128 on the DS from 27,995 s, 83 to 143 on PC from 27,028 s), holds one level for as long as a box is open, and goes on from there.
+
+The class: every effect a script or a motion table starts, in both sets. A replay of the whole story found 90 different starts that share a name with a live effect, 25 of them steam jets, and 52 effect numbers that wait for a talk or a ghost view.
+
+Guard: `test_effects_keep_their_own_setup.c` checks sizes, turns, the wait, the exceptions and the hidden light, and `test_effects_turn_and_mirror.c` checks what a script's spawn passes on. Seven mutations cover it.
+
+### 596. The hourglass button showed over the Final Chapter's opening
+
+After the Final Chapter's title card, the round hourglass button sat at the top right over the spotlight and the red park, where neither video shows it. Chapter 17 ends inside a rescue with the button on, and the port kept it on into the next chapter. In native, "Continue playing" after a chapter's save starts `pGameMain` again (`func_0203e9d0`), and its first step `func_02032018` turns the hourglass off through `func_02011cdc`. Op 0xfe turns it back on once the rescue begins. The port's op 0xef put away only the large hourglass at the side.
+
+The class: every chapter that ends inside a rescue, in both sets.
+
+Guard: `test_side_hourglass.c` ends a chapter with the button up and checks that the next one opens without it until op 0xfe. One mutation covers it.
+
+### 597. A green square covered the clock behind Ray's last talk
+
+In the DS set, a bright green square stood in the middle of the red rays while Ray and old Missile talked (`st13_game022`), and the clock face was missing. The DS shows the face there with its numbers and hands (DS 9:15:00).
+
+Two effects make that picture. Effect 42 is the face and effect 43 the rays, and the middle of the rays' texture is plain green because the face always covers it. `func_02066b80` gives the face key 0x5e0 and the rays 0x600, so the face is in front. The port sorted effects into three groups by key, but inside a group it drew them in the order of their slots. The rays start second, so they covered the face. The remastered set plays one video for both, so nothing showed there.
+
+`draw_script_effects` now draws the effects of a group from the highest key to the lowest. Effects with the same key keep the order of their slots.
+
+The class: every pair of effects with different keys on the screen at once, in both sets. It needs no bake.
+
+Guard: `test_effects_stay_on_the_screen.c` starts the face and the rays in either order and checks that the face draws last. Two mutations cover it.
+
+### 598. The rescue label and hourglass stayed up through the ending
+
+After the last "Fate Averted!", the dimmed label and the hourglass stood beside every flashback of `st13_game022`. PC takes both away as that scene starts (PC 8:52:26).
+
+They followed script flag 0x1020 alone. Every other rescue returns to the present right after "Fate Averted!", and that jump clears the flag before a scene plays. The last rescue plays the whole farewell first, so the flag stays on for about 6 minutes. The scripts tell the two cases apart. The rescue in Chapter 15 goes on after a "Fate Averted!", and `st02_game035` sets the flag again as it starts (op 0x61 in its `GAME START` handler). PC keeps the label there (PC 6:52:00). `st13_game022` never sets it. The stage's root script sets the flag before every scene it loads, so that one says nothing.
+
+A scene that follows "Fate Averted!" now shows neither, unless one of its own objects sets the flag again. The flag the scripts read is unchanged.
+
+The class: every scene between a "Fate Averted!" and the return to the present, in both sets. It needs no bake.
+
+Guard: `test_side_hourglass.c` changes the scene after "Fate Averted!", through a root that sets the flag, with and without the scene setting it again. Four mutations cover it.
 
 ### 610. The ghost's flame slid from one core to the next
 
@@ -5086,6 +5156,16 @@ Native's `func_02032914` builds a new flame with each view (`func_0205e8a8`), so
 The class: every view that opens together with a change of ghost, core or room.
 
 Guard: `test_effects_show_in_their_view.c` moves the soul on the tick after a view opens and looks for discs at the old place. Two mutations cover it.
+
+### 619. The DS outline went off a tick too early
+
+On the DS, the body keeps its outline through the lime frame of a connection (706.35 s). The port's was gone on that frame. The outline also came on a tick early when the line went out.
+
+Native's `func_0205f7c0` picks the outlined object (`func_02061388`) before it moves the line, so the outline always follows the line's state one tick later. The port picked the object after it had moved the line. It now picks first and keeps the answer for the frame.
+
+The class: every start and end of an outline, at a jump, a connection or a refused reach, on the DS set.
+
+Guard: `test_ds_ghost_looks.c` checks the first tick of a line, the tick it connects and the tick after. One mutation covers it.
 
 ## Still open
 

@@ -496,12 +496,12 @@ static int object_the_line_would_pick(const struct script_machine *machine)
 }
 
 //* native func_020593a8 outlines one object, and func_02053104 its shared parts with it
-static void outline_the_object_the_line_would_pick(const struct script_machine *machine)
+static void report_the_outlined_object(const struct script_machine *machine)
 {
     int aimed;
     int index;
 
-    aimed = object_the_line_would_pick(machine);
+    aimed = machine->soul.is_on ? machine->soul.outlined_object : NO_CORE;
     machine->outputs->soul_object_outlined(NULL);
     for (index = 0; aimed != NO_CORE && index < machine->object_count; index++) {
         if (machine->objects[index].actor.exists && (index == aimed || shares_the_look_of(machine, index, aimed))) {
@@ -545,7 +545,7 @@ static void report_soul_view(struct script_machine *machine)
         machine->outputs->soul_chain_moved(&soul->chain, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
     if (machine->outputs->soul_object_outlined != NULL && script_machine_shows_ds_art(machine)) {
-        outline_the_object_the_line_would_pick(machine);
+        report_the_outlined_object(machine);
     }
     script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
@@ -1327,12 +1327,23 @@ static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *
     }
 }
 
+//* a rescue that goes on after "Fate Averted!" sets the flag again in its next scene, while a stage's root sets it on the way to any scene
+void script_soul_note_a_set_flag(struct script_machine *machine, unsigned int flag)
+{
+    if (flag == FATE_SECTION_FLAG) {
+        machine->rescue_is_over = 0;
+    }
+}
+
 //* a call in the present sets the flag only to get the two choices of a traced call
 static void note_a_fate_section_set_for_a_call(struct script_machine *machine)
 {
     int is_on;
 
     is_on = script_soul_fate_section_is_on(machine);
+    if (!is_on) {
+        machine->rescue_is_over = 0;
+    }
     if (is_on != machine->fate_section_was_on) {
         machine->fate_section_is_only_for_a_call = is_on && machine->soul.phone_split_name[0] != '\0';
         machine->fate_section_was_on = is_on;
@@ -1389,7 +1400,7 @@ static void report_hud(struct script_machine *machine)
     if (machine->outputs->hud_changed == NULL) {
         return;
     }
-    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;
+    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call && !machine->rescue_is_over;
     view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
@@ -1425,6 +1436,7 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
         clip = "KOSHIN";
         frames = EYECATCH_FRAMES_WITH_HOURGLASS;
     } else if (strcmp(kind, "DestinyLock") == 0) {
+        machine->rescue_ends_with_the_scene = 1;
         clip = "KANRYO";
         frames = EYECATCH_FRAMES;
     } else if (strcmp(kind, "NumberGet") == 0 || strcmp(kind, "NumberGetForce") == 0) {
@@ -1475,6 +1487,15 @@ int script_soul_step_eyecatch(struct script_machine *machine)
     }
     //* native pGameMainEyeCatch leaves layer-7 uSoulDeadEffect pulsing while Trick Time runs
     script_soul_report_start_core(machine);
+    report_hud(machine);
+    return 1;
+}
+
+int script_soul_step_the_phone_book(struct script_machine *machine)
+{
+    if (!script_phone_book_step_show(machine)) {
+        return 0;
+    }
     report_hud(machine);
     return 1;
 }
@@ -4114,6 +4135,8 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     }
     soul->direction_x = 0;
     soul->direction_y = 0;
+    //* native func_0205f7c0 picks the outlined object before it moves the line, so the outline lasts through the tick of a connection
+    soul->outlined_object = object_the_line_would_pick(machine);
     script_exchange_step(machine);
     move_soul_tip(machine);
     send_tutorial_input(machine);
@@ -4246,6 +4269,7 @@ static void restart_the_view_at_the_new_core(struct script_machine *machine)
 
     soul = &machine->soul;
     soul->chain_needs_reset = 1;
+    soul->outlined_object = NO_CORE;
     soul->chain_pick_object = NO_CORE;
     soul->tip_is_out = 0;
     soul->drag_carries_on = 0;
@@ -4314,6 +4338,7 @@ void script_soul_reset(struct script_machine *machine)
     machine->soul.ghost_core_objects[SCRIPT_GHOST_MISSILE] = NO_CORE;
     machine->soul.ghost_core_objects[SCRIPT_GHOST_BOSS] = NO_CORE;
     machine->soul.chain_needs_reset = 1;
+    machine->soul.outlined_object = NO_CORE;
     machine->soul.chain_pick_object = NO_CORE;
     machine->soul.start_message_at = -1;
     machine->soul.final_message_at = -1;

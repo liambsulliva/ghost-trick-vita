@@ -85,8 +85,9 @@ def localized_set(set_description, base_language, language):
     if "scripts" in localized:
         localized["scripts"] = dict(localized["scripts"], language=language["ds"])
     talk = localized.get("talk")
-    if talk is not None and "system_lines" in talk:
-        talk["system_lines"] = {label: dict(line, file=line["file"].replace(DS_TEXT_MARK % base_language["ds"], DS_TEXT_MARK % language["ds"])) for label, line in talk["system_lines"].items()}
+    for kind in ("system_lines", "system_talks"):
+        if talk is not None and kind in talk:
+            talk[kind] = {label: dict(line, file=line["file"].replace(DS_TEXT_MARK % base_language["ds"], DS_TEXT_MARK % language["ds"])) for label, line in talk[kind].items()}
     return localized
 
 

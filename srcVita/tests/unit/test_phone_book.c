@@ -30,7 +30,14 @@ static void on_marked(const char *what, const char *name)
     }
 }
 
-static const struct script_outputs outputs = { .marked = on_marked, .hud_changed = script_ui_view_hud_changed };
+static int last_sound;
+
+static void on_sound_played(int kind)
+{
+    last_sound = kind;
+}
+
+static const struct script_outputs outputs = { .marked = on_marked, .hud_changed = script_ui_view_hud_changed, .sound_played = on_sound_played };
 
 static int was_marked(const char *text)
 {
@@ -55,9 +62,16 @@ static void put_u16(unsigned char *at, unsigned int value)
 
 #define BOOK_IS_HELD_FLAG 0x1022u
 #define FATE_SECTION_FLAG 0x1020u
+#define LYNNES_LINE_FLAG 0x1024u
+#define SOUND_CURSOR 1
+#define SOUND_CHOSEN 2
+#define SOUND_BACK 3
+#define SOUND_REFUSED 4
 #define PLACE_THE_BOOK_HAD 7
 #define PRESSES_PAST_THE_EDGE 5
 #define TOUCH_SCAN_STEP 4
+#define TICKS_THE_SHOW_MAY_TAKE 600
+#define TICKS_THE_LIST_MOVES_IN 36
 #define WAIT_WORD 1
 #define PLACE_WORD 16
 #define LEARNED_SECOND_WORD 8
@@ -154,6 +168,7 @@ static void start_a_scene_the_player_plays(unsigned int place)
     CHECK(script_machine_add_source(&machine, "a", scene, SCRIPT_FILE_HEADER_SIZE + sizeof(words) / sizeof(words[0]) * 2, NULL));
     mark_count = 0;
     CHECK(script_machine_start(&machine, "a"));
+    script_flags_write(&machine.flags, LYNNES_LINE_FLAG, 1);
     words[PLACE_WORD] = 0;
 }
 
@@ -167,6 +182,22 @@ static void press_on_the_pad(unsigned int buttons)
     script_machine_tick(&machine);
 }
 
+static void wait_until_the_list_answers(void)
+{
+    int tick;
+
+    for (tick = 0; tick < TICKS_THE_SHOW_MAY_TAKE && machine.phone_book.leave != SCRIPT_PHONE_STAYS_UP; tick++) {
+        script_machine_tick(&machine);
+    }
+    CHECK_INT(machine.phone_book.leave, SCRIPT_PHONE_STAYS_UP);
+}
+
+static void press_and_wait_for_the_answer(unsigned int buttons)
+{
+    press_on_the_pad(buttons);
+    wait_until_the_list_answers();
+}
+
 static void wait_for_the_book(void)
 {
     int tick;
@@ -175,13 +206,15 @@ static void wait_for_the_book(void)
         press_on_the_pad(0u);
     }
     CHECK(machine.phone_book_is_open);
-    for (tick = 0; tick < SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS; tick++) {
+    for (tick = 0; tick < TICKS_THE_SHOW_MAY_TAKE && !machine.phone_book.show_is_over; tick++) {
         press_on_the_pad(0u);
     }
+    CHECK(script_phone_book_takes_input(&machine));
 }
 
 static void test_the_book_stays_shut_until_the_flash_has_its_picture(void)
 {
+    unsigned int opened_at;
     int tick;
 
     start_a_scene_the_player_plays(4);
@@ -194,8 +227,15 @@ static void test_the_book_stays_shut_until_the_flash_has_its_picture(void)
         press_on_the_pad(INPUT_CROSS);
         CHECK(machine.phone_book_is_open);
     }
-    press_on_the_pad(0u);
+    opened_at = machine.tick;
+    for (tick = 1; tick < TICKS_THE_LIST_MOVES_IN; tick++) {
+        press_on_the_pad(INPUT_CROSS);
+        CHECK(!script_phone_book_takes_input(&machine));
+        CHECK_INT(machine.tick, opened_at);
+    }
+    press_on_the_pad(INPUT_CROSS);
     CHECK(script_phone_book_takes_input(&machine));
+    CHECK_INT(machine.tick, opened_at + 1);
 }
 
 static void test_the_player_picks_any_place_the_book_offers(void)
@@ -211,7 +251,7 @@ static void test_the_player_picks_any_place_the_book_offers(void)
     CHECK_INT(machine.phone_book.cursor, 2);
     press_on_the_pad(INPUT_DOWN);
     CHECK_INT(machine.phone_book.cursor, 0);
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK(!machine.phone_book_is_open);
     CHECK_INT(machine.phone_book_place, 1);
     CHECK(was_marked("phone_book_answered movie place=1"));
@@ -229,8 +269,9 @@ static void test_the_list_follows_the_order_the_places_were_learned(void)
     CHECK_INT(machine.phone_book.places[1], 22);
     CHECK_INT(machine.phone_book.places[2], 4);
     CHECK_INT(machine.phone_book.cursor, 2);
-    press_on_the_pad(INPUT_CROSS);
-    CHECK_INT(machine.phone_book_place, 4);
+    press_on_the_pad(INPUT_UP);
+    press_and_wait_for_the_answer(INPUT_CROSS);
+    CHECK_INT(machine.phone_book_place, 22);
 }
 
 static void test_the_player_stays_here_with_circle(void)
@@ -238,7 +279,7 @@ static void test_the_player_stays_here_with_circle(void)
     start_a_scene_the_player_plays(22);
     wait_for_the_book();
     CHECK_INT(machine.phone_book.cursor, 2);
-    press_on_the_pad(INPUT_CIRCLE);
+    press_and_wait_for_the_answer(INPUT_CIRCLE);
     CHECK(!machine.phone_book_is_open);
     CHECK_INT(machine.phone_book_place, 0);
     CHECK(was_marked("phone_book_answered cancel place=0"));
@@ -246,14 +287,19 @@ static void test_the_player_stays_here_with_circle(void)
 
 static void test_a_book_opened_while_held_never_offers_stay_here(void)
 {
+    int tick;
+
     start_a_scene_the_player_plays(4);
     script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 1);
-    wait_for_the_book();
+    for (tick = 0; tick < TICKS_AFTER_THE_BOOK_OPENS && !machine.phone_book_is_open; tick++) {
+        press_on_the_pad(0u);
+    }
     script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 0);
+    wait_for_the_book();
     CHECK(!script_phone_book_offers_stay(&machine));
-    press_on_the_pad(INPUT_CIRCLE);
+    press_and_wait_for_the_answer(INPUT_CIRCLE);
     CHECK(machine.phone_book_is_open);
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK(!machine.phone_book_is_open);
     CHECK_INT(machine.phone_book_place, 22);
 }
@@ -262,25 +308,166 @@ static void test_the_book_waits_while_the_script_holds_it(void)
 {
     start_a_scene_the_player_plays(4);
     wait_for_the_book();
+    press_on_the_pad(INPUT_DOWN);
     script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 1);
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK(machine.phone_book_is_open);
     script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 0);
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK(!machine.phone_book_is_open);
-    CHECK_INT(machine.phone_book_place, 4);
+    CHECK_INT(machine.phone_book_place, 22);
+}
+
+static int ticks_until_the_list_answers(void)
+{
+    int tick;
+
+    for (tick = 0; tick < TICKS_THE_SHOW_MAY_TAKE && machine.phone_book.leave != SCRIPT_PHONE_STAYS_UP; tick++) {
+        script_machine_tick(&machine);
+    }
+    return tick;
+}
+
+static void test_the_list_leaves_before_the_answer(void)
+{
+    struct script_hud_view view;
+    unsigned int pressed_at;
+
+    start_a_scene_the_player_plays(4);
+    wait_for_the_book();
+    press_on_the_pad(INPUT_DOWN);
+    CHECK_INT(last_sound, SOUND_CURSOR);
+    pressed_at = machine.tick;
+    press_on_the_pad(INPUT_CROSS);
+    CHECK(machine.phone_book_is_open);
+    CHECK(!script_phone_book_takes_input(&machine));
+    CHECK_INT(machine.tick, pressed_at);
+    CHECK_INT(ticks_until_the_list_answers(), 88);
+    CHECK_INT(last_sound, SOUND_CHOSEN);
+    CHECK_INT(machine.phone_book_place, 22);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_wheel.dark_ticks, 30);
+    machine.phone_view_is_on = 0;
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_wheel.dark_ticks, 0);
+    start_a_scene_the_player_plays(4);
+    wait_for_the_book();
+    press_on_the_pad(INPUT_CIRCLE);
+    CHECK_INT(ticks_until_the_list_answers(), 33);
+    CHECK_INT(last_sound, SOUND_BACK);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_wheel.dark_ticks, 0);
+}
+
+static void test_the_place_the_call_comes_from_only_buzzes(void)
+{
+    struct script_hud_view view;
+
+    start_a_scene_the_player_plays(4);
+    wait_for_the_book();
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_wheel.here, 4);
+    press_and_wait_for_the_answer(INPUT_CROSS);
+    CHECK_INT(last_sound, SOUND_REFUSED);
+    CHECK(machine.phone_book_is_open);
+    CHECK(script_phone_book_takes_input(&machine));
+}
+
+static void check_a_line_waits_for_its_flag(unsigned int place, unsigned int flag)
+{
+    words[LEARNED_THIRD_WORD] = place;
+    start_a_scene_the_player_plays(4);
+    words[LEARNED_THIRD_WORD] = 22;
+    script_flags_write(&machine.flags, LYNNES_LINE_FLAG, 0);
+    wait_for_the_book();
+    press_on_the_pad(INPUT_DOWN);
+    CHECK_INT(machine.phone_book.places[machine.phone_book.cursor], (int)place);
+    press_and_wait_for_the_answer(INPUT_CROSS);
+    CHECK_INT(machine.phone_book_place, 0);
+    CHECK(machine.phone_book_is_open);
+    CHECK(!script_phone_book_takes_input(&machine));
+    //* closing the refusal's message lets the world go
+    machine.pause_bit = 0;
+    wait_for_the_book();
+    CHECK_INT(machine.pause_bit, 1);
+    CHECK_INT(machine.phone_book.places[machine.phone_book.cursor], (int)place);
+    script_flags_write(&machine.flags, flag, 1);
+    press_and_wait_for_the_answer(INPUT_CROSS);
+    CHECK_INT(machine.phone_book_place, (int)place);
+    CHECK(!machine.phone_book_is_open);
+}
+
+static void test_three_lines_are_refused_until_the_story_opens_them(void)
+{
+    check_a_line_waits_for_its_flag(0x0f, 0x1023u);
+    check_a_line_waits_for_its_flag(0x16, 0x1024u);
+    check_a_line_waits_for_its_flag(0x03, 0x1025u);
+}
+
+static void test_a_held_list_flips_its_new_numbers_in_one_by_one(void)
+{
+    struct script_hud_view view;
+    int tick;
+
+    start_a_scene_the_player_plays(4);
+    script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 1);
+    for (tick = 0; tick < TICKS_AFTER_THE_BOOK_OPENS && !machine.phone_book_is_open; tick++) {
+        press_on_the_pad(0u);
+    }
+    for (tick = 0; tick < SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS; tick++) {
+        press_on_the_pad(0u);
+    }
+    CHECK_INT(machine.phone_book.new_row_count, 3);
+    script_flags_write(&machine.flags, BOOK_IS_HELD_FLAG, 0);
+    for (tick = 0; tick < TICKS_THE_SHOW_MAY_TAKE && !machine.phone_book.show_is_over; tick++) {
+        script_phone_book_fill_view(&machine, &view);
+        CHECK(view.phone_book_is_up);
+        CHECK_INT(view.phone_book_count, tick < 150 ? 1 : (tick < 246 ? 2 : 3));
+        CHECK_INT(view.phone_book_cursor, view.phone_book_count - 1);
+        CHECK_INT(view.phone_wheel.here, 0);
+        script_machine_tick(&machine);
+    }
+    CHECK_INT(tick, 372);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_wheel.here, 4);
+}
+
+static void test_a_turn_past_the_end_only_turns_the_dial(void)
+{
+    struct script_hud_view view;
+
+    start_a_scene_the_player_plays(22);
+    wait_for_the_book();
+    press_on_the_pad(INPUT_UP);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_wheel.scroll_steps, -1);
+    CHECK_INT(view.phone_wheel.dial_steps, -1);
+    press_on_the_pad(INPUT_DOWN);
+    press_on_the_pad(INPUT_DOWN);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK_INT(view.phone_book_cursor, 0);
+    CHECK_INT(view.phone_wheel.scroll_steps, 0);
+    CHECK_INT(view.phone_wheel.dial_steps, 1);
 }
 
 static void test_the_world_halts_until_the_book_is_answered(void)
 {
+    int tick;
+
     start_a_scene_the_player_plays(4);
+    for (tick = 0; tick < TICKS_AFTER_THE_BOOK_OPENS && !machine.phone_book_is_open; tick++) {
+        press_on_the_pad(0u);
+    }
+    CHECK(machine.phone_book_is_open);
+    CHECK_INT(machine.pause_bit, 1);
     wait_for_the_book();
     CHECK_INT(machine.pause_bit, 1);
-    press_on_the_pad(INPUT_CIRCLE);
+    press_and_wait_for_the_answer(INPUT_CIRCLE);
     CHECK_INT(machine.pause_bit, 0);
     start_a_scene_the_player_plays(4);
     wait_for_the_book();
-    press_on_the_pad(INPUT_CROSS);
+    press_on_the_pad(INPUT_DOWN);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK_INT(machine.pause_bit, 0);
 }
 
@@ -331,7 +518,7 @@ static void test_go_there_in_a_traced_call_keeps_the_place_the_book_had(void)
     start_a_traced_call_the_player_plays(4);
     machine.phone_book_place = PLACE_THE_BOOK_HAD;
     wait_for_the_book();
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK(!machine.phone_book_is_open);
     CHECK_INT(machine.phone_book_place, PLACE_THE_BOOK_HAD);
     CHECK(was_marked("phone_book_answered movie place=7"));
@@ -343,7 +530,7 @@ static void test_stay_here_is_the_second_choice_of_a_traced_call(void)
     wait_for_the_book();
     press_on_the_pad(INPUT_DOWN);
     CHECK_INT(machine.phone_book.cursor, SCRIPT_PHONE_TRACE_STAY_HERE);
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK(!machine.phone_book_is_open);
     CHECK_INT(machine.phone_book_place, 0);
     CHECK(was_marked("phone_book_answered cancel place=0"));
@@ -354,7 +541,7 @@ static void test_circle_stays_here_in_a_traced_call(void)
 {
     start_a_traced_call_the_player_plays(4);
     wait_for_the_book();
-    press_on_the_pad(INPUT_CIRCLE);
+    press_and_wait_for_the_answer(INPUT_CIRCLE);
     CHECK(!machine.phone_book_is_open);
     CHECK(was_marked("phone_book_answered cancel place=0"));
 }
@@ -373,7 +560,7 @@ static void test_a_traced_call_reaches_no_other_place(void)
         press_on_the_pad(INPUT_UP);
     }
     CHECK_INT(machine.phone_book.cursor, SCRIPT_PHONE_TRACE_GO_THERE);
-    press_on_the_pad(INPUT_CROSS);
+    press_and_wait_for_the_answer(INPUT_CROSS);
     CHECK_INT(machine.phone_book_place, 0);
     CHECK(was_marked("phone_book_answered movie place=0"));
 }
@@ -404,6 +591,7 @@ static void touch_the_screen(float x, float y)
     frame.touch_y = y;
     script_input_frame(&route_input, &machine, &frame);
     script_machine_tick(&machine);
+    wait_until_the_list_answers();
 }
 
 static int find_the_choice_on_screen(int choice, float *x, float *y)
@@ -519,6 +707,11 @@ int main(void)
     test_the_player_stays_here_with_circle();
     test_a_book_opened_while_held_never_offers_stay_here();
     test_the_book_waits_while_the_script_holds_it();
+    test_the_list_leaves_before_the_answer();
+    test_the_place_the_call_comes_from_only_buzzes();
+    test_three_lines_are_refused_until_the_story_opens_them();
+    test_a_held_list_flips_its_new_numbers_in_one_by_one();
+    test_a_turn_past_the_end_only_turns_the_dial();
     test_the_world_halts_until_the_book_is_answered();
     test_the_book_keeps_the_pad_from_the_ghost();
     test_the_route_never_picks_a_place_the_book_lacks();

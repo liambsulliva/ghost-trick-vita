@@ -149,6 +149,10 @@ static void begin_script(struct script_machine *machine, const struct script_sou
         machine->side_hourglass_leaves_with_the_scene = 0;
         machine->side_hourglass_is_out = 0;
     }
+    if (machine->rescue_ends_with_the_scene) {
+        machine->rescue_ends_with_the_scene = 0;
+        machine->rescue_is_over = 1;
+    }
     if (machine->scene_is_being_retried && !machine->scene_is_the_checkpoint) {
         put_the_story_back_for_the_retry(machine);
     } else {
@@ -1519,6 +1523,8 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         return SCRIPT_STEP_NEXT;
     case 0xef:
         machine->side_hourglass_is_out = 0;
+        //* native func_02032018 opens the next chapter with the rollback off, and op 0xfe brings it back
+        machine->soul.rollback_is_on = 0;
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x6a:
         machine->ending_mode_is_on = 1;
@@ -1597,6 +1603,9 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         return SCRIPT_STEP_MOVED;
     case 0x61:
         write_flag(machine, vm, words, 1);
+        if (vm->owner != NULL) {
+            script_soul_note_a_set_flag(machine, script_machine_u32(words, 0));
+        }
         return SCRIPT_STEP_NEXT;
     case 0x62:
         write_flag(machine, vm, words, 0);
@@ -1922,11 +1931,8 @@ static void tear_down_script(struct script_machine *machine)
     machine->phone_view_is_on = 0;
     machine->phone_book_is_open = 0;
     machine->phone_book.update_places = 0;
-    machine->phone_book.update_place = 0;
-    machine->phone_book.update_ticks = 0;
-    machine->phone_book.update_age = 0;
-    machine->phone_book.update_is_rename = 0;
     machine->phone_book.demo_pending = 0;
+    script_phone_book_forget_the_show(machine);
     memset(machine->anchored_effects, 0, sizeof(machine->anchored_effects));
     memset(machine->lights, 0, sizeof(machine->lights));
     machine->has_runner = 0;
@@ -2243,7 +2249,7 @@ void script_machine_tick(struct script_machine *machine)
 
     machine->room_was_just_loaded = 0;
     machine->screen_still_hold = 0;
-    if (script_soul_step_eyecatch(machine)) {
+    if (script_soul_step_eyecatch(machine) || script_soul_step_the_phone_book(machine)) {
         return;
     }
     if (script_soul_step_question(machine) || script_soul_step_the_rewind_of_a_retry(machine) || script_soul_step_the_time_jump(machine)) {

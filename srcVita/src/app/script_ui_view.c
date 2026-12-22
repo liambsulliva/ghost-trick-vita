@@ -4,6 +4,7 @@
 #include "pause_people.h"
 #include "pause_widgets.h"
 #include "phone_book_plates.h"
+#include "phone_book_wheel.h"
 #include "ds_units.h"
 #include "renderer.h"
 #include "scene_stage.h"
@@ -70,7 +71,22 @@
 #define PHONE_BOOK_GLYPH_GAP 10.0f
 #define PHONE_BOOK_PLATE_SCALE 2.0f
 #define PHONE_BOOK_WHEEL_CENTRE_Y 272.0f
-#define PHONE_BOOK_WHEEL_REACH 2
+#define PHONE_BOOK_ROW_AWAY_SCALE 3.25f
+//* the DS screen's own pixels, and where its corner goes at twice the size
+#define PHONE_WHEEL_LEFT 448.0f
+#define PHONE_WHEEL_TOP 80.0f
+#define PHONE_WHEEL_ROW_X 84.0f
+#define PHONE_WHEEL_ROW_Y 84.0f
+#define PHONE_WHEEL_ROW_LINE_X 16.0f
+#define PHONE_WHEEL_FRAME_X 96.0f
+#define PHONE_WHEEL_DIAL_X 260.0f
+#define PHONE_WHEEL_ARROW_X 16.0f
+#define PHONE_WHEEL_UP_Y 24.0f
+#define PHONE_WHEEL_DOWN_Y 146.0f
+#define PHONE_WHEEL_ARROW_LIT_TICKS 10
+#define PHONE_WHEEL_DARK_TICKS 30.0f
+#define PHONE_WHEEL_BAR_Y 520.0f
+#define PHONE_WHEEL_HINT_EDGE 24.0f
 #define PHONE_BOOK_WHEEL_TITLE_Y 72.0f
 #define PHONE_BOOK_WHEEL_HINT_Y 472.0f
 #define PHONE_TRACE_PANEL_WIDTH 400.0f
@@ -79,6 +95,7 @@
 #define PHONE_PROMPT_BAR "bar"
 #define PHONE_NEW_NUMBER_PROMPT "new_number"
 #define PHONE_TRACE_PROMPT "trace"
+#define PHONE_WHERE_TO_PROMPT "where_to"
 #define DEGREES_TO_RADIANS 0.017453293f
 #define BAND_CENTER_Y 272.0f
 #define BAND_STRIPE_COUNT 29
@@ -1928,50 +1945,99 @@ void script_ui_view_draw_under_talk(void)
     draw_side_hud();
 }
 
-static void draw_phone_book_hint(const char *glyph, const char *key, float left, float y)
+static float draw_phone_book_hint(const char *glyph, const char *key, float left, float y)
 {
     float width;
 
     width = pause_draw_glyph_from_left(glyph, left, y, PHONE_BOOK_GLYPH_SIZE, 1.0f);
     pause_draw_text(key, left + width + PHONE_BOOK_GLYPH_GAP, y, PAUSE_ANCHOR_LEFT, 1.0f);
+    return width + PHONE_BOOK_GLYPH_GAP + pause_text_width(key);
 }
 
-static const float phone_book_wheel_x[PHONE_BOOK_WHEEL_REACH + 1] = { 0.0f, 8.0f, 20.0f };
-static const float phone_book_wheel_y[PHONE_BOOK_WHEEL_REACH + 1] = { 0.0f, 32.0f, 60.0f };
 static const char *const phone_trace_words[SCRIPT_PHONE_TRACE_CHOICES] = {
     [SCRIPT_PHONE_TRACE_GO_THERE] = "bar.go_there",
     [SCRIPT_PHONE_TRACE_STAY_HERE] = "bar.stay_here"
 };
 
-static void phone_book_wheel_spot(int offset, float centre_x, float *x, float *y)
+static struct phone_book_plate_spot phone_wheel_spot(float ds_x, float ds_y)
 {
-    int reach;
+    struct phone_book_plate_spot spot;
 
-    reach = offset < 0 ? -offset : offset;
-    *x = centre_x + phone_book_wheel_x[reach] * PHONE_BOOK_PLATE_SCALE;
-    *y = PHONE_BOOK_WHEEL_CENTRE_Y + (offset < 0 ? -phone_book_wheel_y[reach] : phone_book_wheel_y[reach]) * PHONE_BOOK_PLATE_SCALE;
+    spot.x = PHONE_WHEEL_LEFT + ds_x * PHONE_BOOK_PLATE_SCALE;
+    spot.y = PHONE_WHEEL_TOP + ds_y * PHONE_BOOK_PLATE_SCALE;
+    spot.scale = PHONE_BOOK_PLATE_SCALE;
+    spot.height = 1.0f;
+    spot.alpha = 1.0f;
+    return spot;
 }
 
-static void draw_phone_book_wheel(float centre_x)
+static float phone_rows_away(void)
 {
-    int offset;
-    int index;
+    return phone_wheel_rows_away(hud.phone_wheel.enter_age, hud.phone_wheel.leave_age, hud.phone_wheel.leave_speed);
+}
+
+//* a set without the baked wheel shows its plates in the middle of the screen
+static struct phone_book_plate_spot phone_row_spot(int offset)
+{
+    struct phone_book_plate_spot spot;
     float x;
     float y;
+    float shown;
 
-    for (offset = -PHONE_BOOK_WHEEL_REACH; offset <= PHONE_BOOK_WHEEL_REACH; offset++) {
+    shown = phone_wheel_row_spot(offset, hud.phone_wheel.scroll_steps, hud.phone_wheel.scroll_age, &x, &y);
+    if (phone_book_plates_has_the_wheel()) {
+        spot = phone_wheel_spot(PHONE_WHEEL_ROW_X + x + phone_rows_away(), PHONE_WHEEL_ROW_Y + y);
+    } else {
+        spot = phone_wheel_spot(0.0f, 0.0f);
+        spot.x = (float)RENDERER_WIDTH / 2.0f + x * PHONE_BOOK_PLATE_SCALE + phone_rows_away() * PHONE_BOOK_ROW_AWAY_SCALE;
+        spot.y = PHONE_BOOK_WHEEL_CENTRE_Y + y * PHONE_BOOK_PLATE_SCALE;
+    }
+    spot.alpha = shown;
+    if (offset == 0) {
+        spot.height = phone_wheel_flip_height(hud.phone_wheel.flip_age, hud.phone_wheel.flip_is_rename);
+    }
+    return spot;
+}
+
+static enum phone_book_plate_look phone_row_look(int index)
+{
+    if (index != hud.phone_book_cursor || !phone_wheel_scroll_is_over(hud.phone_wheel.scroll_age)) {
+        return PHONE_BOOK_PLATE_RESTING;
+    }
+    if (!hud.phone_book_is_traced && hud.phone_book_places[index] == hud.phone_wheel.here) {
+        return PHONE_BOOK_PLATE_GREY;
+    }
+    return hud.phone_wheel.is_touched ? PHONE_BOOK_PLATE_TOUCHED : PHONE_BOOK_PLATE_SELECTED;
+}
+
+static void draw_phone_rows(int is_lines)
+{
+    struct phone_book_plate_spot spot;
+    int offset;
+    int index;
+
+    for (offset = -PHONE_WHEEL_REACH - 1; offset <= PHONE_WHEEL_REACH + 1; offset++) {
         index = hud.phone_book_cursor + offset;
         if (index < 0 || index >= hud.phone_book_count) {
             continue;
         }
-        phone_book_wheel_spot(offset, centre_x, &x, &y);
-        phone_book_plates_draw(hud.phone_book_places[index], hud.phone_book_note_levels[index], offset == 0, x, y, PHONE_BOOK_PLATE_SCALE);
+        spot = phone_row_spot(offset);
+        if (is_lines) {
+            spot.x = spot.x + PHONE_WHEEL_ROW_LINE_X * PHONE_BOOK_PLATE_SCALE;
+            spot.alpha = spot.height > 0.0f ? spot.alpha : 0.0f;
+            spot.height = 1.0f;
+            phone_book_plates_draw_part("row_line", &spot);
+        } else if (hud.phone_book_is_traced) {
+            phone_book_plates_draw_choice(index, phone_row_look(index), &spot);
+        } else {
+            phone_book_plates_draw(hud.phone_book_places[index], hud.phone_book_note_levels[index], phone_row_look(index), &spot);
+        }
     }
 }
 
 static int phone_trace_plates_are_baked(void)
 {
-    return phone_book_plates_find_choice(SCRIPT_PHONE_TRACE_GO_THERE, 0) != NULL && phone_book_plates_find_choice(SCRIPT_PHONE_TRACE_STAY_HERE, 0) != NULL && phone_book_plates_find_prompt(PHONE_TRACE_PROMPT) != NULL;
+    return phone_book_plates_find_choice(SCRIPT_PHONE_TRACE_GO_THERE, PHONE_BOOK_PLATE_RESTING) != NULL && phone_book_plates_find_choice(SCRIPT_PHONE_TRACE_STAY_HERE, PHONE_BOOK_PLATE_RESTING) != NULL && phone_book_plates_find_prompt(PHONE_TRACE_PROMPT) != NULL;
 }
 
 static float phone_trace_panel_centre_y(int choice)
@@ -1982,28 +2048,27 @@ static float phone_trace_panel_centre_y(int choice)
 static int phone_trace_choice_box(int choice, struct renderer_rect *box)
 {
     const struct phone_book_plate *plate;
-    float x;
-    float y;
+    struct phone_book_plate_spot spot;
 
     if (choice < 0 || choice >= SCRIPT_PHONE_TRACE_CHOICES) {
         return 0;
     }
     if (!phone_trace_plates_are_baked()) {
-        box->x = (float)RENDERER_WIDTH / 2.0f - PHONE_TRACE_PANEL_WIDTH / 2.0f;
+        box->x = (float)RENDERER_WIDTH / 2.0f - PHONE_TRACE_PANEL_WIDTH / 2.0f + phone_rows_away() * PHONE_BOOK_ROW_AWAY_SCALE;
         box->y = phone_trace_panel_centre_y(choice) - CHOICE_PANEL_HEIGHT / 2.0f;
         box->width = PHONE_TRACE_PANEL_WIDTH;
         box->height = CHOICE_PANEL_HEIGHT;
         return 1;
     }
-    plate = phone_book_plates_find_choice(choice, choice == hud.phone_book_cursor);
+    plate = phone_book_plates_find_choice(choice, phone_row_look(choice));
     if (plate == NULL) {
         return 0;
     }
-    phone_book_wheel_spot(choice - hud.phone_book_cursor, (float)RENDERER_WIDTH / 2.0f, &x, &y);
-    box->x = x + plate->left * PHONE_BOOK_PLATE_SCALE;
-    box->y = y + plate->top * PHONE_BOOK_PLATE_SCALE;
-    box->width = plate->width * PHONE_BOOK_PLATE_SCALE;
-    box->height = plate->height * PHONE_BOOK_PLATE_SCALE;
+    spot = phone_row_spot(choice - hud.phone_book_cursor);
+    box->x = spot.x + plate->left * spot.scale;
+    box->y = spot.y + plate->top * spot.scale;
+    box->width = plate->width * spot.scale;
+    box->height = plate->height * spot.scale;
     return 1;
 }
 
@@ -2025,6 +2090,15 @@ int script_ui_view_phone_choice_at(float x, float y)
 
 static void draw_choice_button(const struct cached_texture *art, float x, float y, float width, float height, int is_marked);
 
+//* native func_02037ac8 picks the words
+static const char *phone_prompt_name(void)
+{
+    if (hud.phone_book_is_traced) {
+        return PHONE_TRACE_PROMPT;
+    }
+    return hud.phone_book_shows_new_number ? PHONE_NEW_NUMBER_PROMPT : PHONE_WHERE_TO_PROMPT;
+}
+
 static void draw_phone_prompt(const char *name, float centre_x)
 {
     const struct phone_book_plate *bar;
@@ -2039,19 +2113,6 @@ static void draw_phone_prompt(const char *name, float centre_x)
     phone_book_plates_draw_prompt(name, centre_x, prompt_y, PHONE_BOOK_PLATE_SCALE);
 }
 
-static void draw_phone_trace_plates(float centre_x)
-{
-    int choice;
-    float x;
-    float y;
-
-    draw_phone_prompt(PHONE_TRACE_PROMPT, centre_x);
-    for (choice = 0; choice < SCRIPT_PHONE_TRACE_CHOICES; choice++) {
-        phone_book_wheel_spot(choice - hud.phone_book_cursor, centre_x, &x, &y);
-        phone_book_plates_draw_choice(choice, choice == hud.phone_book_cursor, x, y, PHONE_BOOK_PLATE_SCALE);
-    }
-}
-
 static void draw_phone_trace_panels(float centre_x)
 {
     const struct cached_texture *art;
@@ -2059,7 +2120,9 @@ static void draw_phone_trace_panels(float centre_x)
     int choice;
 
     art = ready_texture(CHOICE_TEXTURE);
-    pause_draw_text("bar.phone_trace_ask", centre_x, PHONE_BOOK_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+    if (hud.phone_wheel.bar_leave_age == 0) {
+        pause_draw_text("bar.phone_trace_ask", centre_x, PHONE_BOOK_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+    }
     for (choice = 0; choice < SCRIPT_PHONE_TRACE_CHOICES; choice++) {
         if (!phone_trace_choice_box(choice, &box)) {
             continue;
@@ -2075,22 +2138,15 @@ static void draw_phone_trace_panels(float centre_x)
             fill.alpha = 0.85f;
             renderer_draw_filled_rect(box, fill);
         }
-        pause_draw_text(phone_trace_words[choice], centre_x, box.y + box.height / 2.0f, PAUSE_ANCHOR_CENTRE, 1.0f);
+        pause_draw_text(phone_trace_words[choice], box.x + box.width / 2.0f, box.y + box.height / 2.0f, PAUSE_ANCHOR_CENTRE, 1.0f);
     }
 }
 
-static void draw_phone_book(void)
+static void draw_phone_shade(float alpha)
 {
     struct renderer_rect screen;
     struct renderer_color shade;
-    float centre_x;
-    float hint_y;
-    int offset;
-    int is_wheel;
 
-    if (!hud.phone_book_is_up) {
-        return;
-    }
     screen.x = 0.0f;
     screen.y = 0.0f;
     screen.width = (float)RENDERER_WIDTH;
@@ -2098,52 +2154,137 @@ static void draw_phone_book(void)
     shade.red = 0.0f;
     shade.green = 0.0f;
     shade.blue = 0.0f;
-    shade.alpha = PHONE_BOOK_SHADE;
+    shade.alpha = alpha;
     renderer_draw_filled_rect(screen, shade);
-    centre_x = (float)RENDERER_WIDTH / 2.0f;
-    if (hud.phone_book_is_traced) {
-        is_wheel = phone_trace_plates_are_baked();
-        if (is_wheel) {
-            draw_phone_trace_plates(centre_x);
-        } else {
-            draw_phone_trace_panels(centre_x);
-        }
-        hint_y = is_wheel ? PHONE_BOOK_WHEEL_HINT_Y : PHONE_BOOK_HINT_Y;
-        draw_phone_book_hint("cross", "row.ok", centre_x - PHONE_BOOK_HINT_FROM_CENTRE, hint_y);
-        draw_phone_book_hint("circle", "bar.stay_here", centre_x + PHONE_BOOK_HINT_FROM_CENTRE / 4.0f, hint_y);
-        return;
-    }
-    is_wheel = phone_book_plates_is_loaded();
-    if (is_wheel && hud.phone_book_shows_new_number && phone_book_plates_find_prompt(PHONE_NEW_NUMBER_PROMPT) != NULL) {
-        draw_phone_prompt(PHONE_NEW_NUMBER_PROMPT, centre_x);
-    } else {
-        pause_draw_text("bar.phone_tab", centre_x, PHONE_BOOK_WHEEL_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
-    }
-    if (is_wheel) {
-        draw_phone_book_wheel(centre_x);
-    }
-    for (offset = -PHONE_BOOK_PLACES_EACH_SIDE; offset <= PHONE_BOOK_PLACES_EACH_SIDE && !is_wheel; offset++) {
-        int index;
+}
 
-        index = hud.phone_book_cursor + offset;
-        if (index < 0 || index >= hud.phone_book_count) {
-            continue;
+static void draw_phone_wheel_bar(void)
+{
+    const struct phone_book_plate *bar;
+    float bar_y;
+    float hint_width;
+
+    bar_y = PHONE_WHEEL_BAR_Y + phone_wheel_bar_away(hud.phone_wheel.bar_age, hud.phone_wheel.bar_leave_age) * PHONE_BOOK_PLATE_SCALE;
+    bar = phone_book_plates_find_prompt(PHONE_PROMPT_BAR);
+    if (bar == NULL || bar_y - bar->height >= (float)RENDERER_HEIGHT) {
+        return;
+    }
+    phone_book_plates_draw_prompt_across(PHONE_PROMPT_BAR, bar_y, PHONE_BOOK_PLATE_SCALE);
+    phone_book_plates_draw_prompt(phone_prompt_name(), (float)RENDERER_WIDTH / 2.0f, bar_y - (bar->top + bar->height / 2.0f) * PHONE_BOOK_PLATE_SCALE, PHONE_BOOK_PLATE_SCALE);
+    if (hud.phone_book_is_update || hud.phone_wheel.arrow_age < 0) {
+        return;
+    }
+    hint_width = PHONE_BOOK_GLYPH_SIZE + PHONE_BOOK_GLYPH_GAP + pause_text_width(hud.phone_book_is_traced ? "row.ok" : "bar.go_there");
+    draw_phone_book_hint("cross", hud.phone_book_is_traced ? "row.ok" : "bar.go_there", (float)RENDERER_WIDTH - PHONE_WHEEL_HINT_EDGE - hint_width, bar_y);
+    if (hud.phone_book_offers_stay) {
+        draw_phone_book_hint("circle", "bar.stay_here", PHONE_WHEEL_HINT_EDGE, bar_y);
+    }
+}
+
+static void draw_phone_wheel_arrow(const char *resting, const char *lit, int turns, float ds_y)
+{
+    struct phone_book_plate_spot spot;
+    int is_lit;
+
+    is_lit = hud.phone_wheel.dial_last_step == turns && hud.phone_wheel.scroll_age < PHONE_WHEEL_ARROW_LIT_TICKS;
+    spot = phone_wheel_spot(0.0f, ds_y);
+    spot.x = (PHONE_WHEEL_ARROW_X + phone_wheel_arrows_away(hud.phone_wheel.arrow_age, hud.phone_wheel.bar_leave_age)) * PHONE_BOOK_PLATE_SCALE;
+    phone_book_plates_draw_part(is_lit ? lit : resting, &spot);
+}
+
+//* native func_02038848 and func_02037ac8 place the parts, drawn at the right of the wide screen so its edge still cuts the dial
+static void draw_phone_wheel(void)
+{
+    const struct script_phone_wheel_view *wheel;
+    struct phone_book_plate_spot frame;
+    struct phone_book_plate_spot dial;
+    float degrees;
+
+    wheel = &hud.phone_wheel;
+    draw_phone_rows(1);
+    if (!wheel->frame_is_hidden) {
+        frame = phone_wheel_spot(PHONE_WHEEL_FRAME_X + phone_wheel_frame_away(wheel->enter_age, wheel->leave_age), PHONE_WHEEL_ROW_Y);
+        phone_book_plates_draw_part("frame", &frame);
+    }
+    draw_phone_rows(0);
+    dial = phone_wheel_spot(PHONE_WHEEL_DIAL_X + phone_wheel_dial_away(wheel->enter_age, wheel->leave_age, wheel->leave_speed), PHONE_WHEEL_ROW_Y);
+    degrees = phone_wheel_dial_degrees(wheel->dial_steps, wheel->dial_last_step, wheel->scroll_age);
+    phone_book_plates_draw_part_turned("dial", dial.x, dial.y, dial.scale, degrees);
+    phone_book_plates_draw_part_turned("dial_centre", dial.x, dial.y, dial.scale, degrees);
+    draw_phone_wheel_arrow("up", "up_lit", -1, PHONE_WHEEL_UP_Y);
+    draw_phone_wheel_arrow("down", "down_lit", 1, PHONE_WHEEL_DOWN_Y);
+    draw_phone_wheel_bar();
+}
+
+static void draw_phone_list_without_the_wheel(void)
+{
+    float centre_x;
+    float hint_y;
+    int offset;
+    int has_plates;
+
+    centre_x = (float)RENDERER_WIDTH / 2.0f;
+    has_plates = hud.phone_book_is_traced ? phone_trace_plates_are_baked() : phone_book_plates_is_loaded();
+    if (has_plates) {
+        if (hud.phone_wheel.bar_leave_age == 0 && phone_book_plates_find_prompt(phone_prompt_name()) != NULL) {
+            draw_phone_prompt(phone_prompt_name(), centre_x);
+        } else if (hud.phone_wheel.bar_leave_age == 0) {
+            pause_draw_text("bar.phone_tab", centre_x, PHONE_BOOK_WHEEL_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
         }
-        pause_people_draw_phone_row(hud.phone_book_places[index], hud.phone_book_note_levels[index], centre_x, PHONE_BOOK_ROW_Y + (float)offset * PHONE_BOOK_ROW_PITCH, offset == 0);
+        draw_phone_rows(0);
+    } else if (hud.phone_book_is_traced) {
+        draw_phone_trace_panels(centre_x);
+    } else {
+        if (hud.phone_wheel.bar_leave_age == 0) {
+            pause_draw_text("bar.phone_tab", centre_x, PHONE_BOOK_WHEEL_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+        }
+        for (offset = -PHONE_BOOK_PLACES_EACH_SIDE; offset <= PHONE_BOOK_PLACES_EACH_SIDE; offset++) {
+            int index;
+
+            index = hud.phone_book_cursor + offset;
+            if (index < 0 || index >= hud.phone_book_count || (offset == 0 && phone_wheel_flip_height(hud.phone_wheel.flip_age, hud.phone_wheel.flip_is_rename) <= 0.0f)) {
+                continue;
+            }
+            pause_people_draw_phone_row(hud.phone_book_places[index], hud.phone_book_note_levels[index], centre_x + phone_rows_away() * PHONE_BOOK_ROW_AWAY_SCALE, PHONE_BOOK_ROW_Y + (float)offset * PHONE_BOOK_ROW_PITCH, offset == 0);
+        }
+        //* the remaster shows the notice in the player's own list only, never after trace complete
+        if (hud.phone_book_shows_new_number && !hud.phone_book_is_update && hud.phone_wheel.bar_leave_age == 0) {
+            pause_draw_text("bar.new_number", centre_x, PHONE_BOOK_NOTICE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+        }
     }
-    //* the remaster shows the notice in the player's own list only, never after trace complete
-    if (!is_wheel && hud.phone_book_shows_new_number && !hud.phone_book_is_update) {
-        pause_draw_text("bar.new_number", centre_x, PHONE_BOOK_NOTICE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
-    }
-    if (hud.phone_book_is_update) {
+    if (hud.phone_book_is_update || hud.phone_wheel.arrow_age < 0 || hud.phone_wheel.bar_leave_age > 0) {
         return;
     }
-    hint_y = is_wheel ? PHONE_BOOK_WHEEL_HINT_Y : PHONE_BOOK_HINT_Y;
-    draw_phone_book_hint("cross", "bar.go_there", centre_x - PHONE_BOOK_HINT_FROM_CENTRE, hint_y);
-    if (!hud.phone_book_offers_stay) {
+    hint_y = has_plates ? PHONE_BOOK_WHEEL_HINT_Y : PHONE_BOOK_HINT_Y;
+    draw_phone_book_hint("cross", hud.phone_book_is_traced ? "row.ok" : "bar.go_there", centre_x - PHONE_BOOK_HINT_FROM_CENTRE, hint_y);
+    if (hud.phone_book_offers_stay) {
+        draw_phone_book_hint("circle", "bar.stay_here", centre_x + PHONE_BOOK_HINT_FROM_CENTRE / 4.0f, hint_y);
+    }
+}
+
+static void draw_phone_book(void)
+{
+    float darkness;
+    int has_wheel;
+
+    darkness = (float)hud.phone_wheel.dark_ticks / PHONE_WHEEL_DARK_TICKS;
+    if (!hud.phone_book_is_up && darkness <= 0.0f) {
         return;
     }
-    draw_phone_book_hint("circle", "bar.stay_here", centre_x + PHONE_BOOK_HINT_FROM_CENTRE / 4.0f, hint_y);
+    has_wheel = phone_book_plates_has_the_wheel();
+    if (!has_wheel && hud.phone_book_is_up) {
+        draw_phone_shade(PHONE_BOOK_SHADE * (1.0f - phone_rows_away() / PHONE_WHEEL_ROWS_START_AWAY));
+        draw_phone_list_without_the_wheel();
+    }
+    if (darkness > 0.0f) {
+        draw_phone_shade(darkness < 1.0f ? darkness : 1.0f);
+    }
+    if (has_wheel) {
+        phone_book_plates_draw_part_across("line", PHONE_WHEEL_TOP + PHONE_WHEEL_ROW_Y * PHONE_BOOK_PLATE_SCALE, PHONE_BOOK_PLATE_SCALE);
+        if (hud.phone_book_is_up) {
+            draw_phone_wheel();
+        }
+    }
 }
 
 static void draw_sheet_slice(const struct cached_texture *art, float x, float y, float width, float height, float cell_x, float cell_y, float cell_width, float cell_height, struct renderer_color tint)
