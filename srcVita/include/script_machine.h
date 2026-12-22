@@ -771,6 +771,8 @@ struct script_machine {
     int death_card_place;
     int death_card_clock;
     int side_hourglass_is_out;
+    int fate_section_was_on;
+    int fate_section_is_only_for_a_call;
     int side_hourglass_leaves_with_the_scene;
     int eyecatch_ticks_left;
     int mode_before_eyecatch;

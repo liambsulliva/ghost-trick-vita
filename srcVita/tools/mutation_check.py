@@ -875,6 +875,7 @@ MUTATIONS = [
     ("src/app/script_bridge.c", "    script_view_free_units_cleared();\n", ""),
     ("src/app/script_bridge.c", "    if (mode == SCREEN_FILTER_NONE && grey_world_effect[0] != '\\0') {", "    if (mode == SCREEN_FILTER_NONE) {"),
     ("src/app/script_bridge.c", "    .ds_art_is_on = texture_cache_sharp_art_is_on,\n", ""),
+    ("src/app/script_soul.c", "script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;", "script_soul_fate_section_is_on(machine);"),
     ("src/app/script_soul.c", "soul->view_change_ticks_left > 0 || script_machine_shows_ds_art(machine)) {", "soul->view_change_ticks_left > 0) {"),
     ("src/app/script_tables.c", "return script_class_is_gimmick(class_id) ? soul_style_named(tables, SOUL_CORELESS_STYLE_NAME) : NULL;", "return NULL;"),
     ("src/app/script_tables.c", "return script_class_is_gimmick(class_id) ? soul_style_named(", "return 1 ? soul_style_named("),
