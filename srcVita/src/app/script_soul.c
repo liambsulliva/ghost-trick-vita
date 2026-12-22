@@ -35,7 +35,6 @@
 #define ROUTE_NEAR_PIXELS_SEPARATOR ':'
 #define ROUTE_NEAR_NAME_MAX 64
 #define NO_CORE (-1)
-#define SOUL_BEAM_TICKS 6
 #define SOUL_LIGHTNING_TICKS 72
 #define DEAD_TRICK_LIGHT_SOUND_KIND 28
 #define DEAD_TRICK_LIGHT_TICKS 78
@@ -287,8 +286,7 @@ static void finish_dead_trick_light(struct script_machine *machine)
     script_machine_start_music(machine, DEAD_TRICK_MUSIC_ID);
 }
 
-//* only a dead core still takes the lightning, a live one gets the chain
-static void drag_soul_to(struct script_machine *machine, int object_index, int slot)
+static void put_the_soul_on(struct script_machine *machine, int object_index, int slot)
 {
     struct script_soul *soul;
 
@@ -296,20 +294,11 @@ static void drag_soul_to(struct script_machine *machine, int object_index, int s
     if (soul->drag_ticks_left > 0) {
         return;
     }
-    if (machine->auto_press == SCRIPT_AUTO_FAST || !soul->is_on || soul->active_object == NO_CORE || soul->active_object == object_index) {
-        if (soul->is_on && soul->active_object != NO_CORE && soul->active_object != object_index && machine->objects[object_index].is_dead) {
-            start_dead_trick_light(machine);
-            finish_dead_trick_light(machine);
-        }
-        arrive_at_core(machine, object_index, slot);
-        return;
+    if (soul->is_on && soul->active_object != NO_CORE && soul->active_object != object_index && machine->objects[object_index].is_dead) {
+        start_dead_trick_light(machine);
+        finish_dead_trick_light(machine);
     }
-    core_position(machine, soul->active_object, soul->active_slot, &soul->drag_from_x, &soul->drag_from_y);
-    soul->drag_object = object_index;
-    soul->drag_slot = slot;
-    soul->drag_is_a_reach = 0;
-    soul->drag_stream_ticks = SOUL_LIGHTNING_TICKS;
-    soul->drag_ticks_left = SOUL_BEAM_TICKS + soul->drag_stream_ticks;
+    arrive_at_core(machine, object_index, slot);
 }
 
 static int the_chain_can_touch(const struct script_machine *machine, int object_index, int slot)
@@ -340,8 +329,8 @@ void script_soul_travel_to_core(struct script_machine *machine, int object_index
     if (soul->active_object == object_index && soul->active_slot == slot) {
         return;
     }
-    if (the_chain_can_touch(machine, object_index, slot) && (machine->objects[object_index].is_dead || !soul->is_on || soul->active_object == NO_CORE || machine->auto_press == SCRIPT_AUTO_FAST)) {
-        drag_soul_to(machine, object_index, slot);
+    if (the_chain_can_touch(machine, object_index, slot) && (!soul->is_on || soul->active_object == NO_CORE || machine->auto_press == SCRIPT_AUTO_FAST)) {
+        put_the_soul_on(machine, object_index, slot);
         return;
     }
     soul->chain_is_sent = 1;
@@ -457,7 +446,7 @@ static void report_the_flames(struct script_machine *machine)
         }
         flame.is_shown = soul->is_on && !is_off;
         flame.is_dim = !is_bright;
-        flame.is_under_the_dark = rules->cores_are_under_the_dark;
+        flame.is_in_front = rules->cores_are_in_front;
         if (flame.is_shown && !flame.is_active) {
             core_position(machine, object, slot, &flame.x, &flame.y);
         }
@@ -468,6 +457,56 @@ static void report_the_flames(struct script_machine *machine)
 static int shares_the_look_of(const struct script_machine *machine, int object_index, int lit_object)
 {
     return lit_object != NO_CORE && script_class_is_a_shared_part_of(machine->objects[object_index].actor.class_id, machine->objects[lit_object].actor.class_id);
+}
+
+//* native func_02061388 takes the enabled core nearest the tip, on another object and within the ghost's reach of the tip, while the line is out
+static int object_the_line_would_pick(const struct script_machine *machine)
+{
+    const struct script_soul *soul;
+    float nearest;
+    int found;
+    int index;
+    int slot;
+
+    soul = &machine->soul;
+    found = NO_CORE;
+    nearest = script_soul_reach(machine);
+    if (!soul->is_on || !soul->tip_is_out || soul->chain.state != SOUL_CHAIN_AIMING || script_exchange_is_on(machine)) {
+        return NO_CORE;
+    }
+    for (index = 0; index < machine->object_count; index++) {
+        for (slot = 0; slot < SCRIPT_CORE_SLOT_COUNT; slot++) {
+            float away;
+            float x;
+            float y;
+
+            if (index == soul->active_object || !object_can_be_a_core(&machine->objects[index], slot)) {
+                continue;
+            }
+            core_position(machine, index, slot, &x, &y);
+            away = sqrtf((x - soul->tip_x) * (x - soul->tip_x) + (y - soul->tip_y) * (y - soul->tip_y));
+            if (away < nearest) {
+                nearest = away;
+                found = index;
+            }
+        }
+    }
+    return found;
+}
+
+//* native func_020593a8 outlines one object, and func_02053104 its shared parts with it
+static void outline_the_object_the_line_would_pick(const struct script_machine *machine)
+{
+    int aimed;
+    int index;
+
+    aimed = object_the_line_would_pick(machine);
+    machine->outputs->soul_object_outlined(NULL);
+    for (index = 0; aimed != NO_CORE && index < machine->object_count; index++) {
+        if (machine->objects[index].actor.exists && (index == aimed || shares_the_look_of(machine, index, aimed))) {
+            machine->outputs->soul_object_outlined(machine->objects[index].name);
+        }
+    }
 }
 
 static void report_soul_view(struct script_machine *machine)
@@ -486,15 +525,7 @@ static void report_soul_view(struct script_machine *machine)
     lit_object = is_joined ? script_soul_core_the_scripts_see(machine, &slot) : soul->active_object;
     if (machine->outputs->soul_cursor_moved != NULL) {
         if (soul->is_on && soul->drag_ticks_left > 0) {
-            float target_x;
-            float target_y;
-
-            core_position(machine, soul->drag_object, soul->drag_slot, &target_x, &target_y);
-            if (soul->drag_ticks_left > soul->drag_stream_ticks) {
-                machine->outputs->soul_cursor_moved(1, soul->drag_from_x, soul->drag_from_y, target_x, target_y, SCRIPT_SOUL_BEAM);
-            } else {
-                machine->outputs->soul_cursor_moved(1, soul->drag_from_x, soul->drag_from_y, target_x, target_y, SCRIPT_SOUL_LIGHTNING);
-            }
+            machine->outputs->soul_cursor_moved(1, soul->chain.x[0], soul->chain.y[0], soul->chain.x[SOUL_CHAIN_TIP], soul->chain.y[SOUL_CHAIN_TIP], SCRIPT_SOUL_LIGHTNING);
         } else if (soul->is_on && !is_joined && !is_swapping && soul->active_object != NO_CORE) {
             float core_x;
             float core_y;
@@ -512,9 +543,12 @@ static void report_soul_view(struct script_machine *machine)
     if (machine->outputs->soul_chain_moved != NULL) {
         machine->outputs->soul_chain_moved(&soul->chain, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
+    if (machine->outputs->soul_object_outlined != NULL && script_machine_shows_ds_art(machine)) {
+        outline_the_object_the_line_would_pick(machine);
+    }
     script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
-        if (soul->mark_age_ticks >= 0 && !is_joined && soul->active_object != NO_CORE && soul->drag_ticks_left == 0 && !another_picture_hides_the_mark(machine) && !the_mark_waits_for_control(machine)) {
+        if (soul->mark_age_ticks >= 0 && !is_joined && soul->active_object != NO_CORE && !another_picture_hides_the_mark(machine) && !the_mark_waits_for_control(machine)) {
             float x;
             float y;
 
@@ -673,6 +707,23 @@ static void finish_the_reach(struct script_machine *machine)
     }
 }
 
+//* native func_02061718 connects the line to a core the ghost can't jump to, and the line stays out until the scene moves on
+static void connect_to_core(struct script_machine *machine, int object_index, int slot)
+{
+    struct script_soul *soul;
+    float core_x;
+    float core_y;
+
+    soul = &machine->soul;
+    core_position(machine, object_index, slot, &core_x, &core_y);
+    soul_chain_connect(&soul->chain, core_x, core_y);
+    soul->chain_is_sent = 0;
+    soul->drag_object = object_index;
+    soul->drag_slot = slot;
+    soul->drag_is_a_reach = 0;
+    soul->drag_ticks_left = SOUL_LIGHTNING_TICKS;
+}
+
 static void reach_for_core(struct script_machine *machine, int object_index, int slot)
 {
     struct script_soul *soul;
@@ -684,12 +735,8 @@ static void reach_for_core(struct script_machine *machine, int object_index, int
         finish_the_reach(machine);
         return;
     }
-    core_position(machine, soul->active_object, soul->active_slot, &soul->drag_from_x, &soul->drag_from_y);
-    soul->drag_object = object_index;
-    soul->drag_slot = slot;
+    connect_to_core(machine, object_index, slot);
     soul->drag_is_a_reach = 1;
-    soul->drag_stream_ticks = SOUL_LIGHTNING_TICKS;
-    soul->drag_ticks_left = SOUL_BEAM_TICKS + SOUL_LIGHTNING_TICKS;
 }
 
 static void finish_drag_when_due(struct script_machine *machine)
@@ -927,6 +974,16 @@ static void jump_to_picked_core(struct script_machine *machine)
     float core_y;
 
     soul = &machine->soul;
+    if (!soul->chain_is_sent && core_answers_a_reach(machine, soul->chain_pick_object)) {
+        reach_for_core(machine, soul->chain_pick_object, soul->chain_pick_slot);
+        soul->chain_pick_object = NO_CORE;
+        return;
+    }
+    if (machine->objects[soul->chain_pick_object].is_dead) {
+        connect_to_core(machine, soul->chain_pick_object, soul->chain_pick_slot);
+        soul->chain_pick_object = NO_CORE;
+        return;
+    }
     core_position(machine, soul->chain_pick_object, soul->chain_pick_slot, &core_x, &core_y);
     soul_chain_jump(&soul->chain, core_x, core_y);
     if (machine->outputs->sound_played != NULL) {
@@ -1095,6 +1152,9 @@ static void move_soul_tip(struct script_machine *machine)
         keep_the_chain_on_the_swap(machine, root_x, root_y);
         return;
     }
+    if (soul->chain.state == SOUL_CHAIN_CONNECTED && soul->drag_ticks_left == 0) {
+        soul_chain_retract(&soul->chain);
+    }
     if (soul->chain_is_sent) {
         hold_the_chain_where_it_was_sent(machine);
         return;
@@ -1126,12 +1186,12 @@ static void move_soul_tip(struct script_machine *machine)
             found_object = core_under_the_tip(machine, root_x, root_y, &found_slot);
             if (found_object != NO_CORE && script_exchange_link(machine, found_object, found_slot)) {
                 soul->touch_drags_the_tip = 0;
-            } else if (found_object != NO_CORE && core_answers_a_reach(machine, found_object)) {
+            } else if (found_object != NO_CORE && machine->auto_press == SCRIPT_AUTO_FAST && core_answers_a_reach(machine, found_object)) {
                 soul_chain_rest_at(&soul->chain, root_x, root_y);
                 reach_for_core(machine, found_object, found_slot);
             } else if (found_object != NO_CORE && machine->auto_press == SCRIPT_AUTO_FAST) {
                 soul_chain_rest_at(&soul->chain, root_x, root_y);
-                drag_soul_to(machine, found_object, found_slot);
+                put_the_soul_on(machine, found_object, found_slot);
             } else if (found_object != NO_CORE) {
                 float core_x;
                 float core_y;
@@ -1266,6 +1326,18 @@ static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *
     }
 }
 
+//* a call in the present sets the flag only to get the two choices of a traced call
+static void note_a_fate_section_set_for_a_call(struct script_machine *machine)
+{
+    int is_on;
+
+    is_on = script_soul_fate_section_is_on(machine);
+    if (is_on != machine->fate_section_was_on) {
+        machine->fate_section_is_only_for_a_call = is_on && machine->soul.phone_split_name[0] != '\0';
+        machine->fate_section_was_on = is_on;
+    }
+}
+
 static void run_countdown(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1316,7 +1388,7 @@ static void report_hud(struct script_machine *machine)
     if (machine->outputs->hud_changed == NULL) {
         return;
     }
-    view.side_is_on = script_soul_fate_section_is_on(machine);
+    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;
     view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
@@ -1860,8 +1932,8 @@ static int set_flames(struct script_ghost_rules *rules, const char *arg)
         { "SoulFireColorActive:Off", &rules->waiting_flames_are_bright, 0 },
         { "BossFireColorActive:On", &rules->boss_flame_is_bright, 1 },
         { "BossFireColorActive:Off", &rules->boss_flame_is_bright, 0 },
-        { "CoreAndFirePrio:On", &rules->cores_are_under_the_dark, 1 },
-        { "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 0 },
+        { "CoreAndFirePrio:On", &rules->cores_are_in_front, 1 },
+        { "CoreAndFirePrio:Off", &rules->cores_are_in_front, 0 },
     };
     unsigned int index;
 
@@ -1897,6 +1969,13 @@ static int set_long_hand(struct script_machine *machine, const char *arg)
         }
     }
     return 0;
+}
+
+static void show_the_soul_line(struct script_machine *machine, int is_shown)
+{
+    if (machine->outputs->soul_line_shown != NULL) {
+        machine->outputs->soul_line_shown(is_shown);
+    }
 }
 
 static void run_exception_command(struct script_machine *machine, const char *arg)
@@ -1939,6 +2018,20 @@ static void run_exception_command(struct script_machine *machine, const char *ar
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_CICEL);
     } else if (strcmp(arg, "Boss:On") == 0) {
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_BOSS);
+    } else if (strcmp(arg, "SoulLineOff") == 0) {
+        show_the_soul_line(machine, 0);
+    } else if (strcmp(arg, "SoulLineOn") == 0) {
+        show_the_soul_line(machine, 1);
+    } else if (strcmp(arg, "KillPlayerMark") == 0) {
+        if (!machine->soul.is_on) {
+            machine->soul.mark_age_ticks = MARK_IS_OFF;
+        }
+    } else if (strcmp(arg, "KillAllBalloonStrong") == 0) {
+        script_balloons_close_the_timed_ones(machine);
+    } else if (strcmp(arg, "FadeoutPastDead") == 0) {
+        script_ghost_copies_fade_the_shown_ones(machine);
+    } else if (strcmp(arg, "PhoneCancel") == 0) {
+        script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "ObjColorModeReset") == 0) {
         machine->new_art_keeps_its_colors = 1;
     } else if (strcmp(arg, "ColorTest") == 0) {
@@ -2922,12 +3015,6 @@ static void follow_core_with_camera(struct script_machine *machine)
 
         core_position(machine, soul->exchange.target_object, soul->exchange.target_slot, &target_x, &target_y);
         follow_core_in_ghost_view(machine, (core_x + target_x) / 2.0f, (core_y + target_y) / 2.0f);
-    } else if (soul->is_on && soul->reached_object != NO_CORE && !soul->view_was_panned) {
-        float reached_x;
-        float reached_y;
-
-        core_position(machine, soul->reached_object, soul->reached_slot, &reached_x, &reached_y);
-        follow_core_in_ghost_view(machine, (core_x + reached_x) / 2.0f, (core_y + reached_y) / 2.0f);
     } else if (the_player_holds_the_chain_out(machine) && !soul->view_was_panned) {
         follow_point_in_ghost_view(machine, soul->tip_x, soul->tip_y, GHOST_TIP_FOLLOW_LEFT, GHOST_TIP_FOLLOW_RIGHT, GHOST_TIP_FOLLOW_TOP, GHOST_TIP_FOLLOW_BOTTOM);
     } else if (soul->is_on && !soul->view_was_panned) {
@@ -4011,6 +4098,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     run_countdown(machine);
     announce_the_fate_level(machine);
     put_the_side_hourglass_away_outside_a_rescue(machine);
+    note_a_fate_section_set_for_a_call(machine);
     script_pills_step(machine);
     script_hints_step(machine);
     report_hud(machine);

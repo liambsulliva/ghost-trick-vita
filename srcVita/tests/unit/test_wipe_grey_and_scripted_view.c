@@ -292,6 +292,22 @@ static void test_an_object_with_no_look_loses_the_tint_it_had(void)
     stop_the_room();
 }
 
+static void test_an_outline_takes_the_color_of_the_object_the_ghost_is_in(void)
+{
+    const struct script_outputs *outputs;
+
+    outputs = start_in_a_room();
+    set_style(0, "dead", 0, 0.0f, 1.0f);
+    set_style(1, "active", 0, 0.5f, 0.25f);
+    scene_stage_place_object("lamp", "t_lamp", 100.0f, 100.0f, 1, 0);
+    outputs->soul_object_outlined("lamp");
+    CHECK_INT(scene_stage_view()->objects[0].is_outlined, 1);
+    CHECK(scene_stage_view()->objects[0].outline_red == 0.5f && scene_stage_view()->objects[0].outline_blue == 0.25f);
+    outputs->soul_object_outlined(NULL);
+    CHECK_INT(scene_stage_view()->objects[0].is_outlined, 0);
+    stop_the_room();
+}
+
 static int place_in_the_draws_of(renderer_texture texture)
 {
     int index;
@@ -383,6 +399,7 @@ int main(void)
     test_an_object_over_the_fades_stops_at_the_edge_of_the_room();
     test_an_object_over_the_fades_stays_solid_while_the_room_fades_in();
     test_an_object_with_no_look_loses_the_tint_it_had();
+    test_an_outline_takes_the_color_of_the_object_the_ghost_is_in();
     test_the_grey_world_drains_the_color_over_time();
     test_the_room_gets_its_colors_back_when_the_filter_ends();
     test_a_script_sets_how_long_the_color_takes_to_drain();

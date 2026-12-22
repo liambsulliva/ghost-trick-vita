@@ -586,6 +586,23 @@ static void read_art_ahead(const struct scene_stage *stage, const struct scene_o
     }
 }
 
+//* native func_0200bdcc draws the picture twice more behind itself in one flat color, a DS pixel up and to the left and a DS pixel down and to the right
+static void draw_the_outline(const struct scene_object *object, const char *texture_name, struct renderer_rect screen_area, struct renderer_rect texture_area)
+{
+    struct renderer_color color;
+    int side;
+
+    color = (struct renderer_color){ object->outline_red, object->outline_green, object->outline_blue, 1.0f };
+    for (side = -1; side <= 1; side = side + 2) {
+        struct renderer_rect moved;
+
+        moved = screen_area;
+        moved.x = moved.x + (float)side * VITA_PIXELS_PER_DS_PIXEL;
+        moved.y = moved.y + (float)side * VITA_PIXELS_PER_DS_PIXEL;
+        draw_when_ready(texture_name, moved, texture_area, color, 1);
+    }
+}
+
 static void draw_object_once(const struct scene_stage *stage, const struct screen_view *view, const struct scene_object *object)
 {
     const struct animation_frame *frame;
@@ -627,6 +644,9 @@ static void draw_object_once(const struct scene_stage *stage, const struct scree
     wanted = object_art_name(stage, object, frame->texture_name, grayscale_name);
     if (is_painted_by_its_brightness(stage, object)) {
         texture_cache_keep_or_start_reading_ahead(frame->texture_name);
+    }
+    if (object->is_outlined && stage->soul_mode_is_on) {
+        draw_the_outline(object, wanted, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area);
     }
     if (draw_when_ready(wanted, world_area_to_screen(view, left, object->y + frame->y, frame->width, frame->height), texture_area, paint, paint_is_flat)) {
         if (!paint_is_flat && !object->keeps_its_colors) {
@@ -1332,16 +1352,18 @@ static void draw_world_layers(const struct scene_stage *stage)
     draw_black_around_art(&view);
 }
 
-//* native gives a beam's darkness key 0x560, the ghost view's spokes 0x490 and the soul 0x910 or more
-int scene_view_soul_is_over_the_beams(const struct scene_stage *stage)
+static int beams_are_drawn;
+
+int scene_view_has_an_open_beam(const struct scene_stage *stage)
 {
-    return stage->soul_mode_is_on && stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_open_beam(&stage->effects);
+    return stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_open_beam(&stage->effects);
 }
 
 void scene_view_draw_beams(const struct scene_stage *stage)
 {
     struct screen_view view;
 
+    beams_are_drawn = 1;
     if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {
         view = view_of_world_objects(stage);
         draw_mask(&stage->effects, &view);
@@ -1399,6 +1421,7 @@ int scene_view_snapshot_stage(const struct scene_stage *stage)
     scene_view_draw_beams(stage);
     draw_layers_over_the_world(stage);
     renderer_snapshot_end();
+    beams_are_drawn = 0;
     return 1;
 }
 
@@ -1488,6 +1511,7 @@ void scene_view_forget_held_poses(void)
 
 void scene_view_draw_world(const struct scene_stage *stage)
 {
+    beams_are_drawn = 0;
     draw_world_layers(stage);
 }
 
@@ -1515,9 +1539,10 @@ int scene_view_light_reaches_the_film(const struct scene_effects *effects)
 
 void scene_view_draw_covers(const struct scene_stage *stage)
 {
-    if (!scene_view_soul_is_over_the_beams(stage)) {
+    if (!beams_are_drawn) {
         scene_view_draw_beams(stage);
     }
+    beams_are_drawn = 0;
     draw_layers_over_the_world(stage);
     draw_dissolve(&stage->effects);
     draw_text_lines(stage);

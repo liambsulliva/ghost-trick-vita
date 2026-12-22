@@ -2053,7 +2053,7 @@ Guard: with sharp art on, the app draws the rewind button whole from `rewind_but
 
 ### 270. Thought and shout balloons did not draw in DS mode
 
-The remastered set builds its balloon rows in `chapter_assets.expand` from Android bubble art and a text texture per label; `ds_set.expand` never built them, so the DS set wrote an empty `balloons.txt` and every op 0x51 balloon logged `no_balloon_row`. Native draws a worded balloon (`uBalloonPicture`, `func_02044b48`) as one texture that text parser type 1 composes: ovals (`func_0201a254`, `func_0201a680`) from pieces 110 to 113 for one line or 116 to 119 for two or three on canvas 109 or 115, the middle a run of 6-pixel segments as wide as the widest line; thorns (`func_0201a3ac`) from 114, 108 or 107 by width; the palette from `cpac_2d.bin` block 0 entry 7 (`func_0201a97c`); text in the balloon font placed by `func_0201aa88`, control code 3 centring a line (`func_0201a1b4`). The shape grows white over 8 ticks, then the real palette shows the text (`func_02044800`, `func_02044d7c`).
+The remastered set builds its balloon rows in `chapter_assets.expand` from Android bubble art and a text texture per label; `ds_set.expand` never built them, so the DS set wrote an empty `balloons.txt` and every op 0x51 balloon logged `no_balloon_row`. Native draws a worded balloon (`uBalloonPicture`, `func_02044b48`) as one texture that text parser type 1 composes: ovals (`func_0201a254`, `func_0201a680`) from pieces 110 to 113 for one line or 116 to 119 for two or three on canvas 109 or 115, the middle a run of 6-pixel segments as wide as the widest line; thorns (`func_0201a3ac`) from 114, 108 or 107 by width; the palette from `cpac_2d.bin` block 0 entry 7 (`func_0201a97c`); text in the balloon font placed by `func_0201aa88`, which centres every line (root cause 594). The shape grows white over 8 ticks, then the real palette shows the text (`func_02044800`, `func_02044d7c`).
 
 The class: a table the app reads that one set builds and the other never does. And a second: a balloon row found by its label alone, though six labels open with two different kinds.
 
@@ -2333,7 +2333,7 @@ Guard: `core_asks_before_its_talk` is true for the dead-talk gimmick class only,
 
 Changed on 2026-11-23, Liam's call: there is no Yes/No, and the soul stays on its own core. Re-reading native: the tip's pick (`func_0205fa2c`) hands the core it found to `func_02061718`, which connects (state 4 through `func_02060d54`) instead of jumping when the owner is a `uGmkDeadTalk` (`func_020616dc`), a corpse op 0xe1 marked (`func_020616f4`, which also sets the hold bit), or the other ghost's core (`game+0xe40` through `func_02027684` while Missile is active, `game+0xe44` through `func_0202768c` while Sissel is), and records it at `game+0xef8` (`func_020266e8`). For a talk core nothing moves the soul: `func_0206001c` only sets the connected bit at tick 4, and `func_02032914` either pushes `pGameMainDeadTalk` or, as decompiled, asks (modes 1 and 2; No calls `func_02061230`, which lets the chain go). For a corpse native does move the soul: at tick 0x46 `func_0206001c` clears the hold and calls `func_020100f4`, which writes the active ghost's core (`game+0xe40`, `+0xe44` or `+0xe48`), and `func_020333e4` sees that change and sends the view to state 0x14, the time leap. The port follows Liam on both: the question is gone, and the soul stays on its core for a corpse too, which differs from native.
 
-The port now treats a chain that reaches a talk core (the dead-talk gimmick class, or the object the other ghost holds while the scene handles `SYSTEM|CORETALK`) or a corpse (marked dead and not that class) as a reach (`reach_for_core`): the lightning plays for `SOUL_LIGHTNING_TICKS`, then `finish_the_reach` marks `core_reached`, sends `SV_DEADCORE` for a dead core, and starts the talk (`start_dead_talk`) or the corpse's sparks, dead-trick light and time leap (and the talk at once in the tutorial kind, root cause 92). `active_object`, the chain's root, the soul's mark and the camera's core stay on the soul's own core; the camera frames both cores while a reach holds. The reached core is kept as `reached_object` (native's `game+0xef8`), which `start_dead_talk` targets when none is named. For a corpse, what scripts read as the soul's core follows native: `corpse_object` and `active_core_name` name the corpse, and op 0xa0, the 0xa1/0xa2 compare for the active ghost, the iris on the soul core, the pans to the soul core and the ghost-position register read it through `script_soul_core_the_scripts_see`. The tip stays held (root cause 215's `dead_core_holds_the_tip`) and the Trick pill stays shut until the view closes. The time leap's swirl now gives back the pause it took when it sends `timeleap start` (`leap_holds_the_world`): before, a player who waited on a corpse without pressing Back hung in the leap's `timeleap start` handler, which waits for the pause to lift; the replay never showed it because its `ghost_off` steps always left first.
+The port now treats a chain that reaches a talk core (the dead-talk gimmick class, or the object the other ghost holds while the scene handles `SYSTEM|CORETALK`) or a corpse (marked dead and not that class) as a reach (`reach_for_core`): the lightning plays for `SOUL_LIGHTNING_TICKS`, then `finish_the_reach` marks `core_reached`, sends `SV_DEADCORE` for a dead core, and starts the talk (`start_dead_talk`) or the corpse's sparks, dead-trick light and time leap (and the talk at once in the tutorial kind, root cause 92). `active_object`, the chain's root, the soul's mark and the camera's core stay on the soul's own core (the camera since root cause 617). The reached core is kept as `reached_object` (native's `game+0xef8`), which `start_dead_talk` targets when none is named. For a corpse, what scripts read as the soul's core follows native: `corpse_object` and `active_core_name` name the corpse, and op 0xa0, the 0xa1/0xa2 compare for the active ghost, the iris on the soul core, the pans to the soul core and the ghost-position register read it through `script_soul_core_the_scripts_see`. The tip stays held (root cause 215's `dead_core_holds_the_tip`) and the Trick pill stays shut until the view closes. The time leap's swirl now gives back the pause it took when it sends `timeleap start` (`leap_holds_the_world`): before, a player who waited on a corpse without pressing Back hung in the leap's `timeleap start` handler, which waits for the pause to lift; the replay never showed it because its `ghost_off` steps always left first.
 
 The Yes/No itself is kept as a neutral question, which root cause 223's hourglass now opens: `open_question`, `question_is_open`, `question_cursor`, `question_answer` (CROSS takes the marked answer, LEFT and RIGHT move the mark, CIRCLE or L is No, a touch on a button answers, the pills leave and the soul holds still), drawn by `draw_the_question` with the pause menu's dialog box.
 
@@ -3412,7 +3412,7 @@ Root cause 466 and the first rule for the grey filter came from PC footage, but 
 
 The pale colour of a linked pair needed no change. Palette 0x88 in `cpac_2d.bin` has every colour at 31, 31, 31, so both versions turn the pair pale.
 
-The ring of root cause 466 was never drawn in the DS set, because its art, `ui_mark`, is on the list of art the cartridge doesn't have. Only the core's words and their line show there. A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
+In the ghost view the DS set shows only the core's words and their line. The ring of root cause 466 stays in the living world there (root cause 616). A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
 
 Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it either.
 
@@ -3708,7 +3708,7 @@ Guard: `tests/tools/test_cartridge_effects.py` checks the picture swap, the plac
 
 The clock played around the top left corner of the room, and the static over a phone call moved with the camera. `func_02066b80` marks 13 effect ids (5, 10 to 14, 42, 43, 60, 63, 85, 127 and 240). For those, `func_02066574` measures from the middle of the screen and leaves the camera out. The port placed every effect in the room.
 
-`script_effect_is_on_the_screen` now holds that list. A movie as large as the whole DS screen, such as the clock or the red alert (127), also grows to fill the Vita's wider view. Without that the room shows on both sides of it. The clock's key is above the side label's, so the side label and the hourglass stay hidden until the clock fades.
+`script_effect_is_on_the_screen` now holds that list. A movie as large as the whole DS screen, such as the clock or the red alert (127), also grows to fill the Vita's wider view. Without that the room shows on both sides of it. The PC version shows no side label while the clock is up (8:59:10), so the side label and the hourglass stay hidden until the clock fades.
 
 Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks the 13 ids and ten others at two camera positions, the size on the wide view, and the side label under the clock and during its fade.
 
@@ -4448,11 +4448,11 @@ On the Vita with DS art, the flashlight in `st14_game032` lit the floor behind i
 
 **Water:** native `func_0204b774` draws one strip whose points are 16 units apart and fixed to the room. It fades from (6, 22, 22) at the surface to (2, 8, 8) at the bottom of the screen. The port drew 17 flat columns fixed to the screen, each a pixel too wide, and the overlaps blended twice. It also started each ripple at twice the speed `func_0204b560` gives. The port now draws the native strip.
 
-**Order:** `func_0204b550` gives the water priority 0xa00 and the darkness has 0x610, so the DS draws the water in front of the darkness. On PC at 7:44:03.9 the water is darkened too, and its colours fit the same fade under the cover. Each set follows its own source.
+**Order:** `func_0204b550` gives the water key 0xa00 and the darkness has 0x610. A lower key is in front (root cause 574), so the darkness covers the water. The DS video shows it, with dark water at 8:05:06 and 8:11:40, and so does PC at 7:44:03.9. Both sets draw the water first and the darkness after it.
 
 Sweep: those three are the only classes that read the second point (`func_02047250`). No other class effect draws see-through pieces that overlap by design, apart from the smoke puffs, which native overlaps as well.
 
-Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and the order in each set. Check both sets on the Vita.
+Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and that the darkness covers the water in both sets. Check both sets on the Vita.
 
 ### 544. The camera waited for the ghost view to finish opening
 
@@ -4470,13 +4470,13 @@ Guard: `script_effect_takes_the_ghost_color` holds native's list, and `draw_fx_f
 
 In the last spotlight (Chapter 18, `chk-r1c18-091815.mp4` at 39:18, PC 9:08:48) the blue arcs around the cat stopped at the edge of the light, and the red spokes of the opening ghost view covered the whole screen. On PC the arcs shine over the darkness and the spokes stay inside the light.
 
-Native sorts these by a key, and the higher one is in front. A beam's darkness has 0x560 (`func_02062e50`). The spokes have 0x490 (`func_0205da10`) and the spun picture has 0x480. The soul has 0x910 to 0x940, and `func_02066b80` gives effects 0x1e, 0x1f, 0x101, 0xce, 0xf4 to 0xf6 and 0x100 keys from 0x920 to 0x9a0. Effect 0x20 has 0x400 and stays under the darkness on the DS. The arcs around the cat are effect 0x20, and the PC version draws them over the darkness and the red flash (9:08:47.5), so only the DS set keeps native's order for it. The port drew the darkness after all of them except the spokes, which it drew last.
+Native sorts these by a key, and the lower one is in front (root cause 574). A beam's darkness has 0x560 (`func_02062e50`). The arcs around the cat are effect 0x20, which `func_02066b80` gives 0x400, so they shine over the darkness. The DS video shows that at 9:28:54 and PC at 9:08:47.5. The port drew the darkness after the arcs and the spokes last.
 
-The class: every beam that is open in a ghost view. `script_view_draw_on_world` now draws the lines, the spokes, the darkness, those effects and then the soul. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
+The spokes have 0x490 (`func_0205da10`), but this beam asks for 0x462 with the last word of op 0xbb (`func_02063294`, table `data_0209dd38`), so it covers them. An ordinary beam at 0x560 would not.
 
-Not done: other effects start with key 0x800 (`func_02066af8`), which would put them over a beam in the living view too. No PC scene checked so far shows one crossing a beam's edge there.
+The class: every open beam, in the ghost view and the living one. `script_view_draw_on_world` puts each effect, the spokes, the cores and the flame in front of the beam or behind it by their native keys, in both sets. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
 
-Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam in the ghost view and checks the order for each of these ids, for 0x20 in both sets, that the darkness is drawn once, and that the spokes come before it.
+Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam at each of the five keys and checks 17 effects against it in both sets, that the darkness is drawn once, and which beams cover the spokes. `test_light_ops.c` checks the last word of op 0xbb.
 
 ### 547. The dots in the red vortex flew outwards
 
@@ -4655,7 +4655,7 @@ Guard: `test_script_ui_view.c` checks the stack, the stream and the frames betwe
 
 ### 563. Flashbacks had no film strips with DS art
 
-The absent list said the strips and corners were "not found", so nobody looked for them again. The DS draws both. Ops 0x6f to 0x72 reach `func_0200fd14`, then `func_02046600` and `func_020468b0`. The moving belts use texture 18 of `cpac_3d` (`func_02046684`) and the corners texture 17 (`func_02046920`). The numbers 0x470 and 0x460 beside them are draw priorities.
+The absent list said the strips and corners were "not found", so nobody looked for them again. The DS draws both. Ops 0x6f to 0x72 reach `func_0200fd14`, then `func_02046600` and `func_020468b0`. The moving belts use texture 18 of `cpac_3d` (`func_02046684`) and the corners texture 17 (`func_02046920`). The numbers 0x470 and 0x460 beside them are draw keys, and both are in front of an ordinary beam's darkness (root cause 574).
 
 Both are in the DS set now, laid out for the way the app draws the film. Guard: the slot check of root cause 566.
 
@@ -4746,13 +4746,63 @@ Guard: `tests/unit/test_host_renderer.c` draws quads at 40 places and sizes, fou
 
 In the last ghost view (`st15_demo000`, `chk-t7arcs3-015232.mp4` at 0:31.2, PC 9:08:47.5) a blue core glowed on the black at the far left. PC's 4:3 picture ends 11 DS pixels before it.
 
-The view's `SYSTEM|SV_START` handler sends `GameApp Exception CoreAndFirePrio:On`. Native `func_02013b18` stores that in bit 25 of game+0x10 (`func_02014338`). While it is set, `func_0205cdac` lowers the cores from key 0x940 to 0x3c0 and `func_0205eb78` lowers the flame from 0x910 to 0x390. A beam's darkness has 0x560, so it covers both. The port ignored the command. `func_0205d0d4` hides nothing by itself here, because it skips only cores more than 152 pixels from the middle of the screen.
+The view's `SYSTEM|SV_START` handler sends `GameApp Exception CoreAndFirePrio:On`. Native `func_02013b18` stores that in bit 25 of game+0x10 (`func_02014338`). While it is set, `func_0205cdac` lowers the cores from key 0x940 to 0x3c0 and `func_0205eb78` lowers the flame from 0x910 to 0x390. A lower key is in front (root cause 574), so the command brings them out over the darkness, and without it the darkness covers them. The port ignored the command and always drew them over the darkness. `func_0205d0d4` hides nothing by itself here, because it skips only cores more than 152 pixels from the middle of the screen.
 
-The DS set now follows native and draws the cores and the flame first, so the arcs of effect 0x20 (0x400) cover the flame. On PC the flame covers the arcs and the arcs cover the darkness, so the Remastered set puts only the other cores and the waiting flames behind the darkness. No rebake is needed.
+Both sets now keep the flame behind an open beam until a script sends the command. In the last spotlight the flame covers the arcs and the arcs cover the darkness, as in the DS video at 9:28:54 to 9:28:58 and on PC. In the five spotlights that send `SoulLineOff` (root cause 572) the darkness covers the flame and every core, as in both videos.
 
-The class: a `GameApp Exception` command that the port ignores. The sweep of all 163 DS scripts found 12 more, which are still not ported: `AnimFixed`, `CloseSubScreen`, `EnforceExchange`, `FadeoutPastDead`, `KillAllBalloonStrong`, `KillPlayerHere`, `KillPlayerMark`, `OpenSubScreen`, `PhoneCancel`, `ShutterFadeIn`, `SoulLineOff` and `SoulLineOn`. No script sends `CoreAndFireDisp`, which hides the cores and flames.
+The other cores stay behind the beam even when the command is on. Native brings them forward too, but this one stands past the edge of the DS and PC pictures, and it would shine on the black that only the Vita's wider view shows. No rebake is needed.
 
-Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Seven mutations cover it.
+The class: a `GameApp Exception` command that the port ignores. The sweep of all 163 DS scripts found 12 more, which root causes 572 and 573 cover. No script sends `CoreAndFireDisp`, which hides the cores and flames.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Three mutations cover the command.
+
+### 572. The moving line kept crossing the spotlights in the ghost view
+
+Five times the story puts a spotlight on something in the ghost view while the characters talk: the detective and the menu board (`st04_game010`), the bullet (`st02_game035`), the body in the grass (`st13_game010`) and the leaf, twice (`st13_game012`). The port's moving line kept running down the picture through all of them.
+
+The scripts send `GameApp Exception SoulLineOff` before the talk and `SoulLineOn` after it. Native `func_0205e2d0` deletes the ghost view's `uSoulBGScanline`. `func_0205e2dc` makes a new one, but only when there is none, so the line starts from its first place. `func_0205dea4` also calls it for every new ghost view. The fine lines are another object and stay.
+
+PC does the same. None of about 60 frames sampled from the five spotlights (3:35:34, 5:53:15, 6:01:42, 6:02:30 and 6:56:47) shows the moving line, and it comes back afterwards. The DS playthrough (`ds_longplay_360p30.mp4`) agrees in one frame a second at 3:43:50 to 3:44:10, 6:06:06 to 6:06:17, 6:14:09 to 6:14:12, 6:14:55 to 6:15:17 and 7:13:09 to 7:13:37. Both sets follow native, and no rebake is needed.
+
+The class: every script that hides the line. The five places above are all of them.
+
+Guard: `tests/unit/test_soul_transition.c` checks the hidden line, the fine lines, the new start, a `SoulLineOn` that changes nothing and a new ghost view. `test_waiting_ghost_flames.c` checks the two commands. Five mutations cover it.
+
+### 573. Ten more exception commands did nothing
+
+The port also ignored ten other `GameApp Exception` commands. Four do something a player can see or that later script lines depend on, and the port now runs them:
+
+- `KillPlayerMark` (`st02_game004`, 010, 022, 023, 032, 034 and 035, `st03_game032`, `st09_game003`). Native deletes `uLineStripCircleGimmick`, the ring that closes in on the player's core. The port let the ring and the core's name run on into the phone call or scene that follows. A new ghost view has already deleted the ring (`func_0205dea4`), so the port leaves the ghost view's own mark alone.
+- `KillAllBalloonStrong` (`st01_game021`, twice). `func_02010858` deletes balloon slots 2 to 7. The port could leave an older balloon up beside the officer's exclamation mark. In the DS playthrough the mark stands alone (1:52:16).
+- `FadeoutPastDead` (`st13_game013`). `func_020117a8` with 0 holds the bodies and start cores that still show for 45 ticks and then fades them. The port ignored it, so a body could stay up.
+- `PhoneCancel` (`st01_game014`, `st02_game022`). It calls `func_020110ec`, the function behind op 0x68, so the game enters demo mode after the call. It also fades the DS's bottom screen, which the port doesn't have.
+
+Six stay as they are, and `check_script_modes.py` keeps the reason beside each:
+
+- `AnimFixed` (`st13_game010` to 014, 020, 021 and 022) sets bit 28 of game+0xc (`func_02010028`). A search of the disassembled main code found no read of that bit.
+- `KillPlayerHere` (`st02_game004`, `st02_game010`) is not in the table of `func_02013b18`, so native ignores it too.
+- `EnforceExchange` (`st13_game013`) presses Swap for the player (bit 2 of `pGameMainExchange`+0x38). Its script needs flag 6, which only the event `move4` sets, and no script sends that event.
+- `CloseSubScreen` (11 `st03` scripts and `st13_game013`) closes the panel on the DS's bottom screen. The port shows one screen. The only part of the panel it draws is the hourglass, and PC keeps that up in `st13_game013` (6:07 to 6:08), as root cause 345 found for the other places where native closes the panel.
+- `OpenSubScreen` (`st06_game002`) opens that panel, and `ShutterFadeIn` (`st14_game061`) fades the bottom screen to its shutter.
+
+Guard: `test_waiting_ghost_flames.c`, `test_balloon_slots.c` and `test_ghost_copy.c` check the four commands. `check_script_modes.py` fails on a command that neither the engine nor its list knows. Five mutations cover it.
+
+### 574. The port read native's draw keys backwards
+
+Root causes 543, 546 and 571 took a higher key to be in front. The DS set then drew the submarine's water over the darkness and the meteorite's arcs under it, and both sets drew the flame and cores over every spotlight in a ghost view.
+
+A lower key is in front. `func_0200ad58`, which the main loop calls each frame, leaves the projection matrix at identity. `func_020570e4` then puts an object at a depth of its key minus 0x1000, `func_02063164` does the same for a beam and `func_0204b774` for the water. The DS keeps the smaller depth. The DS video agrees at 9:28:54 to 9:28:58, where the flame (0x390) covers the arcs (0x400) and the arcs cover the darkness (0x462).
+
+The class: every place that sorts by a native key. The sweep found these:
+
+- The beam and what a ghost view draws around it (546, 571) and the water (543) were wrong, and now follow the keys in both sets.
+- The film belts (0x470) and corners (0x460) are in front of an ordinary beam, and the port already draws the corners over the belts and both over the light.
+- Effects start at 0x800 (`func_02066af8`), behind every beam, and the port draws them there.
+- The darkness of a room (0x610) covers them too. In the Chapter 9 blackout the water of movies 134 and 135 showed through it (DS 4:20:22 and 4:28:00 and PC 4:10:37 are black there). The steam in the dark submarine was white, with a peak level of 255. It now peaks at 107, against 106 in the DS video and 109 on PC. The lamps, candles and splashes in the other dark rooms follow the same rule.
+- In the living view a beam covered every effect. Effect 264, the red lamp of the masked man, has 0x530 and shines over the darkness on PC (7:19:55). A sweep of the whole autoplay route found no other effect in the living view with a key in front of an open beam.
+- The side label stays hidden under the clock because PC hides it, and no key decides it.
+
+Guard: `include/native_depth.h` holds the proof and `native_depth_is_in_front`, the one place that compares two keys. `script_effect_depth` holds the effects' keys and `scene_effects_layer_beam` the beams'. `tests/unit/test_effects_show_in_their_view.c` ties the drawing order to the keys in both sets, and `test_submarine_water.c` covers the water. Thirteen mutations cover them.
 
 ### 575. The phone book left out the new number notice and some names
 
@@ -4834,6 +4884,36 @@ The class: every spawn of effect 229, in both sets. Effects 151 and 228 are the 
 
 Guard: `tests/unit/test_circles_open_the_darkness.c` checks both halves at two cameras and with the objects moved 70 pixels. Two mutations cover it.
 
+### 592. A dark ring stood around the lamp once the chandelier was lit
+
+In the Chapter 13 blackout (DS video 5:45:00 to 5:48:20), a hard dark circle stood around the lamp after the chandelier was lit. The DS shows a soft glow. T9 saw it in Mac renders of `st05_game001`.
+
+A lamp's glow ends as dark as its own level. Native `func_0204d0a0` (effect 193, the room's darkness) moves from level 25 to 12 when the chandelier is lit, and passes each step to the lamp (effect 192) through `func_0204d18c`. The port moved the darkness and left the lamp at 25.
+
+The class: every blackout with effects 192 and 193, in both sets. Their native classes are named after this stage. The fix needs no bake.
+
+Guard: `tests/unit/test_circles_open_the_darkness.c` lights the chandelier and checks on every tick that no part of the glow is darker than the room. One mutation covers it.
+
+### 593. The rescue label showed over a call in the present
+
+In Chapter 16, Kamila's call ends with "Move to the other location?". The menu showed the dimmed "Minutes Before Death" label at the left, though no rescue was running. The PC version shows none (PC video 7:26:46). T9 saw it in Mac renders of `st14_game020`.
+
+The label followed script flag 0x1020 alone. Native `func_02011454` also reads that flag when the phone book opens, to offer Go There and Stay Here. This scene sets the flag for that menu and clears it 92 ticks later.
+
+The class: a scene that sets the flag while a call splits the screen. In a replay of the whole story on each set, the flag came on and stayed on 12 times, and only this one was during a split call. The fix needs no bake.
+
+Guard: `tests/unit/test_side_hourglass.c` sets the flag during a split call and expects no label, then starts a rescue and expects it. It also checks that a call during a rescue keeps the label. One mutation covers it.
+
+### 594. The words in the DS balloons sat at the left
+
+In the DS set, "This way!", "Ouch!", "Achoo!" and "Who are you?!" sat against the left side of their balloon. In balloons with two lines, such as "Whew! / That was close!", the shorter line did too. The DS video shows every line centred (17:27, 25:56 and 8:12:00). T9 saw it in Mac renders of `st14_game033`.
+
+The baker centred only the lines that hold text code 3. Native code 3 marks its line through `func_0201a1b4`, and `func_0201aa78` marks every line the same way. `func_0201a04c` calls it before the first line and `func_0201a148` calls it after each newline, through a slot of the class table, so a search for the function's address doesn't show the call. Running the cartridge's code on these messages in an ARM interpreter gave a mark on every line.
+
+The class: every balloon line without code 3, in every language of the DS set. The fix needs a DS bake.
+
+Guard: `tests/tools/test_ds_balloons.py` checks the left edge of both lines of a two-line balloon of every kind, with no code in the text. One mutation covers it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
@@ -4875,6 +4955,56 @@ Guard: `test_swirl_hides_soul_view.c` checks both sizes and the DS disc, and `te
 The class: every landing on a core in the ghost view.
 
 Guard: `test_soul_jumps_at_once.c` checks the ring's age on the tick of the jump. One mutation covers it.
+
+### 614. The DS set never outlined the object the ghost's line would pick
+
+While the line is out, native's `func_02061388` takes the enabled core nearest the tip, on another object and within the ghost's reach of the tip, and turns that object's outline on (`func_0201013c`, slot 21, `func_020593a8`). The sprite code (`func_0200bdcc`) then draws the object's picture twice more behind it, one pixel up and to the left and one pixel down and to the right, in palette 0x83 (`func_0200ef98`), which is the color of the object the ghost is in. The two classes with shared parts (`func_02053104`, `func_020531ec`) outline their parts too. The port drew none of this. The PC version has no outline, so only the DS set draws one.
+
+The class: every object the line can pick, in every ghost's view.
+
+Guard: `test_ds_ghost_looks.c` checks which object gets the outline, its shared parts, the two copies and that the Remastered set has none. `test_wipe_grey_and_scripted_view.c` checks the color. Seven mutations cover it.
+
+### 615. The line's soft tip was too short on the remastered set
+
+The texture of the line fades out over its last eighth. Native's `func_02060ae0` puts that part on the cap, the 4 DS pixels past the last joint, and the DS set follows it. The PC version has no texture position of its own at the last joint, so the soft end runs from the joint before it to the end of the cap. It is long while the tip runs ahead of the other joints and short once they catch up. On the PC (video 24795.9 s, second hop) one step of the texture covers 14.7, 11.9 and 8 video pixels on three frames, and 4.4 on Missile's full line at rest (24603.3 s). The last link and cap give 15.5, 13.2, 10.2 and 5. The cap alone gives 1.9 on every frame. The end at the root matches native's cap.
+
+The class: every line and swap strand on the remastered set, because all of them pass through `draw_chain_strip`.
+
+Guard: `test_effects_show_in_their_view.c` checks the texture at the last joint for both sets and two link lengths. Two mutations cover it.
+
+### 616. The DS set put a white orb and a ring on the ghost's core in the ghost view
+
+Root cause 565 gave the DS set the picture `ui_mark`. The port draws it on the ghost's core in both worlds, which is what the PC version does. The DS footage shows the orb and ring only in the living world, with the word "Me" after a view closes (10:22). In the ghost view it shows neither, at rest or under any page from 9:52 to 10:20 and from 10:29 to 11:04. Before root cause 565 the art was missing, so the ghost view looked right by accident (root cause 482).
+
+The class: every core the ghost rests on in the ghost view on the DS set. The core's words and line follow root cause 482 as before.
+
+Guard: `test_core_labels.c` counts the ring and orb in both worlds on both sets. Three mutations cover it.
+
+### 617. The ghost's flame stayed behind while the line was connected to a body
+
+When the line reached a body or a core that talks, the port pulled it back and drew a new straight beam for 6 ticks. The arc then ran between the two cores with 16 invented lumps on it, and the real flame stayed on the ghost's own core.
+
+Native's `func_02061718` leaves the line where it is and sets state 4. From the next tick `func_0206001c` puts each joint between the ends one or two DS pixels off its place, somewhere new each tick. The emitter keeps following the joints, so the flame lies along the line for as long as it is connected. The call also colors the flame 0x3f0, a lime green, and the next update turns it back (`func_0205f7c0`). PC shows the same at 757.6 s and the DS at 706.35 s: one lime frame, then the cyan flame along the arc. PC's lime is (120, 226, 0).
+
+Three things went with it:
+
+- **Ring and name:** they run their cycle to its end on PC (757.6 and 24952.9 s). The port cut them off at the connection.
+- **Camera:** it stays on the ghost's own core (`func_02032914`), and both videos show it still. The port moved to a point between the two cores.
+- **Random shifts:** `soul_seeded_fraction` gives runs of up to ten equal numbers when its seed goes up by a fixed step, so a joint would sit still. The line has its own generator.
+
+The class: every connection to a body, a dead talk core or the other ghost's core, by the player or by a script. A ghost that stays on its own core and a talk without a question are Liam's choices (root cause 301) and stay as they are.
+
+Guard: `test_soul_chain.c` holds a connected line for 70 ticks. `test_route_pad.c` reaches a core by hand and checks the line, its length in ticks and the camera. `test_soul_jumps_at_once.c` does it from a script. `test_effects_show_in_their_view.c` checks the lime tick. Six mutations cover it.
+
+### 618. A view opened with a disc of flame where the soul had been
+
+When a script opened Missile's view in the park (`st13_game012`), one disc hung above his core and faded there. The view opens a tick before the script changes the ghost, and the port's flame made its first disc on that tick, at Sissel's old core.
+
+Native's `func_02032914` builds a new flame with each view (`func_0205e8a8`), so nothing is left from an earlier view and the first update comes on the next tick. The port kept one flame for the whole game. It now empties it when a view opens and starts it a tick later.
+
+The class: every view that opens together with a change of ghost, core or room.
+
+Guard: `test_effects_show_in_their_view.c` moves the soul on the tick after a view opens and looks for discs at the old place. Two mutations cover it.
 
 ## Still open
 

@@ -35,7 +35,7 @@ struct renderer_color scene_view_color_at_level(int level);
 struct renderer_color scene_view_color_of_art(const char *texture_name, struct renderer_color color);
 void scene_view_draw_world(const struct scene_stage *stage);
 void scene_view_draw_light_circles(const struct scene_stage *stage);
-int scene_view_soul_is_over_the_beams(const struct scene_stage *stage);
+int scene_view_has_an_open_beam(const struct scene_stage *stage);
 void scene_view_draw_beams(const struct scene_stage *stage);
 int scene_view_light_circles(const struct scene_stage *stage, struct scene_view_circle *circles);
 void scene_view_draw_covers(const struct scene_stage *stage);

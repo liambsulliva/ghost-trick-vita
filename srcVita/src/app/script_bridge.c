@@ -15,6 +15,7 @@
 #include "script_player.h"
 #include "script_view.h"
 #include "sound_engine.h"
+#include "soul_transition.h"
 #include "texture_cache.h"
 #include "ds_units.h"
 #include "read_ahead.h"
@@ -287,6 +288,21 @@ static void on_soul_object_styled(const char *object_name, unsigned int class_id
     }
 }
 
+//* native func_0200ef98 loads the outline's palette, the one the object the ghost is in wears
+static void on_soul_object_outlined(const char *object_name)
+{
+    const struct script_soul_style *style;
+
+    if (object_name == NULL) {
+        scene_stage_clear_outlines();
+        return;
+    }
+    style = script_tables_soul_style(tables, 0, 0, 0, SCRIPT_SOUL_LOOK_ACTIVE, 0);
+    if (style != NULL) {
+        scene_stage_outline_object(object_name, style->red, style->green, style->blue);
+    }
+}
+
 static void on_actor_changed(const struct script_actor_view *actor)
 {
     const struct script_motion_row *row;
@@ -388,6 +404,11 @@ static void on_beam_created(const char *name, float apex_x, float apex_y, float 
 static void on_beam_pinned(const char *name, int is_on_the_screen)
 {
     scene_effects_pin_beam(scene_stage_effects(), name, is_on_the_screen);
+}
+
+static void on_beam_layered(const char *name, int layer)
+{
+    scene_effects_layer_beam(scene_stage_effects(), name, layer);
 }
 
 static void on_beam_cover_ramped(const char *name, float cover_alpha, int ticks)
@@ -1198,6 +1219,7 @@ static const struct script_outputs bridge_outputs = {
     .mask_fade_changed = on_mask_fade_changed,
     .beam_created = on_beam_created,
     .beam_pinned = on_beam_pinned,
+    .beam_layered = on_beam_layered,
     .beam_cover_ramped = on_beam_cover_ramped,
     .beam_width_ramped = on_beam_width_ramped,
     .beam_base_ramped = on_beam_base_ramped,
@@ -1246,6 +1268,7 @@ static const struct script_outputs bridge_outputs = {
     .sound_played = on_sound_played,
     .sounds_stopped = on_sounds_stopped,
     .soul_vision_changed = on_soul_vision_changed,
+    .soul_line_shown = soul_transition_show_sweep,
     .phone_view_ended = scene_stage_clear_room,
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,
@@ -1253,6 +1276,7 @@ static const struct script_outputs bridge_outputs = {
     .soul_exchange_changed = script_view_exchange_changed,
     .soul_core_marked = timed_soul_core_marked,
     .soul_start_pulsed = script_view_soul_start_pulsed,
+    .soul_object_outlined = on_soul_object_outlined,
     .ds_art_is_on = texture_cache_sharp_art_is_on,
     .soul_mark_changed = timed_soul_mark_changed,
     .soul_flash_changed = script_view_soul_flash_changed,

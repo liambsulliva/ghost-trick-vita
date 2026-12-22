@@ -27,7 +27,7 @@ struct script_ghost_flame {
     int is_shown;
     int is_active;
     int is_dim;
-    int is_under_the_dark;
+    int is_in_front;
     float x;
     float y;
 };
@@ -208,6 +208,7 @@ struct script_outputs {
     void (*mask_fade_changed)(int is_alive, int alpha);
     void (*beam_created)(const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width, float cover_alpha);
     void (*beam_pinned)(const char *name, int is_on_the_screen);
+    void (*beam_layered)(const char *name, int layer);
     void (*beam_width_ramped)(const char *name, float half_width, int ticks);
     void (*beam_cover_ramped)(const char *name, float cover_alpha, int ticks);
     void (*beam_base_ramped)(const char *name, float base_x, float base_y, int ticks);
@@ -240,6 +241,7 @@ struct script_outputs {
     void (*sound_kind_stopped)(int kind);
     void (*music_volume_changed)(int volume, int ticks);
     void (*soul_vision_changed)(int is_on, int with_effect);
+    void (*soul_line_shown)(int is_shown);
     void (*phone_view_ended)(void);
     void (*soul_chain_moved)(const struct soul_chain *chain, int is_out);
     void (*soul_exchange_changed)(const struct script_exchange_picture *picture);
@@ -247,6 +249,7 @@ struct script_outputs {
     void (*soul_flame_changed)(const struct script_ghost_flame *flame);
     void (*soul_core_marked)(int object_index, int slot, float x, float y, enum script_core_color color, float opacity);
     void (*soul_start_pulsed)(float x, float y, float opacity);
+    void (*soul_object_outlined)(const char *object_name);
     int (*ds_art_is_on)(void);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);
     void (*soul_object_styled)(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view);

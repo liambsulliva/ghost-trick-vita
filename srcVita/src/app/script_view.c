@@ -6,6 +6,7 @@
 #include "film_belts.h"
 #include "fx_playhead.h"
 #include "ghost_tint.h"
+#include "native_depth.h"
 #include "phone_split.h"
 #include "rain_field.h"
 #include "renderer.h"
@@ -140,11 +141,6 @@
 #define LIGHTNING_BEND 9.0f
 #define LIGHTNING_EDGE_RADIUS 7.5f
 #define LIGHTNING_MIDDLE_RADIUS 4.0f
-#define LIGHTNING_LUMP_COUNT 16u
-#define LIGHTNING_LUMP_LIFE_STEPS 12u
-#define LIGHTNING_LUMP_SPREAD 34.0f
-#define LIGHTNING_LUMP_RADIUS_LEAST 8.0f
-#define LIGHTNING_LUMP_RADIUS_SPREAD 16.0f
 #define FILM_STRIP_TEXTURE "film_strip"
 #define FILM_CORNER_TEXTURE "film_corner"
 #define FILM_TILE_SIZE 45.0f
@@ -179,6 +175,8 @@
 #define SOUL_BEAM_CAP_LENGTH (4.0f * VITA_PIXELS_PER_DS_PIXEL)
 #define SOUL_BEAM_EDGES (SOUL_CHAIN_POINTS + 2)
 #define CHAIN_SEGMENT_SHORTEST 0.5f
+#define CHAIN_JOINT_BEFORE_IT_S 49.0f
+#define CHAIN_LAST_JOINT_S 56.0f
 #define CHAIN_TEXTURE_S_SPAN 64.0f
 #define EMPHASIS_MARK_EFFECT 5
 #define SOUL_SPARKS_MOVIE "deadtricklight"
@@ -274,11 +272,12 @@ static float talk_plate_white;
 static int talk_is_showing;
 static int soul_is_on;
 static struct soul_cloud soul_flame;
+static int soul_flame_is_new;
 static struct script_ghost_flame waiting_flames[SCRIPT_GHOST_COUNT];
 static struct soul_cloud waiting_flame_clouds[SCRIPT_GHOST_COUNT];
 static int active_flame_is_hidden;
 static int active_flame_is_dim;
-static int cores_are_under_the_dark;
+static int cores_are_in_front;
 static struct view_effect effects[VIEW_EFFECT_MAX];
 static unsigned int age_ticks;
 static int cursor_is_shown;
@@ -400,10 +399,11 @@ void script_view_start(const struct script_tables *new_tables)
     soul_transition_stop();
     soul_is_on = 0;
     soul_cloud_reset(&soul_flame);
+    soul_flame_is_new = 0;
     forget_the_waiting_flames();
     active_flame_is_hidden = 0;
     active_flame_is_dim = 0;
-    cores_are_under_the_dark = 0;
+    cores_are_in_front = 0;
     cursor_is_shown = 0;
     hint_pulse_is_on = 0;
     start_pulse_opacity = 0.0f;
@@ -466,6 +466,11 @@ void script_view_talk_plate_changed(int is_up, float white_amount)
 
 void script_view_soul_changed(int is_on, int with_effect)
 {
+    //* native func_02032914 builds a new flame with each view, and its first update comes on the next tick
+    if (is_on && !soul_is_on) {
+        soul_cloud_reset(&soul_flame);
+        soul_flame_is_new = 1;
+    }
     soul_is_on = is_on;
     soul_cloud_set_on(&soul_flame, is_on);
     scene_stage_set_soul_mode(is_on);
@@ -650,7 +655,7 @@ void script_view_flame_changed(const struct script_ghost_flame *flame)
         }
         active_flame_is_hidden = !flame->is_shown;
         active_flame_is_dim = flame->is_dim;
-        cores_are_under_the_dark = flame->is_under_the_dark;
+        cores_are_in_front = flame->is_in_front;
     }
     waiting_flames[flame->ghost] = *flame;
     waiting_flames[flame->ghost].is_shown = is_waiting;
@@ -1119,6 +1124,20 @@ static void step_the_telephone_light(struct view_free_unit *unit)
     }
 }
 
+static void dim_the_lamps_with(const struct class_effect *darkness)
+{
+    int index;
+
+    if (darkness->spec->kind != CLASS_EFFECT_DARK_CHANDELIER) {
+        return;
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use) {
+            class_effect_dim_with(&class_effects[index].state, darkness);
+        }
+    }
+}
+
 void script_view_advance(void)
 {
     const struct soul_cloud_line line = { soul_line.x, soul_line.y, soul_line.trail_x, soul_line.trail_y, SOUL_CHAIN_POINTS };
@@ -1137,7 +1156,10 @@ void script_view_advance(void)
         playing_movie = NULL;
         movie_stops_at_the_next_tick = 0;
     }
-    soul_cloud_step(&soul_flame, &line);
+    if (!soul_flame_is_new) {
+        soul_cloud_step(&soul_flame, &line);
+    }
+    soul_flame_is_new = 0;
     for (index = 0; index < SCRIPT_GHOST_COUNT; index++) {
         soul_cloud_step_at(&waiting_flame_clouds[index], waiting_flames[index].x, waiting_flames[index].y);
     }
@@ -1174,7 +1196,13 @@ void script_view_advance(void)
     }
     for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
         if (class_effects[index].in_use && !class_effects[index].is_stopped) {
+            int radius_before;
+
+            radius_before = class_effects[index].state.radius;
             class_effect_step(&class_effects[index].state, 0, 1);
+            if (class_effects[index].state.radius != radius_before) {
+                dim_the_lamps_with(&class_effects[index].state);
+            }
             if (class_effects[index].state.is_over) {
                 class_effects[index].in_use = 0;
             }
@@ -1789,7 +1817,6 @@ static void draw_free_units(void)
     }
 }
 
-//* the DS draws the water in front of the darkness, and the remaster behind it
 static void draw_the_water(void)
 {
     int index;
@@ -1815,14 +1842,34 @@ static void draw_class_effects(int are_goggles)
     }
 }
 
-static void draw_script_effects(int are_on_the_screen, int are_over_the_beams)
+static int an_open_beam_is_behind(int depth)
 {
-    int soul_is_over_the_beams;
+    return scene_view_has_an_open_beam(scene_stage_view()) && native_depth_is_in_front(depth, scene_effects_open_beam_depth(&scene_stage_view()->effects));
+}
+
+enum effect_place {
+    EFFECTS_BEHIND_THE_DARK,
+    EFFECTS_OVER_THE_DARK,
+    EFFECTS_OVER_THE_BEAMS
+};
+
+static enum effect_place place_of_the_effect(const struct view_effect *effect)
+{
+    int depth;
+
+    depth = script_effect_depth(effect->row->id);
+    if (an_open_beam_is_behind(depth)) {
+        return EFFECTS_OVER_THE_BEAMS;
+    }
+    return native_depth_is_in_front(NATIVE_DEPTH_DARKNESS, depth) ? EFFECTS_BEHIND_THE_DARK : EFFECTS_OVER_THE_DARK;
+}
+
+static void draw_script_effects(int are_on_the_screen, enum effect_place place)
+{
     int index;
 
-    soul_is_over_the_beams = scene_view_soul_is_over_the_beams(scene_stage_view());
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effects[index].in_use && (soul_is_over_the_beams && script_effect_is_over_the_beams(effects[index].row->id, texture_cache_sharp_art_is_on())) != are_over_the_beams) {
+        if (effects[index].in_use && place_of_the_effect(&effects[index]) != place) {
             continue;
         }
         if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_on_the_screen(effects[index].row->id) != are_on_the_screen) {
@@ -1842,17 +1889,14 @@ static void draw_effects(void)
     if (!soul_is_on && rain_is_alive()) {
         draw_rain();
     }
-    if (!texture_cache_sharp_art_is_on()) {
-        draw_the_water();
-    }
-    draw_dark_cover_effects();
-    if (texture_cache_sharp_art_is_on()) {
-        draw_the_water();
-    }
-    draw_free_units();
+    draw_the_water();
     draw_class_effects(0);
-    draw_script_effects(0, 0);
+    draw_script_effects(0, EFFECTS_BEHIND_THE_DARK);
+    //* the darkness covers the water at native key 0xa00 and most effects at 0x800
+    draw_dark_cover_effects();
+    draw_free_units();
     scene_view_draw_light_circles(scene_stage_view());
+    draw_script_effects(0, EFFECTS_OVER_THE_DARK);
     draw_class_effects(1);
     scene_view_draw_black_beside_art(scene_stage_view());
 }
@@ -2119,11 +2163,6 @@ static void draw_tinted_blob(float center_x, float center_y, float radius, struc
     draw_named_texture(SOUL_BLOB_TEXTURE, center_x - size / 2.0f, center_y - size / 2.0f, size, size, tint);
 }
 
-static void draw_blob(float center_x, float center_y, float radius)
-{
-    draw_tinted_blob(center_x, center_y, radius, flame_tint(active_flame_is_dim));
-}
-
 static float seeded_fraction(unsigned int seed, unsigned int salt)
 {
     unsigned int value;
@@ -2149,26 +2188,66 @@ static void draw_flame(const struct soul_cloud *cloud, struct renderer_color tin
     }
 }
 
+//* native func_02061718 colors the flame 0x3f0 on the tick the line connects, and the next tick turns it back
+static void draw_the_flame_in_lime(const struct soul_cloud *cloud)
+{
+    static const struct renderer_color native_lime = { 0.516f, 1.0f, 0.0f, 1.0f };
+    static const struct renderer_color pc_lime = { 0.47f, 0.886f, 0.0f, 1.0f };
+    static const struct renderer_rect whole = { 0.0f, 0.0f, 1.0f, 1.0f };
+    struct soul_cloud_particle particles[SOUL_CLOUD_PARTICLES];
+    const struct cached_texture *texture;
+    int count;
+    int index;
+
+    texture = texture_cache_use_or_start_loading(SOUL_BLOB_TEXTURE);
+    if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
+        return;
+    }
+    count = soul_cloud_particles(cloud, particles);
+    for (index = 0; index < count; index++) {
+        struct renderer_rect area;
+        float screen_x;
+        float screen_y;
+
+        scene_view_world_to_screen(scene_stage_view(), particles[index].x, particles[index].y, &screen_x, &screen_y);
+        area.width = particles[index].size * VITA_PIXELS_PER_DS_PIXEL / SOUL_BLOB_DISC_FRACTION;
+        area.height = area.width;
+        area.x = screen_x - area.width / 2.0f;
+        area.y = screen_y - area.height / 2.0f;
+        renderer_draw_flat_sprite(texture->texture, area, whole, texture_cache_sharp_art_is_on() ? native_lime : pc_lime);
+    }
+}
+
 static void draw_lightning(float from_x, float from_y, float to_x, float to_y);
-static void draw_lightning_stream(float from_x, float from_y, float to_x, float to_y);
 static void draw_soul_beam(float from_x, float from_y, float to_x, float to_y);
+
+//* native ends the solid part of the texture on the last joint, and PC lets the soft end run from the joint before it to the end of the cap
+static float texture_s_of_the_last_joint(float last_link)
+{
+    if (texture_cache_sharp_art_is_on()) {
+        return CHAIN_LAST_JOINT_S;
+    }
+    return CHAIN_JOINT_BEFORE_IT_S + (CHAIN_TEXTURE_S_SPAN - CHAIN_JOINT_BEFORE_IT_S) * last_link / (last_link + SOUL_BEAM_CAP_LENGTH);
+}
 
 //* native func_020608d8 turns each joint's edge across its own link, the first one across two links, and func_02060ae0 rounds both ends with a cap
 static void draw_chain_strip(const struct cached_texture *texture, const float *screen_x, const float *screen_y, float half_width, struct renderer_color tint)
 {
-    static const float texture_s_of_joint[SOUL_CHAIN_POINTS] = { 8.0f, 15.0f, 22.0f, 29.0f, 35.0f, 42.0f, 49.0f, 56.0f };
+    static const float texture_s_of_joint[SOUL_CHAIN_POINTS] = { 8.0f, 15.0f, 22.0f, 29.0f, 35.0f, 42.0f, CHAIN_JOINT_BEFORE_IT_S, CHAIN_LAST_JOINT_S };
     struct renderer_vertex edges[SOUL_BEAM_EDGES][2];
     struct renderer_vertex corners[(SOUL_BEAM_EDGES - 1) * 6];
     float along_x;
     float along_y;
+    float length;
     int index;
 
     along_x = 1.0f;
     along_y = 0.0f;
+    length = 0.0f;
     for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
-        float length;
         float link_x;
         float link_y;
+        float texture_u;
         int next;
 
         if (index < SOUL_CHAIN_TIP) {
@@ -2181,8 +2260,9 @@ static void draw_chain_strip(const struct cached_texture *texture, const float *
                 along_y = link_y / length;
             }
         }
-        edges[index + 1][0] = (struct renderer_vertex){ screen_x[index] + along_y * half_width, screen_y[index] - along_x * half_width, texture_s_of_joint[index] / CHAIN_TEXTURE_S_SPAN, 0.0f };
-        edges[index + 1][1] = (struct renderer_vertex){ screen_x[index] - along_y * half_width, screen_y[index] + along_x * half_width, texture_s_of_joint[index] / CHAIN_TEXTURE_S_SPAN, 1.0f };
+        texture_u = (index == SOUL_CHAIN_TIP ? texture_s_of_the_last_joint(length) : texture_s_of_joint[index]) / CHAIN_TEXTURE_S_SPAN;
+        edges[index + 1][0] = (struct renderer_vertex){ screen_x[index] + along_y * half_width, screen_y[index] - along_x * half_width, texture_u, 0.0f };
+        edges[index + 1][1] = (struct renderer_vertex){ screen_x[index] - along_y * half_width, screen_y[index] + along_x * half_width, texture_u, 1.0f };
         if (index == 0 || index == SOUL_CHAIN_TIP) {
             struct renderer_vertex *cap;
             float outward;
@@ -2435,7 +2515,10 @@ static void draw_mark(void)
         return;
     }
     scene_view_world_to_screen(scene_stage_view(), mark_x, mark_y, &screen_x, &screen_y);
-    draw_mark_core(screen_x, screen_y, (float)mark_age_ticks);
+    //* the ds shows the orb and its ring in the living world only
+    if (!soul_is_on || !texture_cache_sharp_art_is_on()) {
+        draw_mark_core(screen_x, screen_y, (float)mark_age_ticks);
+    }
     mark_label = tables != NULL ? script_tables_find_core_label(tables, mark_core_info) : NULL;
     if (mark_label != NULL) {
         draw_mark_leader(mark_label, screen_x, screen_y, (float)mark_age_ticks);
@@ -2491,24 +2574,6 @@ static void draw_lightning(float from_x, float from_y, float to_x, float to_y)
     }
 }
 
-static void draw_lightning_stream(float from_x, float from_y, float to_x, float to_y)
-{
-    unsigned int step;
-    unsigned int index;
-
-    step = soul_animation_step(age_ticks);
-    for (index = 0; index < LIGHTNING_LUMP_COUNT; index++) {
-        unsigned int age;
-        unsigned int seed;
-        float along;
-
-        age = step + index * LIGHTNING_LUMP_LIFE_STEPS / LIGHTNING_LUMP_COUNT;
-        seed = index * 53u + (age / LIGHTNING_LUMP_LIFE_STEPS) * 11u;
-        along = (float)(age % LIGHTNING_LUMP_LIFE_STEPS) / (float)LIGHTNING_LUMP_LIFE_STEPS;
-        draw_blob(from_x + (to_x - from_x) * along + (seeded_fraction(seed, 4u) - 0.5f) * LIGHTNING_LUMP_SPREAD, from_y + (to_y - from_y) * along + (seeded_fraction(seed, 5u) - 0.5f) * LIGHTNING_LUMP_SPREAD, LIGHTNING_LUMP_RADIUS_LEAST + seeded_fraction(seed, 6u) * LIGHTNING_LUMP_RADIUS_SPREAD);
-    }
-}
-
 static void draw_possession_sparks(void)
 {
     struct view_effect sparks;
@@ -2530,14 +2595,7 @@ static void draw_possession_sparks(void)
 static void draw_soul_beam(float from_x, float from_y, float to_x, float to_y)
 {
     const struct cached_texture *texture;
-    float line_x[SOUL_CHAIN_POINTS];
-    float line_y[SOUL_CHAIN_POINTS];
-    int index;
 
-    for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
-        line_x[index] = from_x + (to_x - from_x) * (float)index / (float)SOUL_CHAIN_TIP;
-        line_y[index] = from_y + (to_y - from_y) * (float)index / (float)SOUL_CHAIN_TIP;
-    }
     texture = texture_cache_use_or_start_loading(SOUL_BEAM_TEXTURE);
     if (texture != NULL && texture->state == CACHED_TEXTURE_READY) {
         renderer_draw_beam(texture->texture, from_x, from_y, to_x, to_y, SOUL_BEAM_HALF_WIDTH, white);
@@ -2636,9 +2694,10 @@ static void draw_the_swap(void)
     }
 }
 
-static int the_cores_are_under_the_dark(void)
+//* native func_0205eb78 moves the flame from 0x910 to 0x390 while a script asks for it
+static int the_soul_is_over_the_beam(void)
 {
-    return cores_are_under_the_dark && scene_view_soul_is_over_the_beams(scene_stage_view());
+    return an_open_beam_is_behind(cores_are_in_front ? NATIVE_DEPTH_FLAME_IN_FRONT : NATIVE_DEPTH_FLAME);
 }
 
 static void draw_the_other_cores(void)
@@ -2649,15 +2708,13 @@ static void draw_the_other_cores(void)
     draw_core_marks(draw_core_glow);
     draw_hint_pulse();
     draw_the_waiting_flames();
-    if (the_cores_are_under_the_dark()) {
+    if (the_soul_is_over_the_beam()) {
         draw_core_marks(draw_resting_core_orb);
     }
 }
 
 static void draw_the_active_soul(void)
 {
-    float other_x;
-    float other_y;
     float screen_x;
     float screen_y;
 
@@ -2670,14 +2727,14 @@ static void draw_the_active_soul(void)
     }
     draw_the_swap();
     if (cursor_is_shown) {
-        if (cursor_motion == SCRIPT_SOUL_LIGHTNING) {
-            scene_view_world_to_screen(scene_stage_view(), cursor_from_x, cursor_from_y, &other_x, &other_y);
-            draw_lightning_stream(screen_x, screen_y, other_x, other_y);
+        if (soul_chain_just_connected(&soul_line)) {
+            draw_the_flame_in_lime(&soul_flame);
+        } else {
+            draw_flame(&soul_flame, flame_tint(active_flame_is_dim));
         }
-        draw_flame(&soul_flame, flame_tint(active_flame_is_dim));
         draw_soul_motion(screen_x, screen_y);
     }
-    if (!the_cores_are_under_the_dark()) {
+    if (!the_soul_is_over_the_beam()) {
         draw_core_marks(draw_resting_core_orb);
     }
     if (cursor_is_shown && !active_flame_is_hidden) {
@@ -3031,20 +3088,14 @@ static void draw_the_start_core(void)
 void script_view_draw_on_world(void)
 {
     struct phone_split_layout split;
-    int others_are_under;
-    int soul_is_under;
+    int has_a_beam;
+    int soul_is_over_the_beam;
 
-    //* native func_0205cdac and func_0205eb78 drop the cores and the flame to 0x3c0 and 0x390, while the PC version keeps the flame over the arcs
-    others_are_under = cores_are_under_the_dark && scene_view_soul_is_over_the_beams(scene_stage_view());
-    soul_is_under = others_are_under && texture_cache_sharp_art_is_on();
-    if (soul_is_under) {
-        draw_the_other_cores();
-        draw_the_active_soul();
-    }
     phone_split_layout(&split);
     draw_effects();
     draw_phone_split_under_the_film(&split);
-    draw_script_effects(1, 0);
+    draw_script_effects(1, EFFECTS_BEHIND_THE_DARK);
+    draw_script_effects(1, EFFECTS_OVER_THE_DARK);
     draw_swirl();
     draw_film_frame();
     draw_phone_split_over_the_film(&split);
@@ -3052,24 +3103,29 @@ void script_view_draw_on_world(void)
     if (soul_is_on && !swirl_is_on && tables != NULL) {
         soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     }
-    if (others_are_under && !soul_is_under) {
-        draw_the_other_cores();
-    }
-    if (scene_view_soul_is_over_the_beams(scene_stage_view())) {
-        soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
-        scene_view_draw_beams(scene_stage_view());
-        draw_script_effects(0, 1);
-    }
-    if (!others_are_under) {
-        draw_the_other_cores();
-    }
-    if (!soul_is_under) {
+    has_a_beam = scene_view_has_an_open_beam(scene_stage_view());
+    soul_is_over_the_beam = !has_a_beam || the_soul_is_over_the_beam();
+    //* a core past the edge of the DS and PC pictures would shine on the black here, so a beam covers all the others
+    draw_the_other_cores();
+    if (!soul_is_over_the_beam) {
         draw_the_active_soul();
+        draw_mark();
     }
-    draw_mark();
+    if (has_a_beam) {
+        if (!an_open_beam_is_behind(NATIVE_DEPTH_SPOKES)) {
+            soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
+        }
+        scene_view_draw_beams(scene_stage_view());
+        draw_script_effects(0, EFFECTS_OVER_THE_BEAMS);
+        draw_script_effects(1, EFFECTS_OVER_THE_BEAMS);
+    }
+    if (soul_is_over_the_beam) {
+        draw_the_active_soul();
+        draw_mark();
+    }
 }
 
-//* native gives the clock a key above the side label's
+//* the PC version shows no side label while the clock is up
 float script_view_clock_cover_amount(void)
 {
     const struct view_effect *effect;
@@ -3290,7 +3346,7 @@ void script_view_draw_on_covers(void)
         scene_view_draw_brightness(scene_stage_view());
     }
     draw_film_belts_over_the_light(script_ui_view_draw_clip_backdrops());
-    if (!scene_view_soul_is_over_the_beams(scene_stage_view())) {
+    if (!scene_view_has_an_open_beam(scene_stage_view()) || an_open_beam_is_behind(NATIVE_DEPTH_SPOKES)) {
         soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     }
     script_ui_view_draw_under_talk();

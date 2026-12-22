@@ -403,7 +403,7 @@ struct script_ghost_rules {
     int boss_flame_is_off;
     int waiting_flames_are_bright;
     int boss_flame_is_bright;
-    int cores_are_under_the_dark;
+    int cores_are_in_front;
 };
 
 struct script_soul {
@@ -516,11 +516,8 @@ struct script_soul {
     int sparks_elapsed_ticks;
     int dead_light_ticks_left;
     int drag_ticks_left;
-    int drag_stream_ticks;
     int drag_object;
     int drag_slot;
-    float drag_from_x;
-    float drag_from_y;
     int camera_follow_is_off;
     int view_demo_is_on;
     int the_view_returned_to_demo;
@@ -771,6 +768,8 @@ struct script_machine {
     int death_card_place;
     int death_card_clock;
     int side_hourglass_is_out;
+    int fate_section_was_on;
+    int fate_section_is_only_for_a_call;
     int side_hourglass_leaves_with_the_scene;
     int eyecatch_ticks_left;
     int mode_before_eyecatch;
@@ -868,6 +867,7 @@ void script_motion_set_screen_filter(struct script_machine *machine, int mode);
 void script_motion_hard_hide(struct script_actor *actor);
 void script_fades_update(struct script_machine *machine);
 void script_ghost_copies_update(struct script_machine *machine);
+void script_ghost_copies_fade_the_shown_ones(struct script_machine *machine);
 int script_ghost_copy_shown_level(const struct script_ghost_copy *copy);
 void script_fades_add(struct script_machine *machine, const struct script_vm *vm, int kind, int frames);
 void script_fades_set_mask(struct script_machine *machine, int target_alpha, int frames);
@@ -880,6 +880,7 @@ int script_fade_brightness(const struct script_fade *fade);
 void script_fades_raise_the_talk_plate(struct script_machine *machine, int frames);
 void script_fades_drop_the_talk_plate(struct script_machine *machine);
 void script_balloons_count_down(struct script_machine *machine);
+void script_balloons_close_the_timed_ones(struct script_machine *machine);
 void script_balloons_report_changes(struct script_machine *machine);
 void script_balloons_tap(struct script_machine *machine, int tap_group);
 int script_balloons_can_be_tapped(const struct script_machine *machine, int tap_group);

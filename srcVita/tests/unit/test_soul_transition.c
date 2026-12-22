@@ -221,8 +221,58 @@ static void test_the_transition_dims_with_the_screen(void)
     CHECK_INT(fake_renderer_draw_count(), 0);
 }
 
+static int moving_line_y(float *y)
+{
+    fake_renderer_clear_draws();
+    soul_transition_draw_ghost_lines(SCENE_GHOST_CICEL);
+    if (fake_renderer_draw_count() < 2) {
+        CHECK_INT(fake_renderer_draw_count(), 1);
+        CHECK(!fake_renderer_draw(0)->is_filled_rect);
+        return 0;
+    }
+    *y = fake_renderer_draw(1)->screen_area.y;
+    return 1;
+}
+
+static void advance(int ticks)
+{
+    int tick;
+
+    for (tick = 0; tick < ticks; tick++) {
+        soul_transition_advance();
+    }
+}
+
+static void test_a_script_hides_only_the_moving_line_and_starts_it_again(void)
+{
+    float first_y;
+    float later_y;
+    float y;
+
+    start_with_spoke_art();
+    soul_transition_begin_entering();
+    CHECK(moving_line_y(&first_y));
+    advance(60);
+    CHECK(moving_line_y(&later_y));
+    CHECK(later_y > first_y);
+    soul_transition_show_sweep(1);
+    CHECK(moving_line_y(&y));
+    CHECK(y == later_y);
+    soul_transition_show_sweep(0);
+    advance(20);
+    CHECK(!moving_line_y(&y));
+    soul_transition_show_sweep(1);
+    CHECK(moving_line_y(&y));
+    CHECK(y == first_y);
+    soul_transition_show_sweep(0);
+    soul_transition_begin_entering();
+    CHECK(moving_line_y(&y));
+    soul_transition_release_textures();
+}
+
 int main(void)
 {
+    test_a_script_hides_only_the_moving_line_and_starts_it_again();
     test_the_transition_dims_with_the_screen();
     test_missiles_view_draws_no_sissel_red();
     test_each_ghost_gets_its_own_line_texture();
