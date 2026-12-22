@@ -164,7 +164,9 @@
 #define REWIND_BUTTON_CORNER_UV 0.345f
 #define REWIND_SLIDE_PIXELS 330.0f
 #define REWIND_PRESS_FLASH_TICKS 12
-#define REWIND_RESTING_BRIGHTNESS 0.88f
+#define REWIND_PULSE_PERIOD 104
+#define REWIND_PULSE_PHASE_SHIFT 20
+#define REWIND_PULSE_DEPTH 0.3f
 #define REWIND_PRESS_FADE_TICKS 30
 #define REWIND_LABEL_WIDTH 210.0f
 #define REWIND_LABEL_HEIGHT 36.0f
@@ -265,13 +267,8 @@
 #define PILL_LABEL_CELL_WIDTH 160.0f
 #define PILL_SLIDE_PIXELS_PER_STEP 11.25f
 #define PILL_PRESSED_DROP 3.75f
-#define PILL_PRESSED_GREEN 0.5216f
-#define PILL_MISSILES_GREEN 0.737f
 #define PILL_PULSE_PERIOD 80
-#define PILL_PULSE_PHASE_SHIFT 70
-#define PILL_PULSE_FALL_TICKS 30
-#define PILL_PULSE_RISE_ENDS_AT 59
-#define PILL_PULSE_DEPTH 0.1686f
+#define PILL_PULSE_DEPTH 0.2f
 #define PILL_RING_HEIGHT 37.5f
 #define PILL_RING_TEXELS 78.0f
 #define PILL_RING_CELL_Y 101.0f
@@ -1047,6 +1044,18 @@ static void draw_slice(const struct cached_texture *art, float x, float y, float
     renderer_draw_sprite(art->texture, area, part, tint);
 }
 
+//* measured on PC, straight down for half the period and straight back up
+static float pulse_brightness(int ticks, int period, float depth)
+{
+    int from_the_top;
+
+    from_the_top = ticks % period;
+    if (from_the_top > period / 2) {
+        from_the_top = period - from_the_top;
+    }
+    return 1.0f - depth * (float)from_the_top / (float)(period / 2);
+}
+
 static void draw_select_button(float x, float y, float alpha, float brightness)
 {
     const struct cached_texture *art;
@@ -1088,14 +1097,16 @@ static void draw_rewind_select(void)
     float slide;
     float brightness;
     float button_x;
+    int is_pressed;
 
     if (hud.rewind_select_ticks == 0) {
         return;
     }
     alpha = 1.0f;
-    brightness = REWIND_RESTING_BRIGHTNESS;
+    brightness = pulse_brightness(hud.rewind_select_ticks + REWIND_PULSE_PHASE_SHIFT, REWIND_PULSE_PERIOD, REWIND_PULSE_DEPTH);
+    is_pressed = hud.rewind_press_ticks > 0 && hud.rewind_press_ticks < REWIND_PRESS_FLASH_TICKS;
     if (hud.rewind_press_ticks > 0) {
-        brightness = hud.rewind_press_ticks < REWIND_PRESS_FLASH_TICKS ? 1.0f : REWIND_RESTING_BRIGHTNESS;
+        brightness = 1.0f;
         alpha = 1.0f - (float)hud.rewind_press_ticks / (float)REWIND_PRESS_FADE_TICKS;
         if (alpha < 0.0f) {
             alpha = 0.0f;
@@ -1122,7 +1133,7 @@ static void draw_rewind_select(void)
         area.x = button_x + (REWIND_BUTTON_WIDTH - area.width) / 2.0f;
         area.y = REWIND_BUTTON_Y + (REWIND_BUTTON_HEIGHT - area.height) / 2.0f;
         part.x = 0.0f;
-        part.y = brightness >= 1.0f ? 1.0f / WHOLE_REWIND_STATES : 0.0f;
+        part.y = is_pressed ? 1.0f / WHOLE_REWIND_STATES : 0.0f;
         part.width = 1.0f;
         part.height = 1.0f / WHOLE_REWIND_STATES;
         tint = white;
@@ -1683,18 +1694,23 @@ static void draw_narration_arrow(void)
     renderer_draw_sprite(arrow->texture, area, whole_texture(), white);
 }
 
-static float pill_pulse_brightness(void)
+//* presets of the package's guicolorpreset.gcp, and a pressed pill doesn't pulse
+static struct renderer_color pill_fill(const struct script_pill_view *view)
 {
-    int phase;
+    static const struct renderer_color pressed_orange = { 1.0f, 128.0f / 255.0f, 0.0f, 1.0f };
+    static const struct renderer_color sissels_red = { 245.0f / 255.0f, 0.0f, 0.0f, 1.0f };
+    static const struct renderer_color missiles_green = { 0.0f, 230.0f / 255.0f, 0.0f, 1.0f };
+    struct renderer_color fill;
+    float brightness;
 
-    phase = (hud.pulse_ticks + PILL_PULSE_PHASE_SHIFT) % PILL_PULSE_PERIOD;
-    if (phase < PILL_PULSE_FALL_TICKS) {
-        return 1.0f - PILL_PULSE_DEPTH * (float)phase / (float)PILL_PULSE_FALL_TICKS;
+    if (view->is_pressed) {
+        return pressed_orange;
     }
-    if (phase < PILL_PULSE_RISE_ENDS_AT) {
-        return 1.0f - PILL_PULSE_DEPTH * (float)(PILL_PULSE_RISE_ENDS_AT - phase) / (float)(PILL_PULSE_RISE_ENDS_AT - PILL_PULSE_FALL_TICKS);
-    }
-    return 1.0f;
+    fill = view->is_missiles ? missiles_green : sissels_red;
+    brightness = pulse_brightness(hud.pulse_ticks, PILL_PULSE_PERIOD, PILL_PULSE_DEPTH);
+    fill.red = fill.red * brightness;
+    fill.green = fill.green * brightness;
+    return fill;
 }
 
 static void draw_art_cell(const struct cached_texture *art, float x, float y, float width, float height, float cell_x, float cell_y, float cell_width, float cell_height)
@@ -1740,11 +1756,9 @@ static float pill_screen_y(const struct pill_layout *layout, int slide_step)
 static void draw_pill(const struct pill_layout *layout, const struct script_pill_view *view, const struct cached_texture *art, const struct cached_texture *sheet)
 {
     struct renderer_rect fill;
-    struct renderer_color fill_color;
     float x;
     float y;
     float ring_cell_y;
-    float brightness;
 
     x = layout->x;
     y = pill_screen_y(layout, view->slide_step) + (view->is_pressed ? PILL_PRESSED_DROP : 0.0f);
@@ -1754,14 +1768,9 @@ static void draw_pill(const struct pill_layout *layout, const struct script_pill
     fill.width = layout->width - PILL_RING_THICKNESS * 2.0f;
     fill.height = PILL_FILL_HEIGHT;
     renderer_draw_filled_rect(fill, white);
-    brightness = pill_pulse_brightness();
-    fill_color.red = view->is_pressed ? 1.0f : (view->is_missiles ? 0.0f : brightness);
-    fill_color.green = view->is_pressed ? PILL_PRESSED_GREEN : (view->is_missiles ? brightness * PILL_MISSILES_GREEN : 0.0f);
-    fill_color.blue = 0.0f;
-    fill_color.alpha = 1.0f;
     fill.x = x + layout->fill_left;
     fill.width = layout->fill_right - layout->fill_left;
-    renderer_draw_filled_rect(fill, fill_color);
+    renderer_draw_filled_rect(fill, pill_fill(view));
     draw_art_cell(art, x, y, PILL_RING_CAP_WIDTH, PILL_RING_HEIGHT, PILL_RING_LEFT_CELL_X, ring_cell_y, PILL_RING_CAP_TEXELS, PILL_RING_TEXELS);
     draw_art_cell(art, x + PILL_RING_CAP_WIDTH, y, layout->width - PILL_RING_CAP_WIDTH * 2.0f, PILL_RING_HEIGHT, PILL_RING_MIDDLE_CELL_X, ring_cell_y, PILL_RING_MIDDLE_TEXELS, PILL_RING_TEXELS);
     draw_art_cell(art, x + layout->width - PILL_RING_CAP_WIDTH, y, PILL_RING_CAP_WIDTH, PILL_RING_HEIGHT, PILL_RING_RIGHT_CELL_X, ring_cell_y, PILL_RING_CAP_TEXELS, PILL_RING_TEXELS);
