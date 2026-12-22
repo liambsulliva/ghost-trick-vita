@@ -4934,6 +4934,30 @@ The class: every chapter that ends inside a rescue, in both sets.
 
 Guard: `test_side_hourglass.c` ends a chapter with the button up and checks that the next one opens without it until op 0xfe. One mutation covers it.
 
+### 597. A green square covered the clock behind Ray's last talk
+
+In the DS set, a bright green square stood in the middle of the red rays while Ray and old Missile talked (`st13_game022`), and the clock face was missing. The DS shows the face there with its numbers and hands (DS 9:15:00).
+
+Two effects make that picture. Effect 42 is the face and effect 43 the rays, and the middle of the rays' texture is plain green because the face always covers it. `func_02066b80` gives the face key 0x5e0 and the rays 0x600, so the face is in front. The port sorted effects into three groups by key, but inside a group it drew them in the order of their slots. The rays start second, so they covered the face. The remastered set plays one video for both, so nothing showed there.
+
+`draw_script_effects` now draws the effects of a group from the highest key to the lowest. Effects with the same key keep the order of their slots.
+
+The class: every pair of effects with different keys on the screen at once, in both sets. It needs no bake.
+
+Guard: `test_effects_stay_on_the_screen.c` starts the face and the rays in either order and checks that the face draws last. Two mutations cover it.
+
+### 598. The rescue label and hourglass stayed up through the ending
+
+After the last "Fate Averted!", the dimmed label and the hourglass stood beside every flashback of `st13_game022`. PC takes both away as that scene starts (PC 8:52:26).
+
+They followed script flag 0x1020 alone. Every other rescue returns to the present right after "Fate Averted!", and that jump clears the flag before a scene plays. The last rescue plays the whole farewell first, so the flag stays on for about 6 minutes. The scripts tell the two cases apart. The rescue in Chapter 15 goes on after a "Fate Averted!", and `st02_game035` sets the flag again as it starts (op 0x61 in its `GAME START` handler). PC keeps the label there (PC 6:52:00). `st13_game022` never sets it. The stage's root script sets the flag before every scene it loads, so that one says nothing.
+
+A scene that follows "Fate Averted!" now shows neither, unless one of its own objects sets the flag again. The flag the scripts read is unchanged.
+
+The class: every scene between a "Fate Averted!" and the return to the present, in both sets. It needs no bake.
+
+Guard: `test_side_hourglass.c` changes the scene after "Fate Averted!", through a root that sets the flag, with and without the scene setting it again. Four mutations cover it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.

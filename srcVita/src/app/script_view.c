@@ -1893,11 +1893,35 @@ static enum effect_place place_of_the_effect(const struct view_effect *effect)
     return native_depth_is_in_front(NATIVE_DEPTH_DARKNESS, depth) ? EFFECTS_BEHIND_THE_DARK : EFFECTS_OVER_THE_DARK;
 }
 
+static int depth_of_slot(int index)
+{
+    return effects[index].in_use ? script_effect_depth(effects[index].row->id) : 0;
+}
+
+//* the back one comes first, and effects of one depth keep the order of their slots
+static void sort_effects_by_depth(int *order)
+{
+    int count;
+    int at;
+
+    for (count = 0; count < VIEW_EFFECT_MAX; count++) {
+        for (at = count; at > 0 && native_depth_is_in_front(depth_of_slot(order[at - 1]), depth_of_slot(count)); at--) {
+            order[at] = order[at - 1];
+        }
+        order[at] = count;
+    }
+}
+
 static void draw_script_effects(int are_on_the_screen, enum effect_place place)
 {
-    int index;
+    int order[VIEW_EFFECT_MAX];
+    int step;
 
-    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+    sort_effects_by_depth(order);
+    for (step = 0; step < VIEW_EFFECT_MAX; step++) {
+        int index;
+
+        index = order[step];
         if (effects[index].in_use && place_of_the_effect(&effects[index]) != place) {
             continue;
         }

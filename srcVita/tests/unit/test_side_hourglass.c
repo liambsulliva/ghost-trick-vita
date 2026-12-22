@@ -5,7 +5,10 @@
 #include "test_support.h"
 
 #define FATE_SECTION_FLAG 0x1020u
+#define OP_OBJECT 0x16
+#define OP_JUMP 0x22
 #define OP_WAIT 0x2f
+#define OP_FLAG_ON 0x61
 #define OP_NORMAL_PLAY 0x67
 #define OP_DEMO 0x68
 #define OP_CHAPTER_END_SAVE 0xef
@@ -20,10 +23,12 @@
 #define FULL_LEVEL 5
 #define SCENE_WORD_MAX 32
 #define PHONE_BORDER_EFFECT 48
+#define WORDS_BEFORE_THE_RUNNER_GOES_ON 11
 
 static struct script_machine machine;
 static struct script_hud_view seen;
 static unsigned char first_scene[SCRIPT_FILE_HEADER_SIZE + SCENE_WORD_MAX * 2 + 2];
+static unsigned char root_scene[SCRIPT_FILE_HEADER_SIZE + SCENE_WORD_MAX * 2 + 2];
 static unsigned char second_scene[SCRIPT_FILE_HEADER_SIZE + SCENE_WORD_MAX * 2 + 2];
 
 static void on_hud(const struct script_hud_view *view)
@@ -195,6 +200,54 @@ static void test_the_end_of_a_rescue_puts_it_away_for_the_next_one(void)
     check_only_the_label_shows();
 }
 
+static void check_nothing_shows(void)
+{
+    CHECK(!seen.side_is_on);
+}
+
+static void avert_the_fate_and_change_the_scene(const unsigned int *next_words, unsigned int next_word_count)
+{
+    static const unsigned int words[] = { OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+    static const unsigned int root_words[] = { OP_FLAG_ON, FATE_SECTION_FLAG, 0, OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+
+    start_a_rescue(words, 3, 2);
+    script_soul_bring_out_the_side_hourglass(&machine);
+    machine.auto_press = SCRIPT_AUTO_FAST;
+    script_soul_run_command(&machine, "EyeCatch", "DestinyLock");
+    run_ticks(SETTLE_TICKS);
+    check_the_hourglass_shows_at(2);
+    add_scene("root", root_scene, root_words, 6);
+    CHECK(script_machine_start(&machine, "root"));
+    run_ticks(SETTLE_TICKS);
+    add_scene("next", second_scene, next_words, next_word_count);
+    CHECK(script_machine_start(&machine, "next"));
+    run_ticks(SETTLE_TICKS);
+}
+
+static void test_the_scene_after_an_averted_fate_shows_no_label(void)
+{
+    static const unsigned int words[] = { OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+
+    avert_the_fate_and_change_the_scene(words, 3);
+    check_nothing_shows();
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 0);
+    run_ticks(1);
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 1);
+    run_ticks(1);
+    CHECK(seen.side_is_on);
+}
+
+static void test_a_rescue_that_goes_on_keeps_the_label_and_the_hourglass(void)
+{
+    unsigned int words[] = { OP_OBJECT, OP_JUMP, SCRIPT_FILE_HEADER_SIZE + 2 * WORDS_BEFORE_THE_RUNNER_GOES_ON, 0, 0, OP_FLAG_ON, FATE_SECTION_FLAG, 0, OP_WAIT, LONG_WAIT_TICKS, 0x0, OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+
+    avert_the_fate_and_change_the_scene(words, 14);
+    check_the_hourglass_shows_at(2);
+    words[6] = FATE_SECTION_FLAG + 1;
+    avert_the_fate_and_change_the_scene(words, 14);
+    check_nothing_shows();
+}
+
 static void split_the_screen_for_a_call(void)
 {
     script_soul_effect_spawned(&machine, PHONE_BORDER_EFFECT, "call", 0.0f, 0.0f, 0);
@@ -242,6 +295,8 @@ int main(void)
     test_the_leap_back_puts_it_away_with_the_next_scene();
     test_another_scene_of_the_same_rescue_keeps_it();
     test_the_end_of_a_rescue_puts_it_away_for_the_next_one();
+    test_the_scene_after_an_averted_fate_shows_no_label();
+    test_a_rescue_that_goes_on_keeps_the_label_and_the_hourglass();
     test_a_call_in_the_present_shows_no_label();
     test_a_call_during_a_rescue_keeps_the_label();
     return test_finish("unit/side_hourglass");

@@ -1266,12 +1266,23 @@ static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *
     }
 }
 
+//* a rescue that goes on after "Fate Averted!" sets the flag again in its next scene, while a stage's root sets it on the way to any scene
+void script_soul_note_a_set_flag(struct script_machine *machine, unsigned int flag)
+{
+    if (flag == FATE_SECTION_FLAG) {
+        machine->rescue_is_over = 0;
+    }
+}
+
 //* a call in the present sets the flag only to get the two choices of a traced call
 static void note_a_fate_section_set_for_a_call(struct script_machine *machine)
 {
     int is_on;
 
     is_on = script_soul_fate_section_is_on(machine);
+    if (!is_on) {
+        machine->rescue_is_over = 0;
+    }
     if (is_on != machine->fate_section_was_on) {
         machine->fate_section_is_only_for_a_call = is_on && machine->soul.phone_split_name[0] != '\0';
         machine->fate_section_was_on = is_on;
@@ -1328,7 +1339,7 @@ static void report_hud(struct script_machine *machine)
     if (machine->outputs->hud_changed == NULL) {
         return;
     }
-    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;
+    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call && !machine->rescue_is_over;
     view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
@@ -1364,6 +1375,7 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
         clip = "KOSHIN";
         frames = EYECATCH_FRAMES_WITH_HOURGLASS;
     } else if (strcmp(kind, "DestinyLock") == 0) {
+        machine->rescue_ends_with_the_scene = 1;
         clip = "KANRYO";
         frames = EYECATCH_FRAMES;
     } else if (strcmp(kind, "NumberGet") == 0 || strcmp(kind, "NumberGetForce") == 0) {
