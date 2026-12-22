@@ -766,26 +766,18 @@ void script_view_phone_split_spawned(const struct script_effect_row *row, const 
     }
 }
 
+//* native func_02052ad8 never looks for a name in use, so two effects can share one
 void script_view_class_effect_spawned(const struct class_effect_spec *spec, const char *name, float x, float y)
 {
     int slot;
-    int index;
 
     if (spec == NULL || name == NULL) {
         return;
     }
-    slot = -1;
-    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
-        if (class_effects[index].in_use && strcmp(class_effects[index].name, name) == 0) {
-            slot = index;
-            break;
-        }
-        if (!class_effects[index].in_use && slot < 0) {
-            slot = index;
-        }
+    for (slot = 0; slot < VIEW_CLASS_EFFECT_MAX && class_effects[slot].in_use; slot++) {
     }
-    if (slot < 0) {
-        slot = 0;
+    if (slot == VIEW_CLASS_EFFECT_MAX) {
+        return;
     }
     memset(&class_effects[slot], 0, sizeof(class_effects[slot]));
     class_effects[slot].in_use = 1;

@@ -193,6 +193,7 @@ static void test_the_dark_half_stays_on_the_screen(void)
         CHECK_INT(darkness_at(left + MIDDLE_X - 4.0f, MIDDLE_Y), 0);
         CHECK_INT(darkness_at(left + MIDDLE_X + 4.0f, MIDDLE_Y), FULL_ALPHA);
         CHECK_INT(fake_renderer_newest_texture_alpha(DARK_COVER_WIDTH - 1, 10), FULL_ALPHA);
+        script_view_effect_deleted("half");
         script_view_class_effect_spawned(class_effects_find(DARK_HALF), "half", 0.0f, 0.0f);
         draw_the_room();
         CHECK_INT(fake_renderer_newest_texture_alpha(0, 10), FULL_ALPHA);
