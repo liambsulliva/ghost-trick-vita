@@ -202,8 +202,8 @@ static void note_the_spokes(renderer_texture texture, const struct renderer_vert
 
 static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
 {
-    static const int over[] = { 0x1e, 0x1f, 0x101, 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
-    static const int under[] = { 0x20, 1, 13 };
+    static const int over[] = { 0x1e, 0x1f, 0x20, 0x101, 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
+    static const int under[] = { 1, 13 };
     unsigned int index;
 
     for (index = 0; index < sizeof(over) / sizeof(over[0]); index++) {
@@ -212,6 +212,12 @@ static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
     for (index = 0; index < sizeof(under) / sizeof(under[0]); index++) {
         check_the_effect_and_a_beam(under[index], 0);
     }
+    put_up_a_beam(0x20);
+    texture_cache_use_sharp_art(1);
+    script_view_draw_on_world();
+    scene_view_draw_covers(scene_stage_view());
+    CHECK(draw_index(0) >= 0 && draw_index(0) < draw_index(1));
+    texture_cache_use_sharp_art(0);
     put_up_a_beam(0x101);
     fake_files_add_rgba_texture("assets/textures/soul_spokes.gtex", 4, 4);
     (void)texture_cache_load_now("soul_spokes");
