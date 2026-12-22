@@ -3325,27 +3325,24 @@ Guard: `tests/unit/test_core_labels.c` holds the soul in three ways and checks t
 
 ### 467. The room got its colours back as soon as a script turned the grey filter off
 
-Many grey memories end with op 0x13 and the value 0 while the picture stays up. The port turned the whole room back to colour on that tick, so the last lines of those scenes played in full colour.
+Many grey memories end with op 0x13 and the value 0 while the picture stays grey. The port showed the last lines of those scenes in full colour.
 
-Native `func_0200e930` with 0 copies the untouched palettes back, so the DS gives everything its colours again. The PC version doesn't. There, what is already on screen stays grey, and only art that loads after the op has colours. The PC version decides this one for the remastered set, and the DS set follows native (root cause 482). The PC picture was compared in these places:
+Native `func_0200e930` with 0 copies the untouched palettes back, so everything has its colours again on that tick. The player doesn't see it, because the script asks for a still of the screen (op 0xf3) just before and lets it go (op 0xf5) after the talk. The still is grey, and the portraits over it have their colours. If the scene goes on, the script turns the filter on again before the still goes. `before_mescall` and `after_mescall` in st13_game021 are those two halves as shared steps.
+
+The PC version does the same. These frames all have a still up:
 
 | PC time | Scene | What the frame shows |
 | --- | --- | --- |
 | 0:13:11 | "Come to think of it" | grey room |
-| 0:13:17 | "When I came to" | grey room, Sissel's body in red |
+| 0:13:17 | "When I came to" | grey room, Sissel's body in red (`ColorTest` runs before the still) |
 | 3:25:12 | "ladybug" | grey room |
 | 6:19:35 | the birthday, "If you remove the picture" | grey room, portraits in colour |
 | 7:21:00 | "The bullet" | grey room |
 | 8:49:46 | the junkyard | grey room |
-| 8:50:30 | "It was the only corpse" | colour, because the ghost view came between |
 
-Effects 50, 53 and 54 grey the world the same way, and portraits that load over them keep their colours at 3:24:38 and 8:26:12.
+So the still has to hold the right picture, which is what root causes 396 and 534 fixed. A rule that kept the room itself grey hid the symptom and caused root cause 550.
 
-So op 0x13 with 0 only marks new art as spared. The room, its actors and any effect already playing stay grey. Portraits, effects and actors made later have colours. A room load and a change of the ghost view load the room's colours again, and either one ends the grey. A later op 0x13 with 1 greys everything as before.
-
-The class is every script that ends a filter this way, 96 places in the game. They all pass through `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter`.
-
-Guard: `test_wipe_grey_and_scripted_view.c` runs the filter through the bridge and checks what ends it. `test_portraits_and_marks_turn_grey.c`, `test_effects_show_in_their_view.c` and `test_colors_kept_under_the_gray_filter.c` check portraits, effects and actors on both sides of the op. Ten mutations cover the rule.
+Guard: the ones for root causes 396, 534 and 550.
 
 ### 468. The light that runs into a phone was a bare line
 
@@ -3405,7 +3402,7 @@ Guard: `route_check.py` and the smoke test now fail on `hint_has_no_target`. `te
 
 ### 482. The DS set followed two rules that only the PC version has
 
-Root causes 466 and 467 came from PC footage, but the port applied them to both sets. Native decides for the DS set.
+Root cause 466 and the first rule for the grey filter came from PC footage, but the port applied them to both sets. Native decides for the DS set. Root cause 550 later gave the remastered set the native filter too.
 
 | | Native | DS set before | DS set now |
 | --- | --- | --- | --- |
@@ -3417,13 +3414,13 @@ The pale colour of a linked pair needed no change. Palette 0x88 in `cpac_2d.bin`
 
 The ring of root cause 466 was never drawn in the DS set, because its art, `ui_mark`, is on the list of art the cartridge doesn't have. Only the core's words and their line show there. A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
 
-Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it in the DS set either.
+Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it either.
 
 Another way this could have gone wrong was checked too. An actor that keeps its colours after op 0x13 could have stayed in colour under a later grey effect. The whole-game replay starts 15 of these effects, and no actor had that mark at any of them.
 
 The class is every rule taken from PC footage where native does something else. The script code now asks `script_machine_shows_ds_art` before it uses one.
 
-Guard: `test_wipe_grey_and_scripted_view.c` and `test_colors_kept_under_the_gray_filter.c` check op 0x13 for each set, and `test_core_labels.c` checks the words for each set. Six new mutations cover it.
+Guard: `test_wipe_grey_and_scripted_view.c` and `test_colors_kept_under_the_gray_filter.c` check op 0x13, and `test_core_labels.c` checks the words for each set. Six new mutations cover it.
 
 ### 483. The DS set's ghost view wore the PC version's colours
 
@@ -4456,6 +4453,72 @@ On the Vita with DS art, the flashlight in `st14_game032` lit the floor behind i
 Sweep: those three are the only classes that read the second point (`func_02047250`). No other class effect draws see-through pieces that overlap by design, apart from the smoke puffs, which native overlaps as well.
 
 Guard: `test_class_effects` checks the direction of the three lights and the flipped helmet. `test_submarine_water` checks that the strip shares its corners and covers the screen, that the waves stay in place when the camera moves, the ripple's speed, and the order in each set. Check both sets on the Vita.
+
+### 544. The camera waited for the ghost view to finish opening
+
+Native's ghost view update (`func_02032914`) moves the camera 4 pixels a tick toward the soul's core from its first update. The 15 ticks it then counts down hold only the buttons. The port held the camera still for the 33 ticks of the opening, then slid it across the finished view. In every PC opening we stepped through, the picture is already centred when the spokes appear. The wait also lost the one step native takes before a scripted view's `SV_START` handler sends `HoseiOff`. In the finale (PC 8:37:57) that left the whole scripted view 4 pixels too far right and 4 too high.
+
+Guard: `follow_point_in_ghost_view` has no wait of its own; what stops it is a busy core, `CoreHoseiOff` or `HoseiOff`, as in native. `tests/unit/test_ghost_view_camera_follow.c` checks that the camera moves on the first tick of an opening and keeps moving through it, and that a scripted view moves exactly one step before `HoseiOff`.
+
+### 545. The fountain's water stayed blue in the ghost view
+
+In the finale the water and its spray (effects 0xf4 and 0xf6) kept their living colours over the red, green and blue rooms. PC paints them by their brightness in the ghost's colour (PC 8:38:58), like the room. Native's `func_02066b80` gives five effects a mark no other effect gets (+0xd4 bit 6): 0xce, 0xf4 to 0xf6 and 0x100. The code that reads the mark isn't in the decompiled source, so the colour comes from the footage. Effects 1 to 13 show in both views too, but they have no such mark and keep their colours.
+
+Guard: `script_effect_takes_the_ghost_color` holds native's list, and `draw_fx_frame` draws those five from their grey art in the active ghost's colour. `tests/unit/test_effects_show_in_their_view.c` checks all five with each ghost, and that effects 1 and 13 keep their colours.
+
+### 546. A spotlight cut off the meteorite's arcs
+
+In the last spotlight (Chapter 18, `chk-r1c18-091815.mp4` at 39:18, PC 9:08:48) the blue arcs around the cat stopped at the edge of the light, and the red spokes of the opening ghost view covered the whole screen. On PC the arcs shine over the darkness and the spokes stay inside the light.
+
+Native sorts these by a key, and the higher one is in front. A beam's darkness has 0x560 (`func_02062e50`). The spokes have 0x490 (`func_0205da10`) and the spun picture has 0x480. The soul has 0x910 to 0x940, and `func_02066b80` gives effects 0x1e, 0x1f, 0x101, 0xce, 0xf4 to 0xf6 and 0x100 keys from 0x920 to 0x9a0. Effect 0x20 has 0x400 and stays under the darkness. The port drew the darkness after all of them except the spokes, which it drew last.
+
+The class: every beam that is open in a ghost view. `script_view_draw_on_world` now draws the lines, the spokes, the darkness, those effects and then the soul. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
+
+Not done: other effects start with key 0x800 (`func_02066af8`), which would put them over a beam in the living view too. No PC scene checked so far shows one crossing a beam's edge there.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam in the ghost view and checks the order for each of these ids, that the darkness is drawn once, and that the spokes come before it.
+
+### 547. The dots in the red vortex flew outwards
+
+In every talk with the dead (`chk-r1c18-091815.mp4` at 23:43, PC 8:52:27) 14 dots grew out of the middle of the vortex, and they were up to twice as big as on PC. PC shows small dots spread over the picture that move towards the middle.
+
+Native `func_0204e6ec` keeps the dots, and `func_0204e9c8`, `func_0204eaf4` and `func_0204eb30` give the place, alpha and size. Twenty dots start 157 DS pixels out at a random angle and fly in along one line. Three kinds live for 160, 265 and 480 ticks, in shares of 1, 3 and 6 in 10. They shrink from 6 pixels to about 3 and fade over their last 20 to 30 ticks. A dot starts again on the same line, because the clock wraps before the check that would pick a new one. The port had made up its own numbers.
+
+The class: the vortex is one picture for every talk and both sets, so one change covers them all. Native also runs 12 more dots whose angle and kind are never set, and the port leaves those out.
+
+Guard: `tests/unit/test_swirl_waves.c` follows 1,000 dots from start to end, and checks the number, size and colour in the drawn picture.
+
+### 548. The vortex stayed bright after Rewind Time was pressed
+
+At 15:30 in `chk-r1c17r-085258.mp4` the button and the shards faded while the vortex stayed at full brightness, then the clock film cut in. PC (8:27:51) fades the whole picture to black in half a second and holds it until the film.
+
+Native `func_0203e318` fades both screens over 30 frames once the button is pressed (`func_020521d4`, state 5). It waits for that fade in state 7 before the film starts. The port had only the 30-frame fade of the music from the same step, and it faded the button over 60 ticks.
+
+The class: every rewind the player starts with the button, because they all take the same press. The film still starts 63 ticks after the press, as measured on PC. Its end sets the brightness as before.
+
+Guard: `tests/unit/test_movie_ends.c` presses the button and follows the picture down to black, then checks that the film plays.
+
+### 549. A crate hung from the crane after it had swung away
+
+At 14:16 in `chk-r1c1r-105027.mp4` the crane carries a pallet of crates beside the ghost's hook, in the living view and as a blue shape in the ghost view. PC (0:24:28) shows the arm and the hook alone, because the crane had already swung the crates to its far side.
+
+The script is right: `containerAct000` in st01_game013 plays `container_wait` once flag 0x1041 says the crane has moved. That table's 0xfffd word names resource 3761, while the swinging crate is resource 3760. The remaster keeps them as `st01_container_010` and `st01_container_000`. The converter matched `container_wait` by name alone, took the first folder in the alphabet, and drew frame 0 of the swing at the settled crate's place.
+
+The class: every table whose name doesn't name its art. 21 tables in 22 scripts drew another resource's art: the crane's hook, two balls, the lid, the shelf, a book, the phone stand, the ceiling door, the drums, two phones, the umbrella and eight parts of the cabin in st13_demo000. `resolve_tables` now uses the name that other scripts give the same resource. Without one, it guesses among the folders that no other table in the script names. The new art has as many frames as the DS resource in every case but the phone stand (37 against 22). These need a new bake of the remastered set.
+
+Guard: `tests/tools/test_table_art.py` checks both rules, then resolves every table in the game and fails when two resources share one art. Two pairs are listed there because their scripts list no art of their own: the lighter in the st02 scripts and the table in four st14 scripts.
+
+### 550. The junkyard stayed grey after a phone flashback
+
+After Lynne's phone call in Chapter 1 the junkyard stayed in black and white through "Once you've done that..." and the Trick Time banner, until the ghost view opened (19:11 to 19:19 in `chk-r1c1r-105027.mp4`). PC (0:31:24) flashes white and shows it in full colour.
+
+The script is `st01_game014`. It keeps a still, turns the filter off, plays the talk, goes white for a tick, lets the still go and starts `gameAct040` in the same room. Native `func_0200e930` has given the colours back by then. In the remastered set the port kept the room grey until a room load or a change of the ghost view, and this script does neither. The rule came from PC frames that show a still, not the room (root cause 467).
+
+The class is every place that turns the filter off, 92 in the game, in both sets. `on_screen_filter_changed` in `script_bridge.c` and `script_motion_set_screen_filter` now follow native for both. Effects 50, 53 and 54 still outlast the op, because they grey a picture of their own (root cause 482).
+
+A PC frame can only prove a rule once the script shows what is on the screen at that moment. Look for a still or a cover first.
+
+Guard: `test_wipe_grey_and_scripted_view.c` turns the filter off in both sets and checks that the room has its colours, then checks that a grey effect outlasts the op, a new room and the ghost view. `test_colors_kept_under_the_gray_filter.c` checks the actors. Four mutations cover the rule.
 
 ## Still open
 

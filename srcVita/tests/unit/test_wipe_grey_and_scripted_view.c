@@ -163,56 +163,22 @@ static void test_the_grey_world_drains_the_color_over_time(void)
     stop_the_room();
 }
 
-static void start_a_grey_room_that_lets_go(const struct script_outputs *outputs)
-{
-    outputs->screen_filter_changed(1);
-    outputs->screen_filter_changed(0);
-}
-
-static void test_the_room_stays_grey_until_its_colors_load_again(void)
-{
-    const struct script_outputs *outputs;
-
-    outputs = start_in_a_room();
-    start_a_grey_room_that_lets_go(outputs);
-    CHECK(scene_stage_is_all_grey());
-    CHECK(scene_stage_grey_new_art_is_spared());
-    outputs->room_loaded(1, 0, 0);
-    CHECK(!scene_stage_is_all_grey());
-    start_a_grey_room_that_lets_go(outputs);
-    scene_stage_set_soul_mode(0);
-    CHECK(scene_stage_is_all_grey());
-    scene_stage_set_soul_mode(1);
-    CHECK(!scene_stage_is_all_grey());
-    start_a_grey_room_that_lets_go(outputs);
-    scene_stage_set_soul_mode(0);
-    CHECK(!scene_stage_is_all_grey());
-    outputs->screen_filter_changed(1);
-    outputs->room_loaded(1, 0, 0);
-    CHECK(scene_stage_is_all_grey());
-    outputs->screen_filter_changed(0);
-    CHECK(scene_stage_is_all_grey());
-    scene_stage_set_mono_mode(0);
-    outputs->screen_filter_changed(0);
-    CHECK_INT(scene_stage_grey_new_art_is_spared(), 0);
-    stop_the_room();
-}
-
-static void test_the_ds_set_gets_its_colors_back_when_the_filter_ends(void)
+static void check_the_filter_gives_the_colors_back(int is_ds_art)
 {
     const struct script_outputs *outputs;
     renderer_texture room;
     renderer_texture grey_room;
 
     outputs = start_in_a_room();
-    texture_cache_use_sharp_art(1);
-    CHECK(outputs->ds_art_is_on());
+    texture_cache_use_sharp_art(is_ds_art);
+    CHECK_INT(outputs->ds_art_is_on(), is_ds_art);
     room = loaded("room");
     grey_room = loaded("room-mono");
     outputs->screen_filter_changed(1);
     draw_the_world();
     CHECK_INT(draws_of(grey_room), 1);
     outputs->screen_filter_changed(0);
+    CHECK_INT(scene_stage_grey_new_art_is_spared(), 0);
     draw_the_world();
     CHECK_INT(draws_of(room), 1);
     CHECK_INT(draws_of(grey_room), 0);
@@ -222,12 +188,19 @@ static void test_the_ds_set_gets_its_colors_back_when_the_filter_ends(void)
     CHECK(scene_stage_is_all_grey());
     CHECK(scene_stage_grey_new_art_is_spared());
     outputs->room_loaded(1, 0, 0);
+    scene_stage_set_soul_mode(1);
+    scene_stage_set_soul_mode(0);
     CHECK(scene_stage_is_all_grey());
     outputs->effect_deleted("grey");
     CHECK(!scene_stage_is_all_grey());
     texture_cache_use_sharp_art(0);
-    CHECK(!outputs->ds_art_is_on());
     stop_the_room();
+}
+
+static void test_the_room_gets_its_colors_back_when_the_filter_ends(void)
+{
+    check_the_filter_gives_the_colors_back(0);
+    check_the_filter_gives_the_colors_back(1);
 }
 
 static void test_a_script_sets_how_long_the_color_takes_to_drain(void)
@@ -375,8 +348,7 @@ int main(void)
     test_an_object_over_the_fades_stays_solid_while_the_room_fades_in();
     test_an_object_with_no_look_loses_the_tint_it_had();
     test_the_grey_world_drains_the_color_over_time();
-    test_the_room_stays_grey_until_its_colors_load_again();
-    test_the_ds_set_gets_its_colors_back_when_the_filter_ends();
+    test_the_room_gets_its_colors_back_when_the_filter_ends();
     test_a_script_sets_how_long_the_color_takes_to_drain();
     test_the_wipe_grows_from_the_middle_of_the_screen();
     test_only_the_dead_stay_blue_in_a_scripted_view();

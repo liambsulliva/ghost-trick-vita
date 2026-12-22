@@ -102,7 +102,7 @@ enum tutorial_mode {
 #define LEAP_SWIRL_AFTER_TICKS 102
 #define LEAP_MESSAGE_AFTER_TICKS 282
 #define REWIND_PRESS_TO_MOVIE_TICKS 63
-#define REWIND_MUSIC_FADE_TICKS 30
+#define REWIND_FADE_TICKS 30
 #define MARK_IS_OFF -1
 #define MARK_LAST_TICK 165
 #define MARK_REPEAT_TICKS 260
@@ -2106,7 +2106,7 @@ static int start_the_final_rewind_movie(struct script_machine *machine)
 static void fade_the_music_for_the_rewind(struct script_machine *machine)
 {
     if (!machine->soul.time_leap_is_final) {
-        script_machine_stop_music(machine, REWIND_MUSIC_FADE_TICKS);
+        script_machine_stop_music(machine, REWIND_FADE_TICKS);
     }
 }
 
@@ -2650,6 +2650,8 @@ static void take_press(struct script_machine *machine)
     if (soul->rewind_select_ticks >= SCRIPT_REWIND_SLIDE_TICKS) {
         if (soul->rewind_press_ticks == 0) {
             soul->rewind_press_ticks = 1;
+            //* native func_0203e318 fades both screens to black before the film
+            script_fades_add(machine, NULL, SCRIPT_FADE_OUT_KIND, REWIND_FADE_TICKS);
             fade_the_music_for_the_rewind(machine);
         }
         return;
@@ -2787,9 +2789,7 @@ static void follow_point_in_ghost_view(struct script_machine *machine, float poi
     int step_x;
     int step_y;
 
-    if (machine->soul.view_change_ticks_left > 0) {
-        return;
-    }
+    //* native func_02032914 follows from its first update, while the opening spokes still play
     across = (int)point_x - (machine->camera_x - machine->world_origin_x);
     down = (int)point_y - (machine->camera_y - machine->world_origin_y);
     step_x = across < left ? -GHOST_FOLLOW_STEP : (across > right ? GHOST_FOLLOW_STEP : 0);

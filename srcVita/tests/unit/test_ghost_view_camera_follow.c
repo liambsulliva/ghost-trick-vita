@@ -7,6 +7,8 @@
 #define ROOM_HEIGHT 192
 #define CORE_FAR_RIGHT_X 800
 #define CORE_Y 96
+#define FOLLOW_STEP 4
+#define OPENING_TICKS 33
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
@@ -85,8 +87,31 @@ static void test_a_dead_talk_holds_the_camera(void)
     CHECK(machine.camera_x > 0);
 }
 
+static void test_the_camera_follows_while_the_view_opens(void)
+{
+    start_a_room_with_a_far_core();
+    script_soul_run_command(&machine, "CustomSoulVision", "Start");
+    run_ticks(1);
+    CHECK_INT(machine.camera_x, FOLLOW_STEP);
+    run_ticks(OPENING_TICKS - 2);
+    CHECK_INT(machine.camera_x, FOLLOW_STEP * (OPENING_TICKS - 1));
+}
+
+static void test_a_scripted_view_moves_one_step_before_its_script_stops_it(void)
+{
+    start_a_room_with_a_far_core();
+    script_soul_run_command(&machine, "CustomSoulVision", "Start");
+    run_ticks(1);
+    script_soul_run_command(&machine, "CustomSoulVision", "DemoModeOn");
+    script_soul_run_command(&machine, "CustomSoulVision", "HoseiOff");
+    run_ticks(TICKS_IN_THE_VIEW);
+    CHECK_INT(machine.camera_x, FOLLOW_STEP);
+}
+
 int main(void)
 {
+    test_the_camera_follows_while_the_view_opens();
+    test_a_scripted_view_moves_one_step_before_its_script_stops_it();
     test_a_dead_talk_holds_the_camera();
     test_the_player_view_follows_the_core();
     test_the_tutorial_view_leaves_the_camera_where_the_script_put_it();

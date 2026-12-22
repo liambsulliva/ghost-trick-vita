@@ -72,6 +72,7 @@ float scene_effects_cover_amount(const struct scene_effects *effects);
 void scene_effects_set_mask(struct scene_effects *effects, int should_be_on);
 void scene_effects_delete_iris(struct scene_effects *effects, const char *name);
 int scene_effects_any_iris(const struct scene_effects *effects);
+int scene_effects_any_open_beam(const struct scene_effects *effects);
 int scene_effects_beam_is_open(const struct scene_beam *beam);
 int scene_effects_iris_is_drawn(const struct scene_effects *effects, const struct scene_iris *iris);
 float scene_effects_iris_radius(const struct scene_iris *iris);

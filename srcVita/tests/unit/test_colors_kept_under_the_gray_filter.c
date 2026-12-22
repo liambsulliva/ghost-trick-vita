@@ -19,11 +19,7 @@ static int filter_told;
 
 static void on_filter(int mode) { filter_told = mode; }
 
-static int ds_art;
-
-static int ds_art_is_on(void) { return ds_art; }
-
-static const struct script_outputs outputs = { .screen_filter_changed = on_filter, .ds_art_is_on = ds_art_is_on };
+static const struct script_outputs outputs = { .screen_filter_changed = on_filter };
 
 static const char lying_body[] =
     "animation t_body\n"
@@ -59,25 +55,19 @@ static void test_the_color_test_restores_only_sissel(void)
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 1);
     CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
     set_filter(NO_FILTER);
-    CHECK_INT(machine.objects[0].actor.keeps_its_colors, 1);
-    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
-    script_motion_reload_the_colors(&machine, "killer");
-    CHECK_INT(machine.objects[1].actor.keeps_its_colors, 1);
-    set_filter(GRAY);
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
+    script_motion_reload_the_colors(&machine, "killer");
     CHECK_INT(machine.objects[1].actor.keeps_its_colors, 0);
 }
 
-static void test_the_ds_set_spares_nothing_once_the_filter_is_off(void)
+static void test_a_mode_reset_ends_with_the_filter(void)
 {
-    ds_art = 1;
     start_a_gray_film();
     script_soul_run_command(&machine, "Exception", "ColorTest");
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 1);
     set_filter(NO_FILTER);
     CHECK_INT(machine.objects[0].actor.keeps_its_colors, 0);
     CHECK_INT(machine.new_art_keeps_its_colors, 0);
-    ds_art = 0;
 }
 
 static void test_an_actor_reloads_in_color_only_after_the_mode_reset(void)
@@ -276,7 +266,7 @@ static void test_the_stage_draws_the_kept_colors(void)
 int main(void)
 {
     test_the_color_test_restores_only_sissel();
-    test_the_ds_set_spares_nothing_once_the_filter_is_off();
+    test_a_mode_reset_ends_with_the_filter();
     test_an_actor_reloads_in_color_only_after_the_mode_reset();
     test_a_palette_reload_in_the_same_tick_sees_the_reset();
     test_screen_still_holds_later_handlers_and_objects_for_the_tick();
