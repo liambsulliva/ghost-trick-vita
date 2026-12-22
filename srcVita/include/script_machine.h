@@ -708,7 +708,7 @@ struct script_machine {
     int room_was_just_loaded;
     struct script_room_bounds room_bounds[SCRIPT_ROOM_ID_MAX];
     int pan_is_active;
-    int pan_began_during_pause;
+    int pan_moves_during_the_pause;
     int pan_ticks_left;
     int pan_x_fixed;
     int pan_y_fixed;

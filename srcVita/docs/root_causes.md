@@ -4039,7 +4039,7 @@ Native `func_02032328` sends `GAME START`, then consumes flag 0x1004 for `LOAD S
 
 `func_0200f7b0` records the pause bit on each new pan through `func_0200f910`. `func_0205a694` lets those pans move during the pause. The port checked only the current pause bit, so 59 pans on the route started 12 or 13 ticks late.
 
-The camera now remembers whether the pan began during a pause. `test_camera_waits_after_control_returns.c` checks that a new pan moves on its first tick and that the next pan starts with its own pause setting.
+The camera now remembers whether the pan began during a pause. `test_camera_waits_after_control_returns.c` checks that a new pan moves on its first tick and that the next pan starts with its own pause setting. A pan that began before the pause also moves once a talk opens over it (root cause 551).
 
 ### 493. Unlock drew the chain back too fast
 
@@ -4519,6 +4519,18 @@ The class is every place that turns the filter off, 92 in the game, in both sets
 A PC frame can only prove a rule once the script shows what is on the screen at that moment. Look for a still or a cover first.
 
 Guard: `test_wipe_grey_and_scripted_view.c` turns the filter off in both sets and checks that the room has its colours, then checks that a grey effect outlasts the op, a new room and the ghost view. `test_colors_kept_under_the_gray_filter.c` checks the actors. Four mutations cover the rule.
+
+### 551. The sea in Yomiel's story stayed at its surface
+
+In the Chapter 17 talk where Yomiel says he sank to the bottom of an endless sea, the water stayed bright for all six pages (2:18 to 2:37 in `chk-t7jowd2-185212.mp4`, 7:43 to 8:00 in `chk-r1c17r-085258.mp4`). PC scrolls down from 8:19:46 and is near black by 8:20:10.
+
+The backdrop is a room, and the camera moves over it. `st14_game060` loads room 221, which is 576 pixels tall, and pans to the bottom with op 0xc7 at 0.375 pixels a tick. 40 ticks after its fade in it opens the talk `m14_7083`. Native `func_0200f7b0` makes the pan and `func_0205a694` moves it. That function waits during a pause unless the pan's byte at +0x44 is set. `func_0200f7b0` sets the byte for a pan that begins during a pause (root cause 492), and `func_02014a8c`, which opens every talk, sets it for the pan under way. The port had only the first of the two, so the pan stopped after its first 15 pixels.
+
+The class is every pan with a talk opened over it: 162 places in 56 scripts start a pan and open a talk with no op 0xcf between them. `script_talk_open` now sets the mark for all of them. In a replay of the whole story, pans in ten scenes move on behind their talks where they used to stop. Most of it is in this scene, `st13_game014` and `st13_game022`. The sea reaches row 383 and then the bottom, and the route's marks are the same as before. The code is the same for both sets, and the DS set's room is as tall. The DS replay gains the same movement in `st01_game000` and `st01_game001`, but it stops before Chapter 17, so the sea itself was not replayed with DS art.
+
+`func_0205a694` also holds a pan while the swirl is up. The port doesn't, but the stopped sea pan was the only one that ever ran under the swirl in the replay, and it now ends before the swirl comes back.
+
+Guard: `test_camera_waits_after_control_returns.c` pans down a room of this size, opens a talk after 40 ticks and checks that the pan moves on the next tick and ends at the bottom. One mutation covers it.
 
 ## Still open
 
