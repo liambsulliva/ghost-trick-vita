@@ -1148,7 +1148,7 @@ static void draw_tap_balloon(const struct tap_balloon *balloon)
 
     art = ready_texture(TAP_ART_TEXTURE);
     sheet = ready_texture(PILL_SHEET_TEXTURE);
-    if (art == NULL || sheet == NULL) {
+    if (art == NULL) {
         return;
     }
     is_marks = balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS;
@@ -1167,7 +1167,8 @@ static void draw_tap_balloon(const struct tap_balloon *balloon)
     full_width = is_marks ? TAP_OVAL_WIDTH : TAP_OVAL_WITH_TAIL_WIDTH;
     full_height = is_marks ? TAP_OVAL_HEIGHT : TAP_OVAL_WITH_TAIL_HEIGHT;
     draw_tap_balloon_art(art, x, y, full_width * width_scale, full_height * height_scale, TAP_OVAL_CELL_X, TAP_OVAL_CELL_Y, TAP_OVAL_CELL_WIDTH, is_marks ? TAP_OVAL_CELL_HEIGHT : TAP_OVAL_WITH_TAIL_CELL_HEIGHT, white);
-    if (balloon->age_ticks < TAP_CONTENT_SHOWS_AT || balloon->closing_ticks > 0) {
+    //* the DS set has no glyph sheet, and its balloon picture already holds the dots
+    if (sheet == NULL || balloon->age_ticks < TAP_CONTENT_SHOWS_AT || balloon->closing_ticks > 0) {
         return;
     }
     black.red = 0.0f;

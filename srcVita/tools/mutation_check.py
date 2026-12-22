@@ -45,6 +45,18 @@ TEST_FILES_MOST_LIKELY_TO_CATCH = {
 }
 
 MUTATIONS = [
+    ("src/app/script_ui_view.c", "    if (art == NULL) {\n        return;\n    }\n    is_marks = balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS;", "    if (art == NULL || sheet == NULL) {\n        return;\n    }\n    is_marks = balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS;"),
+    ("src/app/script_machine.c", "(machine->film_frame_is_on && !script_pills_cancel_is_offered(machine))", "machine->film_frame_is_on"),
+    ("src/app/script_soul.c", "#define CANCEL_SOUND_KIND 3\n", "#define CANCEL_SOUND_KIND 4\n"),
+    ("src/app/script_soul.c", "    send_timed_native_event(machine, &soul->cancel_event);\n", ""),
+    ("src/app/script_pills.c", "        if (index == SCRIPT_PILL_BACK && soul->cancel_was_pressed && pill->state == PILL_PRESSED) {", "        if (0) {"),
+    ("src/app/script_soul.c", "soul->view_keeps_the_camera || script_machine_pan_camera_home(machine)", "script_machine_pan_camera_home(machine)"),
+    ("src/app/script_soul.c", "    soul->view_keeps_the_camera = 0;\n", ""),
+    ("src/app/script_pills.c", "    if (id == SCRIPT_PILL_BACK && script_pills_cancel_is_offered(machine)) {", "    if (0) {"),
+    ("src/app/script_input.c", "machine->soul.is_on || script_pills_cancel_is_offered(machine)", "machine->soul.is_on"),
+    ("src/app/script_ops_media.c", "script_flags_write_known(&machine->flags, balloon->tap_flag, 1)", "script_flags_write_known(&machine->flags, balloon->tap_flag, 0)"),
+    ("src/app/script_machine.c", "return script_change_is_pending(machine) || machine->mode_a_script_asked_for != 0;", "return script_change_is_pending(machine);"),
+    ("src/app/script_machine.c", "return game_request_is_pending(machine) ? SCRIPT_STEP_MOVED_THEN_YIELD : SCRIPT_STEP_NEXT;", "return SCRIPT_STEP_NEXT;"),
     ("src/app/soul_transition.c", "    if (sweep_is_hidden) {\n        return;\n    }\n", ""),
     ("src/app/soul_transition.c", "    } else if (sweep_is_hidden) {\n        soul_transition_restart_sweep();", "    } else {\n        soul_transition_restart_sweep();"),
     ("src/app/soul_transition.c", "    sweep_native_y = SWEEP_NATIVE_Y_START;\n    sweep_is_hidden = 0;\n", "    sweep_native_y = SWEEP_NATIVE_Y_START;\n"),
