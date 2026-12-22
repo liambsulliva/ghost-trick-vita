@@ -29,6 +29,9 @@
 #define LOGO_TICKS (LOGO_FADE_TICKS + LOGO_HOLD_TICKS + LOGO_FADE_TICKS)
 #define BOOT_LOGO_WIDTH 560.0f
 #define DS_PICTURE_SCALE 3.0f
+#define GLOW_DIRECTIONS 8
+#define GLOW_RINGS 2
+#define GLOW_STEP 5.0f
 #define CURSOR_SOUND_KIND 1
 #define PICK_SOUND_KIND 26
 
@@ -76,11 +79,13 @@ struct title_room_art {
     float plate_scale;
     float plate_left;
     float plate_top;
+    float lines_left;
+    float lines_top;
     struct renderer_rect body_place;
 };
 
-static const struct title_room_art hd_room = { TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, 4.0f / 3.0f, 853.5f, 584.75f, { 326.0f, 207.0f, 269.0f, 275.0f } };
-static const struct title_room_art ds_room = { TITLE_DS_JUNKYARD_NAME, TITLE_DS_GHOST_JUNKYARD_NAME, TITLE_DS_BODY_NAME, TITLE_DS_GHOST_BODY_NAME, 3.75f, 304.0f, 208.0f, { 326.25f, 180.0f, 270.0f, 360.0f } };
+static const struct title_room_art hd_room = { TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, 4.0f / 3.0f, 853.5f, 584.75f, 853.0f, 584.0f, { 326.0f, 207.0f, 269.0f, 275.0f } };
+static const struct title_room_art ds_room = { TITLE_DS_JUNKYARD_NAME, TITLE_DS_GHOST_JUNKYARD_NAME, TITLE_DS_BODY_NAME, TITLE_DS_GHOST_BODY_NAME, 3.75f, 304.0f, 208.0f, 304.0f, 208.0f, { 326.25f, 180.0f, 270.0f, 360.0f } };
 
 static const char *const item_names[TITLE_MENU_ITEM_COUNT] = { "chapters", "continue", "erase", "language", "record", "new_game", "options", "credits" };
 static const char *const label_keys[TITLE_MENU_ITEM_COUNT] = { "title.chapter_select", "title.continue", NULL, "title.language", NULL, "title.new_game", "title.options", "title.credits" };
@@ -271,6 +276,14 @@ static int texture_is_ready(const char *name)
     return texture != NULL && texture->state == CACHED_TEXTURE_READY && texture->width != 0;
 }
 
+static int room_lines_are_missing(void)
+{
+    const struct cached_texture *texture;
+
+    texture = texture_cache_use_or_start_loading(TITLE_ROOM_LINES_NAME);
+    return texture != NULL && texture->state == CACHED_TEXTURE_MISSING;
+}
+
 //* the ghost pictures show only after a pick, so the title opens without waiting for them
 static int art_is_settled(void)
 {
@@ -298,7 +311,7 @@ static void keep_art(void)
     texture_cache_keep_or_start_reading_ahead(room_art()->plate);
     texture_cache_keep_or_start_reading_ahead(room_art()->body);
     if (phase != TITLE_PHASE_WAITING_FOR_ART) {
-        texture_cache_keep_or_start_reading_ahead(room_art()->ghost_plate);
+        texture_cache_keep_or_start_reading_ahead(room_lines_are_missing() ? room_art()->ghost_plate : TITLE_ROOM_LINES_NAME);
         texture_cache_keep_or_start_reading_ahead(room_art()->ghost_body);
     }
     if (!texture_cache_sharp_art_is_on()) {
@@ -765,6 +778,11 @@ static struct renderer_rect rect(float x, float y, float width, float height)
     return area;
 }
 
+static int is_ghost_scene(void)
+{
+    return phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING;
+}
+
 static void draw_screen_texture(const char *name, float x, float y, float width, float alpha)
 {
     const struct cached_texture *texture;
@@ -778,6 +796,17 @@ static void draw_screen_texture(const char *name, float x, float y, float width,
     pause_draw_from(name, 0.0f, 0.0f, (float)texture->width, (float)texture->height, whole(x), whole(y), whole(width), whole(height), alpha);
 }
 
+static void draw_part(const char *name, struct renderer_rect screen, struct renderer_rect pixels, struct renderer_color tint)
+{
+    const struct cached_texture *texture;
+    struct renderer_rect part;
+
+    texture = texture_cache_use_or_start_loading(name);
+    part = rect(pixels.x / (float)texture->width, pixels.y / (float)texture->height, pixels.width / (float)texture->width, pixels.height / (float)texture->height);
+    renderer_draw_sprite(texture->texture, screen, part, tint);
+}
+
+//* native func_0200ee34 turns the logo red on a pick, and the port keeps its colors on purpose
 static void draw_logo(float camera_x, float alpha)
 {
     const struct cached_texture *texture;
@@ -791,38 +820,61 @@ static void draw_logo(float camera_x, float alpha)
     draw_screen_texture(TITLE_LOGO_NAME, CENTRE_X - LOGO_WIDTH / 2.0f - camera_x, LOGO_CENTRE_Y - height / 2.0f, LOGO_WIDTH, alpha);
 }
 
-static void draw_part(const char *name, struct renderer_rect screen, struct renderer_rect pixels, struct renderer_color tint)
+static void draw_ghost_body(const char *name, struct renderer_rect place)
 {
+    static const struct renderer_color glow = { 0.35f, 0.9f, 1.0f, 0.07f };
+    static const struct renderer_color light = { 0.3f, 0.9f, 1.0f, 1.0f };
+    static const struct renderer_color shading = { 1.0f, 1.0f, 1.0f, 0.32f };
+    static const struct renderer_rect whole_texture = { 0.0f, 0.0f, 1.0f, 1.0f };
+    static const float across[GLOW_DIRECTIONS] = { 1.0f, 0.7f, 0.0f, -0.7f, -1.0f, -0.7f, 0.0f, 0.7f };
+    static const float down[GLOW_DIRECTIONS] = { 0.0f, 0.7f, 1.0f, 0.7f, 0.0f, -0.7f, -1.0f, -0.7f };
     const struct cached_texture *texture;
-    struct renderer_rect part;
+    struct renderer_rect spot;
+    float reach;
+    int ring;
+    int direction;
 
     texture = texture_cache_use_or_start_loading(name);
-    part = rect(pixels.x / (float)texture->width, pixels.y / (float)texture->height, pixels.width / (float)texture->width, pixels.height / (float)texture->height);
-    renderer_draw_sprite(texture->texture, screen, part, tint);
+    for (ring = GLOW_RINGS; ring > 0; ring--) {
+        reach = GLOW_STEP * (float)ring;
+        for (direction = 0; direction < GLOW_DIRECTIONS; direction++) {
+            spot = place;
+            spot.x = spot.x + across[direction] * reach;
+            spot.y = spot.y + down[direction] * reach;
+            renderer_draw_flat_sprite(texture->texture, spot, whole_texture, glow);
+        }
+    }
+    renderer_draw_flat_sprite(texture->texture, place, whole_texture, light);
+    renderer_draw_sprite(texture->texture, place, whole_texture, shading);
 }
 
 static int draw_room(float camera_x, int is_ghost)
 {
     static const struct renderer_color plate_tint = { 0.62f, 0.62f, 0.62f, 1.0f };
     static const struct renderer_color plain = { 1.0f, 1.0f, 1.0f, 1.0f };
-    static const struct renderer_color ghost_tint = { 0.45f, 0.8f, 1.0f, 1.0f };
     const struct title_room_art *art;
     const char *plate;
     const char *body;
     const struct cached_texture *texture;
     struct renderer_rect place;
+    int has_lines;
 
     art = room_art();
-    plate = is_ghost ? art->ghost_plate : art->plate;
+    has_lines = is_ghost && texture_is_ready(TITLE_ROOM_LINES_NAME);
+    plate = has_lines ? TITLE_ROOM_LINES_NAME : (is_ghost ? art->ghost_plate : art->plate);
     body = is_ghost ? art->ghost_body : art->body;
     if (!texture_is_ready(plate) || !texture_is_ready(body)) {
         return 0;
     }
-    draw_part(plate, rect(-camera_x, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), rect(art->plate_left, art->plate_top, SCREEN_WIDTH / art->plate_scale, SCREEN_HEIGHT / art->plate_scale), is_ghost ? plain : plate_tint);
-    texture = texture_cache_use_or_start_loading(body);
+    draw_part(plate, rect(-camera_x, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), rect(art->plate_left - (has_lines ? art->lines_left : 0.0f), art->plate_top - (has_lines ? art->lines_top : 0.0f), SCREEN_WIDTH / art->plate_scale, SCREEN_HEIGHT / art->plate_scale), is_ghost ? plain : plate_tint);
     place = art->body_place;
     place.x = place.x - camera_x;
-    draw_part(body, place, rect(0.0f, 0.0f, (float)texture->width, (float)texture->height), is_ghost ? ghost_tint : plain);
+    if (is_ghost) {
+        draw_ghost_body(body, place);
+        return 1;
+    }
+    texture = texture_cache_use_or_start_loading(body);
+    draw_part(body, place, rect(0.0f, 0.0f, (float)texture->width, (float)texture->height), plain);
     return 1;
 }
 
@@ -831,7 +883,7 @@ static void draw_title_backdrop(float camera_x)
 {
     int is_ghost;
 
-    is_ghost = phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING;
+    is_ghost = is_ghost_scene();
     if ((is_ghost && draw_room(camera_x, 1)) || draw_room(camera_x, 0)) {
         return;
     }

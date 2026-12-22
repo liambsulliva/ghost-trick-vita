@@ -100,6 +100,7 @@ class SetWiringTests(unittest.TestCase):
             with mock.patch.object(ds_set.ds_set_text, "bake_text", return_value=dict(baked)), \
                     mock.patch.object(ds_set.ds_ui, "bake", return_value=([], {})), \
                     mock.patch.object(ds_set.ds_balloons, "bake", return_value=([], [], {})), \
+                    mock.patch.object(ds_set.title_wire, "bake_ds", return_value=([], {})), \
                     mock.patch.object(ds_set.ds_title, "bake", return_value=([], {})), \
                     mock.patch.object(ds_set.ds_phone_book, "bake", return_value=({ds_phone_book.TABLE_PATH: b"t"}, ["textures/ds_phone_book.gtex"], {ds_phone_book.SHEET_NAME: (1024, 512)})) as phone_book:
                 art = ds_set.bake_text_and_menus({"texture_paths": [], "texture_sizes": {}, "animation_texts": {}}, {"scripts": {"language": code}}, {}, b"arm9", cartridge, "rom", "record", "work")

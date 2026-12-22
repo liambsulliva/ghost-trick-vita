@@ -2918,7 +2918,9 @@
           "cut_out": {
             "other_channels_above": 40,
             "red_above": 180,
-            "grow": 2
+            "grow": 2,
+            "rim_red_least": 16,
+            "rim_red_full": 100
           }
         }
       ]

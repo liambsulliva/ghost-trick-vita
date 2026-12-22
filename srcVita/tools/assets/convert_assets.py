@@ -48,6 +48,7 @@ import chapter_assets
 import death_card
 import talk_assets
 import texture_encoder
+import title_wire
 import timeline_file
 
 MOVIE_CODE_FILES = ["convert_assets.py", "texture_encoder.py"]
@@ -585,6 +586,7 @@ def convert_set_description(set_description, output_folder, apk_folder, text_key
             cartridge_results, cartridge_rows, cartridge_text = cartridge_effects.bake(set_description, packs, ds_rom_path, work_folder, record, TEXTURE_TOOL_PATH)
             set_description = dict(set_description, effects=set_description.get("effects", []) + cartridge_rows, effect_movie_text=set_description["effect_movie_text"] + cartridge_text)
             texture_results = texture_results + cartridge_results
+            texture_results = texture_results + title_wire.bake_hd(packs, plates, TEXTURE_TOOL_PATH, work_folder, record)
             narration_lines, text_results, text_failures = convert_text_textures(packs, set_description, messages, work_folder, record)
             oval_descriptions, base_balloons = bubble_art.sized_oval_descriptions(set_description, {result["name"]: (result["width"], result["height"]) for result in text_results}, narration.lines_of_bubbles(set_description, messages))
             composed_results, composed_failures = convert_composed_textures(packs, set_description.get("composed_textures", []) + oval_descriptions, work_folder, record)

@@ -6,6 +6,7 @@
 
 #define TITLE_LOGO_NAME "title_logo"
 #define TITLE_HUD_ART_NAME "hud_button_art"
+#define TITLE_ROOM_LINES_NAME "title_room_lines"
 #define TITLE_DS_JUNKYARD_NAME "ds_plate_9"
 #define TITLE_DS_GHOST_JUNKYARD_NAME "ds_plate_9-soul"
 #define TITLE_DS_BODY_NAME "ds_sprite_251"

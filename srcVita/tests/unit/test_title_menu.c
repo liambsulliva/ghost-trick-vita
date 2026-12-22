@@ -597,6 +597,62 @@ static const struct fake_draw *draw_of(const char *name)
     return NULL;
 }
 
+static void check_the_ghost_body_glows(const char *body)
+{
+    const struct cached_texture *texture;
+    const struct fake_draw *draw;
+    int glows;
+    int bodies;
+    int index;
+
+    texture = texture_cache_use_or_start_loading(body);
+    glows = 0;
+    bodies = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        draw = fake_renderer_draw(index);
+        if (!draw->is_filled_rect && draw->texture == texture->texture && draw->is_flat) {
+            CHECK(draw->color.blue >= draw->color.green && draw->color.green > 2.0f * draw->color.red);
+            glows = glows + (draw->color.alpha < 0.5f);
+            bodies = bodies + (draw->color.alpha == 1.0f);
+        }
+    }
+    CHECK_INT(bodies, 1);
+    CHECK(glows >= 8);
+}
+
+static void test_a_pick_shows_the_room_as_red_lines_and_the_logo_keeps_its_colors(void)
+{
+    const struct fake_draw *lines;
+    const struct fake_draw *logo;
+    int is_ds;
+
+    for (is_ds = 0; is_ds < 2; is_ds++) {
+        if (is_ds) {
+            start_with_ds_art(1);
+        } else {
+            start_with_hd_art(1);
+        }
+        fake_files_add_rgba_texture("set/textures/title_room_lines.gtex", is_ds ? 256 : 724, is_ds ? 146 : 412);
+        fake_files_add_rgba_texture("set/textures/title_logo.gtex", 256, 76);
+        open_until_shown();
+        (void)cover();
+        CHECK_INT(draws_of(TITLE_ROOM_LINES_NAME), 0);
+        press(INPUT_CROSS);
+        (void)cover();
+        lines = draw_of(TITLE_ROOM_LINES_NAME);
+        logo = draw_of(TITLE_LOGO_NAME);
+        CHECK(lines != NULL && logo != NULL);
+        CHECK_INT(draws_of(is_ds ? TITLE_DS_GHOST_JUNKYARD_NAME : TITLE_HD_GHOST_JUNKYARD_NAME), 0);
+        if (lines != NULL && logo != NULL) {
+            CHECK(lines->texture_area.x >= 0.0f && lines->texture_area.x + lines->texture_area.width <= 1.0f);
+            CHECK(lines->texture_area.y >= 0.0f && lines->texture_area.y + lines->texture_area.height <= 1.0f);
+            CHECK(logo->color.red == 1.0f && logo->color.green == 1.0f && logo->color.blue == 1.0f);
+        }
+        check_the_ghost_body_glows(is_ds ? TITLE_DS_GHOST_BODY_NAME : TITLE_HD_GHOST_BODY_NAME);
+        texture_cache_use_sharp_art(0);
+    }
+}
+
 //* chapter 1 puts the body's animation, whose corner is at -240, -128, on this spot of the room
 #define DS_BODY_ROOM_X 631.0f
 #define DS_BODY_ROOM_Y 384.0f
@@ -640,7 +696,7 @@ static void test_the_ds_title_shows_the_body_in_its_room_and_a_pick_turns_both_t
     CHECK_INT(draws_of(TITLE_DS_JUNKYARD_NAME), 0);
     CHECK_INT(draws_of(TITLE_DS_BODY_NAME), 0);
     CHECK_INT(draws_of(TITLE_DS_GHOST_JUNKYARD_NAME), 1);
-    CHECK_INT(draws_of(TITLE_DS_GHOST_BODY_NAME), 1);
+    check_the_ghost_body_glows(TITLE_DS_GHOST_BODY_NAME);
     wait_steps(HOLD_STEPS + FADE_STEPS / 2);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_HIDING);
     (void)cover();
@@ -677,7 +733,7 @@ static void test_the_remastered_title_shows_the_body_in_the_junkyard_and_a_pick_
     CHECK_INT(draws_of(TITLE_HD_JUNKYARD_NAME), 0);
     CHECK_INT(draws_of(TITLE_HD_BODY_NAME), 0);
     CHECK_INT(draws_of(TITLE_HD_GHOST_JUNKYARD_NAME), 1);
-    CHECK_INT(draws_of(TITLE_HD_GHOST_BODY_NAME), 1);
+    check_the_ghost_body_glows(TITLE_HD_GHOST_BODY_NAME);
 }
 
 static void test_the_title_opens_before_its_ghost_pictures_and_a_pick_without_them_keeps_the_room(void)
@@ -913,6 +969,7 @@ static void test_a_set_without_the_logo_opens_the_title_at_once(void)
 
 int main(void)
 {
+    test_a_pick_shows_the_room_as_red_lines_and_the_logo_keeps_its_colors();
     test_the_ds_title_lays_the_body_where_the_room_has_it();
     test_the_ds_title_shows_the_body_in_its_room_and_a_pick_turns_both_to_ghosts();
     test_a_set_without_the_junkyard_keeps_the_gear_picture();

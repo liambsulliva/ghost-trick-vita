@@ -1,5 +1,6 @@
 import collections
 import re
+import title_wire
 
 import asset_writers
 import bake_record
@@ -325,8 +326,9 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
     art["texture_paths"] = art["texture_paths"] + staff_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **staff_sizes)
     title_paths, title_sizes = ds_title.bake(cartridge.sprites, record)
-    art["texture_paths"] = art["texture_paths"] + title_paths
-    art["texture_sizes"] = dict(art["texture_sizes"], **title_sizes)
+    wire_paths, wire_sizes = title_wire.bake_ds(cartridge.pack_bytes, record)
+    art["texture_paths"] = art["texture_paths"] + title_paths + wire_paths
+    art["texture_sizes"] = dict(art["texture_sizes"], **title_sizes, **wire_sizes)
     if "people" in pause:
         try:
             people_files, people_paths, people_sizes = ds_people.bake(pause["people"], rom_path, arm9, cartridge.textures, cartridge.sprites, language, set_description.get("scripts", {}).get("language", "en"), record, work_folder)

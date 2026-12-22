@@ -4578,7 +4578,7 @@ Guard: `tests/unit/test_script_ui_view.c` checks which cells each set draws.
 
 Root cause 499 says the junkyard on the DS title has Sissel's body in it. It doesn't. Resource 0x69 has an empty blue chair, and only the red junkyard (0x6a) has Sissel, as a ghost in the chair. Liam asked for the body there. This departs from the cartridge's title on purpose.
 
-The title draws chapter 1's own art, which every DS set has: the room (`ds_plate_9`), its ghost view (`ds_plate_9-soul`) and the body (`ds_sprite_251`, resource 0xfb, `t_st01_cicel_003`). The room is cut so that the body lies between the buttons, on the spot where the chapter has it, and the chair in the room is the one from the cartridge's title. A pick swaps in the ghost view and a grey copy of the body, tinted blue. No picture is baked for the title, so an older set shows the scene too.
+The title draws chapter 1's own art, which every DS set has: the room (`ds_plate_9`), its ghost view (`ds_plate_9-soul`) and the body (`ds_sprite_251`, resource 0xfb, `t_st01_cicel_003`). The room is cut so that the body lies between the buttons, on the spot where the chapter has it, and the chair in the room is the one from the cartridge's title. A pick swaps in the ghost view (root cause 558). The living scene needs no picture of its own, so an older set shows it too.
 
 Guard: `tests/unit/test_title_menu.c` checks the body's place in the room, that a pick swaps both pictures, and that no button touches the body, with and without a save. `tests/tools/test_ds_title.py` checks that the title asks for the names the set gives its art.
 
@@ -4586,7 +4586,7 @@ Guard: `tests/unit/test_title_menu.c` checks the body's place in the room, that 
 
 Liam asked for the DS title's layout on both sets, a sixth button, and the trash can at the top right. This departs from both the cartridge and the PC version on purpose.
 
-The remastered title now draws the first room's plate (`st01-01`) and the body (`st01_cicel_003_00`), cut so that the body has the same place and size as on the DS title. A pick swaps in the ghost plate (`st01-01-soul`) and a grey copy of the body, tinted blue. The set already had all four pictures. If one is missing, the title shows the old gear picture.
+The remastered title now draws the first room's plate (`st01-01`) and the body (`st01_cicel_003_00`), cut so that the body has the same place and size as on the DS title. A pick swaps in the ghost view (root cause 558). The set already had all four pictures. If one is missing, the title shows the old gear picture.
 
 The ghost pictures load after the title has opened. Waiting for them made the title open about 0.6 s later on the Vita (`chk-manual-t7title-010228`), and the pause menu's Title entry has no logo to cover that. A pick before they are ready keeps the room as it was.
 
@@ -4595,6 +4595,26 @@ The sixth button is Credits. It fades to black and starts the staff roll, and th
 The d-pad picks the nearest button inside a cone. The trash can stands 110 pixels to the side of Continue, just outside the old cone, so DOWN from it skipped Continue. The cone is now slightly wider.
 
 Guard: `tests/unit/test_title_menu.c` checks that no button touches the body in either set, that every button can be reached, that a pick swaps both pictures, and that no Options page shows before or after the credits. The `title_credits` smoke flow covers the credits in the real app.
+
+### 557. The DS title's logo had red specks around it
+
+The logo is cut from the cartridge's title screen, where it stands on red gears. The cut keeps two pixels around the letters for their black outline. Where the outline is thinner, it also kept red pixels of the gears. They didn't show while the title had the gears behind it, and they did once the title showed the junkyard.
+
+The class: every `cut_out` that is drawn over something other than the picture it came from. The logo is the only one. The chapter cards draw their digits and place names over the same red gears, so they keep the red rim, as on the cartridge.
+
+`cut_out` takes `rim_red_least` and `rim_red_full`. Rim pixels lose their red and get clearer the more of it they had, except where a red letter meets its outline. The DS set needs a new bake of `title_logo`.
+
+Guard: `tests/tools/test_ds_ui.py` checks the outline, the dropped backdrop, the red letter's edge and that the logo uses the limit.
+
+### 558. A pick on the title turned the scene dark
+
+A pick showed the room's ordinary ghost view with a dark grey-blue body. On the cartridge it is a much stronger picture. Native `func_ov005_020d3b08` (states 8 and 9) flashes white and swaps the junkyard for resource 0x6a, a drawing of bright red lines with Sissel in light cyan and a glow around the body. `func_0200ee34` also turns the logo's screen pure red.
+
+The class: every screen drawn in the ghost look that native drew by hand. The title is the only one, and the rooms in play are filtered (root cause 459).
+
+`title_wire.py` makes the line drawing from each set's own first room, with 0x6a's red levels, dim faces and glow behind the body. `title_menu.c` draws the body in 0x6a's cyan, with a soft copy around it that falls on the lines. Liam asked for the logo to keep its colours, so that part departs from the cartridge on purpose. A set baked before this shows the room's ghost view with the cyan body. Both sets need a new bake of one small picture, `title_room_lines`.
+
+Guard: `tests/tools/test_title_wire.py` checks the lines, the glow, and that the title and the converter use the same part of the room. `tests/unit/test_title_menu.c` checks the lines, the glow and the logo's colours in both sets, and the fallback.
 
 ### 560. The basement lighter and the minister's table drew another stage's art
 
