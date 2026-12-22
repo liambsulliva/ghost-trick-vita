@@ -5384,6 +5384,18 @@ The class: every core's glow in both looks, the ghost's own core and the two end
 
 Guard: `test_swirl_hides_soul_view.c` checks the size, the lowest and highest alpha and the 42 ticks. Three mutations cover it.
 
+### 670. The guard room's monitors went black between pictures, and the torpedo's effect ran too fast
+
+In the Remastered look the two monitors in the guard room (`st03_game004`, `st15_demo080`) went black for 2 ticks each time their three pictures started over. PC (33353 to 33359 s) and the DS look never do. The torpedo's effect (effect 261, `st14_gyorai_00`) finished in 139 ticks and then drew nothing.
+
+Native plays a movie by its timeline (`func_020670bc`). The monitors have 210 frames in both the DS file and the remaster's, and the torpedo has 61 frames of 4 ticks, which is 244.
+
+The cause: the remaster keeps an effect as a timeline and a sheet of cells, and the sheet can run on after the timeline ends. The monitors have 2 blank cells too many and the torpedo has 92. `read_effect` played every cell and squeezed them all into the length of the timeline.
+
+The class: every sheet whose cells do not divide over its movie. A sweep of all 166 effect movies found two more. The fire `st05_fire_00` has 1 cell too many and the fountain `st13_funsui_00` has 2, so each ran at a little under 2 ticks a frame. `cells_the_movie_plays` drops blank cells after the last movie frame and up to one movie frame's worth of extra ones. The core swap's sheet (`coreactionexchangecore`) has 70 cells for 27 frames and keeps its own time.
+
+Guard: `tests/tools/test_effect_loops.py` checks each kind of sheet. `tests/tools/check_effect_scripts.py` fails on any movie whose baked frames do not divide over its timeline. Three mutations cover the rule. It needs a Remastered bake.
+
 ### 690. The tap's own effect never shows on the DS
 
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.

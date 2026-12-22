@@ -748,6 +748,21 @@ def frames_the_movie_reaches(main, sheet_frames):
     return len(main["frames"]) if finish is not None and finish >= sheet_frames else sheet_frames
 
 
+def cells_the_movie_plays(sheet, movie_frames):
+    """Some sheets run on past their timeline with blank cells or part of one more step, which the movie never shows."""
+    cells = sheet["frame_cells"]
+    drawn = len(cells)
+    if movie_frames <= 0 or drawn % movie_frames == 0:
+        return cells
+    if any(x != 0.0 or y != 0.0 for x, y in sheet["offsets"]):
+        while drawn and tuple(sheet["offsets"][cells[drawn - 1]]) == (0.0, 0.0):
+            drawn -= 1
+    cells_per_movie_frame, left_over = divmod(drawn, movie_frames)
+    if cells_per_movie_frame == 0 or left_over > cells_per_movie_frame:
+        return cells
+    return cells[:cells_per_movie_frame * movie_frames]
+
+
 def alpha_of_movie_frame(main, index):
     return max((item["rgba"][3] for item in main["frames"][index]["items"]), default=0.0)
 
@@ -823,6 +838,7 @@ def read_effect(user_bytes):
     timeline = read_timeline(user_bytes)
     main = next(sprite for sprite in timeline["sprites"] if sprite["sprite_id"] == 0)
     movie_frames = len(main["frames"])
+    sheet["frame_cells"] = cells_the_movie_plays(sheet, movie_frames)
     sheet_frames = len(sheet["frame_cells"])
     baked_frames = frames_the_movie_reaches(main, sheet_frames)
     ticks = ticks_per_baked_frame(main["fps"], movie_frames, baked_frames)
