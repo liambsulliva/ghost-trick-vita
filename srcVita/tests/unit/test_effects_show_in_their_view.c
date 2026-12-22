@@ -359,6 +359,44 @@ static void draw_a_line_with_links_this_long(int is_ds_art, float link)
     texture_cache_use_sharp_art(0);
 }
 
+static int flat_draws_of_the_flame(int ticks_connected)
+{
+    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1 };
+    struct soul_chain chain;
+    int count;
+    int index;
+
+    put_up_a_beam(0x20);
+    fake_files_add_rgba_texture("assets/textures/soul_blob.gtex", FLAME_SIDE, FLAME_SIDE);
+    (void)texture_cache_load_now("soul_blob");
+    script_view_flame_changed(&flame);
+    soul_chain_rest_at(&chain, 100.0f, 100.0f);
+    soul_chain_connect(&chain, 160.0f, 100.0f);
+    for (index = 0; index < ticks_connected; index++) {
+        soul_chain_step(&chain);
+    }
+    script_view_cursor_moved(1, 100.0f, 100.0f, 160.0f, 100.0f, SCRIPT_SOUL_LIGHTNING);
+    script_view_chain_moved(&chain, 0);
+    for (index = 0; index < 30; index++) {
+        script_view_advance();
+    }
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        count += draw->is_flat && draw->color.green > draw->color.red && draw->color.blue == 0.0f;
+    }
+    return count;
+}
+
+static void test_the_flame_is_lime_on_the_tick_the_line_connects(void)
+{
+    CHECK(flat_draws_of_the_flame(0) > 5);
+    CHECK_INT(flat_draws_of_the_flame(1), 0);
+}
+
 static void test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds(void)
 {
     draw_a_line_with_links_this_long(1, 12.0f);
@@ -392,6 +430,7 @@ int main(void)
     test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not();
     test_a_script_puts_the_cores_behind_the_spotlights_darkness();
     test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds();
+    test_the_flame_is_lime_on_the_tick_the_line_connects();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");

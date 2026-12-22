@@ -140,11 +140,6 @@
 #define LIGHTNING_BEND 9.0f
 #define LIGHTNING_EDGE_RADIUS 7.5f
 #define LIGHTNING_MIDDLE_RADIUS 4.0f
-#define LIGHTNING_LUMP_COUNT 16u
-#define LIGHTNING_LUMP_LIFE_STEPS 12u
-#define LIGHTNING_LUMP_SPREAD 34.0f
-#define LIGHTNING_LUMP_RADIUS_LEAST 8.0f
-#define LIGHTNING_LUMP_RADIUS_SPREAD 16.0f
 #define FILM_STRIP_TEXTURE "film_strip"
 #define FILM_CORNER_TEXTURE "film_corner"
 #define FILM_TILE_SIZE 45.0f
@@ -2118,11 +2113,6 @@ static void draw_tinted_blob(float center_x, float center_y, float radius, struc
     draw_named_texture(SOUL_BLOB_TEXTURE, center_x - size / 2.0f, center_y - size / 2.0f, size, size, tint);
 }
 
-static void draw_blob(float center_x, float center_y, float radius)
-{
-    draw_tinted_blob(center_x, center_y, radius, flame_tint(active_flame_is_dim));
-}
-
 static float seeded_fraction(unsigned int seed, unsigned int salt)
 {
     unsigned int value;
@@ -2148,8 +2138,37 @@ static void draw_flame(const struct soul_cloud *cloud, struct renderer_color tin
     }
 }
 
+//* native func_02061718 colors the flame 0x3f0 on the tick the line connects, and the next tick turns it back
+static void draw_the_flame_in_lime(const struct soul_cloud *cloud)
+{
+    static const struct renderer_color native_lime = { 0.516f, 1.0f, 0.0f, 1.0f };
+    static const struct renderer_color pc_lime = { 0.47f, 0.886f, 0.0f, 1.0f };
+    static const struct renderer_rect whole = { 0.0f, 0.0f, 1.0f, 1.0f };
+    struct soul_cloud_particle particles[SOUL_CLOUD_PARTICLES];
+    const struct cached_texture *texture;
+    int count;
+    int index;
+
+    texture = texture_cache_use_or_start_loading(SOUL_BLOB_TEXTURE);
+    if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
+        return;
+    }
+    count = soul_cloud_particles(cloud, particles);
+    for (index = 0; index < count; index++) {
+        struct renderer_rect area;
+        float screen_x;
+        float screen_y;
+
+        scene_view_world_to_screen(scene_stage_view(), particles[index].x, particles[index].y, &screen_x, &screen_y);
+        area.width = particles[index].size * VITA_PIXELS_PER_DS_PIXEL / SOUL_BLOB_DISC_FRACTION;
+        area.height = area.width;
+        area.x = screen_x - area.width / 2.0f;
+        area.y = screen_y - area.height / 2.0f;
+        renderer_draw_flat_sprite(texture->texture, area, whole, texture_cache_sharp_art_is_on() ? native_lime : pc_lime);
+    }
+}
+
 static void draw_lightning(float from_x, float from_y, float to_x, float to_y);
-static void draw_lightning_stream(float from_x, float from_y, float to_x, float to_y);
 static void draw_soul_beam(float from_x, float from_y, float to_x, float to_y);
 
 //* native ends the solid part of the texture on the last joint, and PC lets the soft end run from the joint before it to the end of the cap
@@ -2505,24 +2524,6 @@ static void draw_lightning(float from_x, float from_y, float to_x, float to_y)
     }
 }
 
-static void draw_lightning_stream(float from_x, float from_y, float to_x, float to_y)
-{
-    unsigned int step;
-    unsigned int index;
-
-    step = soul_animation_step(age_ticks);
-    for (index = 0; index < LIGHTNING_LUMP_COUNT; index++) {
-        unsigned int age;
-        unsigned int seed;
-        float along;
-
-        age = step + index * LIGHTNING_LUMP_LIFE_STEPS / LIGHTNING_LUMP_COUNT;
-        seed = index * 53u + (age / LIGHTNING_LUMP_LIFE_STEPS) * 11u;
-        along = (float)(age % LIGHTNING_LUMP_LIFE_STEPS) / (float)LIGHTNING_LUMP_LIFE_STEPS;
-        draw_blob(from_x + (to_x - from_x) * along + (seeded_fraction(seed, 4u) - 0.5f) * LIGHTNING_LUMP_SPREAD, from_y + (to_y - from_y) * along + (seeded_fraction(seed, 5u) - 0.5f) * LIGHTNING_LUMP_SPREAD, LIGHTNING_LUMP_RADIUS_LEAST + seeded_fraction(seed, 6u) * LIGHTNING_LUMP_RADIUS_SPREAD);
-    }
-}
-
 static void draw_possession_sparks(void)
 {
     struct view_effect sparks;
@@ -2663,8 +2664,6 @@ static void draw_the_other_cores(void)
 
 static void draw_the_active_soul(void)
 {
-    float other_x;
-    float other_y;
     float screen_x;
     float screen_y;
 
@@ -2677,11 +2676,11 @@ static void draw_the_active_soul(void)
     }
     draw_the_swap();
     if (cursor_is_shown) {
-        if (cursor_motion == SCRIPT_SOUL_LIGHTNING) {
-            scene_view_world_to_screen(scene_stage_view(), cursor_from_x, cursor_from_y, &other_x, &other_y);
-            draw_lightning_stream(screen_x, screen_y, other_x, other_y);
+        if (soul_chain_just_connected(&soul_line)) {
+            draw_the_flame_in_lime(&soul_flame);
+        } else {
+            draw_flame(&soul_flame, flame_tint(active_flame_is_dim));
         }
-        draw_flame(&soul_flame, flame_tint(active_flame_is_dim));
         draw_soul_motion(screen_x, screen_y);
     }
     if (!the_cores_are_under_the_dark()) {
