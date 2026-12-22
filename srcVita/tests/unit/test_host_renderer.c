@@ -149,6 +149,42 @@ static void test_sprites_that_paint_once_share_one_layer_of_color(void)
     renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
 }
 
+static void fill_the_blocks(unsigned char *blocks, int count, unsigned int color)
+{
+    int index;
+
+    memset(blocks, 0, (size_t)count * DXT1_BLOCK_BYTES);
+    for (index = 0; index < count; index++) {
+        blocks[index * DXT1_BLOCK_BYTES] = (unsigned char)(color & 255u);
+        blocks[index * DXT1_BLOCK_BYTES + 1] = (unsigned char)(color >> 8);
+    }
+}
+
+//* the loader fills a texture that may have been drawn already
+static void test_art_that_arrives_after_a_draw_shows(void)
+{
+    const struct renderer_rect area = { 0.0f, 0.0f, 6.0f, 6.0f };
+    const struct renderer_rect whole = { 0.0f, 0.0f, 1.0f, 1.0f };
+    const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
+    unsigned char blocks[4 * DXT1_BLOCK_BYTES];
+    renderer_texture texture;
+    void *destination;
+
+    texture = renderer_texture_create_compressed_empty(6, 6, RENDERER_COMPRESSED_DXT1, &destination);
+    fill_the_blocks(blocks, 4, 0xf800u);
+    renderer_texture_fill_compressed(destination, blocks, 6, 6, RENDERER_COMPRESSED_DXT1);
+    renderer_begin_frame(black);
+    renderer_draw_sprite(texture, area, whole, white);
+    CHECK_INT(pixels_with(1.0f), 36);
+    fill_the_blocks(blocks, 3, 0x07e0u);
+    renderer_texture_fill_compressed(destination, blocks, 6, 6, RENDERER_COMPRESSED_DXT1);
+    renderer_begin_frame(black);
+    renderer_draw_sprite(texture, area, whole, white);
+    CHECK_INT(pixels_with(1.0f), 4);
+    CHECK(screen[1] == 1.0f && screen[(5 * RENDERER_WIDTH + 5) * CHANNELS + 1] == 0.0f);
+    renderer_texture_destroy(texture);
+}
+
 int main(void)
 {
     test_a_quad_fills_every_pixel_once();
@@ -156,5 +192,6 @@ int main(void)
     test_a_turned_quad_has_no_hole_and_no_pixel_twice();
     test_the_order_of_the_corners_does_not_matter();
     test_sprites_that_paint_once_share_one_layer_of_color();
+    test_art_that_arrives_after_a_draw_shows();
     return test_finish("unit/host_renderer");
 }

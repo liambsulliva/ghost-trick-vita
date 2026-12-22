@@ -23,6 +23,8 @@ struct host_texture {
     int has_format;
     enum renderer_compressed_format format;
     unsigned char *blocks;
+    unsigned char *decoded_blocks;
+    unsigned char *is_decoded;
     unsigned char *pixels;
 };
 
@@ -111,36 +113,37 @@ static void decode_alpha_block(const unsigned char *block, unsigned char colors[
     }
 }
 
-static void decode_blocks(struct host_texture *texture)
+//* the loader fills blocks after the texture exists, so a block is decoded again whenever its bytes change
+static void decode_the_block_at(const struct host_texture *texture, int x, int y)
 {
+    const unsigned char *block;
+    unsigned char colors[16][CHANNELS];
     unsigned int bytes;
-    int block_x;
-    int block_y;
+    unsigned int index;
+    int pixel;
 
     bytes = block_bytes_of(texture->format);
-    for (block_y = 0; block_y < (texture->height + 3) / 4; block_y++) {
-        for (block_x = 0; block_x < (texture->width + 3) / 4; block_x++) {
-            const unsigned char *block;
-            unsigned char colors[16][CHANNELS];
-            int pixel;
+    index = (unsigned int)(y / 4) * (unsigned int)((texture->width + 3) / 4) + (unsigned int)(x / 4);
+    block = &texture->blocks[index * bytes];
+    if (texture->is_decoded[index] && memcmp(&texture->decoded_blocks[index * bytes], block, bytes) == 0) {
+        return;
+    }
+    memcpy(&texture->decoded_blocks[index * bytes], block, bytes);
+    texture->is_decoded[index] = 1;
+    if (texture->format == RENDERER_COMPRESSED_DXT1) {
+        decode_color_block(block, 0, colors);
+    } else {
+        decode_color_block(block + 8, 1, colors);
+        decode_alpha_block(block, colors);
+    }
+    for (pixel = 0; pixel < 16; pixel++) {
+        int pixel_x;
+        int pixel_y;
 
-            block = &texture->blocks[((unsigned int)block_y * (unsigned int)((texture->width + 3) / 4) + (unsigned int)block_x) * bytes];
-            if (texture->format == RENDERER_COMPRESSED_DXT1) {
-                decode_color_block(block, 0, colors);
-            } else {
-                decode_color_block(block + 8, 1, colors);
-                decode_alpha_block(block, colors);
-            }
-            for (pixel = 0; pixel < 16; pixel++) {
-                int x;
-                int y;
-
-                x = block_x * 4 + pixel % 4;
-                y = block_y * 4 + pixel / 4;
-                if (x < texture->width && y < texture->height) {
-                    memcpy(&texture->pixels[(y * texture->width + x) * CHANNELS], colors[pixel], CHANNELS);
-                }
-            }
+        pixel_x = x / 4 * 4 + pixel % 4;
+        pixel_y = y / 4 * 4 + pixel / 4;
+        if (pixel_x < texture->width && pixel_y < texture->height) {
+            memcpy(&texture->pixels[(pixel_y * texture->width + pixel_x) * CHANNELS], colors[pixel], CHANNELS);
         }
     }
 }
@@ -228,6 +231,8 @@ renderer_texture renderer_texture_create_compressed_empty(int width, int height,
     textures[handle].has_format = 1;
     textures[handle].format = format;
     textures[handle].blocks = calloc(blocks_size(width, height, format), 1);
+    textures[handle].decoded_blocks = calloc(blocks_size(width, height, format), 1);
+    textures[handle].is_decoded = calloc(blocks_size(width, height, format) / block_bytes_of(format), 1);
     *blocks_out = textures[handle].blocks;
     return handle;
 }
@@ -257,6 +262,8 @@ void renderer_texture_destroy(renderer_texture texture)
     }
     free(textures[texture].pixels);
     free(textures[texture].blocks);
+    free(textures[texture].decoded_blocks);
+    free(textures[texture].is_decoded);
     textures[texture].in_use = 0;
     live_textures = live_textures - 1u;
 }
@@ -280,6 +287,9 @@ static void texel(const struct host_texture *texture, int x, int y, float *rgba)
 
     x = x < 0 ? 0 : (x >= texture->width ? texture->width - 1 : x);
     y = y < 0 ? 0 : (y >= texture->height ? texture->height - 1 : y);
+    if (texture->has_format) {
+        decode_the_block_at(texture, x, y);
+    }
     source = &texture->pixels[(y * texture->width + x) * CHANNELS];
     for (channel = 0; channel < CHANNELS; channel++) {
         rgba[channel] = (float)source[channel] / 255.0f;
@@ -331,13 +341,6 @@ static void sample(renderer_texture handle, float u, float v, float *rgba)
     share_y = y - floorf(y);
     for (channel = 0; channel < CHANNELS; channel++) {
         rgba[channel] = (corners[0][channel] * (1.0f - share_x) + corners[1][channel] * share_x) * (1.0f - share_y) + (corners[2][channel] * (1.0f - share_x) + corners[3][channel] * share_x) * share_y;
-    }
-}
-
-static void make_ready(renderer_texture handle)
-{
-    if (handle != RENDERER_NO_TEXTURE && handle < SNAPSHOT_TEXTURE && textures[handle].in_use && textures[handle].has_format) {
-        decode_blocks(&textures[handle]);
     }
 }
 
@@ -484,7 +487,6 @@ static void fill_quad(renderer_texture texture, const struct renderer_vertex *qu
 {
     struct renderer_vertex second[3];
 
-    make_ready(texture);
     fill_triangle(texture, quad, tint, is_flat);
     second[0] = quad[1];
     second[1] = quad[3];
@@ -537,7 +539,6 @@ void renderer_draw_triangles(renderer_texture texture, const struct renderer_ver
 {
     int index;
 
-    make_ready(texture);
     for (index = 0; index < triangle_count; index++) {
         fill_triangle(texture, &corners[index * 3], tint, 0);
     }
