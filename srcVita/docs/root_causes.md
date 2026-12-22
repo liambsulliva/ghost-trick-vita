@@ -4588,6 +4588,8 @@ Liam asked for the DS title's layout on both sets, a sixth button, and the trash
 
 The remastered title now draws the first room's plate (`st01-01`) and the body (`st01_cicel_003_00`), cut so that the body has the same place and size as on the DS title. A pick swaps in the ghost plate (`st01-01-soul`) and a grey copy of the body, tinted blue. The set already had all four pictures. If one is missing, the title shows the old gear picture.
 
+The ghost pictures load after the title has opened. Waiting for them made the title open about 0.6 s later on the Vita (`chk-manual-t7title-010228`), and the pause menu's Title entry has no logo to cover that. A pick before they are ready keeps the room as it was.
+
 The sixth button is Credits. It fades to black and starts the staff roll, and the title fades back in when the roll ends or CIRCLE leaves it. The title doesn't show the button when the set has no staff pages. A set baked before the button has no `title.credits` word, so the button uses the word from the Options row.
 
 The d-pad picks the nearest button inside a cone. The trash can stands 110 pixels to the side of Continue, just outside the old cone, so DOWN from it skipped Continue. The cone is now slightly wider.

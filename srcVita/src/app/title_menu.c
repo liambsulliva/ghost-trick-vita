@@ -259,6 +259,7 @@ static int texture_is_ready(const char *name)
     return texture != NULL && texture->state == CACHED_TEXTURE_READY && texture->width != 0;
 }
 
+//* the ghost pictures show only after a pick, so the title opens without waiting for them
 static int art_is_settled(void)
 {
     int settled;
@@ -267,13 +268,10 @@ static int art_is_settled(void)
     settled = texture_is_settled(TITLE_LOGO_NAME) && settled;
     if (texture_cache_sharp_art_is_on()) {
         settled = texture_is_settled(TITLE_JUNKYARD_NAME) && settled;
-        settled = texture_is_settled(TITLE_GHOST_JUNKYARD_NAME) && settled;
     } else {
         settled = texture_is_settled(TITLE_HUD_ART_NAME) && settled;
         settled = texture_is_settled(TITLE_HD_JUNKYARD_NAME) && settled;
-        settled = texture_is_settled(TITLE_HD_GHOST_JUNKYARD_NAME) && settled;
         settled = texture_is_settled(TITLE_HD_BODY_NAME) && settled;
-        settled = texture_is_settled(TITLE_HD_GHOST_BODY_NAME) && settled;
     }
     settled = texture_is_settled(PAUSE_WIDGET_SHEET) && settled;
     settled = texture_is_settled(PAUSE_GLYPH_SHEET) && settled;
@@ -289,13 +287,17 @@ static void keep_art(void)
     texture_cache_keep_or_start_reading_ahead(TITLE_LOGO_NAME);
     if (texture_cache_sharp_art_is_on()) {
         texture_cache_keep_or_start_reading_ahead(TITLE_JUNKYARD_NAME);
-        texture_cache_keep_or_start_reading_ahead(TITLE_GHOST_JUNKYARD_NAME);
+        if (phase != TITLE_PHASE_WAITING_FOR_ART) {
+            texture_cache_keep_or_start_reading_ahead(TITLE_GHOST_JUNKYARD_NAME);
+        }
     } else {
         texture_cache_keep_or_start_reading_ahead(TITLE_HUD_ART_NAME);
         texture_cache_keep_or_start_reading_ahead(TITLE_HD_JUNKYARD_NAME);
-        texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_JUNKYARD_NAME);
         texture_cache_keep_or_start_reading_ahead(TITLE_HD_BODY_NAME);
-        texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_BODY_NAME);
+        if (phase != TITLE_PHASE_WAITING_FOR_ART) {
+            texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_JUNKYARD_NAME);
+            texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_BODY_NAME);
+        }
     }
     texture_cache_keep_or_start_reading_ahead(PAUSE_WIDGET_SHEET);
     texture_cache_keep_or_start_reading_ahead(PAUSE_GLYPH_SHEET);
@@ -822,10 +824,10 @@ static void draw_title_backdrop(float camera_x)
     int is_ghost;
 
     is_ghost = phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING;
-    if (!texture_cache_sharp_art_is_on() && draw_hd_backdrop(camera_x, is_ghost)) {
+    if (!texture_cache_sharp_art_is_on() && ((is_ghost && draw_hd_backdrop(camera_x, 1)) || draw_hd_backdrop(camera_x, 0))) {
         return;
     }
-    name = is_ghost ? TITLE_GHOST_JUNKYARD_NAME : TITLE_JUNKYARD_NAME;
+    name = is_ghost && texture_is_ready(TITLE_GHOST_JUNKYARD_NAME) ? TITLE_GHOST_JUNKYARD_NAME : TITLE_JUNKYARD_NAME;
     if (!texture_cache_sharp_art_is_on() || !texture_is_ready(name)) {
         draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
         return;

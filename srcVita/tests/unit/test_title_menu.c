@@ -632,6 +632,31 @@ static void test_the_remastered_title_shows_the_body_in_the_junkyard_and_a_pick_
     CHECK_INT(draws_of(TITLE_HD_GHOST_BODY_NAME), 1);
 }
 
+static void test_the_title_opens_before_its_ghost_pictures_and_a_pick_without_them_keeps_the_room(void)
+{
+    int is_ds;
+
+    for (is_ds = 0; is_ds < 2; is_ds++) {
+        start_with_art(1);
+        if (is_ds) {
+            fake_files_add_rgba_texture("set/textures/title_junkyard.gtex", 256, 192);
+            texture_cache_use_sharp_art(1);
+        } else {
+            fake_files_add_rgba_texture("set/textures/st01-01.gtex", 1440, 1080);
+            fake_files_add_rgba_texture("set/textures/st01_cicel_003_00.gtex", 200, 208);
+            texture_cache_init("set/textures", 32u << 20);
+        }
+        fake_reader_never_finish(is_ds ? "title_junkyard_ghost" : "st01-01-soul");
+        open_until_shown();
+        press(INPUT_CROSS);
+        CHECK_INT(title_menu_phase(), TITLE_PHASE_HOLDING);
+        (void)cover();
+        CHECK_INT(draws_of(is_ds ? TITLE_JUNKYARD_NAME : TITLE_HD_JUNKYARD_NAME), 1);
+        CHECK_INT(draws_of("pause_backdrop"), 0);
+        texture_cache_use_sharp_art(0);
+    }
+}
+
 static void test_the_credits_button_fades_to_the_staff_roll_and_back_with_no_glimpse_of_a_page(void)
 {
     int step;
@@ -843,6 +868,7 @@ int main(void)
     test_a_set_without_the_junkyard_keeps_the_gear_picture();
     test_the_buttons_of_both_sets_frame_the_body_and_never_cover_it();
     test_the_remastered_title_shows_the_body_in_the_junkyard_and_a_pick_turns_both_to_ghosts();
+    test_the_title_opens_before_its_ghost_pictures_and_a_pick_without_them_keeps_the_room();
     test_the_credits_button_fades_to_the_staff_roll_and_back_with_no_glimpse_of_a_page();
     test_a_set_with_no_staff_pages_offers_no_credits();
     test_the_buttons_leave_the_middle_clear_and_every_one_can_be_reached();

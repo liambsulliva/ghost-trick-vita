@@ -142,6 +142,8 @@ MUTATIONS = [
     ("src/app/title_menu.c", "#define CONE_SLOPE 0.55f", "#define CONE_SLOPE 0.5f"),
     ("src/app/title_menu.c", "place(TITLE_ITEM_LANGUAGE, LEFT_COLUMN_X,", "place(TITLE_ITEM_LANGUAGE, CENTRE_X,"),
     ("src/app/title_menu.c", "if (!texture_is_ready(plate) || !texture_is_ready(body)) {", "if (1) {"),
+    ("src/app/title_menu.c", "(is_ghost && draw_hd_backdrop(camera_x, 1)) || draw_hd_backdrop(camera_x, 0)", "draw_hd_backdrop(camera_x, is_ghost)"),
+    ("src/app/title_menu.c", "is_ghost && texture_is_ready(TITLE_GHOST_JUNKYARD_NAME) ?", "is_ghost ?"),
     ("src/app/title_menu.c", "body = is_ghost ? TITLE_HD_GHOST_BODY_NAME : TITLE_HD_BODY_NAME;", "body = TITLE_HD_BODY_NAME;"),
     ("src/app/title_menu.c", "if (pause_options_credits_can_play()) {", "if (1) {"),
     ("src/app/title_menu.c", "(phase == TITLE_PHASE_SUBMENU ? 1.0f : 1.0f - clamp01", "(phase == TITLE_PHASE_SUBMENU ? 0.0f : 1.0f - clamp01"),

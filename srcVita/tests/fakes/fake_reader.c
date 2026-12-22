@@ -18,6 +18,7 @@ static int reads_are_held;
 static int submits_are_refused;
 static int start_should_fail;
 static int reads_out_of_memory;
+static const char *name_that_never_finishes;
 
 void fake_reader_reset(void)
 {
@@ -27,6 +28,12 @@ void fake_reader_reset(void)
     submits_are_refused = 0;
     start_should_fail = 0;
     reads_out_of_memory = 0;
+    name_that_never_finishes = NULL;
+}
+
+void fake_reader_never_finish(const char *file_name)
+{
+    name_that_never_finishes = file_name;
 }
 
 void fake_reader_hold_reads(int should_hold)
@@ -81,11 +88,23 @@ int background_reader_submit(unsigned int request_id, const char *path, int want
     return 1;
 }
 
-static void complete_first_pending(struct finished_read *finished)
+static int first_that_can_finish(void)
 {
     int index;
 
-    finished->request_id = pending[0].request_id;
+    for (index = 0; index < pending_count; index++) {
+        if (name_that_never_finishes == NULL || strstr(pending[index].path, name_that_never_finishes) == NULL) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static void complete_pending(int at, struct finished_read *finished)
+{
+    int index;
+
+    finished->request_id = pending[at].request_id;
     finished->data = NULL;
     finished->size = 0;
     finished->open_us = 0;
@@ -95,9 +114,9 @@ static void complete_first_pending(struct finished_read *finished)
         reads_out_of_memory = reads_out_of_memory - 1;
         finished->result = FILE_ERR_MEMORY;
     } else {
-        texture_read_whole(pending[0].path, pending[0].wants_grayscale, finished);
+        texture_read_whole(pending[at].path, pending[at].wants_grayscale, finished);
     }
-    for (index = 1; index < pending_count; index++) {
+    for (index = at + 1; index < pending_count; index++) {
         pending[index - 1] = pending[index];
     }
     pending_count = pending_count - 1;
@@ -105,7 +124,7 @@ static void complete_first_pending(struct finished_read *finished)
 
 int background_reader_take_finished(struct finished_read *finished)
 {
-    if (pending_count == 0) {
+    if (first_that_can_finish() < 0) {
         return 0;
     }
     if (reads_are_held && released_count == 0) {
@@ -114,11 +133,11 @@ int background_reader_take_finished(struct finished_read *finished)
     if (released_count > 0) {
         released_count = released_count - 1;
     }
-    complete_first_pending(finished);
+    complete_pending(first_that_can_finish(), finished);
     return 1;
 }
 
 void background_reader_wait_for_finished(struct finished_read *finished)
 {
-    complete_first_pending(finished);
+    complete_pending(0, finished);
 }
