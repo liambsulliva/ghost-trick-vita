@@ -8,7 +8,7 @@ import bake_record
 import ds_textures
 
 TEXTURE_FOLDER = "textures"
-CODE_FILES = ["ds_ui.py", "ds_textures.py", "ds_effects.py", "asset_writers.py"]
+CODE_FILES = ["ds_ui.py", "ds_ui_pack.py", "ds_textures.py", "ds_sprites.py", "ds_effects.py", "ds_effect_movies.py", "asset_writers.py"]
 RGBA_BYTES = 4
 FULL_ALPHA = 255
 
@@ -100,6 +100,25 @@ def cut_out(image, rule):
             result[place * RGBA_BYTES:(place + 1) * RGBA_BYTES] = bytes(RGBA_BYTES)
         elif "rim_red_least" in rule and not ink[place]:
             result[place * RGBA_BYTES:(place + 1) * RGBA_BYTES] = rim_pixel(rgba, place, ink, width, height, rule) or rgba[place * RGBA_BYTES:(place + 1) * RGBA_BYTES]
+    return width, height, bytes(result)
+
+
+def clear_from_the_edge(image, panel_colors):
+    width, height, rgba = image
+    panel = set(bytes(color) for color in panel_colors)
+    result = bytearray(rgba)
+    waiting = [(x, y) for y in range(height) for x in range(width) if x in (0, width - 1) or y in (0, height - 1)]
+    seen = set(waiting)
+    while waiting:
+        x, y = waiting.pop()
+        place = (y * width + x) * RGBA_BYTES
+        if rgba[place + 3] and rgba[place:place + 3] not in panel:
+            continue
+        result[place:place + RGBA_BYTES] = bytes(RGBA_BYTES)
+        for near in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= near[0] < width and 0 <= near[1] < height and near not in seen:
+                seen.add(near)
+                waiting.append(near)
     return width, height, bytes(result)
 
 
@@ -235,6 +254,8 @@ def compose(description, texture_of):
         image = part_image(part, texture_of)
         if "crop" in part:
             image = cropped(image, part["crop"])
+        if "clear_from_the_edge" in part:
+            image = clear_from_the_edge(image, part["clear_from_the_edge"])
         if "cut_out" in part:
             image = cut_out(image, part["cut_out"])
         if "flat_color_of" in part:

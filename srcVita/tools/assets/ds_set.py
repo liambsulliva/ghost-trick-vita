@@ -22,6 +22,8 @@ import ds_textures
 import ds_title
 import message_sounds
 import ds_ui
+import ds_ui_clips
+import ds_ui_pack
 import script_assets
 
 PLATE_NAME = "ds_plate_%d"
@@ -305,9 +307,14 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
     art["talk_textures"] = text["talk_textures"]
     art["files"] = dict(text["talk_files"])
     language = ds_textures.LANGUAGE_NUMBERS.get(set_description.get("scripts", {}).get("language", "en"), 1)
-    interface_paths, interface_sizes = ds_ui.bake(set_description.get("ds_textures", []), cartridge.textures, language, record)
+    interface_pack = ds_ui_pack.UiPack(cartridge.textures, cartridge.sprites, arm9)
+    interface_paths, interface_sizes = ds_ui.bake(set_description.get("ds_textures", []), interface_pack, language, record)
     art["texture_paths"] = art["texture_paths"] + interface_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **interface_sizes)
+    if set_description.get("ui_clips"):
+        set_description["ui_clips_text"], clip_paths, clip_sizes = ds_ui_clips.bake(interface_pack, language, record)
+        art["texture_paths"] = art["texture_paths"] + clip_paths
+        art["texture_sizes"] = dict(art["texture_sizes"], **clip_sizes)
     pause = set_description.get("pause", {})
     if "ds_art" in pause:
         menu_files, menu_paths, menu_sizes = ds_pause.bake(pause, pause["ds_art"], cartridge.textures, rom_path, language, record, work_folder, art["animation_texts"], SpritePages(cartridge, arm9))

@@ -631,7 +631,7 @@ def table_files(set_description, output_folder, motion_lines, narration_lines, t
     if "route" in set_description:
         texts[ROUTE_FILE] = route_steps_text(set_description["route"])
     if set_description.get("ui_clips"):
-        texts[UI_CLIPS_FILE] = ui_clips.clips_text()
+        texts[UI_CLIPS_FILE] = set_description.get("ui_clips_text") or ui_clips.clips_text()
     texts[EFFECTS_FILE] = movies_text(set_description.get("movies", [])) + flipbooks_text(set_description.get("flipbooks", [])) + pulses_text(set_description.get("pulses", [])) + effects_text(set_description.get("effects", [])) + set_description.get("effect_movie_text", "") + set_description.get("staff_roll_text", "")
     if "chapter" in set_description:
         texts[PRELOAD_FILE] = chapter_preload_text(set_description, section, narration_lines, extra_textures)

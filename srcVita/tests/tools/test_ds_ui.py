@@ -77,6 +77,13 @@ class ComposeTests(unittest.TestCase):
             logo = next(entry for entry in json.load(source)["ds_textures"] if entry["name"] == "title_logo")
         self.assertIn("rim_red_least", logo["parts"][0]["cut_out"])
 
+    def test_a_panel_clears_only_where_it_reaches_the_edge(self):
+        panel = bytes((32, 32, 32, 255))
+        source = image(5, 3, [panel, RED, RED, RED, panel, panel, RED, panel, RED, panel, panel, RED, RED, RED, CLEAR])
+        _, _, rgba = ds_ui.compose({"width": 5, "height": 3, "parts": [{"texture": 1, "clear_from_the_edge": [[32, 32, 32]]}]}, lambda index, opaque: source)
+        self.assertEqual([pixel(rgba, 5, x, 1) for x in range(5)], [CLEAR, RED, panel, RED, CLEAR])
+        self.assertEqual(pixel(rgba, 5, 0, 0), CLEAR)
+
     def test_a_fill_colors_the_whole_texture_with_no_part(self):
         _, _, rgba = ds_ui.compose({"width": 2, "height": 2, "fill": [123, 8, 8], "parts": []}, lambda index, opaque: None)
         self.assertEqual(rgba, bytes((123, 8, 8, 255)) * 4)

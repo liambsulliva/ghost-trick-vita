@@ -138,6 +138,11 @@ MUTATIONS = [
     ("src/app/title_menu.c", "return texture_cache_sharp_art_is_on() ? &ds_room : &hd_room;", "return texture_cache_sharp_art_is_on() ? &hd_room : &ds_room;"),
     ("src/app/script_ui_view.c", "is_ds ? CHOICE_MARKED_CELL_X : CHOICE_ORANGE_MARKED_CELL_X", "CHOICE_MARKED_CELL_X"),
     ("src/app/script_ui_view.c", "is_ds ? CHOICE_PLAIN_CELL_X : CHOICE_ORANGE_PLAIN_CELL_X", "CHOICE_PLAIN_CELL_X"),
+    ("src/app/script_ui_view.c", "texture_cache_sharp_art_is_on() ? WHOLE_HOURGLASS_TEXTURE : HOURGLASS_TEXTURE", "HOURGLASS_TEXTURE"),
+    ("src/app/script_ui_view.c", "WHOLE_HOURGLASS_FIRST_SAND + whole_level", "WHOLE_HOURGLASS_FIRST_SAND"),
+    ("src/app/script_ui_view.c", "if (quarters > 0 && quarters % WHOLE_HOURGLASS_QUARTERS != 0) {", "if (0) {"),
+    ("src/app/script_ui_view.c", "        whole_stream_ticks = (whole_stream_ticks + 1) % (WHOLE_HOURGLASS_STREAM_FRAMES * WHOLE_HOURGLASS_STREAM_TICKS);\n", ""),
+    ("src/app/script_ui_view.c", "    if (whole_level > 0) {\n", "    if (1) {\n"),
     ("src/app/pause_options.c", "    leaves_with_credits = 1;", "    leaves_with_credits = 0;"),
     ("src/app/title_menu.c", "#define CONE_SLOPE 0.55f", "#define CONE_SLOPE 0.5f"),
     ("src/app/title_menu.c", "place(TITLE_ITEM_LANGUAGE, LEFT_COLUMN_X,", "place(TITLE_ITEM_LANGUAGE, CENTRE_X,"),
@@ -1307,6 +1312,14 @@ PYTHON_MUTATIONS += [
     ("tools/assets/title_wire.py", "round(value * source_width / baked_width)", "round(value)"),
     ("tools/assets/title_wire.py", "(255 - faces) * edges", "(255 - faces) * 0"),
     ("tools/assets/ds_title.py", "(entry & TILE_INDEX_MASK) * TILE_BYTES", "(entry & TILE_INDEX_MASK) * 32"),
+    ("tools/assets/ds_ui_clips.py", "FIRST_WIPE_GLASS + index", "FIRST_WIPE_GLASS"),
+    ("tools/assets/ds_ui_clips.py", "221 + 5 * digit", "221"),
+    ("tools/assets/ds_ui_clips.py", "dict(item[\"tracks\"], alpha=WATCH_FADE)", "item[\"tracks\"]"),
+    ("tools/assets/ds_ui_clips.py", "0.51 * VITA_PIXELS_PER_DS_PIXEL", "0.1"),
+    ("tools/assets/ds_ui.py", "rgba[place:place + 3] not in panel", "rgba[place:place + 3] in panel"),
+    ("tools/assets/ds_ui_clips.py", "FIRST_WIPE_GLASS = 200", "FIRST_WIPE_GLASS = 201"),
+    ("tools/assets/ui_clips.py", "if len(lines[-1]) > LINE_BYTES_MOST:", "if False:"),
+    ("tools/assets/game.json", "\"ds_absent_textures\": {\n", "\"ds_absent_textures\": {\n    \"film_strip\": \"not found\",\n"),
 ]
 
 
