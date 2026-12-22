@@ -122,9 +122,9 @@ static void test_the_ghosts_flames_and_long_hands_last_into_the_next_script(void
     CHECK(machine.has_runner && strcmp(machine.runner.source->name, "b") == 0);
     rules = &machine.ghost_rules;
     CHECK(rules->active_flame_is_off && rules->missile_flame_is_off && rules->boss_flame_is_off);
-    CHECK(rules->waiting_flames_are_bright && rules->boss_flame_is_bright && rules->cores_are_under_the_dark);
+    CHECK(rules->waiting_flames_are_bright && rules->boss_flame_is_bright && rules->cores_are_in_front);
     script_soul_run_command(&machine, "Exception", "CoreAndFirePrio:Off");
-    CHECK(!rules->cores_are_under_the_dark);
+    CHECK(!rules->cores_are_in_front);
     for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
         CHECK(rules->hand_is_long[ghost]);
     }

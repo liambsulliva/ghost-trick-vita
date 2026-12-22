@@ -10,6 +10,7 @@ int soul_transition_ring_at(int tick, float *radius, float *half_width, float *a
 void soul_transition_stop(void);
 void soul_transition_release_textures(void);
 void soul_transition_restart_sweep(void);
+void soul_transition_show_sweep(int is_shown);
 void soul_transition_advance(void);
 int soul_transition_wants_snapshot(void);
 void soul_transition_snapshot_taken(void);

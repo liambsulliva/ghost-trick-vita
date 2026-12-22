@@ -6,6 +6,7 @@
 #include "film_belts.h"
 #include "fx_playhead.h"
 #include "ghost_tint.h"
+#include "native_depth.h"
 #include "phone_split.h"
 #include "rain_field.h"
 #include "renderer.h"
@@ -278,7 +279,7 @@ static struct script_ghost_flame waiting_flames[SCRIPT_GHOST_COUNT];
 static struct soul_cloud waiting_flame_clouds[SCRIPT_GHOST_COUNT];
 static int active_flame_is_hidden;
 static int active_flame_is_dim;
-static int cores_are_under_the_dark;
+static int cores_are_in_front;
 static struct view_effect effects[VIEW_EFFECT_MAX];
 static unsigned int age_ticks;
 static int cursor_is_shown;
@@ -403,7 +404,7 @@ void script_view_start(const struct script_tables *new_tables)
     forget_the_waiting_flames();
     active_flame_is_hidden = 0;
     active_flame_is_dim = 0;
-    cores_are_under_the_dark = 0;
+    cores_are_in_front = 0;
     cursor_is_shown = 0;
     hint_pulse_is_on = 0;
     start_pulse_opacity = 0.0f;
@@ -650,7 +651,7 @@ void script_view_flame_changed(const struct script_ghost_flame *flame)
         }
         active_flame_is_hidden = !flame->is_shown;
         active_flame_is_dim = flame->is_dim;
-        cores_are_under_the_dark = flame->is_under_the_dark;
+        cores_are_in_front = flame->is_in_front;
     }
     waiting_flames[flame->ghost] = *flame;
     waiting_flames[flame->ghost].is_shown = is_waiting;
@@ -1809,7 +1810,6 @@ static void draw_free_units(void)
     }
 }
 
-//* the DS draws the water in front of the darkness, and the remaster behind it
 static void draw_the_water(void)
 {
     int index;
@@ -1835,14 +1835,34 @@ static void draw_class_effects(int are_goggles)
     }
 }
 
-static void draw_script_effects(int are_on_the_screen, int are_over_the_beams)
+static int an_open_beam_is_behind(int depth)
 {
-    int soul_is_over_the_beams;
+    return scene_view_has_an_open_beam(scene_stage_view()) && native_depth_is_in_front(depth, scene_effects_open_beam_depth(&scene_stage_view()->effects));
+}
+
+enum effect_place {
+    EFFECTS_BEHIND_THE_DARK,
+    EFFECTS_OVER_THE_DARK,
+    EFFECTS_OVER_THE_BEAMS
+};
+
+static enum effect_place place_of_the_effect(const struct view_effect *effect)
+{
+    int depth;
+
+    depth = script_effect_depth(effect->row->id);
+    if (an_open_beam_is_behind(depth)) {
+        return EFFECTS_OVER_THE_BEAMS;
+    }
+    return native_depth_is_in_front(NATIVE_DEPTH_DARKNESS, depth) ? EFFECTS_BEHIND_THE_DARK : EFFECTS_OVER_THE_DARK;
+}
+
+static void draw_script_effects(int are_on_the_screen, enum effect_place place)
+{
     int index;
 
-    soul_is_over_the_beams = scene_view_soul_is_over_the_beams(scene_stage_view());
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effects[index].in_use && (soul_is_over_the_beams && script_effect_is_over_the_beams(effects[index].row->id, texture_cache_sharp_art_is_on())) != are_over_the_beams) {
+        if (effects[index].in_use && place_of_the_effect(&effects[index]) != place) {
             continue;
         }
         if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_on_the_screen(effects[index].row->id) != are_on_the_screen) {
@@ -1862,17 +1882,14 @@ static void draw_effects(void)
     if (!soul_is_on && rain_is_alive()) {
         draw_rain();
     }
-    if (!texture_cache_sharp_art_is_on()) {
-        draw_the_water();
-    }
-    draw_dark_cover_effects();
-    if (texture_cache_sharp_art_is_on()) {
-        draw_the_water();
-    }
-    draw_free_units();
+    draw_the_water();
     draw_class_effects(0);
-    draw_script_effects(0, 0);
+    draw_script_effects(0, EFFECTS_BEHIND_THE_DARK);
+    //* the darkness covers the water at native key 0xa00 and most effects at 0x800
+    draw_dark_cover_effects();
+    draw_free_units();
     scene_view_draw_light_circles(scene_stage_view());
+    draw_script_effects(0, EFFECTS_OVER_THE_DARK);
     draw_class_effects(1);
     scene_view_draw_black_around_art(scene_stage_view());
 }
@@ -2656,9 +2673,10 @@ static void draw_the_swap(void)
     }
 }
 
-static int the_cores_are_under_the_dark(void)
+//* native func_0205eb78 moves the flame from 0x910 to 0x390 while a script asks for it
+static int the_soul_is_over_the_beam(void)
 {
-    return cores_are_under_the_dark && scene_view_soul_is_over_the_beams(scene_stage_view());
+    return an_open_beam_is_behind(cores_are_in_front ? NATIVE_DEPTH_FLAME_IN_FRONT : NATIVE_DEPTH_FLAME);
 }
 
 static void draw_the_other_cores(void)
@@ -2669,7 +2687,7 @@ static void draw_the_other_cores(void)
     draw_core_marks(draw_core_glow);
     draw_hint_pulse();
     draw_the_waiting_flames();
-    if (the_cores_are_under_the_dark()) {
+    if (the_soul_is_over_the_beam()) {
         draw_core_marks(draw_resting_core_orb);
     }
 }
@@ -2697,7 +2715,7 @@ static void draw_the_active_soul(void)
         draw_flame(&soul_flame, flame_tint(active_flame_is_dim));
         draw_soul_motion(screen_x, screen_y);
     }
-    if (!the_cores_are_under_the_dark()) {
+    if (!the_soul_is_over_the_beam()) {
         draw_core_marks(draw_resting_core_orb);
     }
     if (cursor_is_shown && !active_flame_is_hidden) {
@@ -3051,20 +3069,14 @@ static void draw_the_start_core(void)
 void script_view_draw_on_world(void)
 {
     struct phone_split_layout split;
-    int others_are_under;
-    int soul_is_under;
+    int has_a_beam;
+    int soul_is_over_the_beam;
 
-    //* native func_0205cdac and func_0205eb78 drop the cores and the flame to 0x3c0 and 0x390, while the PC version keeps the flame over the arcs
-    others_are_under = cores_are_under_the_dark && scene_view_soul_is_over_the_beams(scene_stage_view());
-    soul_is_under = others_are_under && texture_cache_sharp_art_is_on();
-    if (soul_is_under) {
-        draw_the_other_cores();
-        draw_the_active_soul();
-    }
     phone_split_layout(&split);
     draw_effects();
     draw_phone_split_under_the_film(&split);
-    draw_script_effects(1, 0);
+    draw_script_effects(1, EFFECTS_BEHIND_THE_DARK);
+    draw_script_effects(1, EFFECTS_OVER_THE_DARK);
     draw_swirl();
     draw_film_frame();
     draw_phone_split_over_the_film(&split);
@@ -3072,24 +3084,29 @@ void script_view_draw_on_world(void)
     if (soul_is_on && !swirl_is_on && tables != NULL) {
         soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     }
-    if (others_are_under && !soul_is_under) {
-        draw_the_other_cores();
-    }
-    if (scene_view_soul_is_over_the_beams(scene_stage_view())) {
-        soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
-        scene_view_draw_beams(scene_stage_view());
-        draw_script_effects(0, 1);
-    }
-    if (!others_are_under) {
-        draw_the_other_cores();
-    }
-    if (!soul_is_under) {
+    has_a_beam = scene_view_has_an_open_beam(scene_stage_view());
+    soul_is_over_the_beam = !has_a_beam || the_soul_is_over_the_beam();
+    //* a core past the edge of the DS and PC pictures would shine on the black here, so a beam covers all the others
+    draw_the_other_cores();
+    if (!soul_is_over_the_beam) {
         draw_the_active_soul();
+        draw_mark();
     }
-    draw_mark();
+    if (has_a_beam) {
+        if (!an_open_beam_is_behind(NATIVE_DEPTH_SPOKES)) {
+            soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
+        }
+        scene_view_draw_beams(scene_stage_view());
+        draw_script_effects(0, EFFECTS_OVER_THE_BEAMS);
+        draw_script_effects(1, EFFECTS_OVER_THE_BEAMS);
+    }
+    if (soul_is_over_the_beam) {
+        draw_the_active_soul();
+        draw_mark();
+    }
 }
 
-//* native gives the clock a key above the side label's
+//* the PC version shows no side label while the clock is up
 float script_view_clock_cover_amount(void)
 {
     const struct view_effect *effect;
@@ -3310,7 +3327,7 @@ void script_view_draw_on_covers(void)
         scene_view_draw_brightness(scene_stage_view());
     }
     draw_film_belts_over_the_light(script_ui_view_draw_clip_backdrops());
-    if (!scene_view_soul_is_over_the_beams(scene_stage_view())) {
+    if (!scene_view_has_an_open_beam(scene_stage_view()) || an_open_beam_is_behind(NATIVE_DEPTH_SPOKES)) {
         soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     }
     script_ui_view_draw_under_talk();
