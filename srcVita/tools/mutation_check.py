@@ -402,7 +402,7 @@ MUTATIONS = [
     ("src/app/script_tables.c", "    case 0x5:\n    case 0xa:", "    case 0xa:"),
     ("src/app/script_view.c", "*screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * pixels;", "*screen_x = effect->x * pixels;"),
     ("src/app/script_view.c", "    draw_class_effects(1);\n    scene_view_draw_black_around_art(scene_stage_view());", "    draw_class_effects(1);"),
-    ("src/app/scene_view.c", "objects_stop_at = stage->plate_count > 0 ? &room_edges : NULL;", "objects_stop_at = NULL;"),
+    ("src/app/scene_view.c", "objects_stop_at = stage->plate_count > 0 ? &room_edges : NULL;", "objects_stop_at = stage->plate_count < 0 ? &room_edges : NULL;"),
     ("src/app/scene_view.c", "    if (stage->world_is_covered || stage->plate_count == 0) {\n        return;\n    }\n    view = view_of_stage(stage);\n    draw_black_around_art", "    view = view_of_stage(stage);\n    draw_black_around_art"),
     ("src/app/script_view.c", "(left > -DS_HALF_WIDTH && right < DS_HALF_WIDTH)", "(left > -DS_HALF_WIDTH || right < DS_HALF_WIDTH)"),
     ("src/app/script_view.c", "    part.y = fmaxf(1.0f - area.height / fade_height, half_row);", "    part.y = half_row;"),
