@@ -77,7 +77,7 @@ static void test_the_strip_covers_the_screen_once(void)
     CHECK(water[0].v < water[2].v);
 }
 
-static void test_the_darkness_covers_the_water_only_in_the_remaster(void)
+static void test_the_darkness_covers_the_water_in_both_sets(void)
 {
     show_the_water(0);
     CHECK(triangle_count > 0);
@@ -85,7 +85,7 @@ static void test_the_darkness_covers_the_water_only_in_the_remaster(void)
     CHECK_INT(draws_with_art(), 2);
     show_the_water(1);
     CHECK(triangle_count > 0);
-    CHECK_INT(draws_before_the_water, 1);
+    CHECK_INT(draws_before_the_water, 0);
     CHECK_INT(draws_with_art(), 2);
 }
 
@@ -132,7 +132,7 @@ static void test_a_ripple_starts_at_the_height_the_script_gives(void)
 int main(void)
 {
     test_the_strip_covers_the_screen_once();
-    test_the_darkness_covers_the_water_only_in_the_remaster();
+    test_the_darkness_covers_the_water_in_both_sets();
     test_the_waves_stay_in_place_when_the_camera_moves();
     test_a_ripple_starts_at_the_height_the_script_gives();
     fake_files_reset();

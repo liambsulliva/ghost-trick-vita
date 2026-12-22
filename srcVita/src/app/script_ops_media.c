@@ -87,6 +87,16 @@ static void close_slot(struct script_machine *machine, int slot)
     }
 }
 
+//* native func_02010858 deletes slots 2 to 7, so the two balloons a tap answers stay
+void script_balloons_close_the_timed_ones(struct script_machine *machine)
+{
+    int slot;
+
+    for (slot = SCRIPT_TAP_BALLOON_SLOTS; slot < SCRIPT_BALLOON_MAX; slot++) {
+        close_slot(machine, slot);
+    }
+}
+
 static struct script_balloon *claim_slot(struct script_machine *machine, int tap_group)
 {
     int index;

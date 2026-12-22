@@ -34,6 +34,7 @@ static float placed_y;
 static int times_placed;
 static int pinned_told;
 static int beam_pinned_told;
+static int beam_layer_told;
 static int notes;
 static int ghost_view_told;
 
@@ -72,6 +73,12 @@ static void iris_placed(const char *name, float x, float y)
     times_placed = times_placed + 1;
 }
 
+static void beam_layered(const char *name, int layer)
+{
+    (void)name;
+    beam_layer_told = layer;
+}
+
 static void iris_pinned(const char *name, int is_on_the_screen)
 {
     CHECK_TEXT(name, "spot");
@@ -86,7 +93,7 @@ static void marked(const char *what, const char *name)
     }
 }
 
-static const struct script_outputs outputs = { .beam_pinned = beam_pinned, .beam_apex_ramped = beam_apex_ramped, .iris_created = iris_created, .iris_placed = iris_placed, .iris_pinned = iris_pinned, .marked = marked };
+static const struct script_outputs outputs = { .beam_pinned = beam_pinned, .beam_layered = beam_layered, .beam_apex_ramped = beam_apex_ramped, .iris_created = iris_created, .iris_placed = iris_placed, .iris_pinned = iris_pinned, .marked = marked };
 
 static void put_u16(unsigned char *at, unsigned int value)
 {
@@ -294,8 +301,28 @@ static void test_a_beam_made_for_the_screen_is_pinned_to_it(void)
     CHECK_INT(notes, 0);
 }
 
+static int layer_for_a_beam_of(unsigned int layer)
+{
+    unsigned int words[WORD_MAX];
+
+    memset(words, 0, sizeof(words));
+    words[0] = OP_CREATE_BEAM;
+    words[1] = name_offset();
+    words[BEAM_WORDS - 1] = layer;
+    beam_layer_told = -1;
+    run(words, BEAM_WORDS, 1);
+    return beam_layer_told;
+}
+
+static void test_the_last_word_of_a_beam_is_its_layer(void)
+{
+    CHECK_INT(layer_for_a_beam_of(0), 0);
+    CHECK_INT(layer_for_a_beam_of(4), 4);
+}
+
 int main(void)
 {
+    test_the_last_word_of_a_beam_is_its_layer();
     test_the_last_word_of_a_light_keeps_it_in_the_ghost_view();
     test_a_beam_made_for_the_screen_is_pinned_to_it();
     test_a_beam_ramp_of_mode_two_moves_the_apex();

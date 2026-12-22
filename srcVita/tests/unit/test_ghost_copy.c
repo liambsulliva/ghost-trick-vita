@@ -280,8 +280,24 @@ static void test_a_body_lies_over_every_object_at_any_level(void)
     CHECK(script_class_layer(SCRIPT_CLASS_HUMAN, 5, 8) > script_class_layer(SCRIPT_CLASS_HUMAN, 5, 9));
 }
 
+static void test_a_script_fades_a_body_that_shows_and_leaves_a_hidden_one(void)
+{
+    start_a_puzzle_with_the_soul_on_its_start_core();
+    run_ticks(1);
+    script_soul_run_command(&machine, "Exception", "FadeoutPastDead");
+    run_ticks(MOMENT_TICKS - 1);
+    CHECK_INT(shown(BODY), SCRIPT_GHOST_COPY_LEVEL_FULL);
+    run_ticks(FALL_TICKS + 1);
+    CHECK_INT(shown(BODY), 0);
+    CHECK_INT(shown(START_CORE), 0);
+    script_soul_run_command(&machine, "Exception", "FadeoutPastDead");
+    run_ticks(1);
+    CHECK_INT(shown(BODY), 0);
+}
+
 int main(void)
 {
+    test_a_script_fades_a_body_that_shows_and_leaves_a_hidden_one();
     test_the_trick_time_banner_starts_the_moment_and_a_plain_mark_does_not();
     test_the_body_and_the_core_show_for_a_moment_and_return_with_the_next();
     test_a_paused_world_keeps_the_body_shown();

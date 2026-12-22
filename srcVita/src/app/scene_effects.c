@@ -3,6 +3,7 @@
 #include <string.h>
 #include "animation.h"
 #include "iris_pattern.h"
+#include "native_depth.h"
 #include "renderer.h"
 #include "run_log.h"
 #include "scene_effects.h"
@@ -222,6 +223,7 @@ void scene_effects_create_beam(struct scene_effects *effects, const char *name, 
     ramp_set(&beam->cover_alpha, 1.0f);
     ramp_set(&beam->half_width, half_width);
     beam->is_on_the_screen = 0;
+    beam->depth = NATIVE_DEPTH_BEAM;
     beam->in_use = 1;
 }
 
@@ -232,6 +234,19 @@ void scene_effects_pin_beam(struct scene_effects *effects, const char *name, int
     beam = find_beam(effects, name);
     if (beam != NULL) {
         beam->is_on_the_screen = is_on_the_screen;
+    }
+}
+
+//* native table data_0209dd38 for the last word of op 0xbb (func_02063294)
+void scene_effects_layer_beam(struct scene_effects *effects, const char *name, int layer)
+{
+    static const int depths[] = { NATIVE_DEPTH_BEAM, 0x620, 0x450, 0x620, 0x462 };
+    const int last_layer = (int)(sizeof(depths) / sizeof(depths[0])) - 1;
+    struct scene_beam *beam;
+
+    beam = find_beam(effects, name);
+    if (beam != NULL) {
+        beam->depth = depths[layer < 0 ? 0 : (layer > last_layer ? last_layer : layer)];
     }
 }
 
@@ -289,6 +304,21 @@ int scene_effects_any_open_beam(const struct scene_effects *effects)
         }
     }
     return 0;
+}
+
+//* all open beams share one mask, so the front one decides
+int scene_effects_open_beam_depth(const struct scene_effects *effects)
+{
+    int depth;
+    int index;
+
+    depth = NATIVE_DEPTH_WATER;
+    for (index = 0; index < SCENE_BEAM_MAX; index++) {
+        if (scene_effects_beam_is_open(&effects->beams[index]) && native_depth_is_in_front(effects->beams[index].depth, depth)) {
+            depth = effects->beams[index].depth;
+        }
+    }
+    return depth;
 }
 
 static float iris_cover_amount(const struct scene_effects *effects)

@@ -9,6 +9,7 @@
 #define BEAM_MODE_COVER_ALPHA 8u
 #define BEAM_CREATE_COVER_ALPHA_WORD 13
 #define BEAM_CREATE_PLACE_WORD 15
+#define BEAM_CREATE_LAYER_WORD 16
 #define BEAM_PLACE_BYTE_MASK 0xffu
 #define BEAM_PLACE_IN_THE_WORLD 0u
 #define FIXED_POINT_BITS 12
@@ -299,6 +300,9 @@ static void create_beam(struct script_machine *machine, struct script_vm *vm, co
     }
     if (name != NULL && machine->outputs->beam_pinned != NULL) {
         machine->outputs->beam_pinned(name, (words[BEAM_CREATE_PLACE_WORD] & BEAM_PLACE_BYTE_MASK) != BEAM_PLACE_IN_THE_WORLD);
+    }
+    if (name != NULL && machine->outputs->beam_layered != NULL) {
+        machine->outputs->beam_layered(name, signed_word(words[BEAM_CREATE_LAYER_WORD]));
     }
 }
 

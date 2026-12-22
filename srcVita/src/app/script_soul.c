@@ -457,7 +457,7 @@ static void report_the_flames(struct script_machine *machine)
         }
         flame.is_shown = soul->is_on && !is_off;
         flame.is_dim = !is_bright;
-        flame.is_under_the_dark = rules->cores_are_under_the_dark;
+        flame.is_in_front = rules->cores_are_in_front;
         if (flame.is_shown && !flame.is_active) {
             core_position(machine, object, slot, &flame.x, &flame.y);
         }
@@ -1872,8 +1872,8 @@ static int set_flames(struct script_ghost_rules *rules, const char *arg)
         { "SoulFireColorActive:Off", &rules->waiting_flames_are_bright, 0 },
         { "BossFireColorActive:On", &rules->boss_flame_is_bright, 1 },
         { "BossFireColorActive:Off", &rules->boss_flame_is_bright, 0 },
-        { "CoreAndFirePrio:On", &rules->cores_are_under_the_dark, 1 },
-        { "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 0 },
+        { "CoreAndFirePrio:On", &rules->cores_are_in_front, 1 },
+        { "CoreAndFirePrio:Off", &rules->cores_are_in_front, 0 },
     };
     unsigned int index;
 
@@ -1909,6 +1909,13 @@ static int set_long_hand(struct script_machine *machine, const char *arg)
         }
     }
     return 0;
+}
+
+static void show_the_soul_line(struct script_machine *machine, int is_shown)
+{
+    if (machine->outputs->soul_line_shown != NULL) {
+        machine->outputs->soul_line_shown(is_shown);
+    }
 }
 
 static void run_exception_command(struct script_machine *machine, const char *arg)
@@ -1951,6 +1958,20 @@ static void run_exception_command(struct script_machine *machine, const char *ar
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_CICEL);
     } else if (strcmp(arg, "Boss:On") == 0) {
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_BOSS);
+    } else if (strcmp(arg, "SoulLineOff") == 0) {
+        show_the_soul_line(machine, 0);
+    } else if (strcmp(arg, "SoulLineOn") == 0) {
+        show_the_soul_line(machine, 1);
+    } else if (strcmp(arg, "KillPlayerMark") == 0) {
+        if (!machine->soul.is_on) {
+            machine->soul.mark_age_ticks = MARK_IS_OFF;
+        }
+    } else if (strcmp(arg, "KillAllBalloonStrong") == 0) {
+        script_balloons_close_the_timed_ones(machine);
+    } else if (strcmp(arg, "FadeoutPastDead") == 0) {
+        script_ghost_copies_fade_the_shown_ones(machine);
+    } else if (strcmp(arg, "PhoneCancel") == 0) {
+        script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "ObjColorModeReset") == 0) {
         machine->new_art_keeps_its_colors = 1;
     } else if (strcmp(arg, "ColorTest") == 0) {
