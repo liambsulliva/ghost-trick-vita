@@ -40,6 +40,14 @@ def texel_block(blocks, x, y):
     return bytes(blocks[y // 4, x // 4])
 
 
+#* the end points and the two indices of one texel, which is all a sampler reads of it
+def decoded_texel(blocks, x, y):
+    block = blocks[y // 4, x // 4]
+    row, column = y % 4, x % 4
+    alphas = int.from_bytes(bytes(block[2:8]), "little")
+    return bytes(block[:2]), bytes(block[8:12]), (alphas >> (3 * (4 * row + column))) & 7, (int(block[12 + row]) >> (2 * column)) & 3
+
+
 class FakeRecord:
     def __init__(self):
         self.files = {}
@@ -150,6 +158,31 @@ class EffectPiecesTest(unittest.TestCase):
                     self.assertEqual(texel_block(new_blocks, int(round(u0 * width)) + step, int(round(v0 * height)) + step), texel_block(source_blocks, source_x + step, source_y + step))
                 self.assertAlmostEqual((u1 - u0) * width, (s1 - s0) * cell[2], places=2)
                 self.assertAlmostEqual((v1 - v0) * height, (t1 - t0) * cell[3], places=2)
+
+    def test_a_piece_at_the_edge_of_its_sheet_is_not_smoothed_into_its_neighbour(self):
+        random = numpy.random.default_rng(7)
+        blocks = random.integers(0, 256, (16, 16, 16), dtype=numpy.uint8)
+        source = asset_writers.gtex_bytes(64, 64, asset_writers.FORMAT_DXT5, blocks.tobytes())
+        cells = [(0, 0, 32, 32), (32, 0, 32, 32), (0, 32, 32, 32), (32, 32, 32, 32), (0, 0, 64, 64)]
+        effect = {"name": "arcs", "page_paths": ["arcs0"], "page_size": (64, 64), "frames": [frame_of(0, cell) for cell in cells]}
+        lines, stored = effect_pieces.bake_movie(FakePacks({"arcs0": source}), "arcs", effect, "", FakeRecord(), "code", lambda folder, name, data, width, height: data)
+        baked = block_grid(stored[0])
+        frames = [line.split() for line in lines if line.startswith("fxframe")]
+        pieces = [line.split() for line in lines if line.startswith("fxpiece")]
+        for frame, (x, y, width, height) in zip(frames, cells):
+            for piece in pieces[int(frame[1]):int(frame[1]) + int(frame[2])]:
+                u, v, _, _, s0, t0, s1, t1 = [float(value) for value in piece[2:]]
+                placed_x, placed_y = int(round(u * baked.shape[1] * 4)), int(round(v * baked.shape[0] * 4))
+                left, top, right, bottom = int(x + s0 * width), int(y + t0 * height), int(x + s1 * width), int(y + t1 * height)
+                for texel_y in range(top - 1, bottom + 1):
+                    for texel_x in range(left - 1, right + 1):
+                        clamped = decoded_texel(blocks, min(max(texel_x, 0), 63), min(max(texel_y, 0), 63))
+                        self.assertEqual(decoded_texel(baked, placed_x + texel_x - left, placed_y + texel_y - top), clamped)
+
+    def test_a_cell_as_wide_as_a_page_is_kept_whole(self):
+        page = {"blocks": numpy.zeros((8, 512, 16), dtype=numpy.uint8), "shows": numpy.ones((8, 512), dtype=bool), "alphas": (numpy.zeros((8, 512)), numpy.arange(4096).reshape(8, 512))}
+        page["blocks"][..., 0] = numpy.arange(512) % 256
+        self.assertEqual([piece["stored"] for piece in effect_pieces.pieces_of_cell(page, (0, 0, 2048, 32), True)], [(0, -1, 512, 9)])
 
     def test_a_second_bake_reuses_the_stored_pages_and_layout(self):
         source = page_with_shown_blocks(256, 256, {(3, 3)})

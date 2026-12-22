@@ -5177,6 +5177,28 @@ The class: every start and end of an outline, at a jump, a connection or a refus
 
 Guard: `test_ds_ghost_looks.c` checks the first tick of a line, the tick it connects and the tick after. One mutation covers it.
 
+### 620. Scenery stood behind the people it should hide
+
+At the last party in Chapter 18 the legs of Lynne, Alma and Jowd showed in front of the tablecloth. On the DS (34143 s) and on PC (9:09:05) the cloth hides them. In the prison tunnel (st03_game031) the prisoner covered the rocks in front of him, which PC draws over him (4:06:20).
+
+The tablecloth and the rocks are `uScrObj`, native's scenery class. Each native class sets a drawing level when it is created: people take 6 (`func_02059c1c`) and gimmicks take 9 (`func_02059c54`), and a lower level is in front. `uScrObj` runs `func_020595fc`, which sets no level. Its memory comes from a pool that clears each object (`func_0201e3dc`), so its level is 0, in front of both. The port gave it 9, the level of a gimmick.
+
+The class: every scenery object whose script sets no level. There are 39 of them in 29 scripts, in both sets. On the autoplay route the picture changes in three places: the party, the tunnel and a few pixels of the junkyard dust in st02_game034. The level of every other class matches its native setup.
+
+Guard: `test_script_classes.c` holds the level of each native class and checks that scenery stands in front of people and gimmicks but under the fades. One mutation covers it.
+
+### 621. A dashed line crossed the arcs around the cat
+
+With Remastered art, a faint dashed line one pixel high crossed the top of the arcs in the last spotlight (effect 32, st15_demo000) for 4 ticks of every loop.
+
+The converter cuts each effect sheet into pieces and packs them together, each with a border of 4 pixels copied from the sheet (root cause 208). A piece at the edge of its sheet got no border on that side, so it lay right against the next piece's border. The Vita smooths each edge with the pixel beside it, and there it read a row of the neighbour's art.
+
+Every piece now has a border on all four sides. Past the edge of a sheet the border repeats the last pixel, which is what a sampler shows there. A piece as wide or as high as a whole page keeps the sheet's own edge, because nothing lies beside it.
+
+The class: every effect movie of the remastered set. A sweep of the Android package found art from another piece along 2,091 of 28,777 pieces, in 132 of the 141 movies. The pages grow from 139.0 MB to 140.5 MB in all, and no movie passes its limit of 16 MB. The DS set and the effects taken from the cartridge pad each cell on all sides already.
+
+Guard: `test_effect_pieces.py` packs a sheet of random art and compares every pixel of each piece, and the ring of pixels around it, with the sheet. Four mutations cover it. The fix needs a bake of the remastered set.
+
 ## Still open
 
 A player can see or hear these:
