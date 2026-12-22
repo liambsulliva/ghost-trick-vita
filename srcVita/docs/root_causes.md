@@ -4812,7 +4812,7 @@ Native `func_0204b560` moves 17 points, 16 pixels apart, so its water is 256 pix
 
 The app now paints that black again after the room's effects (`draw_effects`). The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
 
-Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
+Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect, and movies 134 and 135, in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
 
 ### 590. One page's height tag moved every page of a DS narration
 
