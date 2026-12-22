@@ -5527,6 +5527,21 @@ The class: every "Trick Time!" and "Trace Complete!" in the DS set. The Remaster
 
 Guard: `test_ds_ui_clips.py` checks the length of all four banners, and one mutation covers it.
 
+### 701. The DS time label kept its black plate over the room
+
+"4 Minutes Before Death" stood on a black pill at the left of the DS look. `func_02040cc0` puts sprite 0x807f on the cartridge's top screen, which is dark there, so the letters are painted on their own plate with a grey rim. The port has one screen and draws the label over the room. PC shows the letters alone at 0:19:10.
+
+The converter now takes the letters off the plate (`off_a_plate` in `game.json`, `letters_off_a_plate` in `ds_ui.py`):
+
+- **Letters:** how bright a pixel is above the plate becomes its opacity, so the edges stay smooth. The "4" stays red and the words white.
+- **Rim:** everything within two pixels of the outside goes, with any specks the rim leaves behind.
+- **Outline:** a dark outline one pixel wide, with a fainter one around it, keeps the words readable over a bright room.
+- **Spanish:** its letters have clear holes that only looked right on a black screen. They now fill with the outline's dark.
+
+The class: every DS picture that was made for the top screen. A sweep of all the DS set's pictures found no other one with its backing still on. The dark square behind the small portrait beside a thought is on the cartridge too, over the room, so it stays.
+
+Guard: `test_ds_ui.py` checks the letters, the rim and the outline. With the cartridge at hand, it also fails in all five languages when one flat colour fills half of any picture that isn't listed as flat on purpose. Eight mutations cover it.
+
 ## Still open
 
 A player can see or hear these:
