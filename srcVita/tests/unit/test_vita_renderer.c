@@ -750,7 +750,7 @@ static void test_the_cap_holds_when_the_vblank_count_wraps(void)
 {
     start_renderer();
     real_renderer_set_vblanks_per_frame(2);
-    vcount = 0xFFFD;
+    vcount = 0xFFFF;
     real_renderer_end_frame();
     CHECK_INT(waits_after_drawing_for(1), 1);
     CHECK_INT(vcount, 0x10001);
