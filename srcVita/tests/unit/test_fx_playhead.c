@@ -30,19 +30,72 @@ static void test_a_movie_with_no_jumps_plays_as_its_age_says(void)
     movie = movie_of("fxmovie loops 2 1 1 -1 0\n" FOUR_FRAMES, "loops");
     CHECK_INT(frame_after(movie, 0, &is_over), 0);
     CHECK_INT(frame_after(movie, 1, &is_over), 0);
-    CHECK_INT(frame_after(movie, 2, &is_over), 1);
-    CHECK_INT(frame_after(movie, 7, &is_over), 3);
-    CHECK_INT(frame_after(movie, 8, &is_over), 1);
-    CHECK_INT(frame_after(movie, 14, &is_over), 1);
+    CHECK_INT(frame_after(movie, 2, &is_over), 0);
+    CHECK_INT(frame_after(movie, 3, &is_over), 1);
+    CHECK_INT(frame_after(movie, 8, &is_over), 3);
+    CHECK_INT(frame_after(movie, 9, &is_over), 1);
+    CHECK_INT(frame_after(movie, 15, &is_over), 1);
     CHECK_INT(is_over, 0);
     movie = movie_of("fxmovie holds 2 2 0 -1 0\n" FOUR_FRAMES, "holds");
     CHECK_INT(frame_after(movie, 100, &is_over), 3);
     CHECK_INT(is_over, 0);
     movie = movie_of("fxmovie ends 2 0 0 -1 0\n" FOUR_FRAMES, "ends");
-    CHECK_INT(frame_after(movie, 7, &is_over), 3);
+    CHECK_INT(frame_after(movie, 8, &is_over), 3);
     CHECK_INT(is_over, 0);
-    (void)frame_after(movie, 8, &is_over);
+    (void)frame_after(movie, 9, &is_over);
     CHECK_INT(is_over, 1);
+}
+
+//* native func_0202d06c, checked against the static in Lynne's call on the DS
+static void test_every_frame_shows_for_its_whole_time_from_the_first_tick(void)
+{
+    const struct script_fx_movie *movie;
+    int is_over;
+    int tick;
+
+    movie = movie_of("fxmovie quick 1 0 0 -1 0\n" FOUR_FRAMES "fxmovie slow 4 0 0 -1 0\n" FOUR_FRAMES, "quick");
+    for (tick = 1; tick <= 4; tick++) {
+        CHECK_INT(frame_after(movie, tick, &is_over), tick - 1);
+        CHECK_INT(is_over, 0);
+    }
+    (void)frame_after(movie, 5, &is_over);
+    CHECK_INT(is_over, 1);
+    movie = script_tables_find_fx_movie(&tables, "slow");
+    for (tick = 1; tick <= 16; tick++) {
+        CHECK_INT(frame_after(movie, tick, &is_over), (tick - 1) / 4);
+        CHECK_INT(is_over, 0);
+    }
+    (void)frame_after(movie, 17, &is_over);
+    CHECK_INT(is_over, 1);
+}
+
+static int ticks_the_label_shows(const char *name)
+{
+    const struct script_fx_movie *movie;
+    struct fx_playhead playhead;
+    int ticks;
+
+    movie = script_tables_find_fx_movie(&tables, name);
+    fx_playhead_start(&playhead);
+    for (ticks = 0; ticks < 6; ticks++) {
+        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+    }
+    fx_playhead_set_status(&playhead, movie, tables.fx_jumps, 1);
+    ticks = 0;
+    fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+    while (playhead.frame == 2 && ticks < TICKS_TO_RUN) {
+        ticks = ticks + 1;
+        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+    }
+    return ticks;
+}
+
+static void test_a_label_starts_its_frame_afresh(void)
+{
+    (void)movie_of("fxmovie quick 1 1 0 -1 0\nfxstatus 1 2\n" FOUR_FRAMES "fxmovie pairs 2 1 0 -1 0\nfxstatus 1 2\n" FOUR_FRAMES "fxmovie slow 4 1 0 -1 0\nfxstatus 1 2\n" FOUR_FRAMES, "quick");
+    CHECK_INT(ticks_the_label_shows("quick"), 2);
+    CHECK_INT(ticks_the_label_shows("pairs"), 2);
+    CHECK_INT(ticks_the_label_shows("slow"), 4);
 }
 
 static void test_the_table_keeps_each_movie_s_jumps_and_status_frames(void)
@@ -183,6 +236,13 @@ static void test_a_finish_stops_the_loop_and_ends_on_its_last_frame(void)
     CHECK(!fx_playhead_finish(&playhead, movie));
 }
 
+static void advance_twice(struct fx_playhead *playhead, const struct script_fx_movie *movie)
+{
+    fx_playhead_advance(playhead, movie, tables.fx_jumps);
+    CHECK_INT(playhead->frame, 0);
+    fx_playhead_advance(playhead, movie, tables.fx_jumps);
+}
+
 static void test_a_burst_rolls_once_and_keeps_its_side_when_rewound(void)
 {
     static const int native_rolls[] = { 2, 2, 2, 0, 2, 2, 3, 0, 0, 1, 0, 1, 0, 1, 0, 1 };
@@ -198,17 +258,17 @@ static void test_a_burst_rolls_once_and_keeps_its_side_when_rewound(void)
         fx_playhead_start(&playhead);
         playhead.flip_h = i % 2;
         for (int pass = 0; pass < 2; pass++) {
-            fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+            advance_twice(&playhead, movie);
             CHECK_INT(playhead.frame, 1 + native_rolls[i] * 2 + (int)(i % 2));
             fx_playhead_rewind(&playhead);
         }
         playhead.flip_h = 0;
-        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+        advance_twice(&playhead, movie);
         CHECK_INT(playhead.frame, 1 + native_rolls[i] * 2);
         seen |= 1 << (playhead.frame - 1);
         fx_playhead_rewind(&playhead);
         playhead.flip_h = 1;
-        fx_playhead_advance(&playhead, movie, tables.fx_jumps);
+        advance_twice(&playhead, movie);
         CHECK_INT(playhead.frame, 2 + native_rolls[i] * 2);
         seen |= 1 << (playhead.frame - 1);
     }
@@ -219,6 +279,8 @@ int main(void)
 {
     test_a_burst_rolls_once_and_keeps_its_side_when_rewound();
     test_a_movie_with_no_jumps_plays_as_its_age_says();
+    test_every_frame_shows_for_its_whole_time_from_the_first_tick();
+    test_a_label_starts_its_frame_afresh();
     test_the_table_keeps_each_movie_s_jumps_and_status_frames();
     test_a_movie_that_reads_status_loops_until_the_game_changes_it();
     test_a_movie_with_status_labels_goes_to_the_label();

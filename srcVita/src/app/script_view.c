@@ -25,6 +25,7 @@
 #include "ds_units.h"
 
 #define VIEW_EFFECT_MAX 16
+#define TICKS_FROM_DELETE_TO_FINISH 2
 #define VIEW_CLASS_EFFECT_MAX 24
 #define WATER_FADE_ROWS 64
 #define WATER_FADE_WIDTH 8
@@ -204,6 +205,8 @@ struct view_effect {
     int color_level;
     int fade_ticks;
     int fade_ticks_left;
+    int fade_has_begun;
+    int ticks_until_finish;
     float scale_x;
     float scale_y;
     float ramp_from_x;
@@ -523,6 +526,9 @@ void script_view_exchange_changed(const struct script_exchange_picture *picture)
 
     if (picture->cores_glow && !exchange_picture.cores_glow) {
         fx_playhead_start(&swap_glow);
+        if (swap_glow_movie != NULL) {
+            fx_playhead_advance(&swap_glow, swap_glow_movie, tables->fx_jumps);
+        }
     } else if (swap_glow_movie != NULL && !swap_glow.is_over) {
         fx_playhead_advance(&swap_glow, swap_glow_movie, tables->fx_jumps);
     }
@@ -990,6 +996,27 @@ static void step_the_scale_ramp(struct view_effect *effect)
     }
 }
 
+//* native func_0202dfc8 draws the old frame on the tick of the delete, then jumps
+static void step_toward_the_finish(struct view_effect *effect)
+{
+    if (effect->ticks_until_finish <= 0) {
+        return;
+    }
+    effect->ticks_until_finish = effect->ticks_until_finish - 1;
+    if (effect->ticks_until_finish == 0 && fx_playhead_finish(&effect->playhead, effect->fx_movie)) {
+        fx_playhead_count_from_here(&effect->playhead, effect->fx_movie);
+    }
+}
+
+//* native func_02066928 draws a fade at its full level first
+static void step_the_fade(struct view_effect *effect)
+{
+    if (effect->fade_has_begun) {
+        effect->fade_ticks_left = effect->fade_ticks_left - 1;
+    }
+    effect->fade_has_begun = 1;
+}
+
 static void let_the_phone_split_open_the_belts(void)
 {
     if (phone_split_index < 0 || phone_split_belts_were_on || phone_split_opened_the_belts) {
@@ -1017,7 +1044,12 @@ void script_view_effect_deleted(const char *name)
     int index;
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effect_is_named(&effects[index], name) && !fx_playhead_finish(&effects[index].playhead, effects[index].fx_movie)) {
+        if (!effect_is_named(&effects[index], name)) {
+            continue;
+        }
+        if (fx_playhead_has_a_finish(&effects[index].playhead, effects[index].fx_movie)) {
+            effects[index].ticks_until_finish = TICKS_FROM_DELETE_TO_FINISH;
+        } else {
             delete_effect_at(index);
         }
     }
@@ -1094,6 +1126,7 @@ void script_view_effect_fade_out_started(const char *name, int ticks)
             } else {
                 effects[index].fade_ticks = ticks;
                 effects[index].fade_ticks_left = ticks;
+                effects[index].fade_has_begun = 0;
             }
         }
     }
@@ -1217,16 +1250,17 @@ void script_view_advance(void)
         if (effects[index].in_use && !effects[index].is_stopped && !effect_waits_for_the_world(&effects[index])) {
             effects[index].age_ticks = effects[index].age_ticks + 1;
             step_the_scale_ramp(&effects[index]);
+            step_toward_the_finish(&effects[index]);
             fx_playhead_advance(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps);
             if (effects[index].playhead.is_over) {
                 delete_effect_at(index);
                 continue;
             }
-            if (effects[index].row->ticks > 0 && effects[index].age_ticks >= effects[index].row->ticks) {
+            if (effects[index].row->ticks > 0 && effects[index].age_ticks > effects[index].row->ticks) {
                 effects[index].in_use = 0;
             }
             if (effects[index].fade_ticks > 0) {
-                effects[index].fade_ticks_left = effects[index].fade_ticks_left - 1;
+                step_the_fade(&effects[index]);
                 if (effects[index].fade_ticks_left <= 0) {
                     delete_effect_at(index);
                 }
@@ -1496,6 +1530,11 @@ static void draw_fx_movie(struct view_effect *effect)
     draw_fx_movie_frame(effect, effect->fx_movie, effect->playhead.frame);
 }
 
+static unsigned int ticks_counted_before_this_draw(const struct view_effect *effect)
+{
+    return effect->age_ticks > 0 ? (unsigned int)effect->age_ticks - 1u : 0u;
+}
+
 static void draw_effect(const struct view_effect *effect)
 {
     const struct script_flipbook *book;
@@ -1509,18 +1548,18 @@ static void draw_effect(const struct view_effect *effect)
     effect_place_on_screen(effect, &screen_x, &screen_y);
     book = script_tables_find_flipbook(tables, effect->row->texture_name);
     if (book != NULL) {
-        draw_flipbook(book, (unsigned int)effect->age_ticks, screen_x, screen_y, effect->row->width * effect->scale_x, effect->row->height * effect->scale_y, living_color_of(effect));
+        draw_flipbook(book, ticks_counted_before_this_draw(effect), screen_x, screen_y, effect->row->width * effect->scale_x, effect->row->height * effect->scale_y, living_color_of(effect));
         return;
     }
     keyed_pulse = script_tables_find_pulse(tables, effect->row->texture_name);
     if (keyed_pulse != NULL) {
         tint = living_color_of(effect);
-        if (script_pulse_at(keyed_pulse, (unsigned int)effect->age_ticks, &size, &tint.alpha)) {
+        if (script_pulse_at(keyed_pulse, ticks_counted_before_this_draw(effect), &size, &tint.alpha)) {
             draw_named_texture(effect->row->texture_name, screen_x - size / 2.0f, screen_y - size / 2.0f, size, size, tint);
         }
         return;
     }
-    pulse = (float)((unsigned int)effect->age_ticks % RING_PULSE_TICKS) / (float)RING_PULSE_TICKS;
+    pulse = (float)(ticks_counted_before_this_draw(effect) % RING_PULSE_TICKS) / (float)RING_PULSE_TICKS;
     size = RING_SMALLEST_SIZE + (1.0f - RING_SMALLEST_SIZE) * pulse;
     draw_named_texture(effect->row->texture_name, screen_x - effect->row->width * size / 2.0f, screen_y - effect->row->height * size / 2.0f, effect->row->width * size, effect->row->height * size, living_color_of(effect));
 }
@@ -1881,15 +1920,15 @@ static void draw_class_effects(int are_goggles)
     }
 }
 
-static int an_open_beam_is_behind(int depth)
+static int a_beam_dark_is_behind(int depth)
 {
-    return scene_view_has_an_open_beam(scene_stage_view()) && native_depth_is_in_front(depth, scene_effects_open_beam_depth(&scene_stage_view()->effects));
+    return scene_view_has_a_beam_dark(scene_stage_view()) && native_depth_is_in_front(depth, scene_effects_beam_dark_depth(&scene_stage_view()->effects));
 }
 
 enum effect_place {
     EFFECTS_BEHIND_THE_DARK,
     EFFECTS_OVER_THE_DARK,
-    EFFECTS_OVER_THE_BEAMS
+    EFFECTS_OVER_THE_BEAM_DARK
 };
 
 static enum effect_place place_of_the_effect(const struct view_effect *effect)
@@ -1897,8 +1936,8 @@ static enum effect_place place_of_the_effect(const struct view_effect *effect)
     int depth;
 
     depth = script_effect_depth(effect->row->id);
-    if (an_open_beam_is_behind(depth)) {
-        return EFFECTS_OVER_THE_BEAMS;
+    if (a_beam_dark_is_behind(depth)) {
+        return EFFECTS_OVER_THE_BEAM_DARK;
     }
     return native_depth_is_in_front(NATIVE_DEPTH_DARKNESS, depth) ? EFFECTS_BEHIND_THE_DARK : EFFECTS_OVER_THE_DARK;
 }
@@ -2652,7 +2691,7 @@ static void draw_possession_sparks(void)
     }
     keep_movie_pages_loaded(sparks_movie);
     start_effect_at(&sparks, &sparks_row, sparks_x, sparks_y);
-    frame = fx_playhead_frame_at_age(sparks_movie, tables->fx_jumps, sparks_elapsed_ticks - 1, &is_over);
+    frame = fx_playhead_frame_at_age(sparks_movie, tables->fx_jumps, sparks_elapsed_ticks, &is_over);
     if (!is_over) {
         draw_fx_movie_frame(&sparks, sparks_movie, frame);
     }
@@ -2761,9 +2800,9 @@ static void draw_the_swap(void)
 }
 
 //* native func_0205eb78 moves the flame from 0x910 to 0x390 while a script asks for it
-static int the_soul_is_over_the_beam(void)
+static int the_soul_is_over_the_beam_dark(void)
 {
-    return an_open_beam_is_behind(cores_are_in_front ? NATIVE_DEPTH_FLAME_IN_FRONT : NATIVE_DEPTH_FLAME);
+    return a_beam_dark_is_behind(cores_are_in_front ? NATIVE_DEPTH_FLAME_IN_FRONT : NATIVE_DEPTH_FLAME);
 }
 
 static void draw_the_other_cores(void)
@@ -2774,7 +2813,7 @@ static void draw_the_other_cores(void)
     draw_core_marks(draw_core_glow);
     draw_hint_pulse();
     draw_the_waiting_flames();
-    if (the_soul_is_over_the_beam()) {
+    if (the_soul_is_over_the_beam_dark()) {
         draw_core_marks(draw_resting_core_orb);
     }
 }
@@ -2800,7 +2839,7 @@ static void draw_the_active_soul(void)
         }
         draw_soul_motion(screen_x, screen_y);
     }
-    if (!the_soul_is_over_the_beam()) {
+    if (!the_soul_is_over_the_beam_dark()) {
         draw_core_marks(draw_resting_core_orb);
     }
     if (cursor_is_shown && !active_flame_is_hidden) {
@@ -3154,8 +3193,8 @@ static void draw_the_start_core(void)
 void script_view_draw_on_world(void)
 {
     struct phone_split_layout split;
-    int has_a_beam;
-    int soul_is_over_the_beam;
+    int has_a_beam_dark;
+    int soul_is_over_the_beam_dark;
 
     phone_split_layout(&split);
     draw_effects();
@@ -3169,23 +3208,23 @@ void script_view_draw_on_world(void)
     if (soul_is_on && !swirl_is_on && tables != NULL) {
         soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     }
-    has_a_beam = scene_view_has_an_open_beam(scene_stage_view());
-    soul_is_over_the_beam = !has_a_beam || the_soul_is_over_the_beam();
+    has_a_beam_dark = scene_view_has_a_beam_dark(scene_stage_view());
+    soul_is_over_the_beam_dark = !has_a_beam_dark || the_soul_is_over_the_beam_dark();
     //* a core past the edge of the DS and PC pictures would shine on the black here, so a beam covers all the others
     draw_the_other_cores();
-    if (!soul_is_over_the_beam) {
+    if (!soul_is_over_the_beam_dark) {
         draw_the_active_soul();
         draw_mark();
     }
-    if (has_a_beam) {
-        if (!an_open_beam_is_behind(NATIVE_DEPTH_SPOKES)) {
+    if (has_a_beam_dark) {
+        if (!a_beam_dark_is_behind(NATIVE_DEPTH_SPOKES)) {
             soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
         }
         scene_view_draw_beams(scene_stage_view());
-        draw_script_effects(0, EFFECTS_OVER_THE_BEAMS);
-        draw_script_effects(1, EFFECTS_OVER_THE_BEAMS);
+        draw_script_effects(0, EFFECTS_OVER_THE_BEAM_DARK);
+        draw_script_effects(1, EFFECTS_OVER_THE_BEAM_DARK);
     }
-    if (soul_is_over_the_beam) {
+    if (soul_is_over_the_beam_dark) {
         draw_the_active_soul();
         draw_mark();
     }
@@ -3412,7 +3451,7 @@ void script_view_draw_on_covers(void)
         scene_view_draw_brightness(scene_stage_view());
     }
     draw_film_belts_over_the_light(script_ui_view_draw_clip_backdrops());
-    if (!scene_view_has_an_open_beam(scene_stage_view()) || an_open_beam_is_behind(NATIVE_DEPTH_SPOKES)) {
+    if (!scene_view_has_a_beam_dark(scene_stage_view()) || a_beam_dark_is_behind(NATIVE_DEPTH_SPOKES)) {
         soul_transition_draw(scene_stage_soul_ghost(), light_above_the_covers());
     }
     script_ui_view_draw_under_talk();
