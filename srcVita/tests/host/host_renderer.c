@@ -26,6 +26,8 @@ struct host_texture {
     unsigned char *pixels;
 };
 
+static enum renderer_overlap overlap_now;
+static unsigned char is_painted[RENDERER_WIDTH * RENDERER_HEIGHT];
 static struct host_texture textures[TEXTURE_MAX];
 static float screen[RENDERER_WIDTH * RENDERER_HEIGHT * CHANNELS];
 static float snapshot[RENDERER_WIDTH * RENDERER_HEIGHT * CHANNELS];
@@ -339,6 +341,14 @@ static void make_ready(renderer_texture handle)
     }
 }
 
+void renderer_set_overlap(enum renderer_overlap overlap)
+{
+    if (overlap_now == RENDERER_OVERLAP_BLENDS && overlap != RENDERER_OVERLAP_BLENDS) {
+        memset(is_painted, 0, sizeof(is_painted));
+    }
+    overlap_now = overlap;
+}
+
 static void blend(int x, int y, const float *rgba)
 {
     float *pixel;
@@ -347,6 +357,10 @@ static void blend(int x, int y, const float *rgba)
     if (rgba[3] <= 0.0f) {
         return;
     }
+    if (overlap_now == RENDERER_OVERLAP_PAINTS_ONCE && is_painted[y * RENDERER_WIDTH + x]) {
+        return;
+    }
+    is_painted[y * RENDERER_WIDTH + x] = overlap_now == RENDERER_OVERLAP_PAINTS_ONCE;
     pixel = &target[(y * RENDERER_WIDTH + x) * CHANNELS];
     for (channel = 0; channel < 3; channel++) {
         pixel[channel] = fminf(rgba[channel] * rgba[3] + pixel[channel] * (1.0f - rgba[3]), 1.0f);

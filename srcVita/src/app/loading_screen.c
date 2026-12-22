@@ -252,4 +252,8 @@ void loading_screen_warm_up_the_renderer(void)
     renderer_draw_beam(texture->texture, 0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE, WARM_UP_SIZE, hidden);
     renderer_draw_triangles(texture->texture, corners, 1, hidden);
     renderer_draw_filled_rects(&(struct renderer_rect){ 0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE }, 1, hidden);
+    renderer_set_overlap(RENDERER_OVERLAP_PAINTS_ONCE);
+    renderer_draw_sprite(texture->texture, area(0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE), area(0.0f, 0.0f, 1.0f, 1.0f), hidden);
+    renderer_draw_flat_sprite(texture->texture, area(0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE), area(0.0f, 0.0f, 1.0f, 1.0f), hidden);
+    renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
 }

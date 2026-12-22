@@ -5,6 +5,7 @@
 
 #define FAKE_KEPT_PIXELS (512 * 512)
 
+static enum renderer_overlap overlap_now;
 static struct fake_draw draws[FAKE_DRAW_MAX];
 static int draw_count;
 static struct fake_draw snapshot_draws[FAKE_DRAW_MAX];
@@ -27,12 +28,23 @@ static int vblanks_per_frame = 1;
 static int vsync_is_on = 1;
 static fake_triangle_watcher triangle_watcher;
 
+void renderer_set_overlap(enum renderer_overlap overlap)
+{
+    overlap_now = overlap;
+}
+
+enum renderer_overlap fake_renderer_overlap(void)
+{
+    return overlap_now;
+}
+
 static struct fake_draw *record_draw(renderer_texture texture, int is_filled_rect, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color);
 
 void fake_renderer_reset(void)
 {
     vblanks_per_frame = 1;
     vsync_is_on = 1;
+    overlap_now = RENDERER_OVERLAP_BLENDS;
     memset(texture_widths, 0, sizeof(texture_widths));
     memset(texture_is_alive, 0, sizeof(texture_is_alive));
     memset(texture_is_filled, 0, sizeof(texture_is_filled));
@@ -317,6 +329,7 @@ static struct fake_draw *record_draw(renderer_texture texture, int is_filled_rec
     draw->color = color;
     draw->is_snapshot = 0;
     draw->is_contrast = 0;
+    draw->overlap = overlap_now;
     draw->is_flat = 0;
     return draw;
 }

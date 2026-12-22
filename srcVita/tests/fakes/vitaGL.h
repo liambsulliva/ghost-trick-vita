@@ -22,6 +22,13 @@ typedef void GLvoid;
 #define GL_CULL_FACE 0x0B44
 #define GL_DEPTH_TEST 0x0B71
 #define GL_BLEND 0x0BE2
+#define GL_STENCIL_TEST 0x0B90
+#define GL_ALPHA_TEST 0x0BC0
+#define GL_GREATER 0x0204
+#define GL_NOTEQUAL 0x0205
+#define GL_ALWAYS 0x0207
+#define GL_KEEP 0x1E00
+#define GL_STENCIL_BUFFER_BIT 0x0400
 #define GL_TEXTURE_2D 0x0DE1
 #define GL_UNSIGNED_BYTE 0x1401
 #define GL_FLOAT 0x1406
@@ -64,6 +71,10 @@ void glDisable(GLenum capability);
 void glEnable(GLenum capability);
 void glBlendFunc(GLenum source_factor, GLenum destination_factor);
 void glBlendEquation(GLenum mode);
+void glAlphaFunc(GLenum function, GLfloat reference);
+void glStencilFunc(GLenum function, GLint reference, GLuint mask);
+void glStencilOp(GLenum stencil_fail, GLenum depth_fail, GLenum depth_pass);
+void glClearStencil(GLint value);
 void glEnableClientState(GLenum array);
 void glClearColor(GLclampf red, GLclampf green, GLclampf blue, GLclampf alpha);
 void glClear(GLbitfield mask);
