@@ -32,6 +32,11 @@ static struct host_texture textures[TEXTURE_MAX];
 static float screen[RENDERER_WIDTH * RENDERER_HEIGHT * CHANNELS];
 static float snapshot[RENDERER_WIDTH * RENDERER_HEIGHT * CHANNELS];
 static float *target = screen;
+static float glass[RENDERER_WIDTH * RENDERER_HEIGHT * CHANNELS];
+static unsigned char glass_is_painted[RENDERER_WIDTH * RENDERER_HEIGHT];
+static int glass_is_on;
+
+static void blend(int x, int y, const float *rgba);
 static unsigned int live_textures;
 
 static unsigned int block_bytes_of(enum renderer_compressed_format format)
@@ -341,6 +346,47 @@ static void make_ready(renderer_texture handle)
     }
 }
 
+int renderer_glass_begin(void)
+{
+    if (!glass_is_on) {
+        memset(glass, 0, sizeof(glass));
+        memset(glass_is_painted, 0, sizeof(glass_is_painted));
+        glass_is_on = 1;
+    }
+    return 1;
+}
+
+static void blend_on_the_glass(int pixel_index, const float *rgba)
+{
+    float *pixel;
+    int channel;
+
+    pixel = &glass[pixel_index * CHANNELS];
+    for (channel = 0; channel < 3; channel++) {
+        pixel[channel] = fminf(glass_is_painted[pixel_index] ? rgba[channel] * rgba[3] + pixel[channel] * (1.0f - rgba[3]) : rgba[channel], 1.0f);
+    }
+    pixel[3] = fmaxf(pixel[3], rgba[3]);
+    glass_is_painted[pixel_index] = 1;
+}
+
+void renderer_glass_end(void)
+{
+    int index;
+
+    if (!glass_is_on) {
+        return;
+    }
+    glass_is_on = 0;
+    overlap_now = RENDERER_OVERLAP_BLENDS;
+    for (index = 0; index < RENDERER_WIDTH * RENDERER_HEIGHT; index++) {
+        blend(index % RENDERER_WIDTH, index / RENDERER_WIDTH, &glass[index * CHANNELS]);
+    }
+}
+
+void renderer_glass_free(void)
+{
+}
+
 void renderer_set_overlap(enum renderer_overlap overlap)
 {
     if (overlap_now == RENDERER_OVERLAP_BLENDS && overlap != RENDERER_OVERLAP_BLENDS) {
@@ -361,6 +407,10 @@ static void blend(int x, int y, const float *rgba)
         return;
     }
     is_painted[y * RENDERER_WIDTH + x] = overlap_now == RENDERER_OVERLAP_PAINTS_ONCE;
+    if (glass_is_on) {
+        blend_on_the_glass(y * RENDERER_WIDTH + x, rgba);
+        return;
+    }
     pixel = &target[(y * RENDERER_WIDTH + x) * CHANNELS];
     for (channel = 0; channel < 3; channel++) {
         pixel[channel] = fminf(rgba[channel] * rgba[3] + pixel[channel] * (1.0f - rgba[3]), 1.0f);

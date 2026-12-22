@@ -23,6 +23,9 @@
 #define renderer_set_vblanks_per_frame real_renderer_set_vblanks_per_frame
 #define renderer_set_vsync real_renderer_set_vsync
 #define renderer_set_overlap real_renderer_set_overlap
+#define renderer_glass_begin real_renderer_glass_begin
+#define renderer_glass_end real_renderer_glass_end
+#define renderer_glass_free real_renderer_glass_free
 #define renderer_raise_contrast real_renderer_raise_contrast
 #define renderer_raise_contrast_in real_renderer_raise_contrast_in
 #include "../host/host_renderer.c"
@@ -149,6 +152,25 @@ static void test_sprites_that_paint_once_share_one_layer_of_color(void)
     renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
 }
 
+static void test_the_glass_blends_as_the_ds_3d_layer_does(void)
+{
+    static const struct renderer_color white_at_half = { 1.0f, 1.0f, 1.0f, 0.5f };
+    static const struct renderer_color black_at_three_quarters = { 0.0f, 0.0f, 0.0f, 0.75f };
+
+    renderer_begin_frame(half_white);
+    renderer_draw_filled_rect((struct renderer_rect){ 0.0f, 0.0f, 100.0f, 20.0f }, (struct renderer_color){ 0.5f, 0.5f, 0.5f, 1.0f });
+    CHECK(renderer_glass_begin());
+    draw_a_square(0.0f, RENDERER_OVERLAP_BLENDS, white_at_half);
+    draw_a_square(10.0f, RENDERER_OVERLAP_BLENDS, black_at_three_quarters);
+    draw_a_square(20.0f, RENDERER_OVERLAP_BLENDS, black_at_three_quarters);
+    renderer_glass_end();
+    CHECK(level_at(5) == 0.75f);
+    CHECK(level_at(15) == 0.25f * 0.75f + 0.5f * 0.25f);
+    CHECK(level_at(25) == 0.125f);
+    CHECK(level_at(35) == 0.125f);
+    CHECK(level_at(45) == 0.5f);
+}
+
 int main(void)
 {
     test_a_quad_fills_every_pixel_once();
@@ -156,5 +178,6 @@ int main(void)
     test_a_turned_quad_has_no_hole_and_no_pixel_twice();
     test_the_order_of_the_corners_does_not_matter();
     test_sprites_that_paint_once_share_one_layer_of_color();
+    test_the_glass_blends_as_the_ds_3d_layer_does();
     return test_finish("unit/host_renderer");
 }

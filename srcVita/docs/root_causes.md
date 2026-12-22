@@ -5374,6 +5374,22 @@ The class: every core's glow in both looks, the ghost's own core and the two end
 
 Guard: `test_swirl_hides_soul_view.c` checks the size, the lowest and highest alpha and the 42 ticks. Three mutations cover it.
 
+### 627. A darkness dimmed the water, smoke and light a second time in the DS set
+
+In the dark submarine (Chapter 17), anything under the water was about half as bright as on the DS. One pillar was (20,48,51) and (15,33,35) in the port, and it is (30,68,73) and (27,53,59) in the DS video at 8:05:10. The PC version is as dark as the port was (7:47:40), so only the DS set was wrong.
+
+**Native:** room plates are 2D backgrounds. Characters and objects are hardware sprites (`func_0200bf54`). The water (`func_0204b774`), the drawn effects, the darkness, the fades and the dim under a narration are see-through shapes in the 3D layer above them. `func_020303c0` calls `func_02030444(1)`, which sets the blending bit of DISP3DCNT. With that bit on, the DS writes a see-through shape as it is onto a pixel of the layer that nothing has painted. On a painted pixel it mixes the two colors by the new shape's alpha and keeps the larger of the two alphas. The finished layer then goes over the plates and sprites once. So two dark sheets dim the room as much as the darker of them, and a darkness over the water dims the room once.
+
+**Cause:** the port laid each shape straight over the room, so every sheet dimmed it again.
+
+**Fix:** the DS set draws these shapes into a layer of their own and lays it over the room once (`renderer_glass_begin`, `renderer_glass_end`). A stencil bit marks the pixels that have been painted. Each batch is written as it is where the bit is clear, then blended with the DS's rule where it is set. The layer is used only on frames where a partly dark sheet or the water meets another see-through shape, and in the ghost view when a partly dark sheet meets people. A sheet that is fully dark looks the same either way. Giving the light back with an additive draw can't match the DS, because the effects have pixels both above and below the darkness's alpha.
+
+**Proof:** the pillar now reads (32,68,75) and (26,45,49). The steam in the same room turns from faint puffs into the flat pale discs of the DS video at 8:07:42. At the last spotlight (DS 8:12:01) the room beside the beam can be seen through the water again, as on the DS. In the ghost view under a narration (DS 0:33:59) a red panel is (130,14,10), against (93,9,5) before and (124,10,10) in the video. The Chapter 9 blackout changes by a few levels, and the masked man's lamp doesn't change, because the sheet around it is fully black. In Chapter 1 the narration over the spotlight no longer dims the room twice (DS 0:22:51 to 0:22:59). In Remastered, 125 of 125 moments across the route have the same pixels as before.
+
+The class: every see-through 3D shape in the DS set that meets a partly dark sheet. A scan of the route found it with the water, steam, rain, sparks, smoke, flashes and light circles, and with the people of the ghost view under a beam or a fade.
+
+Guard: `test_vita_renderer` runs the draws through one pixel of a simulated GPU and compares the result with the DS's rule. `test_host_renderer` checks the Mac renderer the same way. `test_submarine_water`, `test_scene_effects` and `test_ds_ghost_looks` check when the layer is used, that it always ends before the covers, and that Remastered never uses it. Sixteen mutations cover it. No bake is needed.
+
 ### 690. The tap's own effect never shows on the DS
 
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.
