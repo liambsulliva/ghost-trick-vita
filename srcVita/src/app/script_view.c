@@ -252,7 +252,7 @@ static int still_holds_a_fade;
 static int still_holds_a_cover;
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
 //* measured on the fountain water in the PC footage
-static const struct renderer_color room_red = { 1.0f, 0.1f, 0.0f, 1.0f };
+static const struct renderer_color room_red = { 1.0f, 0.0f, 0.0f, 1.0f };
 static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
     { 0.0f, 0.0f, 0.0f, 1.0f },
     { 0.902f, 0.22f, 0.141f, 1.0f },
