@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
@@ -17,6 +18,7 @@
 #define PAGE_SIDE 8
 #define GLOW_SIDE 24
 #define FLAME_SIDE 40
+#define LINE_SIDE 24
 #define LIVING_WORLD 1
 #define GHOST_VIEW 2
 #define BOTH_VIEWS 3
@@ -376,6 +378,150 @@ static void test_a_spotlight_covers_the_soul_until_a_script_brings_it_forward(vo
     }
 }
 
+static float u_at_the_tip;
+static float u_past_the_tip;
+static float cap_length;
+
+static void note_the_line(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
+{
+    (void)tint;
+    if (fake_renderer_texture_width(texture) == LINE_SIDE && triangle_count == (SOUL_CHAIN_POINTS + 1) * 2) {
+        const struct renderer_vertex *last;
+
+        last = &corners[(triangle_count - 2) * 3];
+        u_at_the_tip = last[0].u;
+        u_past_the_tip = last[1].u;
+        cap_length = last[1].x - last[0].x;
+    }
+}
+
+static void draw_a_line_with_links_this_long(int is_ds_art, float link)
+{
+    struct soul_chain chain;
+    int joint;
+
+    (void)views_that_draw(0x20);
+    script_view_soul_changed(1, 0);
+    fake_files_add_rgba_texture("assets/textures/soul_beam.gtex", LINE_SIDE, LINE_SIDE);
+    (void)texture_cache_load_now("soul_beam");
+    texture_cache_use_sharp_art(is_ds_art);
+    soul_chain_rest_at(&chain, 100.0f, 100.0f);
+    for (joint = 0; joint < SOUL_CHAIN_POINTS; joint++) {
+        chain.x[joint] = 100.0f + (float)joint * link;
+    }
+    chain.state = SOUL_CHAIN_AIMING;
+    script_view_cursor_moved(1, 100.0f, 100.0f, 100.0f, 100.0f, SCRIPT_SOUL_BEAM);
+    script_view_chain_moved(&chain, 1);
+    u_at_the_tip = 0.0f;
+    fake_renderer_watch_triangles(note_the_line);
+    script_view_draw_on_world();
+    fake_renderer_watch_triangles(NULL);
+    texture_cache_use_sharp_art(0);
+}
+
+static int flat_draws_of_the_flame(int ticks_connected)
+{
+    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1 };
+    struct soul_chain chain;
+    int count;
+    int index;
+
+    (void)views_that_draw(0x20);
+    script_view_soul_changed(1, 0);
+    fake_files_add_rgba_texture("assets/textures/soul_blob.gtex", FLAME_SIDE, FLAME_SIDE);
+    (void)texture_cache_load_now("soul_blob");
+    script_view_flame_changed(&flame);
+    soul_chain_rest_at(&chain, 100.0f, 100.0f);
+    soul_chain_connect(&chain, 160.0f, 100.0f);
+    for (index = 0; index < ticks_connected; index++) {
+        soul_chain_step(&chain);
+    }
+    script_view_cursor_moved(1, 100.0f, 100.0f, 160.0f, 100.0f, SCRIPT_SOUL_LIGHTNING);
+    script_view_chain_moved(&chain, 0);
+    for (index = 0; index < 30; index++) {
+        script_view_advance();
+    }
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        count += draw->is_flat && draw->color.green > draw->color.red && draw->color.blue == 0.0f;
+    }
+    return count;
+}
+
+static int discs_left_of(float world_x)
+{
+    float screen_x;
+    float screen_y;
+    int count;
+    int index;
+
+    scene_view_world_to_screen(scene_stage_view(), world_x, 100.0f, &screen_x, &screen_y);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        count += draw->screen_area.width < 200.0f && draw->texture == texture_cache_load_now("soul_blob")->texture && draw->screen_area.x + draw->screen_area.width / 2.0f < screen_x;
+    }
+    return count;
+}
+
+static void put_the_soul_at(float x)
+{
+    struct soul_chain chain;
+
+    soul_chain_rest_at(&chain, x, 100.0f);
+    script_view_cursor_moved(1, x, 100.0f, x, 100.0f, SCRIPT_SOUL_RESTING);
+    script_view_chain_moved(&chain, 0);
+}
+
+static void test_a_new_view_makes_no_disc_where_the_soul_was(void)
+{
+    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1 };
+    int tick;
+
+    (void)views_that_draw(0x20);
+    fake_files_add_rgba_texture("assets/textures/soul_blob.gtex", FLAME_SIDE, FLAME_SIDE);
+    (void)texture_cache_load_now("soul_blob");
+    script_view_soul_changed(0, 0);
+    script_view_soul_changed(1, 0);
+    script_view_flame_changed(&flame);
+    put_the_soul_at(40.0f);
+    for (tick = 0; tick < 20; tick++) {
+        script_view_advance();
+        put_the_soul_at(200.0f);
+        CHECK_INT(discs_left_of(150.0f), 0);
+    }
+    CHECK(discs_left_of(400.0f) > 0);
+    script_view_soul_changed(0, 0);
+    script_view_soul_changed(1, 0);
+    CHECK_INT(discs_left_of(400.0f), 0);
+}
+
+static void test_the_flame_is_lime_on_the_tick_the_line_connects(void)
+{
+    CHECK(flat_draws_of_the_flame(0) > 5);
+    CHECK_INT(flat_draws_of_the_flame(1), 0);
+}
+
+static void test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds(void)
+{
+    draw_a_line_with_links_this_long(1, 12.0f);
+    CHECK(fabsf(u_at_the_tip - 56.0f / 64.0f) < 0.001f);
+    CHECK(fabsf(u_past_the_tip - 1.0f) < 0.001f);
+    draw_a_line_with_links_this_long(0, 12.0f);
+    CHECK(fabsf(u_at_the_tip - (49.0f + 15.0f * 12.0f / 16.0f) / 64.0f) < 0.001f);
+    CHECK(fabsf(u_past_the_tip - 1.0f) < 0.001f);
+    CHECK(fabsf(cap_length - 4.0f * VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    draw_a_line_with_links_this_long(0, 4.0f);
+    CHECK(fabsf(u_at_the_tip - (49.0f + 7.5f) / 64.0f) < 0.001f);
+}
+
 int main(void)
 {
     static const int ghost_only[] = { 0x1e, 0x1f, 0x20, 0x101 };
@@ -397,6 +543,9 @@ int main(void)
     test_the_darkness_of_a_room_covers_the_effects_behind_it();
     test_the_spokes_stay_behind_only_the_beams_in_front_of_them();
     test_a_spotlight_covers_the_soul_until_a_script_brings_it_forward();
+    test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds();
+    test_the_flame_is_lime_on_the_tick_the_line_connects();
+    test_a_new_view_makes_no_disc_where_the_soul_was();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");

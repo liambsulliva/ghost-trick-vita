@@ -112,6 +112,7 @@ static int set_object_without_reading_ahead(const char *object_name, const char 
             return 0;
         }
         object->has_soul_tint = 0;
+        object->is_outlined = 0;
         object->color_level = SCENE_COLOR_LEVEL_NORMAL;
         object->color_filter = 0;
         object->keeps_its_colors = 0;
@@ -332,6 +333,28 @@ void scene_stage_clear_object_soul_tint(const char *object_name)
     object = find_object(object_name);
     if (object != NULL) {
         object->has_soul_tint = 0;
+    }
+}
+
+void scene_stage_outline_object(const char *object_name, float red, float green, float blue)
+{
+    struct scene_object *object;
+
+    object = find_object(object_name);
+    if (object != NULL) {
+        object->is_outlined = 1;
+        object->outline_red = red;
+        object->outline_green = green;
+        object->outline_blue = blue;
+    }
+}
+
+void scene_stage_clear_outlines(void)
+{
+    int index;
+
+    for (index = 0; index < SCENE_OBJECT_MAX; index++) {
+        stage.objects[index].is_outlined = 0;
     }
 }
 

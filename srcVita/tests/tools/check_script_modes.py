@@ -7,6 +7,8 @@ REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."
 sys.path.insert(0, os.path.join(REPO, "tools"))
 import lmg_decode
 
+import check_unrouted_ops
+
 SEND_OP = 0x1D
 BEAM_CREATE_OP = 0xBB
 BEAM_PLACES = (0, 1)
@@ -25,9 +27,31 @@ EXCEPTIONS_NOT_PORTED = {
     "ShutterFadeIn": "fades the DS bottom screen to its shutter",
 }
 
+#* root cause 602 gives the native code behind each reason
+ARGUMENTS_NOT_PORTED = {
+    ("Button", "Talk:On"): "registers the Talk prompt, which the port leaves out",
+    ("Button", "TalkCancel:On"): "registers the Talk prompt's Cancel half, which the port leaves out",
+    ("CustomSoulVision", "CloseStatus"): "closes the DS bottom screen's status panel",
+    ("CustomSoulVision", "OpenStatus"): "opens the DS bottom screen's status panel",
+    ("System", "ResetEndingMode"): "gives the DS bottom screen back to the status panel after the credits",
+}
+
+#* the engine takes these through the branch its other names leave
+ARGUMENTS_WITHOUT_A_NAME = {("EventFrame", "Off"), ("FreeCamera", "TutorialEnd"), ("Message", "Forward"), ("SoulVision", "On")}
+
 
 def source(name):
     return open(os.path.join(REPO, "srcVita/src/app", name)).read()
+
+
+def body_of(code, name):
+    start = re.search(r"^(?:static )?void %s\([^;]*?\)\n\{" % name, code, re.M)
+    return code[start.start():code.index("\n}\n", start.start())]
+
+
+def arguments_by_verb(table):
+    code = source("script_soul.c") + source("script_exchange.c")
+    return {verb: set(re.findall(r'strcmp\(arg, "([^"]+)"\)', body_of(code, function))) for verb, function in re.findall(r'\{ "(\w+)", (\w+) \}', table)}
 
 
 def engine_modes():
@@ -40,6 +64,8 @@ def engine_modes():
     lengths = motion[motion.index("static unsigned int table_word_length("):]
     return {
         "gameapp": set(re.findall(r'\{ "(\w+)",', table[:table.index("};")])),
+        "arguments": arguments_by_verb(table[:table.index("};")]),
+        "ops": check_unrouted_ops.routed_ops(),
         "eyecatch": set(re.findall(r'strcmp\(kind, "(\w+)"\)', eyecatch[:eyecatch.index("eyecatch_kind_not_ported")])),
         "exception": set(re.findall(r'(?:\{ |strcmp\(arg, )"([\w:]+)"', exceptions)),
         "beam": set(int(value) for value in re.findall(r"#define BEAM_MODE_\w+ (\d+)", view)),
@@ -60,6 +86,8 @@ def modes_the_engine_lacks(script_name, strings, items, engine):
             continue
         opcode = item[2]
         operands = item[3]
+        if opcode not in engine["ops"]:
+            lacking.append((script_name, "op", hex(opcode)))
         if opcode == SEND_OP and len(operands) >= 3 and strings.get(operands[0]) == "GameApp":
             verb = strings.get(operands[1])
             if verb not in engine["gameapp"]:
@@ -68,6 +96,8 @@ def modes_the_engine_lacks(script_name, strings, items, engine):
                 lacking.append((script_name, "EyeCatch", strings.get(operands[2])))
             elif verb == "Exception" and strings.get(operands[2]) not in engine["exception"] | set(EXCEPTIONS_NOT_PORTED):
                 lacking.append((script_name, "Exception", strings.get(operands[2])))
+            elif verb not in ("EyeCatch", "Exception") and strings.get(operands[2]) not in engine["arguments"][verb] and (verb, strings.get(operands[2])) not in ARGUMENTS_WITHOUT_A_NAME | set(ARGUMENTS_NOT_PORTED):
+                lacking.append((script_name, verb, strings.get(operands[2])))
         elif opcode == BEAM_CREATE_OP and operands[BEAM_PLACE_OPERAND] not in BEAM_PLACES:
             lacking.append((script_name, "beam place", str(operands[BEAM_PLACE_OPERAND])))
         elif opcode in (BEAM_RAMP_OP, LIGHT_RAMP_OP) and len(operands) > MODE_OPERAND + 1:

@@ -8,6 +8,7 @@
 #define TICKS_THAT_COVER_THE_CHANGE 60
 #define WORD_MAX 32
 #define FLAG_WHEN_NOTHING_IS_PENDING 9
+#define FLAG_AFTER_THE_WAIT 10
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
@@ -97,6 +98,25 @@ static void test_with_no_change_pending_the_condition_is_clear(void)
     start_scene(0);
     run_ticks(TICKS_BEFORE_THE_TEARDOWN);
     CHECK(flag_is_set(FLAG_WHEN_NOTHING_IS_PENDING));
+}
+
+static void test_a_requested_mode_sets_the_condition_and_op_6c_waits_for_it(void)
+{
+    static const unsigned int words[] = {
+        0x6b, 0x33, 0x61, FLAG_WHEN_NOTHING_IS_PENDING, 0,
+        0x6c, 0x61, FLAG_AFTER_THE_WAIT, 0,
+        0x2f, 6000, 0x0
+    };
+
+    script_machine_init(&machine, &no_outputs, SCRIPT_TIMING_REMASTER, NULL);
+    CHECK(script_machine_add_source(&machine, "a", scene, make_script(scene, words, sizeof(words) / sizeof(words[0])), NULL));
+    CHECK(script_machine_start(&machine, "a"));
+    machine.mode_a_script_asked_for = SCRIPT_MODE_NORMAL;
+    run_ticks(1);
+    CHECK(!flag_is_set(FLAG_WHEN_NOTHING_IS_PENDING));
+    CHECK(!flag_is_set(FLAG_AFTER_THE_WAIT));
+    run_ticks(1);
+    CHECK(flag_is_set(FLAG_AFTER_THE_WAIT));
 }
 
 static void test_a_requested_script_change_sets_the_condition(void)
@@ -211,5 +231,6 @@ int main(void)
     test_the_ghosts_flames_and_long_hands_last_into_the_next_script();
     test_with_no_change_pending_the_condition_is_clear();
     test_a_requested_script_change_sets_the_condition();
+    test_a_requested_mode_sets_the_condition_and_op_6c_waits_for_it();
     return test_finish("unit/script_change_pending");
 }

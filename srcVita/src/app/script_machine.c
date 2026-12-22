@@ -770,6 +770,11 @@ static int script_change_is_pending(const struct script_machine *machine)
     return machine->teardown_at != NEVER || machine->load_at != NEVER;
 }
 
+static int game_request_is_pending(const struct script_machine *machine)
+{
+    return script_change_is_pending(machine) || machine->mode_a_script_asked_for != 0;
+}
+
 static void request_script_change(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
 {
     const char *path;
@@ -1363,8 +1368,10 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         vm->condition = machine->mode_byte == SCRIPT_MODE_DEMO;
         return SCRIPT_STEP_NEXT;
     case 0x6b:
-        vm->condition = script_change_is_pending(machine);
+        vm->condition = game_request_is_pending(machine);
         return SCRIPT_STEP_NEXT;
+    case 0x6c:
+        return game_request_is_pending(machine) ? SCRIPT_STEP_MOVED_THEN_YIELD : SCRIPT_STEP_NEXT;
     case 0x7e:
         script_soul_start_player_mark(machine);
         return SCRIPT_STEP_NEXT;
@@ -2025,9 +2032,20 @@ void script_machine_black_out_the_swirl(struct script_machine *machine)
     }
 }
 
+static int more_than_a_film_hides_the_picture(const struct script_machine *machine)
+{
+    return machine->swirl_is_on || machine->narration.is_running || machine->reported_brightness <= -NATIVE_BRIGHTNESS_SCALE || machine->reported_brightness >= NATIVE_BRIGHTNESS_SCALE;
+}
+
 int script_machine_picture_is_hidden(const struct script_machine *machine)
 {
-    return machine->swirl_is_on || machine->film_frame_is_on || machine->narration.is_running || machine->reported_brightness <= -NATIVE_BRIGHTNESS_SCALE || machine->reported_brightness >= NATIVE_BRIGHTNESS_SCALE;
+    return machine->film_frame_is_on || more_than_a_film_hides_the_picture(machine);
+}
+
+//* Chapter 6's recording plays in a film frame and offers Cancel over it
+int script_machine_buttons_are_hidden(const struct script_machine *machine)
+{
+    return more_than_a_film_hides_the_picture(machine) || (machine->film_frame_is_on && !script_pills_cancel_is_offered(machine));
 }
 
 //* native func_02031e30 blackens every scene it starts at full brightness, the scene then fades itself in

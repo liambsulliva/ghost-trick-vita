@@ -338,7 +338,7 @@ Guard: two rules in the shared path. Under auto-play, a script that was already 
 
 41 scripts send `GameApp CustomSoulVision` commands the port ignored: `DemoModeOn` (343 sends), `DemoModeOff` (88), `CloseStatus` (102), `HoseiOff` (32), `ReturnGame` (25) and a few rarer ones. Native `func_02033504` handles them all, and every one but `Start` and `NoEffectStart` only while the soul-vision task exists. `DemoModeOn` takes the soul's input away (clears bit 0x20 of the soul at +0x7c, `func_02061138`), hides every pill (`func_02010ef4`) and sets the task's demo byte (+0x35). `DemoModeOff` gives input back, clears the demo byte and the camera-correction byte (+0x32), and shows pills 1 and 2, the hourglass and the back pill, even in a view the script opened; `DemoModeOffButtonOff` does the same with those pills hidden. `HoseiOff` sets +0x32. `ReturnGame` and `ReturnDemo` leave the view into play (mode 3) or demo (mode 2) through `func_0201192c`. `CloseStatus` and `OpenStatus` gate the status panel. Chapter 6's floor lifts in st02_game024 hold the view in demo mode and give it back with `DemoModeOff`.
 
-Guard: `run_custom_soul_command` follows the native handler: the commands act only while the view is on or leaving; demo mode stops the soul's movement, the route's `view` wait and the back pill; `DemoModeOff` offers the back pill in a script-opened view; `HoseiOff` stops the camera following the core until `DemoModeOff` or the next view; and `ReturnGame` leaves into play. The demo, follow and back flags reset when a view opens and when it finishes closing, as native builds the task on entry and deletes it on leave; until audit 30 they survived a leave, so a `HoseiOff` before `ReturnDemo` kept the camera from following the core in normal play. A view opened without its effect (`NoEffectStart`) leaves the world running too: only an entry with the effect freezes time, so a script that re-opens the view quietly (Chapter 4's motorAct010 in st02_game004) can run its own `SV_START` handler, which sat paused for about 60,000 ticks until the stuck detector pushed it. Demo mode also lets the world run inside the view: `DemoModeOn` clears the pause bit the view holds and `DemoModeOff` sets it back, because the scripts run timed sequences there (Chapter 4's floor in st02_game004 fades and moves under `DemoModeOn`, and its handler froze at the fade wait while the view kept the world paused). Still open: the status panel (`CloseStatus`, `OpenStatus`) and `CancelCameraHosei` (`func_020337f8`).
+Guard: `run_custom_soul_command` follows the native handler: the commands act only while the view is on or leaving; demo mode stops the soul's movement, the route's `view` wait and the back pill; `DemoModeOff` offers the back pill in a script-opened view; `HoseiOff` stops the camera following the core until `DemoModeOff` or the next view; and `ReturnGame` leaves into play. The demo, follow and back flags reset when a view opens and when it finishes closing, as native builds the task on entry and deletes it on leave; until audit 30 they survived a leave, so a `HoseiOff` before `ReturnDemo` kept the camera from following the core in normal play. A view opened without its effect (`NoEffectStart`) leaves the world running too: only an entry with the effect freezes time, so a script that re-opens the view quietly (Chapter 4's motorAct010 in st02_game004) can run its own `SV_START` handler, which sat paused for about 60,000 ticks until the stuck detector pushed it. Demo mode also lets the world run inside the view: `DemoModeOn` clears the pause bit the view holds and `DemoModeOff` sets it back, because the scripts run timed sequences there (Chapter 4's floor in st02_game004 fades and moves under `DemoModeOn`, and its handler froze at the fade wait while the view kept the world paused). Root cause 602 says why the status panel's `CloseStatus` and `OpenStatus` do nothing here.
 
 ### 49. A rewind the lab never armed
 
@@ -816,7 +816,7 @@ Native's cases 0x4c and 0x4e in `func_02023fdc` call `func_0201052c` and `func_0
 
 The port asked for an actor in both, so a balloon opened from an object with no sprite (`cicel_balloon`, `stage_master`, `sys`, `game_master`: 16 sites of 0x4e and 35 of 0x4c) never opened. It also drew 0x4c as a speech bubble holding the talk's text above the calling actor, and a tap opened nothing. st03_game032 could not be routed: its `CicelBalloon00` balloon holds off the guard's call while its talk plays.
 
-Guard: `open_soul_balloon` in `script_ops_media.c` serves both ops with no owner, and `script_balloons_tap` opens the talk of a 0x4c balloon. The baker lists 0x4c labels as talks (`SOUL_BALLOON_TALK_OP`) and no longer bakes bubbles for 0x4c, 0x46 or 0x4e, whose first words are not bubble labels; the game set gained 163 talks. `tests/unit/test_soul_balloon.c` and `tests/tools/test_choice_talk_labels.py` cover it. Open: `func_0201052c` skips a 0x4c with mode 1 while bits 13 and 14 of `game+0xc` are set, which the port does not model; op 0x45 stores its label at `game+0xf18` for the same talk-on-tap path (`func_02010394`) but is still drawn as a bubble; op 0x4f (`func_0201062c`) is not ported.
+Guard: `open_soul_balloon` in `script_ops_media.c` serves both ops with no owner, and `script_balloons_tap` opens the talk of a 0x4c balloon. The baker lists 0x4c labels as talks (`SOUL_BALLOON_TALK_OP`) and no longer bakes bubbles for 0x4c, 0x46 or 0x4e, whose first words are not bubble labels; the game set gained 163 talks. `tests/unit/test_soul_balloon.c` and `tests/tools/test_choice_talk_labels.py` cover it. Open: `func_0201052c` skips a 0x4c with mode 1 while bits 13 and 14 of `game+0xc` are set, which the port does not model; op 0x45 stores its label at `game+0xf18` for the same talk-on-tap path (`func_02010394`) but is still drawn as a bubble.
 
 ### 121. Lessons from routing Chapter 8
 
@@ -1409,7 +1409,7 @@ Guard: the HUD view carries `swirl_is_on`, and `draw_side_hud` draws nothing whi
 
 Reported: a tap balloon could be opened with SQUARE or TRIANGLE while a scripted event played in the living world, which broke into the event. The port took a tap whenever the world was not paused and the picture was not hidden, in any mode. Native has two rules. The tap balloon ops 0x45, 0x46 and 0x47 (`func_02010394`, `func_02010440`, `func_020104b4`, from `func_02023fdc`) close the balloon in the left slot and open nothing while the game byte at `game+0xa` (`func_02011320`) is 2, demo mode, the mode a scripted event or a trick plays out in. The right slot's balloon (class `data_020a86a4`, ops 0x4c, 0x4e and 0x4f) runs `func_02045cf8` each tick: it shows only once that byte is 3, normal play with the player in control, and the swirl bit (`func_0203435c`) and bit 15 of `game+0xc` (`func_02045ec4`) are clear, and it hides as soon as either changes.
 
-The class: every tap balloon, both slots, and every way to tap one (SQUARE, TRIANGLE, the touch screen and the route pad). Not modelled: bit 15 of `game+0xc`, and ops 0x47 and 0x4f, which the port does not run.
+The class: every tap balloon, both slots, and every way to tap one (SQUARE, TRIANGLE, the touch screen and the route pad). Not modelled: bit 15 of `game+0xc`, and op 0x47, which the port does not run.
 
 Guard: `script_balloons_are_live` (normal play and the picture not hidden) gates the tap, the route pad's balloon lookup and, through the HUD view's `tap_balloons_are_live`, the drawing and the touch hit test. A balloon stays open while it is not live and comes back when the player has control again. The left slot's ops close the balloon there and open nothing in demo mode. `tests/unit/test_balloons_only_in_normal_play.c`.
 
@@ -2333,7 +2333,7 @@ Guard: `core_asks_before_its_talk` is true for the dead-talk gimmick class only,
 
 Changed on 2026-11-23, Liam's call: there is no Yes/No, and the soul stays on its own core. Re-reading native: the tip's pick (`func_0205fa2c`) hands the core it found to `func_02061718`, which connects (state 4 through `func_02060d54`) instead of jumping when the owner is a `uGmkDeadTalk` (`func_020616dc`), a corpse op 0xe1 marked (`func_020616f4`, which also sets the hold bit), or the other ghost's core (`game+0xe40` through `func_02027684` while Missile is active, `game+0xe44` through `func_0202768c` while Sissel is), and records it at `game+0xef8` (`func_020266e8`). For a talk core nothing moves the soul: `func_0206001c` only sets the connected bit at tick 4, and `func_02032914` either pushes `pGameMainDeadTalk` or, as decompiled, asks (modes 1 and 2; No calls `func_02061230`, which lets the chain go). For a corpse native does move the soul: at tick 0x46 `func_0206001c` clears the hold and calls `func_020100f4`, which writes the active ghost's core (`game+0xe40`, `+0xe44` or `+0xe48`), and `func_020333e4` sees that change and sends the view to state 0x14, the time leap. The port follows Liam on both: the question is gone, and the soul stays on its core for a corpse too, which differs from native.
 
-The port now treats a chain that reaches a talk core (the dead-talk gimmick class, or the object the other ghost holds while the scene handles `SYSTEM|CORETALK`) or a corpse (marked dead and not that class) as a reach (`reach_for_core`): the lightning plays for `SOUL_LIGHTNING_TICKS`, then `finish_the_reach` marks `core_reached`, sends `SV_DEADCORE` for a dead core, and starts the talk (`start_dead_talk`) or the corpse's sparks, dead-trick light and time leap (and the talk at once in the tutorial kind, root cause 92). `active_object`, the chain's root, the soul's mark and the camera's core stay on the soul's own core; the camera frames both cores while a reach holds. The reached core is kept as `reached_object` (native's `game+0xef8`), which `start_dead_talk` targets when none is named. For a corpse, what scripts read as the soul's core follows native: `corpse_object` and `active_core_name` name the corpse, and op 0xa0, the 0xa1/0xa2 compare for the active ghost, the iris on the soul core, the pans to the soul core and the ghost-position register read it through `script_soul_core_the_scripts_see`. The tip stays held (root cause 215's `dead_core_holds_the_tip`) and the Trick pill stays shut until the view closes. The time leap's swirl now gives back the pause it took when it sends `timeleap start` (`leap_holds_the_world`): before, a player who waited on a corpse without pressing Back hung in the leap's `timeleap start` handler, which waits for the pause to lift; the replay never showed it because its `ghost_off` steps always left first.
+The port now treats a chain that reaches a talk core (the dead-talk gimmick class, or the object the other ghost holds while the scene handles `SYSTEM|CORETALK`) or a corpse (marked dead and not that class) as a reach (`reach_for_core`): the lightning plays for `SOUL_LIGHTNING_TICKS`, then `finish_the_reach` marks `core_reached`, sends `SV_DEADCORE` for a dead core, and starts the talk (`start_dead_talk`) or the corpse's sparks, dead-trick light and time leap (and the talk at once in the tutorial kind, root cause 92). `active_object`, the chain's root, the soul's mark and the camera's core stay on the soul's own core (the camera since root cause 617). The reached core is kept as `reached_object` (native's `game+0xef8`), which `start_dead_talk` targets when none is named. For a corpse, what scripts read as the soul's core follows native: `corpse_object` and `active_core_name` name the corpse, and op 0xa0, the 0xa1/0xa2 compare for the active ghost, the iris on the soul core, the pans to the soul core and the ghost-position register read it through `script_soul_core_the_scripts_see`. The tip stays held (root cause 215's `dead_core_holds_the_tip`) and the Trick pill stays shut until the view closes. The time leap's swirl now gives back the pause it took when it sends `timeleap start` (`leap_holds_the_world`): before, a player who waited on a corpse without pressing Back hung in the leap's `timeleap start` handler, which waits for the pause to lift; the replay never showed it because its `ghost_off` steps always left first.
 
 The Yes/No itself is kept as a neutral question, which root cause 223's hourglass now opens: `open_question`, `question_is_open`, `question_cursor`, `question_answer` (CROSS takes the marked answer, LEFT and RIGHT move the mark, CIRCLE or L is No, a touch on a button answers, the pills leave and the soul holds still), drawn by `draw_the_question` with the pause menu's dialog box.
 
@@ -3412,7 +3412,7 @@ Root cause 466 and the first rule for the grey filter came from PC footage, but 
 
 The pale colour of a linked pair needed no change. Palette 0x88 in `cpac_2d.bin` has every colour at 31, 31, 31, so both versions turn the pair pale.
 
-The ring of root cause 466 was never drawn in the DS set, because its art, `ui_mark`, is on the list of art the cartridge doesn't have. Only the core's words and their line show there. A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
+In the ghost view the DS set shows only the core's words and their line. The ring of root cause 466 stays in the living world there (root cause 616). A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
 
 Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it either.
 
@@ -4999,6 +4999,97 @@ Guard: `test_swirl_hides_soul_view.c` checks both sizes and the DS disc, and `te
 The class: every landing on a core in the ghost view.
 
 Guard: `test_soul_jumps_at_once.c` checks the ring's age on the tick of the jump. One mutation covers it.
+
+### 600. The surveillance recording could not be left
+
+Chapter 6's surveillance recording can be watched again. From the second viewing `st11_game000` sends `GameApp Button Cancel:On`, and its `CANCEL CALL` handler fades the recording out. The port's `run_button_command` had no case for it, so a player had to watch the whole recording again.
+
+Native: `func_020135c8` makes an object for `Cancel:On` (`func_0204f340`, `func_0204f388`, `func_0204f27c`). It draws the Back button's art in Back's place whatever the button groups say, so it shows in a scene that plays by itself. A press plays system sound 3, holds the pressed picture and sends `* CANCEL CALL` 12 ticks later (`func_0204ef1c`).
+
+The recording also plays in a film frame, which hides every button. `script_machine_buttons_are_hidden` lets Cancel show over it, and a black or white screen still hides it.
+
+Neither set held sound 3, because nothing had played it. `NATIVE_SOUND_KINDS` in `chapter_assets.py` now lists it, so both sets need a bake.
+
+The class: any scene that offers Cancel. L, CIRCLE and the button itself all press it, and auto play leaves it alone.
+
+Guard: `tests/unit/test_cancel_button.c` presses it with L and CIRCLE in demo mode. It also checks that the button shows over a film. Mutations cover the sound, the message and the button's place.
+
+### 601. Four script requests in Chapters 2 and 18 did nothing
+
+- **Op 0x4f.** `func_0201062c` opens a tap balloon in the right slot, and a tap sets a flag (`func_02027458`). `st06_game001` opens it for 320 ticks after the Christmas tree stops, and its flag 0x19 starts the talk `cicel_02`. The port never showed the balloon.
+- **Op 0x6c.** `func_0202657c` holds the script while the game has a mode or a scene change pending. `st06_game001` uses it once.
+- **Op 0x6b.** It tests the same word, and the port left out a pending mode.
+- **`CustomSoulVision CancelCameraHosei`.** `func_020337f8` sets a byte on the view, and `func_02033140` then leaves the camera where it is when the view closes. Chapter 18's `st13_game021` sends it twice before `ReturnDemo`, and the port moved the camera back both times.
+
+Guard: `test_soul_balloon.c`, `test_script_change_pending.c` and `test_cancel_button.c` check all four, with a mutation each.
+
+### 602. The port ignored a command's argument without a word
+
+An unknown `GameApp` verb is logged, but a known verb with an unknown argument fell through its `strcmp` chain in silence. Root causes 600 and 601 stayed hidden that way.
+
+Five arguments still do nothing, each for a reason. `Talk:On` and `TalkCancel:On` register the Talk prompt, which the port leaves out. `CloseStatus`, `OpenStatus` and `ResetEndingMode` (`func_020112b4`) only drive the DS bottom screen's status panel.
+
+Guard: `check_script_modes.py` reads every script's ops and `GameApp` arguments and fails on any the engine has no case for, apart from those five. `test_script_modes.py` tests its rules.
+
+### 603. No tap balloon showed in the DS look
+
+The DS set leaves out `hud_sheet`, the Vita's button glyphs, because `func_0204f850` draws none. `draw_tap_balloon` returned when that sheet was missing, so the DS look drew no "..." balloon, no "x x x" balloon and no hint balloon. A tap still worked, but nothing told the player to tap. The balloon now draws without a glyph. Its DS picture already holds the dots.
+
+The class: all three kinds of tap balloon, in every chapter of the DS look. The other uses of the sheet draw only a glyph, which the DS look leaves out.
+
+Not done: native's own art and frames. The right balloon (`data_020a86a4`) uses texture 120, a thought balloon with "x x x", and texture 121 with a red check mark once tapped. Its table at `0x0209b594` holds 12 byte records, with the ticks, the next record, the top row and the height. Records 0 to 3 open it for 4 ticks each, and records 4 and 5 then swap every 8 ticks. The left balloon uses textures 122 and 123 the same way. These need a bake.
+
+Guard: `test_script_ui_view.c` draws all three kinds with and without the sheet. One mutation covers it.
+
+### 614. The DS set never outlined the object the ghost's line would pick
+
+While the line is out, native's `func_02061388` takes the enabled core nearest the tip, on another object and within the ghost's reach of the tip, and turns that object's outline on (`func_0201013c`, slot 21, `func_020593a8`). The sprite code (`func_0200bdcc`) then draws the object's picture twice more behind it, one pixel up and to the left and one pixel down and to the right, in palette 0x83 (`func_0200ef98`), which is the color of the object the ghost is in. The two classes with shared parts (`func_02053104`, `func_020531ec`) outline their parts too. The port drew none of this. The PC version has no outline, so only the DS set draws one.
+
+The class: every object the line can pick, in every ghost's view.
+
+Guard: `test_ds_ghost_looks.c` checks which object gets the outline, its shared parts, the two copies and that the Remastered set has none. `test_wipe_grey_and_scripted_view.c` checks the color. Seven mutations cover it.
+
+### 615. The line's soft tip was too short on the remastered set
+
+The texture of the line fades out over its last eighth. Native's `func_02060ae0` puts that part on the cap, the 4 DS pixels past the last joint, and the DS set follows it. The PC version has no texture position of its own at the last joint, so the soft end runs from the joint before it to the end of the cap. It is long while the tip runs ahead of the other joints and short once they catch up. On the PC (video 24795.9 s, second hop) one step of the texture covers 14.7, 11.9 and 8 video pixels on three frames, and 4.4 on Missile's full line at rest (24603.3 s). The last link and cap give 15.5, 13.2, 10.2 and 5. The cap alone gives 1.9 on every frame. The end at the root matches native's cap.
+
+The class: every line and swap strand on the remastered set, because all of them pass through `draw_chain_strip`.
+
+Guard: `test_effects_show_in_their_view.c` checks the texture at the last joint for both sets and two link lengths. Two mutations cover it.
+
+### 616. The DS set put a white orb and a ring on the ghost's core in the ghost view
+
+Root cause 565 gave the DS set the picture `ui_mark`. The port draws it on the ghost's core in both worlds, which is what the PC version does. The DS footage shows the orb and ring only in the living world, with the word "Me" after a view closes (10:22). In the ghost view it shows neither, at rest or under any page from 9:52 to 10:20 and from 10:29 to 11:04. Before root cause 565 the art was missing, so the ghost view looked right by accident (root cause 482).
+
+The class: every core the ghost rests on in the ghost view on the DS set. The core's words and line follow root cause 482 as before.
+
+Guard: `test_core_labels.c` counts the ring and orb in both worlds on both sets. Three mutations cover it.
+
+### 617. The ghost's flame stayed behind while the line was connected to a body
+
+When the line reached a body or a core that talks, the port pulled it back and drew a new straight beam for 6 ticks. The arc then ran between the two cores with 16 invented lumps on it, and the real flame stayed on the ghost's own core.
+
+Native's `func_02061718` leaves the line where it is and sets state 4. From the next tick `func_0206001c` puts each joint between the ends one or two DS pixels off its place, somewhere new each tick. The emitter keeps following the joints, so the flame lies along the line for as long as it is connected. The call also colors the flame 0x3f0, a lime green, and the next update turns it back (`func_0205f7c0`). PC shows the same at 757.6 s and the DS at 706.35 s: one lime frame, then the cyan flame along the arc. PC's lime is (120, 226, 0).
+
+Three things went with it:
+
+- **Ring and name:** they run their cycle to its end on PC (757.6 and 24952.9 s). The port cut them off at the connection.
+- **Camera:** it stays on the ghost's own core (`func_02032914`), and both videos show it still. The port moved to a point between the two cores.
+- **Random shifts:** `soul_seeded_fraction` gives runs of up to ten equal numbers when its seed goes up by a fixed step, so a joint would sit still. The line has its own generator.
+
+The class: every connection to a body, a dead talk core or the other ghost's core, by the player or by a script. A ghost that stays on its own core and a talk without a question are Liam's choices (root cause 301) and stay as they are.
+
+Guard: `test_soul_chain.c` holds a connected line for 70 ticks. `test_route_pad.c` reaches a core by hand and checks the line, its length in ticks and the camera. `test_soul_jumps_at_once.c` does it from a script. `test_effects_show_in_their_view.c` checks the lime tick. Six mutations cover it.
+
+### 618. A view opened with a disc of flame where the soul had been
+
+When a script opened Missile's view in the park (`st13_game012`), one disc hung above his core and faded there. The view opens a tick before the script changes the ghost, and the port's flame made its first disc on that tick, at Sissel's old core.
+
+Native's `func_02032914` builds a new flame with each view (`func_0205e8a8`), so nothing is left from an earlier view and the first update comes on the next tick. The port kept one flame for the whole game. It now empties it when a view opens and starts it a tick later.
+
+The class: every view that opens together with a change of ghost, core or room.
+
+Guard: `test_effects_show_in_their_view.c` moves the soul on the tick after a view opens and looks for discs at the old place. Two mutations cover it.
 
 ## Still open
 

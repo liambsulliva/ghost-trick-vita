@@ -16,6 +16,7 @@
 #include "test_support.h"
 
 #define PILL_FULLY_SHOWN 8
+#define TICKS_FOR_A_BALLOON_TO_OPEN 20
 #define PAUSE_ICON_CELL_Y 421.0f
 #define PILL_ART_TEXELS 512.0f
 #define PILL_RING_PRESSED_CELL_Y 180.0f
@@ -998,6 +999,49 @@ static void test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there(void)
     script_ui_view_tap_balloon_closed(0);
 }
 
+static int tap_balloon_draws(int kind, int with_glyphs)
+{
+    static struct script_tables tables;
+    struct script_hud_view view;
+    int tick;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/ui_tap_balloon.gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("ui_tap_balloon")->state == CACHED_TEXTURE_READY);
+    if (with_glyphs) {
+        fake_files_add_rgba_texture("assets/textures/hud_sheet.gtex", 8, 8);
+        CHECK(texture_cache_load_now("hud_sheet")->state == CACHED_TEXTURE_READY);
+    }
+    memset(&tables, 0, sizeof(tables));
+    script_ui_view_start(&tables);
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    memset(&view, 0, sizeof(view));
+    view.tap_balloons_are_live = 1;
+    view.world_is_running = 1;
+    script_ui_view_hud_changed(&view);
+    script_ui_view_tap_balloon_opened(0, kind, 100.0f, 80.0f);
+    for (tick = 0; tick < TICKS_FOR_A_BALLOON_TO_OPEN; tick++) {
+        script_ui_view_advance();
+    }
+    return pill_draws_now();
+}
+
+static void test_tap_balloons_draw_in_a_set_with_no_button_glyphs(void)
+{
+    static const int kinds[] = { SCRIPT_BALLOON_KIND_TAP_DOTS, SCRIPT_BALLOON_KIND_TAP_MARKS, SCRIPT_BALLOON_KIND_TAP_HINT };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(kinds) / sizeof(kinds[0]); index++) {
+        CHECK_INT(tap_balloon_draws(kinds[index], 0), 1);
+    }
+    CHECK_INT(tap_balloon_draws(SCRIPT_BALLOON_KIND_TAP_DOTS, 1), 5);
+    CHECK_INT(tap_balloon_draws(SCRIPT_BALLOON_KIND_TAP_HINT, 1), 3);
+}
+
 //* the glass, then the stream, then the sand, as func_02041220 stacks them
 static void check_ds_hourglass(const struct script_hud_view *view, const float *cells, int cell_count)
 {
@@ -1097,5 +1141,6 @@ int main(void)
     test_a_sharp_set_draws_the_rewind_button_whole_with_its_words();
     test_the_death_card_names_its_own_time_and_place();
     test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();
+    test_tap_balloons_draw_in_a_set_with_no_button_glyphs();
     return test_finish("unit/script_ui_view");
 }
