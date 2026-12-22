@@ -29,14 +29,6 @@
 #define LOGO_TICKS (LOGO_FADE_TICKS + LOGO_HOLD_TICKS + LOGO_FADE_TICKS)
 #define BOOT_LOGO_WIDTH 560.0f
 #define DS_PICTURE_SCALE 3.0f
-#define JUNKYARD_Y -160.0f
-#define HD_PLATE_SCALE (4.0f / 3.0f)
-#define HD_PLATE_LEFT 853.5f
-#define HD_PLATE_TOP 584.75f
-#define HD_BODY_X 326.0f
-#define HD_BODY_Y 207.0f
-#define HD_BODY_WIDTH 269.0f
-#define HD_BODY_HEIGHT 275.0f
 #define CURSOR_SOUND_KIND 1
 #define PICK_SOUND_KIND 26
 
@@ -74,6 +66,21 @@ struct title_place {
     float width;
     float height;
 };
+
+//* the first room as the game has it, cut so the body lands between the buttons, with the DS numbers in whole DS pixels
+struct title_room_art {
+    const char *plate;
+    const char *ghost_plate;
+    const char *body;
+    const char *ghost_body;
+    float plate_scale;
+    float plate_left;
+    float plate_top;
+    struct renderer_rect body_place;
+};
+
+static const struct title_room_art hd_room = { TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, 4.0f / 3.0f, 853.5f, 584.75f, { 326.0f, 207.0f, 269.0f, 275.0f } };
+static const struct title_room_art ds_room = { TITLE_DS_JUNKYARD_NAME, TITLE_DS_GHOST_JUNKYARD_NAME, TITLE_DS_BODY_NAME, TITLE_DS_GHOST_BODY_NAME, 3.75f, 304.0f, 208.0f, { 326.25f, 180.0f, 270.0f, 360.0f } };
 
 static const char *const item_names[TITLE_MENU_ITEM_COUNT] = { "chapters", "continue", "erase", "language", "record", "new_game", "options", "credits" };
 static const char *const label_keys[TITLE_MENU_ITEM_COUNT] = { "title.chapter_select", "title.continue", NULL, "title.language", NULL, "title.new_game", "title.options", "title.credits" };
@@ -243,6 +250,11 @@ int title_menu_dialog_is_open(void)
     return dialog.is_open;
 }
 
+static const struct title_room_art *room_art(void)
+{
+    return texture_cache_sharp_art_is_on() ? &ds_room : &hd_room;
+}
+
 static int texture_is_settled(const char *name)
 {
     const struct cached_texture *texture;
@@ -266,12 +278,10 @@ static int art_is_settled(void)
 
     settled = texture_is_settled(BACKDROP_NAME);
     settled = texture_is_settled(TITLE_LOGO_NAME) && settled;
-    if (texture_cache_sharp_art_is_on()) {
-        settled = texture_is_settled(TITLE_JUNKYARD_NAME) && settled;
-    } else {
+    settled = texture_is_settled(room_art()->plate) && settled;
+    settled = texture_is_settled(room_art()->body) && settled;
+    if (!texture_cache_sharp_art_is_on()) {
         settled = texture_is_settled(TITLE_HUD_ART_NAME) && settled;
-        settled = texture_is_settled(TITLE_HD_JUNKYARD_NAME) && settled;
-        settled = texture_is_settled(TITLE_HD_BODY_NAME) && settled;
     }
     settled = texture_is_settled(PAUSE_WIDGET_SHEET) && settled;
     settled = texture_is_settled(PAUSE_GLYPH_SHEET) && settled;
@@ -285,19 +295,14 @@ static void keep_art(void)
     }
     texture_cache_keep_or_start_reading_ahead(BACKDROP_NAME);
     texture_cache_keep_or_start_reading_ahead(TITLE_LOGO_NAME);
-    if (texture_cache_sharp_art_is_on()) {
-        texture_cache_keep_or_start_reading_ahead(TITLE_JUNKYARD_NAME);
-        if (phase != TITLE_PHASE_WAITING_FOR_ART) {
-            texture_cache_keep_or_start_reading_ahead(TITLE_GHOST_JUNKYARD_NAME);
-        }
-    } else {
+    texture_cache_keep_or_start_reading_ahead(room_art()->plate);
+    texture_cache_keep_or_start_reading_ahead(room_art()->body);
+    if (phase != TITLE_PHASE_WAITING_FOR_ART) {
+        texture_cache_keep_or_start_reading_ahead(room_art()->ghost_plate);
+        texture_cache_keep_or_start_reading_ahead(room_art()->ghost_body);
+    }
+    if (!texture_cache_sharp_art_is_on()) {
         texture_cache_keep_or_start_reading_ahead(TITLE_HUD_ART_NAME);
-        texture_cache_keep_or_start_reading_ahead(TITLE_HD_JUNKYARD_NAME);
-        texture_cache_keep_or_start_reading_ahead(TITLE_HD_BODY_NAME);
-        if (phase != TITLE_PHASE_WAITING_FOR_ART) {
-            texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_JUNKYARD_NAME);
-            texture_cache_keep_or_start_reading_ahead(TITLE_HD_GHOST_BODY_NAME);
-        }
     }
     texture_cache_keep_or_start_reading_ahead(PAUSE_WIDGET_SHEET);
     texture_cache_keep_or_start_reading_ahead(PAUSE_GLYPH_SHEET);
@@ -796,43 +801,41 @@ static void draw_part(const char *name, struct renderer_rect screen, struct rend
     renderer_draw_sprite(texture->texture, screen, part, tint);
 }
 
-//* the first room's own plate, cut so the body lands where the DS title has it
-static int draw_hd_backdrop(float camera_x, int is_ghost)
+static int draw_room(float camera_x, int is_ghost)
 {
     static const struct renderer_color plate_tint = { 0.62f, 0.62f, 0.62f, 1.0f };
     static const struct renderer_color plain = { 1.0f, 1.0f, 1.0f, 1.0f };
     static const struct renderer_color ghost_tint = { 0.45f, 0.8f, 1.0f, 1.0f };
+    const struct title_room_art *art;
     const char *plate;
     const char *body;
     const struct cached_texture *texture;
+    struct renderer_rect place;
 
-    plate = is_ghost ? TITLE_HD_GHOST_JUNKYARD_NAME : TITLE_HD_JUNKYARD_NAME;
-    body = is_ghost ? TITLE_HD_GHOST_BODY_NAME : TITLE_HD_BODY_NAME;
+    art = room_art();
+    plate = is_ghost ? art->ghost_plate : art->plate;
+    body = is_ghost ? art->ghost_body : art->body;
     if (!texture_is_ready(plate) || !texture_is_ready(body)) {
         return 0;
     }
-    draw_part(plate, rect(-camera_x, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), rect(HD_PLATE_LEFT, HD_PLATE_TOP, SCREEN_WIDTH / HD_PLATE_SCALE, SCREEN_HEIGHT / HD_PLATE_SCALE), is_ghost ? plain : plate_tint);
+    draw_part(plate, rect(-camera_x, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT), rect(art->plate_left, art->plate_top, SCREEN_WIDTH / art->plate_scale, SCREEN_HEIGHT / art->plate_scale), is_ghost ? plain : plate_tint);
     texture = texture_cache_use_or_start_loading(body);
-    draw_part(body, rect(HD_BODY_X - camera_x, HD_BODY_Y, HD_BODY_WIDTH, HD_BODY_HEIGHT), rect(0.0f, 0.0f, (float)texture->width, (float)texture->height), is_ghost ? ghost_tint : plain);
+    place = art->body_place;
+    place.x = place.x - camera_x;
+    draw_part(body, place, rect(0.0f, 0.0f, (float)texture->width, (float)texture->height), is_ghost ? ghost_tint : plain);
     return 1;
 }
 
 //* native func_ov005_020d40c0 swaps the junkyard for the ghost one on the white flash of a pick
 static void draw_title_backdrop(float camera_x)
 {
-    const char *name;
     int is_ghost;
 
     is_ghost = phase == TITLE_PHASE_HOLDING || phase == TITLE_PHASE_HIDING;
-    if (!texture_cache_sharp_art_is_on() && ((is_ghost && draw_hd_backdrop(camera_x, 1)) || draw_hd_backdrop(camera_x, 0))) {
+    if ((is_ghost && draw_room(camera_x, 1)) || draw_room(camera_x, 0)) {
         return;
     }
-    name = is_ghost && texture_is_ready(TITLE_GHOST_JUNKYARD_NAME) ? TITLE_GHOST_JUNKYARD_NAME : TITLE_JUNKYARD_NAME;
-    if (!texture_cache_sharp_art_is_on() || !texture_is_ready(name)) {
-        draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
-        return;
-    }
-    draw_screen_texture(name, -camera_x, JUNKYARD_Y, SCREEN_WIDTH, 1.0f);
+    draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
 }
 
 static void draw_boot_logo(void)

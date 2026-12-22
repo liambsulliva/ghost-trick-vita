@@ -324,7 +324,7 @@ def bake_text_and_menus(art, set_description, scripts, arm9, cartridge, rom_path
     staff_paths, staff_sizes = ds_staff_roll.bake(arm9, cartridge.sprites, language, record)
     art["texture_paths"] = art["texture_paths"] + staff_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **staff_sizes)
-    title_paths, title_sizes = ds_title.bake(arm9, cartridge.sprites, language, record)
+    title_paths, title_sizes = ds_title.bake(cartridge.sprites, record)
     art["texture_paths"] = art["texture_paths"] + title_paths
     art["texture_sizes"] = dict(art["texture_sizes"], **title_sizes)
     if "people" in pause:

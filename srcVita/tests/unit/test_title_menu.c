@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
@@ -550,8 +551,10 @@ static void test_the_ds_title_never_asks_for_the_remastered_notebook_art(void)
 static void start_with_ds_art(int with_save)
 {
     start_with_art(with_save);
-    fake_files_add_rgba_texture("set/textures/title_junkyard.gtex", 256, 192);
-    fake_files_add_rgba_texture("set/textures/title_junkyard_ghost.gtex", 256, 192);
+    fake_files_add_rgba_texture("set/textures/ds_plate_9.gtex", 1024, 384);
+    fake_files_add_rgba_texture("set/textures/ds_plate_9-soul.gtex", 1024, 384);
+    fake_files_add_rgba_texture("set/textures/ds_sprite_251.gtex", 72, 96);
+    texture_cache_init("set/textures", 32u << 20);
     texture_cache_use_sharp_art(1);
 }
 
@@ -580,23 +583,68 @@ static int draws_of(const char *name)
     return count;
 }
 
-static void test_the_ds_title_shows_the_junkyard_and_a_pick_turns_it_to_the_ghost_one(void)
+static const struct fake_draw *draw_of(const char *name)
+{
+    const struct cached_texture *texture;
+    int index;
+
+    texture = texture_cache_use_or_start_loading(name);
+    for (index = 0; texture != NULL && index < fake_renderer_draw_count(); index++) {
+        if (!fake_renderer_draw(index)->is_filled_rect && fake_renderer_draw(index)->texture == texture->texture) {
+            return fake_renderer_draw(index);
+        }
+    }
+    return NULL;
+}
+
+//* chapter 1 puts the body's animation, whose corner is at -240, -128, on this spot of the room
+#define DS_BODY_ROOM_X 631.0f
+#define DS_BODY_ROOM_Y 384.0f
+
+static void test_the_ds_title_lays_the_body_where_the_room_has_it(void)
+{
+    const struct fake_draw *plate;
+    const struct fake_draw *body;
+    float scale;
+
+    start_with_ds_art(1);
+    open_until_shown();
+    (void)cover();
+    plate = draw_of(TITLE_DS_JUNKYARD_NAME);
+    body = draw_of(TITLE_DS_BODY_NAME);
+    CHECK(plate != NULL && body != NULL);
+    if (plate != NULL && body != NULL) {
+        scale = plate->screen_area.width / (plate->texture_area.width * 1024.0f);
+        CHECK(fabsf(scale - 3.75f) < 0.001f);
+        CHECK(fabsf(plate->screen_area.height / (plate->texture_area.height * 384.0f) - scale) < 0.001f);
+        CHECK(fabsf(body->screen_area.width - 72.0f * scale) < 0.01f);
+        CHECK(fabsf(body->screen_area.height - 96.0f * scale) < 0.01f);
+        CHECK(fabsf(plate->texture_area.x * 1024.0f + body->screen_area.x / scale - (DS_BODY_ROOM_X - 240.0f)) < 0.01f);
+        CHECK(fabsf(plate->texture_area.y * 384.0f + body->screen_area.y / scale - (DS_BODY_ROOM_Y - 128.0f)) < 0.01f);
+    }
+    texture_cache_use_sharp_art(0);
+}
+
+static void test_the_ds_title_shows_the_body_in_its_room_and_a_pick_turns_both_to_ghosts(void)
 {
     start_with_ds_art(1);
     open_until_shown();
     (void)cover();
-    CHECK_INT(draws_of(TITLE_JUNKYARD_NAME), 1);
-    CHECK_INT(draws_of(TITLE_GHOST_JUNKYARD_NAME), 0);
+    CHECK_INT(draws_of(TITLE_DS_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_DS_BODY_NAME), 1);
+    CHECK_INT(draws_of(TITLE_DS_GHOST_JUNKYARD_NAME), 0);
     CHECK_INT(draws_of("pause_backdrop"), 0);
     press(INPUT_CROSS);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_HOLDING);
     (void)cover();
-    CHECK_INT(draws_of(TITLE_JUNKYARD_NAME), 0);
-    CHECK_INT(draws_of(TITLE_GHOST_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_DS_JUNKYARD_NAME), 0);
+    CHECK_INT(draws_of(TITLE_DS_BODY_NAME), 0);
+    CHECK_INT(draws_of(TITLE_DS_GHOST_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_DS_GHOST_BODY_NAME), 1);
     wait_steps(HOLD_STEPS + FADE_STEPS / 2);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_HIDING);
     (void)cover();
-    CHECK_INT(draws_of(TITLE_GHOST_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_DS_GHOST_JUNKYARD_NAME), 1);
     texture_cache_use_sharp_art(0);
 }
 
@@ -638,20 +686,21 @@ static void test_the_title_opens_before_its_ghost_pictures_and_a_pick_without_th
 
     for (is_ds = 0; is_ds < 2; is_ds++) {
         start_with_art(1);
+        texture_cache_init("set/textures", 32u << 20);
         if (is_ds) {
-            fake_files_add_rgba_texture("set/textures/title_junkyard.gtex", 256, 192);
+            fake_files_add_rgba_texture("set/textures/ds_plate_9.gtex", 1024, 384);
+            fake_files_add_rgba_texture("set/textures/ds_sprite_251.gtex", 72, 96);
             texture_cache_use_sharp_art(1);
         } else {
             fake_files_add_rgba_texture("set/textures/st01-01.gtex", 1440, 1080);
             fake_files_add_rgba_texture("set/textures/st01_cicel_003_00.gtex", 200, 208);
-            texture_cache_init("set/textures", 32u << 20);
         }
-        fake_reader_never_finish(is_ds ? "title_junkyard_ghost" : "st01-01-soul");
+        fake_reader_never_finish(is_ds ? TITLE_DS_GHOST_JUNKYARD_NAME : TITLE_HD_GHOST_JUNKYARD_NAME);
         open_until_shown();
         press(INPUT_CROSS);
         CHECK_INT(title_menu_phase(), TITLE_PHASE_HOLDING);
         (void)cover();
-        CHECK_INT(draws_of(is_ds ? TITLE_JUNKYARD_NAME : TITLE_HD_JUNKYARD_NAME), 1);
+        CHECK_INT(draws_of(is_ds ? TITLE_DS_JUNKYARD_NAME : TITLE_HD_JUNKYARD_NAME), 1);
         CHECK_INT(draws_of("pause_backdrop"), 0);
         texture_cache_use_sharp_art(0);
     }
@@ -864,7 +913,8 @@ static void test_a_set_without_the_logo_opens_the_title_at_once(void)
 
 int main(void)
 {
-    test_the_ds_title_shows_the_junkyard_and_a_pick_turns_it_to_the_ghost_one();
+    test_the_ds_title_lays_the_body_where_the_room_has_it();
+    test_the_ds_title_shows_the_body_in_its_room_and_a_pick_turns_both_to_ghosts();
     test_a_set_without_the_junkyard_keeps_the_gear_picture();
     test_the_buttons_of_both_sets_frame_the_body_and_never_cover_it();
     test_the_remastered_title_shows_the_body_in_the_junkyard_and_a_pick_turns_both_to_ghosts();
