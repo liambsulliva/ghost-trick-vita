@@ -4890,6 +4890,16 @@ The app now paints the black at the sides again after the room's effects (`scene
 
 Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect, and movies 134 and 135, in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades at the side and at the top. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
 
+### 583. A second effect with the same name replaced the first
+
+Some scripts start two effects under one name, such as the smoke `kemuri` (165) in `st04_game003` and the darkness `goggles` (151) in `st03_game012`. The port kept one class effect for each name, so the second start wiped the first. Movie effects already shared names correctly.
+
+Native `func_02052ad8` makes a new sprite every time and never looks for a name in use. Neither of its callers (`func_02007cd4` and `func_020276fc`) removes an older one first. Commands by name still reach every match (`func_02026d34`).
+
+`script_view_class_effect_spawned` now takes the next free slot. With no slot left it starts nothing, as movie effects do, where it used to wipe the first one. Two full darknesses look like one, because the dark cover keeps the darker level at each pixel. In the kitchen only a few faint puffs by the stove change. The class: every class effect, in both sets. It needs no bake.
+
+Guard: `tests/unit/test_effects_keep_their_own_setup.c` starts two under one name, checks that both draw, fills every slot, and checks that a delete by name removes them all.
+
 ### 590. One page's height tag moved every page of a DS narration
 
 In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.

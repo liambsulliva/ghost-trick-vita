@@ -430,6 +430,8 @@ MUTATIONS = [
     ("src/app/script_soul.c", "\"timeleap\", \"jump\", ticks > 0 ? ticks : TIME_JUMP_AFTER_TICKS);", "\"timeleap\", \"jump\", machine->time_jump_movie_ticks > 0 ? machine->time_jump_movie_ticks : TIME_JUMP_AFTER_TICKS);"),
     ("src/app/script_tables.c", "    case 0x5:\n    case 0xa:", "    case 0xa:"),
     ("src/app/script_view.c", "*screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * pixels;", "*screen_x = effect->x * pixels;"),
+    ("src/app/script_view.c", "slot < VIEW_CLASS_EFFECT_MAX && class_effects[slot].in_use; slot++", "slot < VIEW_CLASS_EFFECT_MAX && class_effects[slot].in_use && strcmp(class_effects[slot].name, name) != 0; slot++"),
+    ("src/app/script_view.c", "    if (slot == VIEW_CLASS_EFFECT_MAX) {\n        return;\n    }", "    slot = slot % VIEW_CLASS_EFFECT_MAX;"),
     ("src/app/script_view.c", "    draw_class_effects(1);\n    scene_view_draw_black_beside_art(scene_stage_view());", "    draw_class_effects(1);"),
     ("src/app/scene_view.c", "objects_stop_at = stage->plate_count > 0 ? &room_edges : NULL;", "objects_stop_at = stage->plate_count < 0 ? &room_edges : NULL;"),
     ("src/app/scene_view.c", "    if (stage->world_is_covered || stage->plate_count == 0) {\n        return;\n    }\n    art = scene_view_art_on_screen(stage);", "    art = scene_view_art_on_screen(stage);"),
