@@ -107,6 +107,44 @@ static void test_a_movie_as_big_as_the_ds_screen_fills_the_wide_view(void)
     CHECK(fabsf(area_drawn().width - 720.0f) < 0.01f);
 }
 
+static void read_a_movie(int effect_id, const char *frames, float x)
+{
+    char text[512];
+
+    spawn(effect_id, 8, 8, x, 0.0f, 300.0f, 120.0f);
+    script_tables_clear(&tables);
+    snprintf(text, sizeof(text), "fxmovie light 1 1 0 -1 1\nfxpiece 0 0 0 1 1 0 0 1 1\n%seffect %d movie light 0 1 0 0\n", frames, effect_id);
+    CHECK(script_tables_read_effects(&tables, text, (unsigned int)strlen(text)));
+    script_view_start(&tables);
+    script_view_effect_spawned(script_tables_find_effect(&tables, effect_id), "light", x, 0.0f);
+}
+
+static void test_static_drawn_as_two_halves_fills_the_wide_view(void)
+{
+    const char *left_half = "fxframe 0 1 -128 -96 0 -96 0 96 -128 96\n";
+
+    read_a_movie(0x3c, left_half, 0.0f);
+    check_area(area_drawn(), 0.0f, 272.0f - 360.0f, 480.0f, 720.0f);
+    read_a_movie(0x3c, left_half, 128.0f);
+    check_area(area_drawn(), 480.0f, 272.0f - 360.0f, 480.0f, 720.0f);
+}
+
+static void test_every_frame_of_a_movie_has_one_size(void)
+{
+    float narrowest = 9999.0f;
+    float widest = 0.0f;
+    int tick;
+
+    read_a_movie(0x2a, "fxframe 0 1 -84 -100 121 -100 121 90 -84 90\nfxframe 0 1 -142 -163 143 -163 143 123 -142 123\n", 0.0f);
+    for (tick = 0; tick < 4; tick++) {
+        narrowest = fminf(narrowest, area_drawn().width);
+        widest = fmaxf(widest, area_drawn().width);
+        script_view_advance();
+    }
+    CHECK(fabsf(narrowest - 205.0f * 3.75f) < 0.01f);
+    CHECK(fabsf(widest - 285.0f * 3.75f) < 0.01f);
+}
+
 static float side_label_opacity(void)
 {
     const struct fake_draw *draw;
@@ -147,6 +185,8 @@ int main(void)
 {
     test_the_camera_never_moves_an_effect_on_the_screen();
     test_a_movie_as_big_as_the_ds_screen_fills_the_wide_view();
+    test_static_drawn_as_two_halves_fills_the_wide_view();
+    test_every_frame_of_a_movie_has_one_size();
     test_the_clock_covers_the_side_label_until_it_fades();
     fake_files_reset();
     return test_finish("unit/effects_stay_on_the_screen");

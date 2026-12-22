@@ -25,6 +25,10 @@ void scene_view_stop(void);
 int scene_view_visible_art_is_loading(const struct scene_stage *stage);
 void scene_view_screen_to_world(const struct scene_stage *stage, float screen_x, float screen_y, float *x, float *y);
 void scene_view_world_to_screen(const struct scene_stage *stage, float x, float y, float *screen_x, float *screen_y);
+//* where the room's art is on the screen, with black around it
+struct renderer_rect scene_view_art_on_screen(const struct scene_stage *stage);
+//* covers again whatever an effect of the room drew past its art
+void scene_view_draw_black_around_art(const struct scene_stage *stage);
 float scene_view_narration_offset(const struct scene_stage *stage);
 void scene_view_forget_held_poses(void);
 struct renderer_color scene_view_color_at_level(int level);

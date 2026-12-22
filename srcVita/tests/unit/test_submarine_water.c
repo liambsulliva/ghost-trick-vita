@@ -50,6 +50,17 @@ static void show_the_water(int is_ds_art)
     fake_renderer_watch_triangles(NULL);
 }
 
+static int draws_with_art(void)
+{
+    int count = 0;
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        count += !fake_renderer_draw(index)->is_filled_rect;
+    }
+    return count;
+}
+
 static void test_the_strip_covers_the_screen_once(void)
 {
     int index;
@@ -71,11 +82,11 @@ static void test_the_darkness_covers_the_water_only_in_the_remaster(void)
     show_the_water(0);
     CHECK(triangle_count > 0);
     CHECK_INT(draws_before_the_water, 0);
-    CHECK_INT(fake_renderer_draw_count(), 2);
+    CHECK_INT(draws_with_art(), 2);
     show_the_water(1);
     CHECK(triangle_count > 0);
     CHECK_INT(draws_before_the_water, 1);
-    CHECK_INT(fake_renderer_draw_count(), 2);
+    CHECK_INT(draws_with_art(), 2);
 }
 
 static void test_the_waves_stay_in_place_when_the_camera_moves(void)

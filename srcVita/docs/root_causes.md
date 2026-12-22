@@ -2658,7 +2658,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
+Not done: the smoke puffs, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 580 replaced the smoke curtain. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -4731,6 +4731,36 @@ On the matched frames the middle tones are now within 4 levels of the PC. Sissel
 The objects needed no change. In the basement room at PC 1:28:59, a render of the same moment has the lamp, the two people and the wall within 13 levels of the PC. The blue objects are up to 15 levels brighter than there.
 
 Guard: `test_ghost_plates.py` puts the ramps under the app's own fine lines and compares them with levels read from the PC, and checks the three weights. Four mutations cover it.
+
+### 580. Kitchen smoke was a flat grey sheet
+
+In the kitchen scenes of Chapter 7, the port laid one even grey over the whole picture, and over the black beside the room too. On the PC (3:27:30 to 3:30:30) the smoke is thick at the ceiling and clears toward the floor. Root cause 333 drew it from a made-up shape and left the comparison open.
+
+Native `func_02048f9c` hangs cartridge texture 9 from the top of the DS screen, tinted 24 of 31 (`func_02048df4`). The texture is solid in its upper half and fades to clear in its lower half. At full size the smoke is 128 pixels high and only the fading half shows. While it grows (`func_02048ea0`), the fade slides down from the ceiling. Effect 168 covers the left half, for the panel of a call.
+
+`draw_smoke_curtain` now draws that fade and stops at the edges of the room's art. The class: effects 166, 167 and 168, in every room and both sets. It needs no bake.
+
+Guard: `tests/unit/test_smoke_curtain.c` checks the fade, the growth, the left half and the edges of the room.
+
+### 581. Static on tapes and calls left the sides open
+
+The static on the security tape in Chapter 6 covered the middle 720 pixels, and the tape's scene showed on both sides of it. On the PC it fills the picture (2:52:25).
+
+Effect 60 is half as wide as the DS screen, and a script places two side by side. Root cause 388 widened a movie only when one frame reached all four edges of the DS screen, so neither half counted. The test also ran on each frame. Effect 42 passed it on some frames and not on others, and changed size as it played.
+
+`on_screen_growth` now looks at the reach of the whole movie. A movie as tall as the DS screen that touches its left or right edge grows, and its place grows with it, so two halves still meet in the middle. The class: every effect in `script_effect_is_on_the_screen`. It needs no bake.
+
+Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks both halves, and that two frames of one movie have the same scale.
+
+### 582. Rising water ran on across the black beside a narrow room
+
+In the prison cells of Chapter 5 and the credits, a dark teal bar crossed the black on both sides of the room, along the bottom of the screen. It is the water of effect 270.
+
+Native `func_0204b560` moves 17 points, 16 pixels apart, so its water is 256 pixels wide, the width of a DS screen. The port repeats the points across the wider view. It also painted the black beside a narrow room before it drew the room's effects, so any effect could reach past the art.
+
+The app now paints that black again after the room's effects (`draw_effects`). The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
+
+Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
 
 ## Still open
 
