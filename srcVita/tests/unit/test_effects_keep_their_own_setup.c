@@ -17,6 +17,9 @@
 #define FLASH_THAT_IGNORES_THE_HALT 0x6
 #define LIGHT_THAT_HIDES 0xeb
 #define SMOKE_CURTAIN 166
+#define SMOKE_CURTAIN_WHOLE 167
+#define SMOKE_CURTAIN_LEFT_HALF 168
+#define MORE_THAN_THE_VIEW_HOLDS 40
 #define FRAMES 10
 #define DRAWS_MAX 8
 
@@ -181,8 +184,44 @@ static void test_an_effect_without_a_movie_stands_still_too(void)
     CHECK(fabsf(curtain_height_after(40) - before) > 0.001f);
 }
 
+static int curtains_as_wide_as(float width)
+{
+    int count;
+    int index;
+
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        count = count + (fabsf(fake_renderer_draw(index)->screen_area.width - width) < 0.1f);
+    }
+    return count;
+}
+
+static void test_two_effects_without_a_movie_can_share_a_name(void)
+{
+    int index;
+
+    open_a_room();
+    scene_stage_add_plate("room", 0.0f, 0.0f, 480.0f, 192.0f);
+    script_view_class_effect_spawned(class_effects_find(SMOKE_CURTAIN_WHOLE), "smoke", 0.0f, 0.0f);
+    script_view_class_effect_spawned(class_effects_find(SMOKE_CURTAIN_LEFT_HALF), "smoke", 0.0f, 0.0f);
+    script_view_advance();
+    CHECK_INT(curtains_as_wide_as((float)RENDERER_WIDTH), 1);
+    CHECK_INT(curtains_as_wide_as((float)RENDERER_WIDTH / 2.0f), 1);
+    for (index = 0; index < MORE_THAN_THE_VIEW_HOLDS; index++) {
+        script_view_class_effect_spawned(class_effects_find(SMOKE_CURTAIN_LEFT_HALF), "more", 0.0f, 0.0f);
+    }
+    CHECK_INT(curtains_as_wide_as((float)RENDERER_WIDTH), 1);
+    script_view_effect_deleted("smoke");
+    script_view_effect_deleted("more");
+    CHECK_INT(curtains_as_wide_as((float)RENDERER_WIDTH), 0);
+    CHECK_INT(curtains_as_wide_as((float)RENDERER_WIDTH / 2.0f), 0);
+}
+
 int main(void)
 {
+    test_two_effects_without_a_movie_can_share_a_name();
     test_jets_that_share_a_name_keep_their_own_size_and_turn();
     test_a_movie_stands_still_while_the_world_is_halted();
     test_a_fade_waits_with_its_movie();
