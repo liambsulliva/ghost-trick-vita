@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "fate_meter.h"
 #include "text_lines.h"
 #include "ui_clips.h"
 
@@ -27,7 +28,7 @@ static int read_clip_line(struct ui_clips *clips, const char *line)
 
 static int read_element_line(struct ui_clips *clips, const char *line)
 {
-    static const char *const kind_words[] = { "sprite", "rect", "band", "reveal", "hourglass", "card_part" };
+    static const char *const kind_words[] = { "sprite", "rect", "band", "reveal", "hourglass", "card_part", "fate_meter" };
     struct ui_element *element;
     char kind_word[16];
     unsigned int index;
@@ -136,6 +137,26 @@ const struct ui_clip *ui_clips_find(const struct ui_clips *clips, const char *na
         }
     }
     return NULL;
+}
+
+//* a banner with an hourglass stays until the sand has settled, and only the two levels tell how long that is
+int ui_clips_ticks(const struct ui_clips *clips, const struct ui_clip *clip, int level_from, int level_to)
+{
+    int ticks;
+    int index;
+
+    ticks = clip->frame_count;
+    for (index = clip->first_element; index < clip->first_element + clip->element_count; index++) {
+        const struct ui_element *element;
+        int meter_ends;
+
+        element = &clips->elements[index];
+        if (element->kind == UI_ELEMENT_FATE_METER) {
+            meter_ends = (int)ui_element_value(clips, element, UI_PROP_WINDOW, 0.0f, 0.0f) + fate_meter_ticks(level_from, level_to);
+            ticks = meter_ends > ticks ? meter_ends : ticks;
+        }
+    }
+    return ticks;
 }
 
 float ui_element_value(const struct ui_clips *clips, const struct ui_element *element, enum ui_element_prop prop, float frame, float value_when_missing)

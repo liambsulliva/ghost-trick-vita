@@ -50,10 +50,20 @@ static void test_rejects_bad_lines(void)
     CHECK(!read_text("nonsense\n"));
 }
 
+static void test_a_banner_lasts_as_long_as_its_hourglass(void)
+{
+    CHECK(read_text("clip GLASS 100\nelement sprite pic 1 1 1\nclip PLAIN 114\nelement sprite pic 1 1 1\nclip A 142\nelement fate_meter GLASS 1 1 1\ntrack window 0 2\nclip B 400\nelement fate_meter GLASS 1 1 1\ntrack window 0 2\n"));
+    CHECK_INT(ui_clips_ticks(&clips, ui_clips_find(&clips, "PLAIN"), 2, 3), 114);
+    CHECK_INT(ui_clips_ticks(&clips, ui_clips_find(&clips, "A"), 1, 2), 153);
+    CHECK_INT(ui_clips_ticks(&clips, ui_clips_find(&clips, "A"), 2, 3), 178);
+    CHECK_INT(ui_clips_ticks(&clips, ui_clips_find(&clips, "B"), 2, 3), 400);
+}
+
 int main(void)
 {
     test_reads_clips_elements_and_tracks();
     test_values_interpolate_and_clamp();
     test_rejects_bad_lines();
+    test_a_banner_lasts_as_long_as_its_hourglass();
     return test_finish("unit/ui_clips");
 }
