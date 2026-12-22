@@ -464,7 +464,7 @@ static void report_the_flames(struct script_machine *machine)
         }
         flame.is_shown = soul->is_on && !is_off;
         flame.is_dim = !is_bright;
-        flame.is_under_the_dark = rules->cores_are_under_the_dark;
+        flame.is_in_front = rules->cores_are_in_front;
         if (flame.is_shown && !flame.is_active) {
             //* native func_0205c250 draws a waiting flame on its own, so a swap or a joined corpse takes only the dot
             flame.has_core = object_can_be_a_core(&machine->objects[object], slot) && !script_exchange_draws_the_core(machine, object, slot) && !script_soul_is_joined_to_a_corpse(machine);
@@ -1863,8 +1863,8 @@ static int set_flames(struct script_ghost_rules *rules, const char *arg)
         { "SoulFireColorActive:Off", &rules->waiting_flames_are_bright, 0 },
         { "BossFireColorActive:On", &rules->boss_flame_is_bright, 1 },
         { "BossFireColorActive:Off", &rules->boss_flame_is_bright, 0 },
-        { "CoreAndFirePrio:On", &rules->cores_are_under_the_dark, 1 },
-        { "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 0 },
+        { "CoreAndFirePrio:On", &rules->cores_are_in_front, 1 },
+        { "CoreAndFirePrio:Off", &rules->cores_are_in_front, 0 },
     };
     unsigned int index;
 

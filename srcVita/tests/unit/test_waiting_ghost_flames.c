@@ -164,13 +164,13 @@ static void test_a_script_turns_every_core_off_and_some_back_on(void)
 static void test_a_script_puts_the_cores_and_flames_under_the_dark(void)
 {
     put_three_ghosts_in_view();
-    CHECK(!flames[SCRIPT_GHOST_CICEL].is_under_the_dark);
+    CHECK(!flames[SCRIPT_GHOST_CICEL].is_in_front);
     script_soul_run_command(&machine, "Exception", "CoreAndFirePrio:On");
     look();
-    CHECK(flames[SCRIPT_GHOST_CICEL].is_under_the_dark && flames[SCRIPT_GHOST_MISSILE].is_under_the_dark);
+    CHECK(flames[SCRIPT_GHOST_CICEL].is_in_front && flames[SCRIPT_GHOST_MISSILE].is_in_front);
     script_soul_run_command(&machine, "Exception", "CoreAndFirePrio:Off");
     look();
-    CHECK(!flames[SCRIPT_GHOST_CICEL].is_under_the_dark);
+    CHECK(!flames[SCRIPT_GHOST_CICEL].is_in_front);
 }
 
 static int line_changes;

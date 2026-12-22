@@ -403,7 +403,7 @@ struct script_ghost_rules {
     int boss_flame_is_off;
     int waiting_flames_are_bright;
     int boss_flame_is_bright;
-    int cores_are_under_the_dark;
+    int cores_are_in_front;
 };
 
 struct script_soul {

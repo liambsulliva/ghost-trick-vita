@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "crc32.h"
+#include "native_depth.h"
 #include "script_classes.h"
 #include "script_tables.h"
 #include "text_lines.h"
@@ -782,11 +783,27 @@ int script_effect_takes_the_ghost_color(int effect_id)
     return effect_id == 0xce || (effect_id >= 0xf4 && effect_id <= 0xf6) || effect_id == 0x100;
 }
 
-//* native func_02066b80 gives these key 0x920 or more, and a beam's darkness has 0x560
-//* it gives 0x20 key 0x400, but the PC version draws it over the darkness too
-int script_effect_is_over_the_beams(int effect_id, int follows_the_ds)
+//* native func_02066b80 sets these, and func_02066af8 gives every other effect 0x800
+int script_effect_depth(int effect_id)
 {
-    return (effect_id == 0x20 && !follows_the_ds) || effect_id == 0x1e || effect_id == 0x1f || effect_id == 0x101 || script_effect_takes_the_ghost_color(effect_id);
+    static const struct {
+        int effect_id;
+        int depth;
+    } rows[] = {
+        { 0x01, 0x4a0 }, { 0x02, 0x4a0 }, { 0x03, 0x4a0 }, { 0x04, 0x4a0 }, { 0x05, 0xf0 }, { 0x07, 0x4a0 }, { 0x08, 0x4a0 }, { 0x09, 0x4a0 },
+        { 0x0a, 0 }, { 0x0b, 0 }, { 0x0c, 0 }, { 0x0d, 0 }, { 0x0e, 0x480 }, { 0x1e, 0x920 }, { 0x1f, 0x920 }, { 0x20, NATIVE_DEPTH_METEORITE_ARCS },
+        { 0x27, 0x5f0 }, { 0x2a, 0x5e0 }, { 0x2b, 0x600 }, { 0x3c, 0x600 }, { 0x3f, 0 }, { 0x55, 0x530 }, { 0x7f, 0x610 }, { 0xa2, 0x5f0 },
+        { 0xae, 0x5f0 }, { 0xce, 0x920 }, { 0xd8, 0x5f0 }, { 0xf0, 0x620 }, { 0xf4, 0x9a0 }, { 0xf5, 0x980 }, { 0xf6, 0x940 }, { 0x100, 0x920 },
+        { 0x101, 0x920 }, { 0x108, 0x530 }
+    };
+    unsigned int index;
+
+    for (index = 0; index < sizeof(rows) / sizeof(rows[0]); index++) {
+        if (rows[index].effect_id == effect_id) {
+            return rows[index].depth;
+        }
+    }
+    return NATIVE_DEPTH_EFFECT;
 }
 
 //* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the DS screen with y pointing up and leaves the camera out

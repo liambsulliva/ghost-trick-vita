@@ -24,6 +24,7 @@ struct scene_beam {
     struct scene_ramp half_width;
     struct scene_ramp cover_alpha;
     int is_on_the_screen;
+    int depth;
     int in_use;
 };
 
@@ -62,6 +63,7 @@ void scene_effects_reset(struct scene_effects *effects);
 void scene_effects_advance(struct scene_effects *effects, unsigned long long elapsed_us);
 void scene_effects_create_beam(struct scene_effects *effects, const char *name, float apex_x, float apex_y, float base_x, float base_y, float half_width);
 void scene_effects_pin_beam(struct scene_effects *effects, const char *name, int is_on_the_screen);
+void scene_effects_layer_beam(struct scene_effects *effects, const char *name, int layer);
 void scene_effects_animate_beam(struct scene_effects *effects, const char *name, float base_x, float base_y, float half_width, int ticks);
 void scene_effects_move_beam_apex(struct scene_effects *effects, const char *name, float apex_x, float apex_y, int ticks);
 void scene_effects_ramp_beam_cover(struct scene_effects *effects, const char *name, float cover_alpha, int ticks);
@@ -73,6 +75,7 @@ void scene_effects_set_mask(struct scene_effects *effects, int should_be_on);
 void scene_effects_delete_iris(struct scene_effects *effects, const char *name);
 int scene_effects_any_iris(const struct scene_effects *effects);
 int scene_effects_any_open_beam(const struct scene_effects *effects);
+int scene_effects_open_beam_depth(const struct scene_effects *effects);
 int scene_effects_beam_is_open(const struct scene_beam *beam);
 int scene_effects_iris_is_drawn(const struct scene_effects *effects, const struct scene_iris *iris);
 float scene_effects_iris_radius(const struct scene_iris *iris);

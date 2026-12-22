@@ -4,6 +4,8 @@
 #include "fakes/fake_reader.h"
 #include "fakes/fake_renderer.h"
 #include "fakes/fake_texture_files.h"
+#include "class_effects.h"
+#include "dark_cover.h"
 #include "scene_effects.h"
 #include "scene_stage.h"
 #include "scene_view.h"
@@ -45,6 +47,7 @@ static int views_that_draw(int effect_id)
     fake_reader_reset();
     fake_files_add_rgba_texture("assets/textures/fx_light_00.gtex", PAGE_SIDE, PAGE_SIDE);
     fake_files_add_rgba_texture("assets/textures/fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX ".gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_files_add_rgba_texture("assets/textures/soul_spokes.gtex", 4, 4);
     texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
     texture_cache_load_now("fx_light_00");
     texture_cache_load_now("fx_light_00" TEXTURE_CACHE_GRAYSCALE_SUFFIX);
@@ -159,10 +162,11 @@ static int draw_index(int is_the_darkness)
     return -1;
 }
 
-static void put_up_a_beam(int effect_id)
+static void put_up_a_beam(int effect_id, int layer)
 {
     CHECK(views_that_draw(effect_id) & GHOST_VIEW);
     scene_effects_create_beam(scene_stage_effects(), "spot", 128.0f, 0.0f, 128.0f, 180.0f, 40.0f);
+    scene_effects_layer_beam(scene_stage_effects(), "spot", layer);
     scene_effects_ramp_beam_cover(scene_stage_effects(), "spot", 1.0f, 0);
     scene_effects_set_cover_mask(scene_stage_effects(), 1, 0, 0.0f, 0);
     fake_renderer_clear_draws();
@@ -180,14 +184,51 @@ static int darkness_count(void)
     return count;
 }
 
-static void check_the_effect_and_a_beam(int effect_id, int is_over_the_beam)
+static void check_the_effect_and_a_beam(int effect_id, int layer, int is_over_the_beam)
 {
-    put_up_a_beam(effect_id);
-    script_view_draw_on_world();
-    scene_view_draw_covers(scene_stage_view());
-    CHECK_INT(darkness_count(), 1);
-    CHECK(draw_index(0) >= 0 && draw_index(1) >= 0);
-    CHECK_INT(draw_index(0) > draw_index(1), is_over_the_beam);
+    int is_ds_art;
+
+    for (is_ds_art = 0; is_ds_art < 2; is_ds_art++) {
+        put_up_a_beam(effect_id, layer);
+        texture_cache_use_sharp_art(is_ds_art);
+        script_view_draw_on_world();
+        scene_view_draw_covers(scene_stage_view());
+        texture_cache_use_sharp_art(0);
+        CHECK_INT(darkness_count(), 1);
+        CHECK(draw_index(0) >= 0 && draw_index(1) >= 0);
+        CHECK_INT(draw_index(0) > draw_index(1), is_over_the_beam);
+    }
+}
+
+static void test_the_darkness_of_a_room_covers_the_effects_behind_it(void)
+{
+    static const struct {
+        int effect_id;
+        int is_over_the_dark;
+    } rows[] = { { 1, 1 }, { 6, 0 }, { 0x27, 1 }, { 0x86, 0 }, { 0x87, 0 }, { 0xa2, 1 }, { 0xf4, 0 } };
+    unsigned int row;
+    int is_ds_art;
+
+    for (row = 0; row < sizeof(rows) / sizeof(rows[0]); row++) {
+        for (is_ds_art = 0; is_ds_art < 2; is_ds_art++) {
+            int cover;
+            int index;
+
+            CHECK(views_that_draw(rows[row].effect_id) & LIVING_WORLD);
+            script_view_soul_changed(0, 0);
+            script_view_class_effect_spawned(class_effects_find(151), "dark", 0.0f, 0.0f);
+            texture_cache_use_sharp_art(is_ds_art);
+            fake_renderer_clear_draws();
+            script_view_draw_on_world();
+            texture_cache_use_sharp_art(0);
+            cover = -1;
+            for (index = 0; index < fake_renderer_draw_count(); index++) {
+                cover = fake_renderer_texture_width(fake_renderer_draw(index)->texture) == DARK_COVER_WIDTH ? index : cover;
+            }
+            CHECK(cover >= 0 && draw_index(0) >= 0);
+            CHECK_INT(draw_index(0) > cover, rows[row].is_over_the_dark);
+        }
+    }
 }
 
 static int draws_before_the_spokes;
@@ -202,26 +243,30 @@ static void note_the_spokes(renderer_texture texture, const struct renderer_vert
     }
 }
 
-static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
+static void test_a_beam_and_an_effect_follow_their_native_keys(void)
 {
-    static const int over[] = { 0x1e, 0x1f, 0x20, 0x101, 0xce, 0xf4, 0xf5, 0xf6, 0x100 };
-    static const int under[] = { 1, 13 };
+    static const int beam_keys[] = { 0x560, 0x620, 0x450, 0x620, 0x462 };
+    static const struct {
+        int effect_id;
+        int key;
+    } rows[] = {
+        { 1, 0x4a0 }, { 5, 0xf0 }, { 6, 0x800 }, { 13, 0 }, { 0x1e, 0x920 }, { 0x1f, 0x920 }, { 0x20, 0x400 }, { 0x101, 0x920 },
+        { 0xce, 0x920 }, { 0xf4, 0x9a0 }, { 0xf5, 0x980 }, { 0xf6, 0x940 }, { 0x100, 0x920 }
+    };
     unsigned int index;
+    int layer;
 
-    for (index = 0; index < sizeof(over) / sizeof(over[0]); index++) {
-        check_the_effect_and_a_beam(over[index], 1);
+    for (index = 0; index < sizeof(rows) / sizeof(rows[0]); index++) {
+        CHECK_INT(script_effect_depth(rows[index].effect_id), rows[index].key);
+        for (layer = 0; layer < 5; layer++) {
+            check_the_effect_and_a_beam(rows[index].effect_id, layer, rows[index].key < beam_keys[layer]);
+        }
     }
-    for (index = 0; index < sizeof(under) / sizeof(under[0]); index++) {
-        check_the_effect_and_a_beam(under[index], 0);
-    }
-    put_up_a_beam(0x20);
-    texture_cache_use_sharp_art(1);
-    script_view_draw_on_world();
-    scene_view_draw_covers(scene_stage_view());
-    CHECK(draw_index(0) >= 0 && draw_index(0) < draw_index(1));
-    texture_cache_use_sharp_art(0);
-    put_up_a_beam(0x101);
-    fake_files_add_rgba_texture("assets/textures/soul_spokes.gtex", 4, 4);
+}
+
+static void open_the_ghost_view_beside_a_beam(int layer)
+{
+    put_up_a_beam(0x101, layer);
     (void)texture_cache_load_now("soul_spokes");
     script_view_soul_changed(0, 0);
     script_view_soul_changed(1, 1);
@@ -231,12 +276,22 @@ static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
     fake_renderer_clear_draws();
     draws_before_the_spokes = -1;
     script_view_draw_on_world();
+}
+
+static void test_the_spokes_stay_behind_only_the_beams_in_front_of_them(void)
+{
+    open_the_ghost_view_beside_a_beam(4);
     CHECK(draws_before_the_spokes >= 0 && draws_before_the_spokes <= draw_index(1));
     draws_before_the_spokes = -1;
     script_view_draw_on_covers();
     CHECK_INT(draws_before_the_spokes, -1);
+    open_the_ghost_view_beside_a_beam(0);
+    CHECK_INT(draws_before_the_spokes, -1);
+    script_view_draw_on_covers();
+    CHECK(draws_before_the_spokes > draw_index(1));
     scene_effects_delete_beam(scene_stage_effects(), "spot");
     scene_effects_set_cover_mask(scene_stage_effects(), 0, 0, 0.0f, 0);
+    draws_before_the_spokes = -1;
     script_view_draw_on_world();
     CHECK_INT(draws_before_the_spokes, -1);
     script_view_draw_on_covers();
@@ -274,11 +329,11 @@ static int last_draw_this_wide(int width)
     return -1;
 }
 
-static void draw_a_core_and_a_flame_beside_a_beam(int is_ds_art, int is_under_the_dark)
+static void draw_a_core_and_a_flame_beside_a_beam(int is_ds_art, int is_in_front, int layer)
 {
-    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1, .is_under_the_dark = is_under_the_dark };
+    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1, .is_in_front = is_in_front };
 
-    put_up_a_beam(0x20);
+    put_up_a_beam(0x20, layer);
     fake_files_add_rgba_texture("assets/textures/soul_glow.gtex", GLOW_SIDE, GLOW_SIDE);
     fake_files_add_rgba_texture("assets/textures/soul_blob.gtex", FLAME_SIDE, FLAME_SIDE);
     (void)texture_cache_load_now("soul_glow");
@@ -295,19 +350,19 @@ static void draw_a_core_and_a_flame_beside_a_beam(int is_ds_art, int is_under_th
     CHECK(first_draw_this_wide(GLOW_SIDE) >= 0 && draw_index(0) >= 0);
 }
 
-static void test_a_script_puts_the_cores_behind_the_spotlights_darkness(void)
+static void test_a_spotlight_covers_the_soul_until_a_script_brings_it_forward(void)
 {
-    draw_a_core_and_a_flame_beside_a_beam(0, 0);
-    CHECK(first_draw_this_wide(GLOW_SIDE) > draw_index(1) && first_draw_this_wide(FLAME_SIDE) > draw_index(0));
-    draw_a_core_and_a_flame_beside_a_beam(0, 1);
-    CHECK_INT(first_draw_this_wide(GLOW_SIDE), last_draw_this_wide(GLOW_SIDE));
-    CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(1) && draw_index(1) < draw_index(0));
-    CHECK(first_draw_this_wide(FLAME_SIDE) > draw_index(0));
-    draw_a_core_and_a_flame_beside_a_beam(1, 0);
-    CHECK(first_draw_this_wide(GLOW_SIDE) > draw_index(1));
-    draw_a_core_and_a_flame_beside_a_beam(1, 1);
-    CHECK(first_draw_this_wide(GLOW_SIDE) < last_draw_this_wide(GLOW_SIDE));
-    CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(0) && draw_index(0) < draw_index(1));
+    int is_ds_art;
+
+    for (is_ds_art = 0; is_ds_art < 2; is_ds_art++) {
+        draw_a_core_and_a_flame_beside_a_beam(is_ds_art, 0, 0);
+        CHECK(!is_ds_art || first_draw_this_wide(GLOW_SIDE) < last_draw_this_wide(GLOW_SIDE));
+        CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(1));
+        CHECK(is_ds_art || last_draw_this_wide(FLAME_SIDE) < draw_index(1));
+        draw_a_core_and_a_flame_beside_a_beam(is_ds_art, 1, 4);
+        CHECK(first_draw_this_wide(GLOW_SIDE) < draw_index(1) && draw_index(1) < draw_index(0));
+        CHECK(is_ds_art ? last_draw_this_wide(GLOW_SIDE) > draw_index(0) : first_draw_this_wide(FLAME_SIDE) > draw_index(0));
+    }
 }
 
 int main(void)
@@ -327,8 +382,10 @@ int main(void)
         CHECK_INT(views_that_draw(living_only[index]), LIVING_WORLD);
     }
     test_the_marked_effects_take_the_color_of_the_ghost();
-    test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not();
-    test_a_script_puts_the_cores_behind_the_spotlights_darkness();
+    test_a_beam_and_an_effect_follow_their_native_keys();
+    test_the_darkness_of_a_room_covers_the_effects_behind_it();
+    test_the_spokes_stay_behind_only_the_beams_in_front_of_them();
+    test_a_spotlight_covers_the_soul_until_a_script_brings_it_forward();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");

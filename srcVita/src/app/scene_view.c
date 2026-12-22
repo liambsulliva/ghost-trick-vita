@@ -1280,8 +1280,7 @@ static void draw_world_layers(const struct scene_stage *stage)
     draw_black_around_art(&view);
 }
 
-//* native gives a beam's darkness key 0x560, the ghost view's spokes 0x490 and the soul 0x910 or more
-int scene_view_soul_is_over_the_beams(const struct scene_stage *stage)
+int scene_view_ghost_view_has_a_beam(const struct scene_stage *stage)
 {
     return stage->soul_mode_is_on && stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_open_beam(&stage->effects);
 }
@@ -1459,7 +1458,7 @@ int scene_view_light_reaches_the_film(const struct scene_effects *effects)
 
 void scene_view_draw_covers(const struct scene_stage *stage)
 {
-    if (!scene_view_soul_is_over_the_beams(stage)) {
+    if (!scene_view_ghost_view_has_a_beam(stage)) {
         scene_view_draw_beams(stage);
     }
     draw_layers_over_the_world(stage);

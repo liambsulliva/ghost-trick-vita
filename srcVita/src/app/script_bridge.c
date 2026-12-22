@@ -391,6 +391,11 @@ static void on_beam_pinned(const char *name, int is_on_the_screen)
     scene_effects_pin_beam(scene_stage_effects(), name, is_on_the_screen);
 }
 
+static void on_beam_layered(const char *name, int layer)
+{
+    scene_effects_layer_beam(scene_stage_effects(), name, layer);
+}
+
 static void on_beam_cover_ramped(const char *name, float cover_alpha, int ticks)
 {
     write_cue("beam", name);
@@ -1199,6 +1204,7 @@ static const struct script_outputs bridge_outputs = {
     .mask_fade_changed = on_mask_fade_changed,
     .beam_created = on_beam_created,
     .beam_pinned = on_beam_pinned,
+    .beam_layered = on_beam_layered,
     .beam_cover_ramped = on_beam_cover_ramped,
     .beam_width_ramped = on_beam_width_ramped,
     .beam_base_ramped = on_beam_base_ramped,
