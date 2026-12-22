@@ -579,6 +579,11 @@ static void report_soul_view(struct script_machine *machine)
     soul->view_objects_are_colored = 1;
 }
 
+void script_soul_report_view(struct script_machine *machine)
+{
+    report_soul_view(machine);
+}
+
 static void set_soul_view_with_effect(struct script_machine *machine, int is_on, int with_effect);
 
 static void start_time_leap(struct script_machine *machine)

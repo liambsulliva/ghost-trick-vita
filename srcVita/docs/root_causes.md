@@ -4748,6 +4748,20 @@ Still different: the remastered rows use the notebook's names, so they say Pigeo
 
 Guard: `test_script_ui_view` draws the notice for both sets, in a list and in an update, and with an older DS table. `test_banners_wait_for_play` and `test_phone_book_plates` check when it shows. `test_pause_people` checks the levels of the names, and `test_ds_phone_book.py` checks the plate in every language. Check the first list and the list after Trace Complete on the Vita in both sets.
 
+### 576. The phone book listed places by id and updated over the normal room
+
+In the DS footage at 0:32:45 the first list opens with the cursor on the new number. The port put it on Junkyard. At 0:42:10 the book adds the Luxurious Parlor first and Lynne's Apartment second, over a red room. PC does the same at 0:42:48. The port added them the other way round and left the room in its normal colors.
+
+**Native:** `func_0201f974` numbers each place as the player learns it (`entry->order = table->next++`). `func_0203853c` and `func_020385b4` turn to each new number in that order from `func_02037408`. `func_020326a4` and `func_02037274` put the room in the red ghost view for the book, whether it opens for a call or an update.
+
+**Causes:** the port kept no order, so the list and the updates went by place id. The cursor always started on the current place. Only a call turned the room red, and an update showed rows for numbers it hadn't added yet.
+
+**Fix:** `script_phone_book_learn_place` numbers each place when the player learns it, and the save keeps the numbers in `place_orders`. The list, the updates and the cursor use that order. An update turns the room red, waits 15 ticks for the flash like a call does, and turns the room back when it ends.
+
+The first call of autoplay now goes to the Parlor, because its step takes the row under the cursor. An older save has no numbers. Its places stay in id order, and anything learned later comes after them. The chapter starts need a new bake to carry the order. No art changes.
+
+Guard: `test_phone_book` checks the order and the cursor, `test_banners_wait_for_play` checks the red room, the wait and the rows of an update, and `test_game_save` checks that a save keeps the order.
+
 ## Still open
 
 A player can see or hear these:

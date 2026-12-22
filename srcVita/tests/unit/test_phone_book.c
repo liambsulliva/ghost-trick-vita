@@ -20,7 +20,7 @@ static struct script_input route_input;
 static struct script_route route;
 static char marks[MARK_MAX][96];
 static int mark_count;
-static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 32];
+static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 64];
 
 static void on_marked(const char *what, const char *name)
 {
@@ -59,9 +59,11 @@ static void put_u16(unsigned char *at, unsigned int value)
 #define PRESSES_PAST_THE_EDGE 5
 #define TOUCH_SCAN_STEP 4
 #define WAIT_WORD 1
-#define PLACE_WORD 12
+#define PLACE_WORD 16
+#define LEARNED_SECOND_WORD 8
+#define LEARNED_THIRD_WORD 12
 
-static unsigned int words[] = { 0x2f, 100, 0x76, 0, 4, 0, 0x76, 0, 22, 0, 0x77, 0, 0, 0x2f, 6000, 0x0 };
+static unsigned int words[] = { 0x2f, 100, 0x76, 0, 1, 0, 0x76, 0, 4, 0, 0x76, 0, 22, 0, 0x77, 0, 0, 0x2f, 6000, 0x0 };
 
 static void start_a_scene_that_opens_the_phone_book_later(const char *step_line)
 {
@@ -215,6 +217,22 @@ static void test_the_player_picks_any_place_the_book_offers(void)
     CHECK(was_marked("phone_book_answered movie place=1"));
 }
 
+static void test_the_list_follows_the_order_the_places_were_learned(void)
+{
+    words[LEARNED_SECOND_WORD] = 22;
+    words[LEARNED_THIRD_WORD] = 4;
+    start_a_scene_the_player_plays(4);
+    words[LEARNED_SECOND_WORD] = 4;
+    words[LEARNED_THIRD_WORD] = 22;
+    wait_for_the_book();
+    CHECK_INT(machine.phone_book.places[0], 1);
+    CHECK_INT(machine.phone_book.places[1], 22);
+    CHECK_INT(machine.phone_book.places[2], 4);
+    CHECK_INT(machine.phone_book.cursor, 2);
+    press_on_the_pad(INPUT_CROSS);
+    CHECK_INT(machine.phone_book_place, 4);
+}
+
 static void test_the_player_stays_here_with_circle(void)
 {
     start_a_scene_the_player_plays(22);
@@ -237,7 +255,7 @@ static void test_a_book_opened_while_held_never_offers_stay_here(void)
     CHECK(machine.phone_book_is_open);
     press_on_the_pad(INPUT_CROSS);
     CHECK(!machine.phone_book_is_open);
-    CHECK_INT(machine.phone_book_place, 4);
+    CHECK_INT(machine.phone_book_place, 22);
 }
 
 static void test_the_book_waits_while_the_script_holds_it(void)
@@ -497,6 +515,7 @@ int main(void)
     test_stay_here_answers_the_phone_book_without_picking_a_place();
     test_a_book_opened_long_after_the_step_is_still_answered();
     test_the_player_picks_any_place_the_book_offers();
+    test_the_list_follows_the_order_the_places_were_learned();
     test_the_player_stays_here_with_circle();
     test_a_book_opened_while_held_never_offers_stay_here();
     test_the_book_waits_while_the_script_holds_it();

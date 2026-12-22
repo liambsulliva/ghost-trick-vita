@@ -15,15 +15,59 @@
 #define BOOK_RENAME_TICKS 120
 #define BOOK_DEMO_PLACE 0x16
 
-static void note_place(struct script_machine *machine, unsigned int place)
+void script_phone_book_learn_place(struct script_machine *machine, unsigned int place)
 {
-    if (place == 0 || place >= SCRIPT_PHONE_BOOK_MOST) {
+    int newest;
+    int index;
+
+    if (place == 0 || place >= SCRIPT_PHONE_BOOK_MOST || machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] != 0) {
         return;
     }
-    if (machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] == 0) {
-        machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] = 1;
-        machine->new_places = machine->new_places | (1u << place);
+    newest = 0;
+    for (index = 0; index < SCRIPT_PHONE_BOOK_MOST; index++) {
+        if (machine->place_orders[index] > newest) {
+            newest = machine->place_orders[index];
+        }
     }
+    machine->place_orders[place] = (unsigned char)(newest + 1);
+    machine->new_places = machine->new_places | (1u << place);
+}
+
+static void note_place(struct script_machine *machine, unsigned int place)
+{
+    script_phone_book_learn_place(machine, place);
+    if (place > 0 && place < SCRIPT_PHONE_BOOK_MOST && machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] == 0) {
+        machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] = 1;
+    }
+}
+
+//* native func_0201f974 numbers each place as it is learned, a save from before the numbers goes by id
+static int comes_before(const struct script_machine *machine, int first, int second)
+{
+    int order;
+
+    order = (int)machine->place_orders[first] - (int)machine->place_orders[second];
+    return order < 0 || (order == 0 && first < second);
+}
+
+static int list_places(const struct script_machine *machine, int *places)
+{
+    int count;
+    int place;
+    int at;
+
+    count = 0;
+    for (place = FIRST_PLACE; place < SCRIPT_PHONE_BOOK_MOST; place++) {
+        if (machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][place] == 0) {
+            continue;
+        }
+        for (at = count; at > 0 && comes_before(machine, place, places[at - 1]); at--) {
+            places[at] = places[at - 1];
+        }
+        places[at] = place;
+        count = count + 1;
+    }
+    return count;
 }
 
 int script_phone_book_takes_the_trace(struct script_machine *machine)
@@ -56,16 +100,30 @@ void script_phone_book_start_demo(struct script_machine *machine)
     }
 }
 
-static int next_place(unsigned int places)
+static int next_place(const struct script_machine *machine, unsigned int places)
 {
+    int next;
     int place;
 
+    next = 0;
     for (place = FIRST_PLACE; places != 0 && place < SCRIPT_PHONE_BOOK_MOST; place++) {
-        if (places & (1u << place)) {
-            return place;
+        if ((places & (1u << place)) && (next == 0 || comes_before(machine, place, next))) {
+            next = place;
         }
     }
-    return 0;
+    return next;
+}
+
+//* native func_020326a4 turns the room red under the update, as it does for a call
+static void show_the_red_room(struct script_machine *machine, int is_on)
+{
+    machine->phone_view_is_on = is_on;
+    if (machine->outputs->soul_vision_changed != NULL) {
+        machine->outputs->soul_vision_changed(is_on, 1);
+    }
+    if (is_on) {
+        script_soul_report_view(machine);
+    }
 }
 
 int script_phone_book_step_update(struct script_machine *machine)
@@ -75,23 +133,29 @@ int script_phone_book_step_update(struct script_machine *machine)
 
     book = &machine->phone_book;
     if (book->update_ticks > 0) {
+        book->update_age++;
         book->update_ticks--;
         if (book->update_ticks > 0) {
             return 1;
         }
     }
-    place = next_place(book->update_places);
+    place = next_place(machine, book->update_places);
     if (place != 0) {
         book->update_places &= ~(1u << place);
         book->update_ticks = book->update_is_rename ? BOOK_RENAME_TICKS : BOOK_NUMBER_TICKS;
         if (book->update_place == 0) {
             book->update_ticks += BOOK_ENTER_TICKS + BOOK_REVEAL_TICKS;
+            book->update_age = 0;
+            show_the_red_room(machine, 1);
         }
         if (book->update_places == 0) {
             book->update_ticks += BOOK_LEAVE_TICKS;
         }
         book->update_place = place;
         return 1;
+    }
+    if (book->update_place != 0) {
+        show_the_red_room(machine, 0);
     }
     book->update_place = 0;
     book->update_is_rename = 0;
@@ -102,7 +166,8 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
 {
     struct script_phone_book *book;
     char detail[64];
-    int id;
+    unsigned int new_places;
+    int index;
 
     book = &machine->phone_book;
     book->opened_at = machine->tick;
@@ -116,6 +181,7 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
     book->shows_new_number = book->stay_is_refused && !book->is_traced && machine->new_places != 0;
     note_place(machine, FIRST_PLACE);
     note_place(machine, place);
+    new_places = machine->new_places;
     if (book->shows_new_number) {
         machine->new_places = 0;
     }
@@ -127,15 +193,12 @@ void script_phone_book_open(struct script_machine *machine, unsigned int mode, u
         machine->phone_book_is_open = 1;
         return;
     }
-    for (id = 1; id < SCRIPT_PHONE_BOOK_MOST; id++) {
-        if (machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][id] == 0) {
-            continue;
+    book->count = list_places(machine, book->places);
+    for (index = 0; index < book->count; index++) {
+        //* native func_02037408 turns to each new number, so the list opens on the last one
+        if (book->shows_new_number ? (new_places & (1u << book->places[index])) != 0 : book->places[index] == (int)place) {
+            book->cursor = index;
         }
-        if (id == (int)place) {
-            book->cursor = book->count;
-        }
-        book->places[book->count] = id;
-        book->count = book->count + 1;
     }
     machine->phone_book_is_open = 1;
 }
@@ -235,6 +298,8 @@ void script_phone_book_choose(struct script_machine *machine, int choice)
 
 void script_phone_book_fill_view(const struct script_machine *machine, struct script_hud_view *view)
 {
+    int places[SCRIPT_PHONE_BOOK_MOST];
+    int count;
     int index;
 
     view->phone_book_next_level = 0;
@@ -244,25 +309,27 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
         int remaining;
 
         remaining = machine->phone_book.update_ticks - (machine->phone_book.update_places == 0 ? BOOK_LEAVE_TICKS : 0);
-        place = view->phone_book_is_update ? machine->phone_book.update_place : next_place(machine->phone_book.update_places);
-        view->phone_book_is_up = view->phone_book_is_update;
+        place = view->phone_book_is_update ? machine->phone_book.update_place : next_place(machine, machine->phone_book.update_places);
+        view->phone_book_is_up = view->phone_book_is_update && machine->phone_book.update_age >= SCRIPT_PHONE_BOOK_WAITS_FOR_THE_FLASH_TICKS;
         view->phone_book_is_traced = 0;
         view->phone_book_offers_stay = 0;
         //* native func_02037ac8 picks the new number plate for any update, func_02037408 shows it once the book is in
         view->phone_book_shows_new_number = view->phone_book_is_update && remaining <= BOOK_REVEAL_TICKS + (machine->phone_book.update_is_rename ? BOOK_RENAME_TICKS : BOOK_NUMBER_TICKS);
         view->phone_book_count = 0;
         view->phone_book_cursor = 0;
-        for (index = 1; index < SCRIPT_PHONE_BOOK_MOST; index++) {
-            if (!machine->note_levels[SCRIPT_PHONE_BOOK_PLACE_LIST][index]) {
+        count = list_places(machine, places);
+        for (index = 0; index < count; index++) {
+            //* a number still to come has no row yet
+            if (machine->phone_book.update_places & (1u << places[index]) && places[index] != place) {
                 continue;
             }
-            if (index == place) {
+            if (places[index] == place) {
                 view->phone_book_cursor = view->phone_book_count;
             }
-            view->phone_book_places[view->phone_book_count] = index;
-            view->phone_book_note_levels[view->phone_book_count] = machine->note_levels[LEVEL_LIST][index];
-            if (machine->phone_book.update_is_rename && index == BOOK_DEMO_PLACE && (!view->phone_book_is_up || remaining > BOOK_RENAME_TICKS)) {
-                view->phone_book_next_level = machine->note_levels[LEVEL_LIST][index];
+            view->phone_book_places[view->phone_book_count] = places[index];
+            view->phone_book_note_levels[view->phone_book_count] = machine->note_levels[LEVEL_LIST][places[index]];
+            if (machine->phone_book.update_is_rename && places[index] == BOOK_DEMO_PLACE && (!view->phone_book_is_update || remaining > BOOK_RENAME_TICKS)) {
+                view->phone_book_next_level = machine->note_levels[LEVEL_LIST][places[index]];
                 view->phone_book_note_levels[view->phone_book_count] = 21;
             }
             view->phone_book_count++;

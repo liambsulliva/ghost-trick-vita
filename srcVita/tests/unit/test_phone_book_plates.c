@@ -111,7 +111,10 @@ static void test_the_view_carries_each_listed_place_s_note_level(void)
     memset(&machine, 0, sizeof(machine));
     memset(&view, 0, sizeof(view));
     machine.outputs = &no_outputs;
+    machine.note_levels[0][1] = (unsigned char)stored(0);
     machine.note_levels[0][22] = (unsigned char)stored(10);
+    machine.place_orders[1] = 1;
+    machine.place_orders[22] = 2;
     machine.note_levels[LEVEL_LIST][22] = (unsigned char)stored(30);
     script_phone_book_open(&machine, 0, 1);
     script_phone_book_fill_view(&machine, &view);
