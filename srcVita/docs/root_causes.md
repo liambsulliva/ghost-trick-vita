@@ -2155,7 +2155,7 @@ The class: a DS-mode screen whose content comes only from a table the remastered
 
 Guard: `ds_phone_book.py` reads both native tables from the arm9 and bakes every place's resting and selected plates, per cartridge language, into `ds_phone_book` and `pause/phone_book.txt`; the app draws them on the native arc at twice DS size through `phone_book_plates` when that table is loaded, the remastered path unchanged. To fit five slots, the title moves up to y 72 and the hints down to y 472 when the plates draw. `tests/tools/test_ds_phone_book.py` checks that every language's text-and-menu pass bakes the book and that every place, level and state has a plate in all five languages; `tests/unit/test_phone_book_plates.c` checks the reveal levels, the plate choice and the view's note levels. The traced call's Go There and Stay Here plates (resting and selected) and the three prompt plates (0x8009 bar, 0x800e, 0x800f) bake into the same sheet as `choice` and `prompt` lines, and the traced face draws them (root cause 206); the tool test checks every language bakes them, and the unit test reads them back.
 
-Not done: five slots shown, not native's seven; the list face still shows the port's title instead of native's "Where to now?" plate 0x800e (now baked); the highlight and reveal animations (`func_020396ac`, `func_02039500`) are not ported. The DS set still bakes no `people.txt`, so the pause menu's People tab is empty in DS mode. Not checked on the device.
+Root cause 577 adds the dial wheel, native's own title and the movements. The DS set still bakes no `people.txt`, so the pause menu's People tab is empty in DS mode. Not checked on the device.
 
 ### 281. DS cutscene movies skipped
 
@@ -4783,6 +4783,32 @@ In the DS footage at 0:32:45 the first list opens with the cursor on the new num
 The first call of autoplay now goes to the Parlor, because its step takes the row under the cursor. An older save has no numbers. Its places stay in id order, and anything learned later comes after them. The chapter starts need a new bake to carry the order. No art changes.
 
 Guard: `test_phone_book` checks the order and the cursor, `test_banners_wait_for_play` checks the red room, the wait and the rows of an update, and `test_game_save` checks that a save keeps the order.
+
+### 577. The phone book had no dial wheel and none of its movements
+
+The DS list was a column of five plates in the middle of the screen under the port's "Phone Book" title. In the DS footage at 0:32:45 a dial wheel slides in from the right with the plates around it, the title says "Where to now?", and each new number flips into its row. The update at 0:42:10 does the same twice. The port showed each list whole at once, made no sound in it, and went to the ride as soon as the player pressed the button.
+
+**Native:** `func_02037408` is the timetable. The rows, dial and frame slide in, the title bar follows at tick 50 and the first number turns over at tick 81. The turn takes 84 ticks, or 122 for a rename, and each later number adds 96. A list with nothing new takes input at tick 51. One new number makes an update of 204 ticks, which matches the footage, where the port took 177. `func_02039074` moves the parts, `func_020397a0` the rows of a turn, `func_0203a6c4` the dial and `func_02039890` the flip. `func_02037d8c` darkens the screen before the ride. `func_02038424` only buzzes when the player picks the place the call comes from, and `func_020396ac` draws that place in gray. `func_0202a0c0` plays the four sounds.
+
+**Causes:** the converter baked only the resting and selected plates, and the port had the book's rows but not its timetable.
+
+**Fix:** `script_phone_book_step_show` runs the timetable and holds the machine's tick while it runs, so route pacing and the chapter starts stay as they were. `phone_book_wheel.c` holds the movements as plain functions of the age of each part. The DS set bakes the dial, the frame, the title bar, the arrows, and a touched and a gray plate for every place. The remastered list has no dial, so it keeps its layout and takes the timing, the turns, the sounds and the darkening.
+
+The DS set needs a new bake of `ds_phone_book.gtex` and `pause/phone_book.txt`. With the older table the list keeps its column of plates and takes only the timing. Sounds 2 and 3, for a pick and for going back, are new in `NATIVE_SOUND_KINDS`, so both sets need them baked as well.
+
+Guard: `test_phone_book_wheel` checks every movement against native's numbers. `test_phone_book` checks the length of each opening and leaving, the sounds and the place that only buzzes. `test_banners_wait_for_play` checks the length of an update, `test_script_ui_view` checks both layouts and the older table, and `test_ds_phone_book.py` checks that every language bakes every part. The mutation run covers the timetable and the movements.
+
+### 578. The phone book connected to lines the story had closed
+
+The player could ride to a place before the story allowed it, in any chapter where the place was already in the list.
+
+**Native:** `func_02038b3c` refuses three places until the story sets a flag. Place 0x0f needs 0x1023, 0x16 needs 0x1024 and 0x03 needs 0x1025. The list then leaves, the message `phonebook_00` says "This line doesn't seem to be working.", and the list comes back.
+
+**Cause:** the port had no such check. It connected every place in the list.
+
+**Fix:** `place_is_reachable` checks the same three pairs for every list, and a refused place opens the message and brings the list back. No script names `phonebook_00`, so neither set had it. `system_talks` in `game.json` now lists the messages the game opens itself, and both converters bake them with their portrait, pages and languages. Both sets need a new bake of the talk text. Until then a closed line is refused without the message.
+
+Guard: `test_phone_book` refuses each of the three places without its flag, checks that the list comes back on the same row, and rides there once the flag is set. `test_system_lines.py` checks that every message the app opens itself is listed in `game.json`. The whole-game route never picks a closed line, so it doesn't cover this.
 
 ### 590. One page's height tag moved every page of a DS narration
 

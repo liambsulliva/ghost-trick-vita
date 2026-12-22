@@ -98,6 +98,26 @@ enum script_question_option {
     SCRIPT_QUESTION_OPTION_NO
 };
 
+//* the ages count the ticks since a part of the phone wheel began to move, as phone_book_wheel.h reads them
+struct script_phone_wheel_view {
+    int enter_age;
+    int leave_age;
+    int leave_speed;
+    int bar_age;
+    int bar_leave_age;
+    int arrow_age;
+    int flip_age;
+    int flip_is_rename;
+    int scroll_steps;
+    int scroll_age;
+    int dial_steps;
+    int dial_last_step;
+    int frame_is_hidden;
+    int is_touched;
+    int here;
+    int dark_ticks;
+};
+
 struct script_hud_view {
     int side_is_on;
     int side_hourglass_is_out;
@@ -130,6 +150,7 @@ struct script_hud_view {
     int phone_book_cursor;
     int phone_book_places[SCRIPT_PHONE_BOOK_MOST];
     int phone_book_note_levels[SCRIPT_PHONE_BOOK_MOST];
+    struct script_phone_wheel_view phone_wheel;
     struct script_choice_view choice;
 };
 

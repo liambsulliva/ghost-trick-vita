@@ -97,7 +97,10 @@ static void test_each_level_and_the_selection_pick_their_own_plate(void)
     CHECK(plate != NULL && plate->resource == PARLOR_PLATE);
     plate = phone_book_plates_find(22, stored(30), 0);
     CHECK(plate != NULL && plate->resource == ROOM_PLATE);
-    CHECK(phone_book_plates_find(22, stored(30), 1) == NULL);
+    CHECK(phone_book_plates_find(22, stored(30), PHONE_BOOK_PLATE_SELECTED) == NULL);
+    plate = phone_book_plates_find(1, 0, PHONE_BOOK_PLATE_GREY);
+    CHECK(plate != NULL && plate->resource == JUNKYARD_PLATE + 1);
+    CHECK(!phone_book_plates_has_the_wheel());
     plate = phone_book_plates_find(1, 0, 1);
     CHECK(plate != NULL && plate->resource == JUNKYARD_PLATE + 1 && plate->x == 130.0f && plate->left == -64.0f && plate->top == -16.0f);
     CHECK(phone_book_plates_find(2, 0, 0) == NULL);
@@ -137,6 +140,7 @@ static void test_the_new_number_notice_waits_for_the_held_book_and_stays_through
     memset(&machine, 0, sizeof(machine));
     memset(&view, 0, sizeof(view));
     machine.outputs = &no_outputs;
+    machine.auto_press = SCRIPT_AUTO_FAST;
     machine.new_places = 1u << 4;
     script_flags_write(&machine.flags, 0x1022u, 1);
     script_phone_book_open(&machine, 0, 4);
@@ -180,6 +184,25 @@ static void test_a_traced_call_finds_its_resting_and_selected_plates_and_prompts
     CHECK(phone_book_plates_find_prompt("nothing") == NULL);
 }
 
+static void test_a_table_with_the_wheel_has_its_parts_and_every_look(void)
+{
+    static const char wheel[] = "sheet ds_phone_book\nplate 32785 0 0 128 32 -64 -16\nplate 32786 130 0 128 32 -64 -16\nplate 32787 260 0 128 32 -64 -16\nplate 98322 390 0 128 32 -64 -16\nplace 1 32785 32785 32785 20 255\npart up 0 0 9 9 0 0\npart up_lit 0 0 9 9 0 0\npart down 0 0 9 9 0 0\npart down_lit 0 0 9 9 0 0\npart dial 0 0 9 9 0 0\npart dial_centre 0 0 9 9 0 0\npart frame 0 0 9 9 0 0\npart row_line 0 0 9 9 0 0\n";
+    static const char line[] = "part line 0 0 9 9 0 0\n";
+    char whole[sizeof(wheel) + sizeof(line)];
+
+    phone_book_plates_read_text(wheel, sizeof(wheel) - 1);
+    CHECK(!phone_book_plates_has_the_wheel());
+    snprintf(whole, sizeof(whole), "%s%s", wheel, line);
+    phone_book_plates_read_text(whole, (unsigned int)strlen(whole));
+    CHECK(phone_book_plates_has_the_wheel());
+    CHECK_INT(phone_book_plates_find(1, 0, PHONE_BOOK_PLATE_RESTING)->resource, 32785);
+    CHECK_INT(phone_book_plates_find(1, 0, PHONE_BOOK_PLATE_SELECTED)->resource, 32786);
+    CHECK_INT(phone_book_plates_find(1, 0, PHONE_BOOK_PLATE_TOUCHED)->resource, 32787);
+    CHECK_INT(phone_book_plates_find(1, 0, PHONE_BOOK_PLATE_GREY)->resource, 98322);
+    phone_book_plates_read_text(table, sizeof(table) - 1);
+    CHECK(!phone_book_plates_has_the_wheel());
+}
+
 static void test_an_older_table_has_no_traced_call_plates(void)
 {
     phone_book_plates_read_text(table, sizeof(table) - 1);
@@ -216,6 +239,7 @@ int main(void)
     test_the_view_carries_each_listed_place_s_note_level();
     test_the_new_number_notice_waits_for_the_held_book_and_stays_through_a_move();
     test_a_traced_call_finds_its_resting_and_selected_plates_and_prompts();
+    test_a_table_with_the_wheel_has_its_parts_and_every_look();
     test_an_older_table_has_no_traced_call_plates();
     test_the_view_of_a_traced_call_lists_no_places();
     return test_finish("unit/phone_book_plates");

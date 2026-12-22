@@ -959,6 +959,7 @@ void script_soul_set_countdown_interval(struct script_machine *machine, int inte
 void script_soul_set_fate_level(struct script_machine *machine, int level);
 void script_soul_bring_out_the_side_hourglass(struct script_machine *machine);
 int script_soul_step_eyecatch(struct script_machine *machine);
+int script_soul_step_the_phone_book(struct script_machine *machine);
 void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name, float x, float y, int delay_ticks);
 void script_soul_effect_deleted(struct script_machine *machine, const char *name);
 void script_soul_effect_signalled(struct script_machine *machine, const char *name);

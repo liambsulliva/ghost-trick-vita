@@ -1414,6 +1414,15 @@ int script_soul_step_eyecatch(struct script_machine *machine)
     return 1;
 }
 
+int script_soul_step_the_phone_book(struct script_machine *machine)
+{
+    if (!script_phone_book_step_show(machine)) {
+        return 0;
+    }
+    report_hud(machine);
+    return 1;
+}
+
 static void send_timed_native_event(struct script_machine *machine, struct script_timed_event *event)
 {
     if (event->target == NULL || event->at != (long long)machine->tick) {
