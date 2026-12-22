@@ -31,7 +31,6 @@ TESTS_THAT_INCLUDE_THE_SOURCE = {
 }
 TEST_FILES_MOST_LIKELY_TO_CATCH = {
     "bake_record.py": ("test_bake_record.py", "test_narration.py"),
-    "ds_title.py": ("test_ds_title.py",),
     "bubble_art.py": ("test_bubble_art.py", "test_end_to_end.py"),
     "convert_assets.py": ("test_convert_assets.py", "test_end_to_end.py"),
     "android_package.py": ("test_android_package.py", "test_extract_text_key.py"),
@@ -303,10 +302,6 @@ MUTATIONS = [
     ("include/title_menu.h", "\"ds_plate_9-soul\"", "\"ds_plate_4-soul\""),
     ("src/app/title_menu.c", "if (pause_options_credits_can_play()) {", "if (1) {"),
     ("src/app/title_menu.c", "(phase == TITLE_PHASE_SUBMENU ? 1.0f : 1.0f - clamp01", "(phase == TITLE_PHASE_SUBMENU ? 0.0f : 1.0f - clamp01"),
-    ("src/app/title_menu.c", "phase_ticks = LOGO_TICKS - phase_ticks;", "phase_ticks = LOGO_TICKS - LOGO_FADE_TICKS;"),
-    ("src/app/title_menu.c", "pressed = lands ? INPUT_CROSS : 0;", "pressed = 0;"),
-    ("src/app/viewer_app.c", "open_title(!started_for_a_switch);", "open_title(1);"),
-    ("src/app/viewer_app.c", "        started_for_a_switch = 0;\n", ""),
     ("src/app/title_menu.c", "if (shown[TITLE_ITEM_CONTINUE]) {\n            sound(TITLE_CURSOR_SOUND_KIND);", "if (0) {\n            sound(TITLE_CURSOR_SOUND_KIND);"),
     ("src/app/script_machine.c", "machine->title_is_wanted = strcmp(name, SCRIPT_TITLE_SCENE) == 0 || ", "machine->title_is_wanted = "),
     ("src/app/game_save.c", "save->game_cleared = save->game_cleared || newest.game_cleared;", ""),
@@ -1615,7 +1610,6 @@ PYTHON_MUTATIONS += [
     ("tools/assets/ds_ui.py", "            return None\n    alpha", "            pass\n    alpha"),
     ("tools/assets/title_wire.py", "round(value * source_width / baked_width)", "round(value)"),
     ("tools/assets/title_wire.py", "(255 - faces) * edges", "(255 - faces) * 0"),
-    ("tools/assets/ds_title.py", "(entry & TILE_INDEX_MASK) * TILE_BYTES", "(entry & TILE_INDEX_MASK) * 32"),
     ("tools/assets/texture_encoder.py", '"-grayscale", "Rec601Luma"', '"-colorspace", "gray"'),
     ("tools/assets/game.json", '"texture": 122,\n          "x": 128,', '"texture": 123,\n          "x": 128,'),
     ("tools/assets/game.json", '"white_percent": 100,\n      "dark": "#000000",\n      "bright": "#ff0000"', '"white_percent": 93,\n      "dark": "#000000",\n      "bright": "#ff0000"'),

@@ -4132,14 +4132,6 @@ The longer English string sets the span. Nine characters including spaces and pu
 
 `test_core_labels.c` checks the boundaries, a pan, a shifted origin, Swap and both spans. `test_core_labels.py` checks the counts across the table. A Mac renderer check matched the side, bend and span in all 220 measurements in `look/labelLines.tsv`. The sample covers 12 combinations and does not identify the other two assets.
 
-### 506. The title opened without the boot logo
-
-`GOTO TITLE` and boot both push pLogo before pGameTitle. Its sequence `func_ov001_020d3b60` shows two pages, each with a 15-tick fade in, a 90-tick hold and a 15-tick fade out. Page one is the Capcom logo. Page two has the Nintendo licence line and the Mobiclip logo. Neither is true of the port, so it shows page one only. The PC version shows the Capcom logo and then the RE Engine's, which the port leaves out for the same reason.
-
-`title_menu_open_after_the_logo` shows the logo with native's timing. The DS set takes it from the cartridge (`ds_title.py`), and the remastered set takes the remaster's own (`capcom_logo` in `screen_textures`), drawn at the size the PC version uses. The title's art and the renderer's warm-up load behind it. Native lets a press end the hold only when a flag is set (`data_020cff60[0x10]`), and the port always allows it. A set without the logo opens the title at once. Boot and the end of the story show it. The pause menu's Title entry and a change of art set do not.
-
-Guard: `tests/unit/test_title_menu.c` checks the fades, that the title's art is ready before the logo ends, that a press or a tap ends it and picks nothing, and a set with no logo. `tests/integration/test_viewer_app.c` checks that boot shows it and a change of art set does not.
-
 ### 507. Older sets stopped reading the preload list at the first sound
 
 Chapters 5 and 6 logged `script_table_invalid name=chain` just after reading `chain.preload`. The installed DS and Remastered sets both list sounds there. After the switch to scene audio in root 474, the reader rejected the first sound and skipped every row after it.

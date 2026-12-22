@@ -106,7 +106,6 @@ static int touch_was_down;
 static int illustrations_known_chapter;
 static int debug_controls_are_on;
 static int loading_screen_is_shown;
-static int started_for_a_switch;
 
 static void asset_subfolder_path(char *path, const char *subfolder)
 {
@@ -416,7 +415,7 @@ static int newest_save_is_cleared(void)
     return game_save_load_newest(&save) && save.game_cleared;
 }
 
-static void open_title(int with_the_logo)
+static void open_title(void)
 {
     pause_chapters_set_current(0);
     leave_scene_for_browsing();
@@ -429,11 +428,7 @@ static void open_title(int with_the_logo)
     //* a press can come a second after the title does, and the whole list of system sounds takes several to read
     system_sounds_prepare_first(TITLE_PICK_SOUND_KIND);
     system_sounds_prepare_first(TITLE_CURSOR_SOUND_KIND);
-    if (with_the_logo) {
-        title_menu_open_after_the_logo();
-    } else {
-        title_menu_open();
-    }
+    title_menu_open();
 }
 
 static void take_title_request(void)
@@ -606,8 +601,7 @@ void viewer_app_start(const char *folder)
     if (script_player_is_available()) {
         hud_is_visible = 0;
         debug_controls_are_on = 0;
-        open_title(!started_for_a_switch);
-        started_for_a_switch = 0;
+        open_title();
         return;
     }
     run_log_write("opening needs_scripts entry=%s", SCRIPT_ENTRY_NAME);
@@ -848,7 +842,7 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
         menu_input = menu_input_after_unlock_code(input);
         pause_menu_update(&menu_input, elapsed_us);
         if (pause_menu_takes_title_request() && opening_can_play()) {
-            open_title(0);
+            open_title();
         }
         chapter = pause_menu_takes_chapter_request();
         if (chapter > 0) {
@@ -890,7 +884,7 @@ void viewer_app_update(const struct input_state *input, unsigned long long elaps
     }
     if (script_player_takes_title_request()) {
         (void)game_save_mark_cleared();
-        open_title(1);
+        open_title();
         return;
     }
     update_loading_screen(elapsed_us);
@@ -1115,5 +1109,4 @@ void viewer_app_keep_settings_for_switch(void)
 {
     game_settings_save(GAME_SETTINGS_PATH);
     work_queue_wait();
-    started_for_a_switch = 1;
 }
