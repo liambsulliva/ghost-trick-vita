@@ -898,7 +898,9 @@ static void request_textures(void)
 
         row = &data->tables.preload_rows[index];
         if (row->kind == SCRIPT_PRELOAD_TEXTURE) {
-            texture_cache_use_or_start_loading(row->name);
+            if (!read_ahead_start_can_skip(first_scene, row->name)) {
+                texture_cache_use_or_start_loading(row->name);
+            }
         } else if (row->kind == SCRIPT_PRELOAD_ANIMATION) {
             animation = animation_library_load(row->name);
             if (animation != NULL) {

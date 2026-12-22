@@ -2662,8 +2662,8 @@ static void check_continue_runs_the_load_handler(enum game_save_slot slot)
     set_up_platform();
     set_up_title_assets(1);
     add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\nfile saved\n");
-    add_text_file("assets/scripts/chain.preload", "music chain_song\n");
-    add_text_file("assets/scripts/art_plan.txt", "scene 0 route\nmusic 5 route_song\nscene 900 saved\nmusic 910 saved_song\n");
+    add_text_file("assets/scripts/chain.preload", "music chain_song\ntexture opening_text\ntexture shared_font\n");
+    add_text_file("assets/scripts/art_plan.txt", "scene 0 route\nart 4 opening_text\nmusic 5 route_song\nscene 900 saved\nmusic 910 saved_song\n");
     script_assembler_begin(&scene);
     script_assembler_string(&scene, "*");
     script_assembler_string(&scene, "a");
@@ -2703,6 +2703,9 @@ static void check_continue_runs_the_load_handler(enum game_save_slot slot)
     run_frames(400);
     CHECK_HAS_TEXT(log_text(), "save resumed script=saved");
     CHECK_HAS_TEXT(log_text(), "script_begun name=saved");
+    CHECK_HAS_TEXT(log_text(), "texture missing name=shared_font");
+    CHECK(strstr(log_text(), "name=shared_font") < strstr(log_text(), "script_begun name=saved"));
+    CHECK(strstr(log_text(), "name=opening_text") > strstr(log_text(), "script_begun name=saved"));
     CHECK_TEXT(script_player_script_name(), "route");
     viewer_app_stop();
 }

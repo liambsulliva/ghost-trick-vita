@@ -368,8 +368,24 @@ static void test_a_start_reads_the_art_of_its_first_second(void)
     music_shutdown();
 }
 
+static void test_a_later_start_skips_the_art_only_the_opening_draws(void)
+{
+    static const char plan[] = "scene 0 root\nscene 5 first\nart 7 opening_text\nart 9 talk_box\nscene 900 saved\nart 950 talk_box\nscene 1800 last\nart 1801 opening_text\n";
+
+    read_ahead_clear();
+    read_ahead_use_timeline(plan, sizeof(plan) - 1);
+    CHECK(read_ahead_start_can_skip("saved", "opening_text"));
+    CHECK(!read_ahead_start_can_skip("saved", "talk_box"));
+    CHECK(!read_ahead_start_can_skip("saved", "chapter_card"));
+    CHECK(!read_ahead_start_can_skip("root", "opening_text"));
+    CHECK(!read_ahead_start_can_skip("first", "opening_text"));
+    CHECK(!read_ahead_start_can_skip("last", "opening_text"));
+    CHECK(!read_ahead_start_can_skip("unknown", "opening_text"));
+}
+
 int main(void)
 {
+    test_a_later_start_skips_the_art_only_the_opening_draws();
     test_a_start_asks_for_the_song_an_earlier_scene_left_playing();
     test_a_start_reads_the_art_of_its_first_second();
     test_a_start_waits_for_its_own_first_song_and_sounds();

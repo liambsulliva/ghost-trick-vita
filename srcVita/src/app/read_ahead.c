@@ -14,6 +14,7 @@
 #define READ_AHEAD_NEXT_SCAN "next %47s"
 #define READ_AHEAD_NEXT_PREFIX "next "
 #define READ_AHEAD_NEXT_FOR_SCAN "next_for %d %47s"
+#define SCENE_LINE "scene "
 #define ART_LINE "art "
 #define SOUND_LINE "sound "
 #define MUSIC_LINE "music "
@@ -457,6 +458,41 @@ void read_ahead_read_the_art_of_the_start(const char *script_name)
             texture_cache_keep_or_start_reading_ahead(name);
         }
     }
+}
+
+//* a chain's root script has no art of its own, so it counts as one scene with the script after it
+static int scene_draws(unsigned int line_start, const char *texture_name)
+{
+    const char *text;
+    unsigned int line_end;
+    unsigned int due_tick;
+    unsigned int length;
+    int has_art;
+
+    has_art = 0;
+    for (; line_start < timeline_size; line_start = line_end + 1) {
+        line_end = end_of_line(line_start);
+        if (has_art && line_is(line_start, line_end, SCENE_LINE)) {
+            return 0;
+        }
+        if (!line_is(line_start, line_end, ART_LINE) || !read_line(line_start, line_end, &due_tick, &text, &length)) {
+            continue;
+        }
+        has_art = 1;
+        if (strlen(texture_name) == length && memcmp(text, texture_name, length) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* the preload list holds the opening scene's art, which a start in a later scene doesn't draw
+int read_ahead_start_can_skip(const char *script_name, const char *texture_name)
+{
+    int scene;
+
+    scene = scene_of_start(script_name);
+    return scene != NO_POINT && scene_draws(0, texture_name) && !scene_draws(points[scene].line_start, texture_name);
 }
 
 int read_ahead_start_is_ready(const char *script_name)

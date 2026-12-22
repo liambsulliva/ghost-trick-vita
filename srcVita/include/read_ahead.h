@@ -21,6 +21,7 @@ void read_ahead_note_mark(const char *what, const char *name, unsigned int tick)
 int read_ahead_prepare_the_start_of(const char *script_name);
 int read_ahead_start_is_ready(const char *script_name);
 void read_ahead_read_the_art_of_the_start(const char *script_name);
+int read_ahead_start_can_skip(const char *script_name, const char *texture_name);
 int read_ahead_step(unsigned int tick);
 unsigned int read_ahead_planned_tick(unsigned int tick);
 const char *read_ahead_next_script(void);

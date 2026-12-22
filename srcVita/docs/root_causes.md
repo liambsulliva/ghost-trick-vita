@@ -5543,13 +5543,13 @@ Root 693 made a start wait for its first song. In scenes with an early song that
 
 **Native:** op 0x106 (`func_0202a450`) loads the song inside the script call. The waits before a scene and the reads ahead belong to the port.
 
-**Cause:** the loading thread parsed the script tables for about 2.9 s with the card idle. The song, the effects and the first art were asked for only after that.
+**Cause:** the loading thread parsed the script tables for about 2.9 s with the card idle. The song, the effects and the first art were asked for only after that. Every start then waited for the art in `chain.preload`, which is the opening scene's. A save in Chapter 17 loaded Chapter 1's room and 17 lines of its text first, which took 0.9 s on a fast card and 1.8 s on a slow one.
 
-**Fix:** `read_next_file` reads the art plan first, and `settle_the_start` then finds the first scene and asks for its song and effects while the tables are still parsed. `step_the_chain_read` calls `read_ahead_read_the_art_of_the_start` for the art due in the first 60 ticks. `LONGEST_AUDIO_PRELOAD_US` is one second instead of ten, so a slow card can make the song late but can't hold the scene.
+**Fix:** `read_next_file` reads the art plan first, and `settle_the_start` then finds the first scene and asks for its song and effects while the tables are still parsed. `step_the_chain_read` calls `read_ahead_read_the_art_of_the_start` for the art due in the first 60 ticks. `read_ahead_start_can_skip` leaves out art from `chain.preload` that the plan names in the opening scene and not in the scene about to start. The font, the talk box and other shared art still load first. `LONGEST_AUDIO_PRELOAD_US` is one second instead of ten, so a slow card can make the song late but can't hold the scene.
 
 The class: every start from the title, a save, a chapter pick or a jump, in both sets. The times after this fix still need a Vita, because the Mac reads its disk too fast to show them.
 
-Guard: `tests/integration/test_viewer_app.c` checks that a start asks for its song and art while the tables load and that it never waits longer than a second. Six mutations cover root causes 696 and 697.
+Guard: `tests/integration/test_viewer_app.c` checks that a start asks for its song and art while the tables load that it never waits longer than a second, and that a save doesn't load the opening scene's art. `tests/unit/test_read_ahead.c` checks which art a start can skip. Nine mutations cover root causes 696 and 697.
 
 ### 700. Play came back too soon after a DS banner
 
