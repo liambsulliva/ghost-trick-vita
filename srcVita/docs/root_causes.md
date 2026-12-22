@@ -4993,9 +4993,49 @@ The DS set leaves out `hud_sheet`, the Vita's button glyphs, because `func_0204f
 
 The class: all three kinds of tap balloon, in every chapter of the DS look. The other uses of the sheet draw only a glyph, which the DS look leaves out.
 
-Not done: native's own art and frames. The right balloon (`data_020a86a4`) uses texture 120, a thought balloon with "x x x", and texture 121 with a red check mark once tapped. Its table at `0x0209b594` holds 12 byte records, with the ticks, the next record, the top row and the height. Records 0 to 3 open it for 4 ticks each, and records 4 and 5 then swap every 8 ticks. The left balloon uses textures 122 and 123 the same way. These need a bake.
+Root cause 604 covers native's own art and frames.
 
 Guard: `test_script_ui_view.c` draws all three kinds with and without the sheet. One mutation covers it.
+
+### 604. The DS look drew the wrong tap balloon art
+
+Native draws the right balloon (`data_020a86a4`) from texture 120 and the left one from texture 122. The port drew one plain picture for both. The DS set now holds the four native textures side by side in `ds_tap_balloons`.
+
+`0x0209b594` holds the right balloon's frames and `0x0209b534` the left one's. Each 12 byte record has the ticks, the next record, the top row and the height, and it shows for one tick more than its count. The right balloon opens on records 0 to 3 for 5 ticks each and then swaps records 4 and 5 every 9 ticks.
+
+Textures 121 and 123 have a red check mark. It means the talk was heard before, not that the balloon was just tapped. Each balloon op carries a flag as its last operand (0x1000 for none), `func_02027424` picks the texture by it when the balloon opens, and a tap sets it (`func_02027458`). The port ignored the flag in both sets.
+
+A set without the new sheet keeps the plain picture. The hint balloon is the port's own and keeps it too.
+
+The class: ops 0x45, 0x46, 0x4c, 0x4e and 0x4f, in every chapter.
+
+Not checked against footage: no balloon with a check mark turned up in either video, so its size in the Remastered set and its paler crosses follow native's art.
+
+Guard: `test_tap_balloon_shapes.c` checks the records, `test_script_ui_view.c` the picture, column and fallback, `test_tap_balloon_flight.c` the flag, and `test_ds_ui.py` the sheet. Six mutations cover it.
+
+### 605. The right tap balloon popped up in place, in both sets
+
+Native's `func_02045ed4` flies it to the top of the screen for 50 ticks, from the Trick pill or from the ghost's core as the op asks. It waits for normal play and for the pill to finish sliding, plays system sound 6, and takes no tap until it lands. The PC version does the same with a glow and a ring at the start (3913.7 to 3914.8 s and 1315.8 s). A ghost view hides the balloon at once, and it comes back already open (1720.8 and 2284 s).
+
+The class: every right tap balloon. A route now waits for the landing too.
+
+Guard: `test_tap_balloon_flight.c`, `test_script_ui_view.c` and `test_balloons_only_in_normal_play.c`. Eight mutations cover it.
+
+### 606. A tapped balloon vanished and its talk opened on the same tick
+
+Native plays system sound 17 and the closing frames, starts the camera's pan, and delivers the tap 21 ticks later, once the pan is over. Other buttons do nothing until then. On the PC the talk box follows the tap by about 24 frames (566.8 and 7994.7 s).
+
+Neither set held sound 17, so both need a bake.
+
+The class: both tap balloons in both sets. The heard flags and the later taps change `chapter_starts.txt` and the pacing, so `make read-ahead` has to run with the bake.
+
+Guard: `test_tap_balloon_flight.c`, `test_balloons_only_in_normal_play.c` and `test_native_sound_kinds.py`. Two mutations cover it.
+
+### 607. The Remastered tap balloons opened, moved and closed in the wrong shapes
+
+The sizes now come from the PC video, frame by frame: the right balloon's opening (3914.5 s), its swell every 32 ticks and its closing, and the left balloon's wobble every 40 ticks (6058 s) and closing (6062.5 s). The right balloon also has its small thought bubble. The left balloon sat 3 pixels too high and now centers on its anchor, as native's does.
+
+Guard: `test_tap_balloon_shapes.c` and `test_script_ui_view.c`.
 
 ### 614. The DS set never outlined the object the ghost's line would pick
 

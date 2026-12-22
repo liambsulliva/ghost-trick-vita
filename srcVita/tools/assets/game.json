@@ -3686,6 +3686,33 @@
       ]
     },
     {
+      "name": "ds_tap_balloons",
+      "width": 256,
+      "height": 384,
+      "parts": [
+        {
+          "texture": 120,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "texture": 121,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "texture": 122,
+          "x": 128,
+          "y": 0
+        },
+        {
+          "texture": 123,
+          "x": 192,
+          "y": 0
+        }
+      ]
+    },
+    {
       "name": "ds_hourglass",
       "width": 896,
       "height": 280,

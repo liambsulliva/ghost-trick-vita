@@ -12,6 +12,10 @@
 //* a balloon with no words is a 40 frame movie that shows from frame 10, and native keeps it to its end whatever the timer says (func_020449cc)
 #define WORDLESS_BALLOON_TICKS 30
 #define BALLOON_SOUND_AFTER_TICKS 5
+#define NO_HEARD_FLAG 0x1000u
+#define STARTS_AT_THE_CORE 1u
+#define SOUL_BALLOON_SOUND_KIND 6
+#define BALLOON_TAPPED_SOUND_KIND 17
 
 static const char *const paragraph_args[PARAGRAPH_ARG_COUNT] = { "paragraph0", "paragraph1", "paragraph2", "paragraph3" };
 
@@ -149,9 +153,22 @@ static struct script_balloon *open_balloon(struct script_machine *machine, struc
     return balloon;
 }
 
-static void open_tap_balloon_that_talks(struct script_machine *machine, struct script_vm *vm, const char *label, int ticks)
+//* the check mark is on a balloon the player has heard before, which native keeps in the flag each op ends with (func_02027424, func_02027458)
+static void keep_the_heard_flag(const struct script_machine *machine, struct script_balloon *balloon, unsigned int flag)
 {
-    open_balloon(machine, vm, label, SCRIPT_BALLOON_KIND_TAP_DOTS, ticks, SCRIPT_TAP_GROUP_LEFT);
+    balloon->has_a_heard_flag = flag != NO_HEARD_FLAG && script_flags_is_known(flag);
+    balloon->heard_flag = flag;
+    balloon->was_heard = balloon->has_a_heard_flag && script_flags_read(&machine->flags, flag);
+}
+
+static void open_tap_balloon_that_talks(struct script_machine *machine, struct script_vm *vm, const char *label, const unsigned int *words)
+{
+    struct script_balloon *balloon;
+
+    balloon = open_balloon(machine, vm, label, SCRIPT_BALLOON_KIND_TAP_DOTS, (int)script_machine_u32(words, 2), SCRIPT_TAP_GROUP_LEFT);
+    if (balloon != NULL) {
+        keep_the_heard_flag(machine, balloon, script_machine_u32(words, 4));
+    }
 }
 
 static void open_tap_balloon_that_sends(struct script_machine *machine, struct script_vm *vm, const unsigned int *words)
@@ -162,6 +179,7 @@ static void open_tap_balloon_that_sends(struct script_machine *machine, struct s
     if (balloon == NULL) {
         return;
     }
+    keep_the_heard_flag(machine, balloon, script_machine_u32(words, 5));
     balloon->tap_target = script_machine_string(machine, vm, words[2]);
     balloon->tap_verb = script_machine_string(machine, vm, words[3]);
     balloon->tap_arg = script_machine_string(machine, vm, words[4]);
@@ -169,7 +187,7 @@ static void open_tap_balloon_that_sends(struct script_machine *machine, struct s
 
 static void keep_balloons_hidden(struct script_machine *machine, int stay_hidden);
 
-static struct script_balloon *open_soul_balloon(struct script_machine *machine, int ticks)
+static struct script_balloon *open_soul_balloon(struct script_machine *machine, int ticks, unsigned int starts_at, unsigned int heard_flag)
 {
     struct script_balloon *balloon;
 
@@ -186,6 +204,9 @@ static struct script_balloon *open_soul_balloon(struct script_machine *machine, 
     balloon->kind = SCRIPT_BALLOON_KIND_TAP_MARKS;
     balloon->timer = ticks;
     balloon->open_is_pending = 1;
+    balloon->waits_to_fly = 1;
+    balloon->flies_from_the_core = starts_at == STARTS_AT_THE_CORE;
+    keep_the_heard_flag(machine, balloon, heard_flag);
     return balloon;
 }
 
@@ -202,7 +223,7 @@ static void open_soul_balloon_that_talks(struct script_machine *machine, struct 
         balloon->timer = ticks;
         return;
     }
-    balloon = open_soul_balloon(machine, ticks);
+    balloon = open_soul_balloon(machine, ticks, words[3], script_machine_u32(words, 4));
     if (balloon != NULL) {
         balloon->label = label;
     }
@@ -212,7 +233,7 @@ static void open_soul_balloon_that_sends(struct script_machine *machine, struct 
 {
     struct script_balloon *balloon;
 
-    balloon = open_soul_balloon(machine, (short)words[0]);
+    balloon = open_soul_balloon(machine, (short)words[0], words[1], script_machine_u32(words, 5));
     if (balloon == NULL) {
         return;
     }
@@ -225,7 +246,7 @@ static void open_soul_balloon_that_sets_a_flag(struct script_machine *machine, c
 {
     struct script_balloon *balloon;
 
-    balloon = open_soul_balloon(machine, (short)words[2]);
+    balloon = open_soul_balloon(machine, (short)words[2], words[3], script_machine_u32(words, 4));
     if (balloon != NULL) {
         balloon->tap_sets_a_flag = 1;
         balloon->tap_flag = script_machine_u32(words, 0);
@@ -250,9 +271,23 @@ static void deliver_the_tap(struct script_machine *machine, int slot)
         script_machine_send(machine, balloon->tap_target, balloon->tap_verb, balloon->tap_arg);
     }
     balloon->in_use = 0;
-    if (machine->outputs->balloon_closed != NULL) {
-        machine->outputs->balloon_closed(slot);
+}
+
+int script_balloon_takes_a_tap(const struct script_balloon *balloon)
+{
+    return balloon->in_use && !balloon->is_hidden && !balloon->was_tapped && !balloon->waits_to_fly && balloon->lands_in_ticks == 0;
+}
+
+int script_balloons_one_is_closing_after_a_tap(const struct script_machine *machine)
+{
+    int slot;
+
+    for (slot = 0; slot < SCRIPT_TAP_BALLOON_SLOTS; slot++) {
+        if (machine->balloons[slot].in_use && machine->balloons[slot].was_tapped && script_balloons_are_live(machine)) {
+            return 1;
+        }
     }
+    return 0;
 }
 
 static int the_tap_pans_to_the_owner(const struct script_machine *machine, const struct script_balloon *balloon)
@@ -260,30 +295,41 @@ static int the_tap_pans_to_the_owner(const struct script_machine *machine, const
     return balloon->tap_group == SCRIPT_TAP_GROUP_LEFT && !balloon->tap_keeps_the_camera && balloon->owner_object != SCRIPT_NO_OBJECT && machine->objects[balloon->owner_object].actor.exists;
 }
 
-void script_balloons_tap(struct script_machine *machine, int tap_group)
+//* native func_02046284 and func_020453fc start the closing pictures on the tap, and the balloon answers once they have played
+int script_balloons_tap(struct script_machine *machine, int tap_group)
 {
+    int taken;
     int index;
 
+    taken = 0;
     for (index = 0; index < SCRIPT_BALLOON_MAX; index++) {
         struct script_balloon *balloon;
 
         balloon = &machine->balloons[index];
-        if (!balloon->in_use || balloon->is_hidden || balloon->tap_group != tap_group || balloon->tap_waits_for_the_pan) {
+        if (balloon->tap_group != tap_group || !script_balloon_takes_a_tap(balloon)) {
             continue;
         }
         script_hints_player_did(machine, SCRIPT_ROUTE_TAP_BALLOON, NULL);
+        taken = 1;
+        balloon->was_tapped = 1;
+        balloon->closes_in_ticks = SCRIPT_TAP_BALLOON_CLOSE_TICKS;
+        if (balloon->has_a_heard_flag) {
+            script_flags_write(&machine->flags, balloon->heard_flag, 1);
+        }
+        if (machine->outputs->sound_played != NULL) {
+            machine->outputs->sound_played(BALLOON_TAPPED_SOUND_KIND);
+        }
+        if (machine->outputs->balloon_closed != NULL) {
+            machine->outputs->balloon_closed(index);
+        }
         if (the_tap_pans_to_the_owner(machine, balloon)) {
             script_machine_pan_camera_to_balloon_owner(machine, &machine->objects[balloon->owner_object]);
-            if (machine->pan_is_active) {
-                if (machine->outputs->marked != NULL) {
-                    machine->outputs->marked("balloon_tap_pans_first", machine->objects[balloon->owner_object].name);
-                }
-                balloon->tap_waits_for_the_pan = 1;
-                continue;
+            if (machine->pan_is_active && machine->outputs->marked != NULL) {
+                machine->outputs->marked("balloon_tap_pans_first", machine->objects[balloon->owner_object].name);
             }
         }
-        deliver_the_tap(machine, index);
     }
+    return taken;
 }
 
 static void balloon_anchor(const struct script_machine *machine, const struct script_balloon *balloon, float *x, float *y)
@@ -352,11 +398,15 @@ void script_balloons_count_down(struct script_machine *machine)
         struct script_balloon *balloon;
 
         balloon = &machine->balloons[index];
-        if (balloon->in_use && balloon->tap_waits_for_the_pan) {
-            if (!machine->pan_is_active) {
+        if (balloon->in_use && balloon->was_tapped) {
+            balloon->closes_in_ticks = balloon->closes_in_ticks > 0 ? balloon->closes_in_ticks - 1 : 0;
+            if (balloon->closes_in_ticks == 0 && !machine->pan_is_active) {
                 deliver_the_tap(machine, index);
             }
             continue;
+        }
+        if (balloon->lands_in_ticks > 0 && !balloon->is_hidden && script_balloons_are_live(machine)) {
+            balloon->lands_in_ticks = balloon->lands_in_ticks - 1;
         }
         if (!balloon->in_use || balloon->is_hidden || balloon->timer <= 0) {
             continue;
@@ -407,12 +457,48 @@ static void play_the_sound_of(struct script_machine *machine, struct script_ball
     balloon->sound = 0;
 }
 
+//* native func_02045cf8 holds the balloon back until the trick pill is in and normal play runs, then func_02045ed4 flies it to its place
+static int may_take_off(const struct script_machine *machine, const struct script_balloon *balloon)
+{
+    if (machine->pause_bit || !script_balloons_are_live(machine)) {
+        return 0;
+    }
+    return balloon->flies_from_the_core || !script_pills_is_sliding_in(machine, SCRIPT_PILL_TRICK);
+}
+
+static void report_the_look(struct script_machine *machine, int slot, enum script_tap_balloon_entry entry)
+{
+    struct script_tap_balloon_look look;
+
+    if (machine->outputs->tap_balloon_look == NULL) {
+        return;
+    }
+    memset(&look, 0, sizeof(look));
+    look.entry = entry;
+    look.was_heard = machine->balloons[slot].was_heard;
+    if (entry == SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE) {
+        script_soul_core_position(machine, machine->soul.active_object, machine->soul.active_slot, &look.core_x, &look.core_y);
+    }
+    machine->outputs->tap_balloon_look(slot, &look);
+}
+
+static enum script_tap_balloon_entry take_off(struct script_machine *machine, struct script_balloon *balloon)
+{
+    balloon->waits_to_fly = 0;
+    balloon->lands_in_ticks = SCRIPT_TAP_BALLOON_FLIGHT_TICKS;
+    if (machine->outputs->sound_played != NULL) {
+        machine->outputs->sound_played(SOUL_BALLOON_SOUND_KIND);
+    }
+    return balloon->flies_from_the_core && machine->soul.active_object >= 0 ? SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE : SCRIPT_TAP_BALLOON_FLIES_FROM_THE_PILL;
+}
+
 void script_balloons_report_changes(struct script_machine *machine)
 {
     int index;
 
     for (index = 0; index < SCRIPT_BALLOON_MAX; index++) {
         struct script_balloon *balloon;
+        enum script_tap_balloon_entry entry;
         float anchor_x;
         float anchor_y;
 
@@ -425,18 +511,29 @@ void script_balloons_report_changes(struct script_machine *machine)
             report_moved(machine, index);
             continue;
         }
+        if (balloon->waits_to_fly && !may_take_off(machine, balloon)) {
+            continue;
+        }
         balloon->open_is_pending = 0;
+        entry = balloon->comes_back ? SCRIPT_TAP_BALLOON_COMES_BACK : SCRIPT_TAP_BALLOON_OPENS;
+        if (balloon->waits_to_fly) {
+            entry = take_off(machine, balloon);
+        }
         if (machine->outputs->balloon_opened == NULL) {
             continue;
         }
         if (balloon->owner_object == SCRIPT_NO_OBJECT) {
             machine->outputs->balloon_opened(index, NULL, balloon->kind, 0.0f, 0.0f);
+            report_the_look(machine, index, entry);
             continue;
         }
         balloon_anchor(machine, balloon, &anchor_x, &anchor_y);
         balloon->reported_x = anchor_x;
         balloon->reported_y = anchor_y;
         machine->outputs->balloon_opened(index, balloon->label, balloon->kind, anchor_x, anchor_y);
+        if (balloon->tap_group != SCRIPT_NO_TAP_GROUP) {
+            report_the_look(machine, index, entry);
+        }
     }
 }
 
@@ -453,6 +550,9 @@ static void hide_balloon(struct script_machine *machine, int slot)
     if (machine->outputs->balloon_closed != NULL) {
         machine->outputs->balloon_closed(slot);
     }
+    if (balloon->tap_group != SCRIPT_NO_TAP_GROUP) {
+        report_the_look(machine, slot, SCRIPT_TAP_BALLOON_HIDDEN);
+    }
 }
 
 static void show_balloon(struct script_machine *machine, int slot)
@@ -465,6 +565,7 @@ static void show_balloon(struct script_machine *machine, int slot)
     }
     balloon->is_hidden = 0;
     balloon->open_is_pending = 1;
+    balloon->comes_back = 1;
 }
 
 static void show_or_hide_every_balloon(struct script_machine *machine, int shown)
@@ -662,7 +763,7 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         }
         label = script_machine_string(machine, vm, words[0]);
         if (label != NULL) {
-            open_tap_balloon_that_talks(machine, vm, label, (int)script_machine_u32(words, 2));
+            open_tap_balloon_that_talks(machine, vm, label, words);
         }
         break;
     case 0x4c:

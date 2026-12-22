@@ -3136,7 +3136,7 @@ static int balloon_sending(const struct script_machine *machine, const char *kin
         const struct script_balloon *balloon;
 
         balloon = &machine->balloons[index];
-        if (!balloon->in_use || balloon->is_hidden || balloon->tap_arg == NULL || strcmp(balloon->tap_arg, event) != 0) {
+        if (!balloon->in_use || balloon->is_hidden || balloon->was_tapped || balloon->tap_arg == NULL || strcmp(balloon->tap_arg, event) != 0) {
             continue;
         }
         if (kind == NULL || (balloon->tap_verb != NULL && strcmp(balloon->tap_verb, kind) == 0)) {
@@ -3151,7 +3151,7 @@ static int balloon_labelled(const struct script_machine *machine, const char *la
     int index;
 
     for (index = 0; index < SCRIPT_BALLOON_MAX; index++) {
-        if (machine->balloons[index].in_use && !machine->balloons[index].is_hidden && machine->balloons[index].label != NULL && strcmp(machine->balloons[index].label, label) == 0) {
+        if (machine->balloons[index].in_use && !machine->balloons[index].is_hidden && !machine->balloons[index].was_tapped && machine->balloons[index].label != NULL && strcmp(machine->balloons[index].label, label) == 0) {
             return index;
         }
     }
@@ -4077,7 +4077,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     if (machine->route_is_driving) {
         run_route(machine);
     }
-    if (script_hints_hold_the_soul(machine)) {
+    if (script_hints_hold_the_soul(machine) || script_balloons_one_is_closing_after_a_tap(machine)) {
         machine->press_is_pending = 0;
         soul->ghost_is_pending = 0;
         soul->character_button_is_pending = 0;
@@ -4104,8 +4104,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     }
     if (soul->tap_group_is_pending != 0) {
         if (!machine->pause_bit && script_balloons_are_live(machine) && !script_hints_take_tap(machine, soul->tap_group_is_pending)) {
-            script_balloons_tap(machine, soul->tap_group_is_pending);
-            soul->taps_taken = soul->taps_taken + 1;
+            soul->taps_taken = soul->taps_taken + script_balloons_tap(machine, soul->tap_group_is_pending);
         }
         soul->tap_group_is_pending = 0;
     }
@@ -4469,7 +4468,7 @@ int script_soul_route_balloon_group(const struct script_machine *machine, const 
         return 0;
     }
     balloon = balloon_named(machine, name);
-    return balloon < 0 ? 0 : machine->balloons[balloon].tap_group;
+    return balloon < 0 || !script_balloon_takes_a_tap(&machine->balloons[balloon]) ? 0 : machine->balloons[balloon].tap_group;
 }
 
 int script_soul_page_wants_a_press(const struct script_machine *machine)

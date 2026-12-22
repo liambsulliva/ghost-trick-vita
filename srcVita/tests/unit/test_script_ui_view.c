@@ -1040,6 +1040,137 @@ static void test_tap_balloons_draw_in_a_set_with_no_button_glyphs(void)
     }
     CHECK_INT(tap_balloon_draws(SCRIPT_BALLOON_KIND_TAP_DOTS, 1), 5);
     CHECK_INT(tap_balloon_draws(SCRIPT_BALLOON_KIND_TAP_HINT, 1), 3);
+    CHECK_INT(tap_balloon_draws(SCRIPT_BALLOON_KIND_TAP_MARKS, 1), 6);
+}
+
+static void show_a_tap_balloon(int has_native_art, int kind, enum script_tap_balloon_entry entry, int was_heard)
+{
+    static struct script_tables tables;
+    struct script_tap_balloon_look look;
+    struct script_hud_view view;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/ui_tap_balloon.gtex", 8, 8);
+    fake_files_add_rgba_texture("assets/textures/ds_tap_balloons.gtex", 8, 8);
+    fake_files_add_rgba_texture("assets/textures/ui_mark.gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    texture_cache_use_sharp_art(1);
+    CHECK(texture_cache_load_now("ui_tap_balloon")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("ui_mark")->state == CACHED_TEXTURE_READY);
+    if (has_native_art) {
+        CHECK(texture_cache_load_now("ds_tap_balloons")->state == CACHED_TEXTURE_READY);
+    } else {
+        fake_reader_hold_reads(1);
+    }
+    memset(&tables, 0, sizeof(tables));
+    script_ui_view_start(&tables);
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    memset(&view, 0, sizeof(view));
+    view.tap_balloons_are_live = 1;
+    view.world_is_running = 1;
+    script_ui_view_hud_changed(&view);
+    script_ui_view_tap_balloon_opened(0, kind, 100.0f, 80.0f);
+    memset(&look, 0, sizeof(look));
+    look.entry = entry;
+    look.was_heard = was_heard;
+    look.core_x = 100.0f;
+    look.core_y = 80.0f;
+    script_ui_view_tap_balloon_look(0, &look);
+}
+
+static const struct fake_draw *last_draw_after(int ticks)
+{
+    int tick;
+
+    for (tick = 0; tick < ticks; tick++) {
+        script_ui_view_advance();
+    }
+    return pill_draws_now() == 0 ? NULL : fake_renderer_draw(fake_renderer_draw_count() - 1);
+}
+
+static void check_the_picture(const struct fake_draw *draw, int column, int row, int rows)
+{
+    CHECK(draw != NULL);
+    if (draw == NULL) {
+        return;
+    }
+    CHECK_INT((int)(draw->texture_area.x * 4.0f + 0.5f), column);
+    CHECK_INT((int)(draw->texture_area.y * 384.0f + 0.5f), row);
+    CHECK_INT((int)(draw->texture_area.height * 384.0f + 0.5f), rows);
+}
+
+static void test_the_ds_set_shows_native_s_own_tap_balloons(void)
+{
+    struct script_tap_balloon_look hidden;
+    const struct fake_draw *draw;
+    float x;
+    float y;
+
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_MARKS, SCRIPT_TAP_BALLOON_OPENS, 0);
+    check_the_picture(last_draw_after(1), 0, 0x00, 0x20);
+    check_the_picture(last_draw_after(5), 0, 0x20, 0x20);
+    draw = last_draw_after(15);
+    check_the_picture(draw, 0, 0x88, 0x28);
+    CHECK(fabsf(draw->screen_area.x + draw->screen_area.width / 2.0f - 480.0f) < 0.01f);
+    CHECK(fabsf(draw->screen_area.y + draw->screen_area.height / 2.0f - 52.5f) < 0.01f);
+    CHECK(fabsf(draw->screen_area.width - 180.0f) < 0.01f);
+    script_ui_view_tap_balloon_closed(0);
+    check_the_picture(last_draw_after(1), 0, 0xb0, 0x20);
+    CHECK(last_draw_after(20) == NULL);
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_MARKS, SCRIPT_TAP_BALLOON_OPENS, 1);
+    check_the_picture(last_draw_after(1), 1, 0x00, 0x20);
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_DOTS, SCRIPT_TAP_BALLOON_OPENS, 0);
+    draw = last_draw_after(1);
+    check_the_picture(draw, 2, 0x40, 0x40);
+    scene_view_world_to_screen(scene_stage_view(), 100.0f, 80.0f, &x, &y);
+    CHECK(fabsf(draw->screen_area.y + draw->screen_area.height / 2.0f - y) < 0.01f);
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_DOTS, SCRIPT_TAP_BALLOON_COMES_BACK, 1);
+    check_the_picture(last_draw_after(1), 3, 0xc0, 0x40);
+    memset(&hidden, 0, sizeof(hidden));
+    hidden.entry = SCRIPT_TAP_BALLOON_HIDDEN;
+    script_ui_view_tap_balloon_look(0, &hidden);
+    CHECK(last_draw_after(1) == NULL);
+}
+
+static void test_a_set_without_native_s_tap_balloons_keeps_the_plain_one(void)
+{
+    const struct fake_draw *draw;
+
+    show_a_tap_balloon(0, SCRIPT_BALLOON_KIND_TAP_MARKS, SCRIPT_TAP_BALLOON_OPENS, 0);
+    draw = last_draw_after(30);
+    CHECK_INT(fake_renderer_draw_count(), 1);
+    CHECK(draw != NULL && draw->texture_area.width > 0.4f && draw->texture_area.width < 0.5f);
+    fake_reader_hold_reads(0);
+}
+
+static void test_a_soul_balloon_flies_from_its_start_to_the_top(void)
+{
+    const struct fake_draw *draw;
+    float x;
+    float y;
+    float first_y;
+
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_MARKS, SCRIPT_TAP_BALLOON_FLIES_FROM_THE_CORE, 0);
+    scene_view_world_to_screen(scene_stage_view(), 100.0f, 80.0f, &x, &y);
+    draw = last_draw_after(1);
+    CHECK_INT(fake_renderer_draw_count(), 3);
+    check_the_picture(draw, 0, 0x110, 0x20);
+    first_y = draw->screen_area.y + draw->screen_area.height / 2.0f;
+    CHECK(fabsf(first_y - y) < fabsf(y - 52.5f) / 40.0f);
+    CHECK_INT(script_ui_view_tap_balloon_kind_at(480.0f, 52.5f), 0);
+    draw = last_draw_after(24);
+    CHECK(fabsf(draw->screen_area.y + draw->screen_area.height / 2.0f - (y + 52.5f) / 2.0f) < 1.0f);
+    draw = last_draw_after(25);
+    CHECK_INT(fake_renderer_draw_count(), 1);
+    check_the_picture(draw, 0, 0x00, 0x20);
+    CHECK_INT(script_ui_view_tap_balloon_kind_at(480.0f, 52.5f), SCRIPT_BALLOON_KIND_TAP_MARKS);
+    show_a_tap_balloon(1, SCRIPT_BALLOON_KIND_TAP_MARKS, SCRIPT_TAP_BALLOON_FLIES_FROM_THE_PILL, 0);
+    draw = last_draw_after(1);
+    CHECK(draw->screen_area.x > 700.0f && draw->screen_area.y > 450.0f);
+    texture_cache_use_sharp_art(0);
 }
 
 //* the glass, then the stream, then the sand, as func_02041220 stacks them
@@ -1142,5 +1273,8 @@ int main(void)
     test_the_death_card_names_its_own_time_and_place();
     test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();
     test_tap_balloons_draw_in_a_set_with_no_button_glyphs();
+    test_the_ds_set_shows_native_s_own_tap_balloons();
+    test_a_set_without_native_s_tap_balloons_keeps_the_plain_one();
+    test_a_soul_balloon_flies_from_its_start_to_the_top();
     return test_finish("unit/script_ui_view");
 }
