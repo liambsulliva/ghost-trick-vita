@@ -3412,7 +3412,7 @@ Root cause 466 and the first rule for the grey filter came from PC footage, but 
 
 The pale colour of a linked pair needed no change. Palette 0x88 in `cpac_2d.bin` has every colour at 31, 31, 31, so both versions turn the pair pale.
 
-The ring of root cause 466 was never drawn in the DS set, because its art, `ui_mark`, is on the list of art the cartridge doesn't have. Only the core's words and their line show there. A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
+In the ghost view the DS set shows only the core's words and their line. The ring of root cause 466 stays in the living world there (root cause 616). A talk with the dead, the vortex, a film and a split-screen call still hide them (root cause 390).
 
 Effects 50 and 53 keep the grey in both sets. Native `func_02063cac` captures the screen and `func_02064050` greys that one still picture, so op 0x13 can't change it. Only deleting the effect ends it. A new room doesn't end it either.
 
@@ -4881,6 +4881,14 @@ The texture of the line fades out over its last eighth. Native's `func_02060ae0`
 The class: every line and swap strand on the remastered set, because all of them pass through `draw_chain_strip`.
 
 Guard: `test_effects_show_in_their_view.c` checks the texture at the last joint for both sets and two link lengths. Two mutations cover it.
+
+### 616. The DS set put a white orb and a ring on the ghost's core in the ghost view
+
+Root cause 565 gave the DS set the picture `ui_mark`. The port draws it on the ghost's core in both worlds, which is what the PC version does. The DS footage shows the orb and ring only in the living world, with the word "Me" after a view closes (10:22). In the ghost view it shows neither, at rest or under any page from 9:52 to 10:20 and from 10:29 to 11:04. Before root cause 565 the art was missing, so the ghost view looked right by accident (root cause 482).
+
+The class: every core the ghost rests on in the ghost view on the DS set. The core's words and line follow root cause 482 as before.
+
+Guard: `test_core_labels.c` counts the ring and orb in both worlds on both sets. Three mutations cover it.
 
 ## Still open
 

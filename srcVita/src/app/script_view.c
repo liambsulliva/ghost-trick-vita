@@ -2446,7 +2446,10 @@ static void draw_mark(void)
         return;
     }
     scene_view_world_to_screen(scene_stage_view(), mark_x, mark_y, &screen_x, &screen_y);
-    draw_mark_core(screen_x, screen_y, (float)mark_age_ticks);
+    //* the ds shows the orb and its ring in the living world only
+    if (!soul_is_on || !texture_cache_sharp_art_is_on()) {
+        draw_mark_core(screen_x, screen_y, (float)mark_age_ticks);
+    }
     mark_label = tables != NULL ? script_tables_find_core_label(tables, mark_core_info) : NULL;
     if (mark_label != NULL) {
         draw_mark_leader(mark_label, screen_x, screen_y, (float)mark_age_ticks);
