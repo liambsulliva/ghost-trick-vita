@@ -1922,11 +1922,8 @@ static void tear_down_script(struct script_machine *machine)
     machine->phone_view_is_on = 0;
     machine->phone_book_is_open = 0;
     machine->phone_book.update_places = 0;
-    machine->phone_book.update_place = 0;
-    machine->phone_book.update_ticks = 0;
-    machine->phone_book.update_age = 0;
-    machine->phone_book.update_is_rename = 0;
     machine->phone_book.demo_pending = 0;
+    script_phone_book_forget_the_show(machine);
     memset(machine->anchored_effects, 0, sizeof(machine->anchored_effects));
     memset(machine->lights, 0, sizeof(machine->lights));
     machine->has_runner = 0;
@@ -2243,7 +2240,7 @@ void script_machine_tick(struct script_machine *machine)
 
     machine->room_was_just_loaded = 0;
     machine->screen_still_hold = 0;
-    if (script_soul_step_eyecatch(machine)) {
+    if (script_soul_step_eyecatch(machine) || script_soul_step_the_phone_book(machine)) {
         return;
     }
     if (script_soul_step_question(machine) || script_soul_step_the_rewind_of_a_retry(machine) || script_soul_step_the_time_jump(machine)) {

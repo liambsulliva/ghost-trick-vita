@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import struct
 import tempfile
@@ -13,6 +14,7 @@ import ds_textures
 SRC_VITA = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROM_PATH = os.path.join(os.path.dirname(SRC_VITA), "extracted", "ds_rom", "game.nds")
 PHONE_BOOK_HEADER = os.path.join(SRC_VITA, "include", "phone_book_plates.h")
+PLATES_SOURCE = os.path.join(SRC_VITA, "src", "app", "phone_book_plates.c")
 RED = (255, 0, 0, 255)
 GO_THERE = 0x8062
 STAY_HERE = 0x8065
@@ -44,7 +46,8 @@ class TableTests(unittest.TestCase):
         self.assertEqual(places[1]["reveals"], (20, 0xff))
         self.assertIn(0x801b, ds_phone_book.plate_resources(places))
         self.assertIn(0x8012, ds_phone_book.plate_resources(places))
-        self.assertNotIn(0x801c, ds_phone_book.plate_resources(places))
+        self.assertIn(0x801c, ds_phone_book.plate_resources(places))
+        self.assertNotIn(0x801d, ds_phone_book.plate_resources(places))
 
     def test_a_short_arm9_is_refused(self):
         with self.assertRaises(ds_phone_book.PhoneBookRefused):
@@ -92,6 +95,37 @@ class TableTests(unittest.TestCase):
         self.assertIn("#define PHONE_BOOK_PLATES_LEVELS %d" % ds_phone_book.LEVEL_COUNT, text)
 
 
+class WheelTests(unittest.TestCase):
+    def test_the_selected_plate_of_each_place_gets_a_grey_copy_the_app_can_find(self):
+        frames = {0x8014: frame(4, 2, (240, 80, 0, 255)), 0x8015: frame(4, 2, (240, 80, 0, 255))}
+        ds_phone_book.add_grey_plates(frames, [{"place": 1, "resources": (0x8014, 0x8014, 0x8017), "reveals": (20, 30)}])
+        self.assertEqual(sorted(frames), [0x8014, 0x8015, 0x18015])
+        self.assertEqual(frames[0x18015][2][:4], bytes((115, 115, 115, 255)))
+        self.assertEqual(frames[0x18015][3:], frames[0x8015][3:])
+        with open(PLATES_SOURCE, encoding="utf-8") as source:
+            self.assertIn("#define GREY_PLATE %#x" % ds_phone_book.GREY, source.read())
+
+    def test_a_wheel_texture_is_cropped_to_what_it_draws_around_its_middle(self):
+        pixels = bytearray(16 * 8 * 4)
+        for x, y in ((3, 2), (9, 5)):
+            pixels[(y * 16 + x) * 4:(y * 16 + x) * 4 + 4] = bytes(RED)
+        with mock.patch.object(ds_textures, "decode", return_value=(16, 8, bytes(pixels))):
+            width, height, rgba, left, top = ds_phone_book.texture_frame(b"texture")
+        self.assertEqual((width, height, left, top), (7, 4, -5, -2))
+        self.assertEqual(rgba[:4], bytes(RED))
+        with mock.patch.object(ds_textures, "decode", return_value=(16, 8, bytes(16 * 8 * 4))):
+            with self.assertRaises(ds_phone_book.PhoneBookRefused):
+                ds_phone_book.texture_frame(b"texture")
+
+    def test_the_wheel_parts_have_the_names_and_lines_the_app_reads(self):
+        lines = ds_phone_book.table_lines([], {"dial": frame(170, 170, RED, -85, -85), 0x8014: frame(128, 32)}, {"dial": (4, 6), 0x8014: (0, 0)})
+        self.assertEqual(lines[1:], ["plate 32788 0 0 128 32 -64 -16", "part dial 4 6 170 170 -85 -85"])
+        with open(PLATES_SOURCE, encoding="utf-8") as source:
+            text = source.read()
+        for name, _ in ds_phone_book.WHEEL_TEXTURES:
+            self.assertIn('"%s"' % name, text)
+
+
 class SetWiringTests(unittest.TestCase):
     def test_the_text_and_menu_pass_of_every_language_bakes_the_phone_book_in_that_language(self):
         cartridge = mock.Mock()
@@ -104,7 +138,7 @@ class SetWiringTests(unittest.TestCase):
                     mock.patch.object(ds_set.ds_title, "bake", return_value=([], {})), \
                     mock.patch.object(ds_set.ds_phone_book, "bake", return_value=({ds_phone_book.TABLE_PATH: b"t"}, ["textures/ds_phone_book.gtex"], {ds_phone_book.SHEET_NAME: (1024, 512)})) as phone_book:
                 art = ds_set.bake_text_and_menus({"texture_paths": [], "texture_sizes": {}, "animation_texts": {}}, {"scripts": {"language": code}}, {}, b"arm9", cartridge, "rom", "record", "work")
-            phone_book.assert_called_once_with(b"arm9", cartridge.sprites, language, "record")
+            phone_book.assert_called_once_with(b"arm9", cartridge.sprites, cartridge.textures, language, "record")
             self.assertEqual(art["files"][ds_phone_book.TABLE_PATH], b"t")
             self.assertIn("textures/ds_phone_book.gtex", art["texture_paths"])
             self.assertEqual(art["texture_sizes"][ds_phone_book.SHEET_NAME], (1024, 512))
@@ -118,6 +152,7 @@ class CartridgePhoneBookTests(unittest.TestCase):
         import ds_sprites
         with ds_rom.DsRom(ROM_PATH) as rom:
             pack, cls.arm9 = ds_sprites.read_rom(rom)
+            cls.textures = ds_textures.TexturePack(rom.read_file(ds_textures.PACK_PATH))
         cls.sprites = ds_sprites.SpritePack(pack)
 
     def setUp(self):
@@ -128,7 +163,7 @@ class CartridgePhoneBookTests(unittest.TestCase):
         places = ds_phone_book.read_places(self.arm9)
         for code, language in sorted(ds_textures.LANGUAGE_NUMBERS.items()):
             record = bake_record.BakeRecord(os.path.join(self.folder, code))
-            files, paths, sizes = ds_phone_book.bake(self.arm9, self.sprites, language, record)
+            files, paths, sizes = ds_phone_book.bake(self.arm9, self.sprites, self.textures, language, record)
             self.assertEqual(paths, ["textures/ds_phone_book.gtex"])
             width, height = sizes[ds_phone_book.SHEET_NAME]
             plates = {}
@@ -153,7 +188,7 @@ class CartridgePhoneBookTests(unittest.TestCase):
         self.assertEqual(choices, (GO_THERE, STAY_HERE))
         for code, language in sorted(ds_textures.LANGUAGE_NUMBERS.items()):
             record = bake_record.BakeRecord(os.path.join(self.folder, code))
-            files, _, _ = ds_phone_book.bake(self.arm9, self.sprites, language, record)
+            files, _, _ = ds_phone_book.bake(self.arm9, self.sprites, self.textures, language, record)
             lines = files[ds_phone_book.TABLE_PATH].decode("ascii").splitlines()
             plates = set(int(line.split()[1]) for line in lines if line.startswith("plate "))
             for resource in choices:
@@ -164,6 +199,22 @@ class CartridgePhoneBookTests(unittest.TestCase):
                 self.assertIn("prompt %s %d" % (name, resource), lines)
             self.assertIn("choice 0 %d" % GO_THERE, lines)
             self.assertIn("choice 1 %d" % STAY_HERE, lines)
+
+    def test_the_cartridge_gives_every_wheel_part_and_the_table_fits_the_app(self):
+        record = bake_record.BakeRecord(self.folder)
+        files, _, sizes = ds_phone_book.bake(self.arm9, self.sprites, self.textures, 1, record)
+        lines = files[ds_phone_book.TABLE_PATH].decode("ascii").splitlines()
+        parts = {line.split()[1]: [int(word) for word in line.split()[2:]] for line in lines if line.startswith("part ")}
+        self.assertEqual(sorted(parts), sorted(name for name, _ in ds_phone_book.WHEEL_TEXTURES))
+        self.assertEqual(parts["dial"][2:], [170, 170, -85, -85])
+        plates = [int(line.split()[1]) for line in lines if line.startswith("plate ")]
+        with open(PLATES_SOURCE, encoding="utf-8") as source:
+            most = int(re.search(r"#define PLATES_MOST (\d+)", source.read()).group(1))
+        self.assertLessEqual(len(plates), most)
+        for row in ds_phone_book.read_places(self.arm9):
+            for resource in row["resources"]:
+                self.assertIn(resource + ds_phone_book.SELECTED + ds_phone_book.GREY, plates)
+        self.assertEqual(sizes[ds_phone_book.SHEET_NAME], (1024, 1024))
 
     def test_the_junkyard_plate_differs_between_languages(self):
         junkyard = ds_phone_book.read_places(self.arm9)[1]["resources"][0]

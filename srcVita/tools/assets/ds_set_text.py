@@ -775,14 +775,15 @@ def bake_text(set_description, scripts, rom_path, record, work_folder):
         palette = read_text_palette(rom.read_file(PACK_PATH))
         book = MessageBook(rom, scripts, language)
         system_messages = read_system_messages(rom, system_lines, language)
+        system_talks = read_system_messages(rom, set_description.get("talk", {}).get("system_talks", {}), language)
         textures = ds_textures.TexturePack(rom.read_file(ds_textures.PACK_PATH))
     faces = Faces(read_face_rows(arm9), read_head_textures(arm9), read_head_sounds(arm9))
     icons = ds_talk_icons.read_icon_art(textures, ds_talk_icons.read_icon_rows(arm9), ds_textures.LANGUAGE_NUMBERS.get(language, 1))
     shouts = ds_shouts.read_shouts(textures, ds_textures.LANGUAGE_NUMBERS.get(language, 1), book.every_message())
-    return bake_from_messages(record, font, palette, read_window_rows(arm9), book, scripts, system_lines, system_messages, faces, textures, icons, set_description.get("talk", {}).get("ds_box_corner", 0), shouts, work_folder)
+    return bake_from_messages(record, font, palette, read_window_rows(arm9), book, scripts, system_lines, system_messages, faces, textures, icons, set_description.get("talk", {}).get("ds_box_corner", 0), shouts, work_folder, system_talks)
 
 
-def bake_from_messages(record, font, palette, windows, book, scripts, system_lines=None, system_messages=None, faces=None, textures=None, icons=None, corner=0, shouts=None, work_folder=None):
+def bake_from_messages(record, font, palette, windows, book, scripts, system_lines=None, system_messages=None, faces=None, textures=None, icons=None, corner=0, shouts=None, work_folder=None, system_talks=None):
     faces = faces or Faces()
     baker = Baker(record, font, palette, windows)
     narration_labels, talk_labels = labels_of_scripts(scripts)
@@ -808,7 +809,7 @@ def bake_from_messages(record, font, palette, windows, book, scripts, system_lin
             talk_messages.setdefault(row_names.name_for(label, path, message), message)
     for rows, labels in ((narration_texts, narration_labels), (talk_messages, talk_labels)):
         own_labels.check_every_script_finds_its_text(rows, [(label, path, book.find(label, path)) for label, path in labels if label not in missing], operator.eq)
-    glyphs, message_rows = talk_rows(GlyphShapes(font), palette, windows, list(talk_messages.items()), system_lines or {}, system_messages or {}, faces, icons, shouts)
+    glyphs, message_rows = talk_rows(GlyphShapes(font), palette, windows, list(talk_messages.items()) + list((system_talks or {}).items()), system_lines or {}, system_messages or {}, faces, icons, shouts)
     talk_files = {}
     if message_rows:
         glyph_rows = bake_talk_atlas(baker, glyphs, work_folder)
