@@ -4100,7 +4100,7 @@ With both sets installed, DS art takes Arranged from the remastered set. If the 
 
 ### 499. The DS title had only the cartridge's top screen
 
-The DS title is two pictures. The top screen has the gears and the logo (`func_ov005_020d443c`, texture 1042). The bottom screen has the junkyard behind the buttons, a sprite that `func_020679b8` makes and `func_02067a04` plays from resource `state + 0x69`. Resource 0x69 is the junkyard in its real colours with Sissel's body in it, and 0x6a is the same junkyard as a red wireframe with Sissel's glowing pose. `func_ov005_020d44f4` starts on the first. `func_ov005_020d40c0` changes to the second on the white flash after a pick that starts play. The port took the title's art from `cpac_3d.bin` alone, so it never saw the pictures in `cpac_2d.bin`. The remaster's own title (`ui020100.gui`) has no junkyard, so the remastered set was already complete.
+The DS title is two pictures. The top screen has the gears and the logo (`func_ov005_020d443c`, texture 1042). The bottom screen has the junkyard behind the buttons, a sprite that `func_020679b8` makes and `func_02067a04` plays from resource `state + 0x69`. Resource 0x69 is the junkyard in its real colours, with an empty chair in the middle (root cause 555), and 0x6a is the same junkyard as a red wireframe with Sissel's glowing pose. `func_ov005_020d44f4` starts on the first. `func_ov005_020d40c0` changes to the second on the white flash after a pick that starts play. The port took the title's art from `cpac_3d.bin` alone, so it never saw the pictures in `cpac_2d.bin`. The remaster's own title (`ui020100.gui`) has no junkyard, so the remastered set was already complete.
 
 `tools/assets/ds_title.py` bakes both pictures from the sprite pack, and `title_menu.c` draws them behind the DS set's title, changing on the same flash. The DS buttons stand at the sides, because Sissel is in the middle of the picture. A set without the pictures keeps the gears.
 
@@ -4541,6 +4541,22 @@ With DS art, ten seconds of the flashlight scene in Chapter 16 ran at 23 to 27 f
 The class: every capped frame in either set whose work passes a vblank. The Chapter 10 phone call and the Chapter 16 light trick ran at 20 fps for the same reason, and only making them draw in under 16.7 ms helped.
 
 Guard: `renderer_end_frame` counts the vblanks since the last frame ended and waits for the ones that are left. `tests/unit/test_vita_renderer.c` checks frames that pass none, one, two and five vblanks, and the wrap of the 16-bit count. Four mutations cover it. Only a device log proves the pacing.
+
+### 554. The remastered choices were black, where the DS ones are orange
+
+Liam asked for the DS look on the remastered set's dialogue choices. The remaster's sheet (`cmn_button_01`) holds an orange button and an orange button with a red ring beside the black pair that the PC version draws, so the set needs no new art.
+
+`draw_choice_button` in `script_ui_view.c` picks the pair for each set, and both the talk choices and the phone's plain panels draw through it. This departs from the PC version on purpose.
+
+Guard: `tests/unit/test_script_ui_view.c` checks which cells each set draws.
+
+### 555. The DS title's chair was empty
+
+Root cause 499 says the junkyard on the DS title has Sissel's body in it. It doesn't. Resource 0x69 has an empty blue chair, and only the red junkyard (0x6a) has Sissel, as a ghost in the chair. Liam asked for the body there. This departs from the cartridge's title on purpose.
+
+Chapter 1's own sprite of the body (resource 0xfb, `t_st01_cicel_003`) has the ghost's pose and size. `ds_title.py` draws it on the ghost's spot, so a pick turns the body into the ghost without a jump. The Language button covered the feet, so it moved to the left column, and the picture sits 16 pixels lower to clear the logo. The DS set needs a new bake.
+
+Guard: `tests/tools/test_ds_title.py` checks that the body and the ghost share over 80% of their pixels. `tests/unit/test_title_menu.c` checks that no button touches the body, with and without a save.
 
 ## Still open
 

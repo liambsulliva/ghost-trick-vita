@@ -22,6 +22,11 @@
 #define CHOICE_MARKED_CELL_X 0.0f
 #define CHOICE_MARKED_CELL_Y 117.0f
 #define CHOICE_MARKED_CELL_SIZE 116.0f
+//* the remaster's sheet holds this orange pair beside the black one it draws itself
+#define CHOICE_ORANGE_PLAIN_CELL_X 8.0f
+#define CHOICE_ORANGE_PLAIN_CELL_Y 8.0f
+#define CHOICE_ORANGE_MARKED_CELL_X 117.0f
+#define CHOICE_ORANGE_MARKED_CELL_Y 0.0f
 #define CHOICE_CHECK_CELL_X 352.0f
 #define CHOICE_CHECK_CELL_Y 1.0f
 #define CHOICE_CHECK_CELL_SIZE 72.0f
@@ -1725,7 +1730,7 @@ int script_ui_view_phone_choice_at(float x, float y)
     return -1;
 }
 
-static void draw_stretched_button(const struct cached_texture *art, float x, float y, float width, float height, float cell_x, float cell_y, float cell_size);
+static void draw_choice_button(const struct cached_texture *art, float x, float y, float width, float height, int is_marked);
 
 static void draw_phone_trace_plates(float centre_x)
 {
@@ -1760,10 +1765,8 @@ static void draw_phone_trace_panels(float centre_x)
         if (!phone_trace_choice_box(choice, &box)) {
             continue;
         }
-        if (art != NULL && choice == hud.phone_book_cursor) {
-            draw_stretched_button(art, box.x - CHOICE_MARKED_GROWTH, box.y - CHOICE_MARKED_GROWTH, box.width + CHOICE_MARKED_GROWTH * 2.0f, box.height + CHOICE_MARKED_GROWTH * 2.0f, CHOICE_MARKED_CELL_X, CHOICE_MARKED_CELL_Y, CHOICE_MARKED_CELL_SIZE);
-        } else if (art != NULL) {
-            draw_stretched_button(art, box.x, box.y, box.width, box.height, CHOICE_PLAIN_CELL_X, CHOICE_PLAIN_CELL_Y, CHOICE_PLAIN_CELL_SIZE);
+        if (art != NULL) {
+            draw_choice_button(art, box.x, box.y, box.width, box.height, choice == hud.phone_book_cursor);
         } else {
             struct renderer_color fill;
 
@@ -1951,6 +1954,18 @@ static void draw_caption(const struct script_talk_book *book, const struct scrip
     }
 }
 
+static void draw_choice_button(const struct cached_texture *art, float x, float y, float width, float height, int is_marked)
+{
+    int is_ds;
+
+    is_ds = texture_cache_sharp_art_is_on();
+    if (is_marked) {
+        draw_stretched_button(art, x - CHOICE_MARKED_GROWTH, y - CHOICE_MARKED_GROWTH, width + CHOICE_MARKED_GROWTH * 2.0f, height + CHOICE_MARKED_GROWTH * 2.0f, is_ds ? CHOICE_MARKED_CELL_X : CHOICE_ORANGE_MARKED_CELL_X, is_ds ? CHOICE_MARKED_CELL_Y : CHOICE_ORANGE_MARKED_CELL_Y, CHOICE_MARKED_CELL_SIZE);
+        return;
+    }
+    draw_stretched_button(art, x, y, width, height, is_ds ? CHOICE_PLAIN_CELL_X : CHOICE_ORANGE_PLAIN_CELL_X, is_ds ? CHOICE_PLAIN_CELL_Y : CHOICE_ORANGE_PLAIN_CELL_Y, CHOICE_PLAIN_CELL_SIZE);
+}
+
 static float choice_panel_centre_y(int row, int panel_count)
 {
     int lift;
@@ -1968,11 +1983,7 @@ static void draw_choice_panel(const struct cached_texture *art, const struct scr
     centre_y = choice_panel_centre_y(row, choice->panel_count);
     left = CHOICE_CENTRE_X - CHOICE_PANEL_WIDTH / 2.0f;
     if (art != NULL) {
-        if (row == choice->cursor) {
-            draw_stretched_button(art, left - CHOICE_MARKED_GROWTH, centre_y - CHOICE_PANEL_HEIGHT / 2.0f - CHOICE_MARKED_GROWTH, CHOICE_PANEL_WIDTH + CHOICE_MARKED_GROWTH * 2.0f, CHOICE_PANEL_HEIGHT + CHOICE_MARKED_GROWTH * 2.0f, CHOICE_MARKED_CELL_X, CHOICE_MARKED_CELL_Y, CHOICE_MARKED_CELL_SIZE);
-        } else {
-            draw_stretched_button(art, left, centre_y - CHOICE_PANEL_HEIGHT / 2.0f, CHOICE_PANEL_WIDTH, CHOICE_PANEL_HEIGHT, CHOICE_PLAIN_CELL_X, CHOICE_PLAIN_CELL_Y, CHOICE_PLAIN_CELL_SIZE);
-        }
+        draw_choice_button(art, left, centre_y - CHOICE_PANEL_HEIGHT / 2.0f, CHOICE_PANEL_WIDTH, CHOICE_PANEL_HEIGHT, row == choice->cursor);
         icon_x = CHOICE_CENTRE_X + CHOICE_ICON_OFFSET_DS * VITA_PIXELS_PER_DS_PIXEL;
         if (choice->was_chosen[row]) {
             draw_sheet_slice(art, icon_x - CHOICE_CHECK_SIZE / 2.0f, centre_y - CHOICE_CHECK_SIZE / 2.0f, CHOICE_CHECK_SIZE, CHOICE_CHECK_SIZE, CHOICE_CHECK_CELL_X, CHOICE_CHECK_CELL_Y, CHOICE_CHECK_CELL_SIZE, CHOICE_CHECK_CELL_SIZE, white);

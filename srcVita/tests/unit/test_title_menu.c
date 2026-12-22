@@ -605,6 +605,45 @@ static void test_a_set_without_the_junkyard_keeps_the_gear_picture(void)
     texture_cache_use_sharp_art(0);
 }
 
+static int widget_draws_over_the_body(void)
+{
+    static const struct renderer_rect body = { 326.0f, 207.0f, 268.0f, 271.0f };
+    const struct cached_texture *sheet;
+    const struct fake_draw *draw;
+    const struct renderer_rect *area;
+    int count;
+    int index;
+
+    sheet = texture_cache_use_or_start_loading("pause_widgets");
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        draw = fake_renderer_draw(index);
+        area = &draw->screen_area;
+        if (!draw->is_filled_rect && draw->texture == sheet->texture && area->x < body.x + body.width && area->x + area->width > body.x && area->y < body.y + body.height && area->y + area->height > body.y) {
+            count = count + 1;
+        }
+    }
+    return count;
+}
+
+static void test_the_ds_buttons_frame_the_body_and_never_cover_it(void)
+{
+    int with_save;
+
+    for (with_save = 0; with_save < 2; with_save++) {
+        start_with_ds_art(with_save);
+        open_until_shown();
+        (void)cover();
+        CHECK(draws_of("pause_widgets") > 0);
+        CHECK_INT(widget_draws_over_the_body(), 0);
+    }
+    texture_cache_use_sharp_art(0);
+    start_with_art(1);
+    open_until_shown();
+    (void)cover();
+    CHECK(widget_draws_over_the_body() > 0);
+}
+
 static void test_the_ds_buttons_leave_the_middle_clear_and_every_one_can_be_reached(void)
 {
     int with_save;
@@ -728,6 +767,7 @@ int main(void)
 {
     test_the_ds_title_shows_the_junkyard_and_a_pick_turns_it_to_the_ghost_one();
     test_a_set_without_the_junkyard_keeps_the_gear_picture();
+    test_the_ds_buttons_frame_the_body_and_never_cover_it();
     test_the_ds_buttons_leave_the_middle_clear_and_every_one_can_be_reached();
     test_the_boot_logo_fades_in_holds_and_fades_out_before_the_title();
     test_the_titles_own_art_loads_behind_the_logo();

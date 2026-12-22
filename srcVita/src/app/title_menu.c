@@ -29,7 +29,7 @@
 #define LOGO_TICKS (LOGO_FADE_TICKS + LOGO_HOLD_TICKS + LOGO_FADE_TICKS)
 #define BOOT_LOGO_WIDTH 560.0f
 #define DS_PICTURE_SCALE 3.0f
-#define JUNKYARD_Y -176.0f
+#define JUNKYARD_Y -160.0f
 #define CURSOR_SOUND_KIND 1
 #define PICK_SOUND_KIND 26
 
@@ -143,7 +143,7 @@ static void place(int item, float x, float y, float width, float height)
     places[item].height = height;
 }
 
-//* the DS junkyard has Sissel in its middle, so the buttons over it stand at the sides
+//* the DS junkyard has Sissel's body in its middle, so every button stands at the sides of it
 static void lay_out(void)
 {
     int item;
@@ -172,7 +172,7 @@ static void lay_out(void)
         place(TITLE_ITEM_NEW_GAME, is_ds ? left : CENTRE_X, FIRST_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
         place(TITLE_ITEM_OPTIONS, is_ds ? right : CENTRE_X, is_ds ? FIRST_ROW_Y : SECOND_ROW_Y, BUTTON_WIDTH, BUTTON_HEIGHT);
     }
-    place(TITLE_ITEM_LANGUAGE, CENTRE_X, BOTTOM_ROW_Y, BUTTON_WIDTH, LANGUAGE_HEIGHT);
+    place(TITLE_ITEM_LANGUAGE, is_ds ? left : CENTRE_X, is_ds && !has_save ? SECOND_ROW_Y : BOTTOM_ROW_Y, BUTTON_WIDTH, LANGUAGE_HEIGHT);
     cursor = has_save ? TITLE_ITEM_CONTINUE : TITLE_ITEM_NEW_GAME;
 }
 
