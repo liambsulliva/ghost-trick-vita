@@ -926,8 +926,82 @@ static void test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there(void)
     script_ui_view_tap_balloon_closed(0);
 }
 
+//* the glass, then the stream, then the sand, as func_02041220 stacks them
+static void check_ds_hourglass(const struct script_hud_view *view, const float *cells, int cell_count)
+{
+    int index;
+
+    script_ui_view_hud_changed(view);
+    fake_renderer_clear_draws();
+    script_ui_view_draw_under_talk();
+    CHECK_INT(fake_renderer_draw_count(), cell_count);
+    for (index = 0; index < cell_count && index < fake_renderer_draw_count(); index++) {
+        CHECK(fabsf(fake_renderer_draw(index)->texture_area.x * 896.0f - cells[index]) < 0.01f);
+    }
+}
+
+static void test_the_ds_set_stacks_the_cartridge_s_hourglass(void)
+{
+    static const float full[] = { 0.0f, 0.0f, 336.0f };
+    static const float next_stream_frame[] = { 0.0f, 16.0f, 336.0f };
+    static const float empty[] = { 0.0f, 56.0f };
+    static const char clip[] = "clip KOSHIN 100\nelement hourglass ds_hourglass 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 0.5\ntrack window 0 0.5\n";
+    static struct script_tables tables;
+    struct script_hud_view view;
+    int tick;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/ds_hourglass.gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    texture_cache_use_sharp_art(1);
+    CHECK(texture_cache_load_now("ds_hourglass")->state == CACHED_TEXTURE_READY);
+    memset(&tables, 0, sizeof(tables));
+    CHECK(ui_clips_read(&tables.ui_clips, clip, (unsigned int)strlen(clip)));
+    script_ui_view_start(&tables);
+    memset(&view, 0, sizeof(view));
+    view.side_is_on = 1;
+    view.side_hourglass_is_out = 1;
+    view.world_is_running = 1;
+    view.fate_level = 5;
+    scene_stage_hide_card();
+    scene_stage_set_fade(0.0f);
+    scene_effects_reset(scene_stage_effects());
+    check_ds_hourglass(&view, full, 3);
+    for (tick = 0; tick < 4; tick++) {
+        script_ui_view_advance();
+    }
+    check_ds_hourglass(&view, next_stream_frame, 3);
+    CHECK(fabsf(fake_renderer_draw(0)->screen_area.x + fake_renderer_draw(0)->screen_area.width / 2.0f - 900.0f) < 0.01f);
+    view.world_is_running = 0;
+    script_ui_view_hud_changed(&view);
+    for (tick = 0; tick < 6; tick++) {
+        script_ui_view_advance();
+    }
+    check_ds_hourglass(&view, next_stream_frame, 3);
+    view.fate_level = 0;
+    check_ds_hourglass(&view, empty, 2);
+    memset(&view, 0, sizeof(view));
+    script_ui_view_hud_changed(&view);
+    script_ui_view_clip_started("KOSHIN", 3, 2);
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    CHECK_INT(fake_renderer_draw_count(), 1);
+    CHECK(fabsf(fake_renderer_draw(0)->texture_area.x * 896.0f - 448.0f) < 0.01f);
+    CHECK(fabsf(fake_renderer_draw(0)->screen_area.height - 540.0f) < 0.01f);
+    script_ui_view_stop_clips();
+    script_ui_view_clip_started("KOSHIN", 4, 3);
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    CHECK(fabsf(fake_renderer_draw(0)->texture_area.x * 896.0f - 616.0f) < 0.01f);
+    script_ui_view_stop_clips();
+    texture_cache_use_sharp_art(0);
+}
+
 int main(void)
 {
+    test_the_ds_set_stacks_the_cartridge_s_hourglass();
     test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_label();
     test_a_shown_pill_answers_a_tap_inside_it();
     test_the_side_label_and_hourglass_draw_under_the_talk();

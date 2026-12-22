@@ -39,7 +39,7 @@ def ds_entries():
 
 
 def effect_parts():
-    return [(entry, part) for entry in ds_entries() for part in entry["parts"] if isinstance(part.get("texture"), dict)]
+    return [(entry, part) for entry in ds_entries() for part in entry["parts"] if isinstance(part.get("texture"), dict) and "effect" in part["texture"]]
 
 
 class EffectFileTests(unittest.TestCase):

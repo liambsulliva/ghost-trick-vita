@@ -99,6 +99,23 @@
 #define HOURGLASS_STREAM_FADE_END 135.0f
 #define HOURGLASS_STREAM_STRIP_COUNT 12
 #define HOURGLASS_STREAM_UNITS_PER_TICK 3.4833f
+#define WHOLE_HOURGLASS_TEXTURE "ds_hourglass"
+#define WHOLE_HOURGLASS_ATLAS_WIDTH 896.0f
+#define WHOLE_HOURGLASS_ATLAS_HEIGHT 280.0f
+#define WHOLE_HOURGLASS_CELL_WIDTH 56.0f
+#define WHOLE_HOURGLASS_CELL_HEIGHT 192.0f
+#define WHOLE_HOURGLASS_FIRST_SAND 1
+#define WHOLE_HOURGLASS_FIRST_FALLING 7
+#define WHOLE_HOURGLASS_FALLING_LEVEL 2
+#define WHOLE_HOURGLASS_QUARTERS 4
+#define WHOLE_HOURGLASS_STREAM_X 22.0f
+#define WHOLE_HOURGLASS_STREAM_Y 99.0f
+#define WHOLE_HOURGLASS_STREAM_WIDTH 16.0f
+#define WHOLE_HOURGLASS_STREAM_HEIGHT 88.0f
+#define WHOLE_HOURGLASS_STREAM_FRAMES 8
+#define WHOLE_HOURGLASS_STREAM_TICKS 4
+//* a glass as tall as the DS screen is one the clips draw at scale 0.5
+#define WHOLE_HOURGLASS_PIXELS (2.8125f / 0.5f)
 #define SIDE_HOURGLASS_X 900.0f
 #define SIDE_HOURGLASS_Y 272.0f
 #define SIDE_HOURGLASS_SCALE 0.225f
@@ -373,6 +390,7 @@ static const struct script_tables *tables;
 static struct playing_clip playing[PLAYING_CLIP_MAX];
 static struct script_hud_view hud;
 static float stream_phase;
+static int whole_stream_ticks;
 
 static void advance_tap_balloons(void);
 static int the_picture_is_covered(void);
@@ -383,6 +401,7 @@ static void script_ui_view_clear(void)
     memset(tap_balloons, 0, sizeof(tap_balloons));
     memset(&hud, 0, sizeof(hud));
     stream_phase = 0.0f;
+    whole_stream_ticks = 0;
     start_press_ticks = 0;
 }
 
@@ -470,13 +489,14 @@ static void keep_every_clip_texture_resident(void)
 
 static void keep_the_interface_art_resident(void)
 {
-    static const char *const resident_textures[] = { HOURGLASS_TEXTURE, CHOICE_TEXTURE, SIDE_LABEL_TEXTURE, REWIND_BUTTON_TEXTURE, REWIND_FAR_ROCKS_TEXTURE, REWIND_MID_ROCKS_TEXTURE, REWIND_NEAR_ROCKS_TEXTURE, TAP_ART_TEXTURE, NARRATION_ARROW_TEXTURE, PILL_SHEET_TEXTURE };
+    static const char *const resident_textures[] = { CHOICE_TEXTURE, SIDE_LABEL_TEXTURE, REWIND_BUTTON_TEXTURE, REWIND_FAR_ROCKS_TEXTURE, REWIND_MID_ROCKS_TEXTURE, REWIND_NEAR_ROCKS_TEXTURE, TAP_ART_TEXTURE, NARRATION_ARROW_TEXTURE, PILL_SHEET_TEXTURE };
     size_t index;
 
     for (index = 0; index < sizeof(resident_textures) / sizeof(resident_textures[0]); index++) {
         (void)texture_cache_use_or_start_loading(resident_textures[index]);
     }
     (void)texture_cache_use_or_start_loading(texture_cache_sharp_art_is_on() ? WHOLE_PILL_TEXTURE : PILL_ART_TEXTURE);
+    (void)texture_cache_use_or_start_loading(texture_cache_sharp_art_is_on() ? WHOLE_HOURGLASS_TEXTURE : HOURGLASS_TEXTURE);
     keep_every_clip_texture_resident();
 }
 
@@ -499,6 +519,7 @@ void script_ui_view_advance(void)
         }
     }
     if (hud.world_is_running) {
+        whole_stream_ticks = (whole_stream_ticks + 1) % (WHOLE_HOURGLASS_STREAM_FRAMES * WHOLE_HOURGLASS_STREAM_TICKS);
         stream_phase = stream_phase + HOURGLASS_STREAM_UNITS_PER_TICK;
         if (stream_phase >= HOURGLASS_STREAM_SPACING) {
             stream_phase = stream_phase - HOURGLASS_STREAM_SPACING;
@@ -639,6 +660,52 @@ static void draw_stream(const struct cached_texture *texture, float center_x, fl
     }
 }
 
+static void draw_whole_hourglass_part(const struct cached_texture *texture, float cell_x, float cell_y, float width, float height, float x, float y, float center_x, float center_y, float scale, struct renderer_color tint)
+{
+    struct renderer_rect area;
+    struct renderer_rect part;
+
+    area.x = center_x + (x - WHOLE_HOURGLASS_CELL_WIDTH / 2.0f) * scale;
+    area.y = center_y + (y - WHOLE_HOURGLASS_CELL_HEIGHT / 2.0f) * scale;
+    area.width = width * scale;
+    area.height = height * scale;
+    part.x = cell_x / WHOLE_HOURGLASS_ATLAS_WIDTH;
+    part.y = cell_y / WHOLE_HOURGLASS_ATLAS_HEIGHT;
+    part.width = width / WHOLE_HOURGLASS_ATLAS_WIDTH;
+    part.height = height / WHOLE_HOURGLASS_ATLAS_HEIGHT;
+    renderer_draw_sprite(texture->texture, area, part, tint);
+}
+
+static void draw_whole_hourglass_cell(const struct cached_texture *texture, int cell, float center_x, float center_y, float scale, struct renderer_color tint)
+{
+    draw_whole_hourglass_part(texture, (float)cell * WHOLE_HOURGLASS_CELL_WIDTH, 0.0f, WHOLE_HOURGLASS_CELL_WIDTH, WHOLE_HOURGLASS_CELL_HEIGHT, 0.0f, 0.0f, center_x, center_y, scale, tint);
+}
+
+//* func_02041220 stacks the glass, the stream and the sand, and func_02057fa4 has frames between two levels
+static void draw_whole_hourglass(float center_x, float center_y, float scale, float level, struct renderer_color tint)
+{
+    const struct cached_texture *texture;
+    int quarters;
+    int whole_level;
+
+    texture = ready_texture(WHOLE_HOURGLASS_TEXTURE);
+    if (texture == NULL || tint.alpha <= 0.0f) {
+        return;
+    }
+    scale = scale * WHOLE_HOURGLASS_PIXELS;
+    quarters = (int)(level * (float)WHOLE_HOURGLASS_QUARTERS + 0.5f) - WHOLE_HOURGLASS_FALLING_LEVEL * WHOLE_HOURGLASS_QUARTERS;
+    if (quarters > 0 && quarters % WHOLE_HOURGLASS_QUARTERS != 0) {
+        draw_whole_hourglass_cell(texture, WHOLE_HOURGLASS_FIRST_FALLING + quarters - 1 - quarters / WHOLE_HOURGLASS_QUARTERS, center_x, center_y, scale, tint);
+        return;
+    }
+    whole_level = (int)(level + 0.5f);
+    draw_whole_hourglass_cell(texture, 0, center_x, center_y, scale, tint);
+    if (whole_level > 0) {
+        draw_whole_hourglass_part(texture, (float)(whole_stream_ticks / WHOLE_HOURGLASS_STREAM_TICKS) * WHOLE_HOURGLASS_STREAM_WIDTH, WHOLE_HOURGLASS_CELL_HEIGHT, WHOLE_HOURGLASS_STREAM_WIDTH, WHOLE_HOURGLASS_STREAM_HEIGHT, WHOLE_HOURGLASS_STREAM_X, WHOLE_HOURGLASS_STREAM_Y, center_x, center_y, scale, tint);
+    }
+    draw_whole_hourglass_cell(texture, WHOLE_HOURGLASS_FIRST_SAND + whole_level, center_x, center_y, scale, tint);
+}
+
 static void draw_hourglass(float center_x, float center_y, float scale, int level_from, int level_to, float progress, float phase, struct renderer_color tint)
 {
     const struct cached_texture *texture;
@@ -649,12 +716,16 @@ static void draw_hourglass(float center_x, float center_y, float scale, int leve
     float funnel_clip;
     unsigned int index;
 
+    level_from = clamped_level(level_from);
+    level_to = clamped_level(level_to);
+    if (texture_cache_sharp_art_is_on()) {
+        draw_whole_hourglass(center_x, center_y, scale, lerp((float)level_from, (float)level_to, progress), tint);
+        return;
+    }
     texture = ready_texture(HOURGLASS_TEXTURE);
     if (texture == NULL || tint.alpha <= 0.0f) {
         return;
     }
-    level_from = clamped_level(level_from);
-    level_to = clamped_level(level_to);
     top_height = lerp(top_sand_heights[level_from], top_sand_heights[level_to], progress);
     bottom_height = lerp(bottom_sand_heights[level_from], bottom_sand_heights[level_to], progress);
     end_start = lerp(stream_end_starts[level_from], stream_end_starts[level_to], progress);

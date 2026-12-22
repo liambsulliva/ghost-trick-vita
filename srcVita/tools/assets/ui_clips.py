@@ -13,6 +13,8 @@ BANNER_KINDS = {
     "KOSHIN": {"texture": "banner_changed", "size": (708.0, 154.0), "y": 7.5, "delay": 10, "frames": 124},
 }
 HOURGLASS_LARGE_SCALE = 0.5
+#* the app cuts a longer line, UI_LINE_MAX in ui_clips.c
+LINE_BYTES_MOST = 767
 
 
 def constant(value):
@@ -204,4 +206,6 @@ def clips_text(clips=None):
             lines.append("element %s %s %s %s %s" % (item["kind"], item["texture"], number_text(item["color"][0]), number_text(item["color"][1]), number_text(item["color"][2])))
             for prop, keys in item["tracks"].items():
                 lines.append("track %s %s" % (prop, " ".join("%s %s" % (number_text(frame), number_text(value)) for frame, value in keys)))
+                if len(lines[-1]) > LINE_BYTES_MOST:
+                    raise ValueError("clip %s has a track of %d characters and the app reads %d" % (clip["name"], len(lines[-1]), LINE_BYTES_MOST))
     return "\n".join(lines) + "\n"

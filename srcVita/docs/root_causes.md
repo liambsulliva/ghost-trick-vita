@@ -2105,7 +2105,7 @@ The class: a texture slot named only in the clip tables, which the slot guard ne
 
 Guard: `card_clock`, `card_wave`, `card_hand_hour`, `card_hand_minute`, `card_top_text` and `card_bottom_text` map onto those effect items and textures, each at the shape the clip draws it, the text in every cartridge language. `tests/tools/test_ds_texture_slots.py` now collects every texture `ui_clips.all_clips()` draws and lists the rest as known gaps; `tests/tools/test_ds_effects.py` checks that every clip sprite with a DS entry keeps the clip's shape.
 
-The middle line came later (root cause 360). Not done: the DS has no seconds hand; `hud_disc`, the death count and `wipe_time_passing` are not traced. Which hand is hour and which minute is read from their length. Not checked on the device or in melonDS.
+The middle line came later (root cause 360). The disc, the death count and `wipe_time_passing` came with root causes 564 and 565. Which hand is hour and which minute is read from their length. Not checked on the device or in melonDS.
 
 ### 276. The "!" and "?" balloons did not draw in DS mode; only their sound played
 
@@ -4596,6 +4596,51 @@ The class: every gimmick of 4d5b0354. That covers the crane, its cable, hook, sw
 The burst beside the gunman (29:17 in `chk-r1c18-091815.mp4`) was pale yellow for another reason. It is `demogim4`, a plain gimmick, and the set on the card was older than root cause 488. With the `coreless` row it turns green for Missile, as on PC (8:58:14). Both need a new `soul.txt` and script pack.
 
 Guard: `test_ghost_plates.py` allows a row only for the classes native paints in another way, which `ds_ghost_looks.py` names. One mutation covers it.
+
+### 562. The DS set had no hourglass
+
+With DS art the player saw no side hourglass, and none in the Fate Changed banner. `game.json` listed `ui_hourglass` as absent, because the app builds its glass from a dozen parts and the DS has whole pictures. A rebake could not change that.
+
+Native `func_02041220` stacks three sprites: the empty glass (0x12e9), the stream (0x12f0, eight frames of 4 ticks) and one sand picture for each level from `data_0209b1b8`. `func_02041340` swaps the sand when the level changes, hides the stream at level 0 and stops it while the world is halted. Between two levels, `func_02057fa4` steps through effect 57.
+
+The converter now packs those pictures into `ds_hourglass`, and `draw_whole_hourglass` stacks them in the same order, in the place and size the app already used. The banner takes the nearest quarter level from effect 57.
+
+Guard: `test_script_ui_view.c` checks the stack, the stream and the frames between levels. `test_ds_ui_clips.py` checks that each level has its own sand and that the glass has lost its dark panel. Five mutations cover the app side.
+
+### 563. Flashbacks had no film strips with DS art
+
+The absent list said the strips and corners were "not found", so nobody looked for them again. The DS draws both. Ops 0x6f to 0x72 reach `func_0200fd14`, then `func_02046600` and `func_020468b0`. The moving belts use texture 18 of `cpac_3d` (`func_02046684`) and the corners texture 17 (`func_02046920`). The numbers 0x470 and 0x460 beside them are draw priorities.
+
+Both are in the DS set now, laid out for the way the app draws the film. Guard: the slot check of root cause 566.
+
+### 564. Time Is Passing and the death countdown were blank with DS art
+
+The app's own versions of these two clips are built from the remastered pictures, so the DS set had nothing to put in them. On the cartridge each is a movie: effect 286 for Time Is Passing (`func_02057d5c`, which puts texture 198 plus the level where the movie's glass stands) and effects 221 to 240 for the countdown, one for each digit and language.
+
+`ds_ui_clips.py` turns those movies into clips, so the DS set shows native's own timing, white flash, ring and words. Three problems came up on the way:
+
+- The app cuts a track line at 767 characters, and one line was longer. The converter now refuses such a line.
+- The movies differ between languages, so `ui_clips.txt` does too. `script_player_use_language` reads it again after a switch.
+- A key is dropped when the straight line passes within about half a DS pixel of it. That keeps the tracks short.
+
+Guard: `test_ds_ui_clips.py` builds the clips for all five languages and checks them against the app's limits and the pictures in the set.
+
+### 565. Small pieces the DS shows were missing
+
+- **`side_label`:** the "4 Minutes Before Death" label is sprite 0x807f (`func_02040cc0`).
+- **`ui_mark`:** the orb and ring of the player mark are items 1 and 2 of effect 246.
+- **`narration_arrow`:** `func_02054e9c` plays effect 54, a white triangle, while the narration waits for a press.
+- **Minutes Before Death card:** the disc behind the words is one picture (effect 281, `func_02048224`), now `card_disc`. The DS watch has two hands (`func_0204791c`), so the DS clip has no second hand. The watch fades out from tick 60 to tick 90 and leaves the disc.
+
+Guard: the slot check of root cause 566, and `test_ds_ui_clips.py` for the card.
+
+### 566. The absent list took "not found" for a reason
+
+`ds_absent_textures` keeps the app quiet about a missing picture, and its test accepted any text as the reason. Fourteen of its 18 entries were art the cartridge has, or art only the remastered clips need.
+
+Four entries are left: `ui_hourglass` and `hud_button_art`, which the DS set holds as whole pictures under other names, `hud_sheet`, which holds the Vita's button glyphs, and `talk_cursor`, which the DS does not draw (`func_02054aec`, `func_02055c28`).
+
+Guard: `test_ds_texture_slots.py` fails when the app asks for a picture that the DS set lacks and the list does not name. Each reason has to name a function that exists in `src/`, and cannot say that something was not found or not traced.
 
 ## Still open
 
