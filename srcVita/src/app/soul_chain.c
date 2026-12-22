@@ -48,7 +48,7 @@ void soul_chain_rest_at(struct soul_chain *chain, float x, float y)
     }
     chain->state = SOUL_CHAIN_RESTING;
     chain->still_ticks = 0;
-    chain->is_first_aiming_tick = 0;
+    chain->joints_keep_up_with_the_tip = 0;
 }
 
 void soul_chain_hold_root(struct soul_chain *chain, float x, float y)
@@ -61,7 +61,8 @@ void soul_chain_hold_root(struct soul_chain *chain, float x, float y)
     }
 }
 
-void soul_chain_aim(struct soul_chain *chain, float head_x, float head_y, float reach)
+//* native func_020610ac sends the line without touching how its joints follow
+void soul_chain_send(struct soul_chain *chain, float head_x, float head_y, float reach)
 {
     float length;
 
@@ -71,7 +72,6 @@ void soul_chain_aim(struct soul_chain *chain, float head_x, float head_y, float 
     if (chain->state == SOUL_CHAIN_RESTING) {
         collapse_onto(chain, chain->x[0], chain->y[0]);
         chain->state = SOUL_CHAIN_AIMING;
-        chain->is_first_aiming_tick = 1;
     }
     length = distance_between(chain->x[0], chain->y[0], head_x, head_y);
     if (length > reach) {
@@ -83,6 +83,24 @@ void soul_chain_aim(struct soul_chain *chain, float head_x, float head_y, float 
     }
     chain->head_x = head_x;
     chain->head_y = head_y;
+}
+
+//* native func_0205fe2c lets every joint keep up with the tip from the first move until the head moves again
+void soul_chain_aim(struct soul_chain *chain, float head_x, float head_y, float reach)
+{
+    float old_head_x;
+    float old_head_y;
+    int was_resting;
+
+    old_head_x = chain->head_x;
+    old_head_y = chain->head_y;
+    was_resting = chain->state == SOUL_CHAIN_RESTING;
+    soul_chain_send(chain, head_x, head_y, reach);
+    if (was_resting) {
+        chain->joints_keep_up_with_the_tip = 1;
+    } else if (chain->state == SOUL_CHAIN_AIMING && (chain->head_x != old_head_x || chain->head_y != old_head_y)) {
+        chain->joints_keep_up_with_the_tip = 0;
+    }
 }
 
 void soul_chain_pick(struct soul_chain *chain, float core_x, float core_y)
@@ -147,12 +165,11 @@ static void step_aiming(struct soul_chain *chain)
             share = (float)index / (float)SOUL_CHAIN_TIP;
             target_x = chain->x[0] + (chain->head_x - chain->x[0]) * share;
             target_y = chain->y[0] + (chain->head_y - chain->y[0]) * share;
-            ease = chain->is_first_aiming_tick ? ease_of_joint[SOUL_CHAIN_TIP] : ease_of_joint[index];
+            ease = chain->joints_keep_up_with_the_tip ? ease_of_joint[SOUL_CHAIN_TIP] : ease_of_joint[index];
             chain->x[index] = chain->x[index] + (target_x - chain->x[index]) * ease;
             chain->y[index] = chain->y[index] + (target_y - chain->y[index]) * ease;
         }
     }
-    chain->is_first_aiming_tick = 0;
     chain->still_ticks = chain->still_ticks + 1;
     for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
         chain->trail_x[index] = chain->x[index];
@@ -228,16 +245,6 @@ int soul_chain_tip_is_at_head(const struct soul_chain *chain)
     return distance_between(chain->x[SOUL_CHAIN_TIP], chain->y[SOUL_CHAIN_TIP], chain->head_x, chain->head_y) < TIP_MEETS_HEAD_DS_PIXELS;
 }
 
-#define CLOUD_SPACING 10.0f
-#define CLOUD_SIDE_SPREAD 10.0f
-#define CLOUD_RADIUS_LEAST 8.0f
-#define CLOUD_RADIUS_SPREAD 11.0f
-#define CLOUD_STRAY_EVERY 4
-#define CLOUD_STRAY_RISE_LEAST 14.0f
-#define CLOUD_STRAY_RISE_SPREAD 28.0f
-#define CLOUD_STRAY_RADIUS_LEAST 2.0f
-#define CLOUD_STRAY_RADIUS_SPREAD 4.5f
-
 static float cloud_fraction(unsigned int seed, unsigned int salt)
 {
     unsigned int value;
@@ -255,65 +262,6 @@ float soul_seeded_fraction(unsigned int seed, unsigned int salt)
 unsigned int soul_animation_step(unsigned int age_ticks)
 {
     return age_ticks / SOUL_TICKS_PER_ANIMATION_STEP;
-}
-
-int soul_chain_cloud(const float *x, const float *y, float scale, unsigned int step, struct soul_chain_blob *blobs)
-{
-    float whole;
-    float walked;
-    float next_at;
-    int count;
-    int placed;
-    int index;
-
-    whole = 0.0f;
-    for (index = 0; index < SOUL_CHAIN_TIP; index++) {
-        whole = whole + distance_between(x[index], y[index], x[index + 1], y[index + 1]);
-    }
-    if (whole < CLOUD_SPACING * scale) {
-        return 0;
-    }
-    count = 0;
-    placed = 0;
-    walked = 0.0f;
-    next_at = CLOUD_SPACING * scale / 2.0f;
-    for (index = 0; index < SOUL_CHAIN_TIP; index++) {
-        float length;
-        float along_x;
-        float along_y;
-
-        length = distance_between(x[index], y[index], x[index + 1], y[index + 1]);
-        if (length <= 0.0f) {
-            continue;
-        }
-        along_x = (x[index + 1] - x[index]) / length;
-        along_y = (y[index + 1] - y[index]) / length;
-        while (next_at <= walked + length && count < SOUL_CHAIN_CLOUD_BLOBS) {
-            unsigned int seed;
-            float side;
-            float at_x;
-            float at_y;
-
-            seed = (unsigned int)placed * 97u + step * 13u;
-            side = (cloud_fraction(seed, 1u) * 2.0f - 1.0f) * CLOUD_SIDE_SPREAD * scale;
-            at_x = x[index] + along_x * (next_at - walked);
-            at_y = y[index] + along_y * (next_at - walked);
-            blobs[count].x = at_x - along_y * side;
-            blobs[count].y = at_y + along_x * side;
-            blobs[count].radius = (CLOUD_RADIUS_LEAST + cloud_fraction(seed, 2u) * CLOUD_RADIUS_SPREAD) * scale;
-            count = count + 1;
-            if (placed % CLOUD_STRAY_EVERY == CLOUD_STRAY_EVERY - 1 && count < SOUL_CHAIN_CLOUD_BLOBS) {
-                blobs[count].x = at_x + (cloud_fraction(seed, 3u) * 2.0f - 1.0f) * CLOUD_SIDE_SPREAD * scale;
-                blobs[count].y = at_y - (CLOUD_STRAY_RISE_LEAST + cloud_fraction(seed, 4u) * CLOUD_STRAY_RISE_SPREAD) * scale;
-                blobs[count].radius = (CLOUD_STRAY_RADIUS_LEAST + cloud_fraction(seed, 5u) * CLOUD_STRAY_RADIUS_SPREAD) * scale;
-                count = count + 1;
-            }
-            placed = placed + 1;
-            next_at = next_at + CLOUD_SPACING * scale;
-        }
-        walked = walked + length;
-    }
-    return count;
 }
 
 #define SOUL_TWO_PI 6.2831853f

@@ -100,6 +100,8 @@ struct script_fx_movie {
     int status_frames[SCRIPT_FX_STATUS_MAX];
     int finish_frame;
     int finish_last_frame;
+    //* left, top, right and bottom of all its frames together
+    float reach[4];
 };
 
 struct script_effect_row {

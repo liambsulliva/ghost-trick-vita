@@ -5,6 +5,7 @@
 #include "script_choice.h"
 #include "script_narration.h"
 #include "script_talk.h"
+#include "soul_chain.h"
 
 #define SCRIPT_OPERAND_MAX 18
 #define SCRIPT_WHITE_FILTER_EFFECT 14
@@ -26,7 +27,6 @@ struct script_ghost_flame {
     int is_shown;
     int is_active;
     int is_dim;
-    int has_core;
     int is_in_front;
     float x;
     float y;
@@ -57,7 +57,6 @@ struct script_actor_view {
 enum script_soul_motion {
     SCRIPT_SOUL_RESTING,
     SCRIPT_SOUL_BEAM,
-    SCRIPT_SOUL_STREAM,
     SCRIPT_SOUL_LIGHTNING
 };
 
@@ -158,6 +157,12 @@ struct script_sound_start {
 
 #define SCRIPT_MUSIC_VOLUME_FULL 256
 
+enum script_core_color {
+    SCRIPT_CORE_PLAIN,
+    SCRIPT_CORE_CORPSE,
+    SCRIPT_CORE_DEAD_TALK
+};
+
 enum script_soul_look {
     SCRIPT_SOUL_LOOK_PLAIN,
     SCRIPT_SOUL_LOOK_ACTIVE,
@@ -238,11 +243,11 @@ struct script_outputs {
     void (*soul_vision_changed)(int is_on, int with_effect);
     void (*soul_line_shown)(int is_shown);
     void (*phone_view_ended)(void);
-    void (*soul_chain_moved)(const float *x, const float *y, int is_out);
+    void (*soul_chain_moved)(const struct soul_chain *chain, int is_out);
     void (*soul_exchange_changed)(const struct script_exchange_picture *picture);
     void (*soul_cursor_moved)(int is_shown, float x, float y, float from_x, float from_y, int motion);
     void (*soul_flame_changed)(const struct script_ghost_flame *flame);
-    void (*soul_core_marked)(int object_index, int slot, float x, float y, int is_dead, float opacity);
+    void (*soul_core_marked)(int object_index, int slot, float x, float y, enum script_core_color color, float opacity);
     void (*soul_start_pulsed)(float x, float y, float opacity);
     int (*ds_art_is_on)(void);
     void (*soul_mark_changed)(int is_shown, int core_info, int age_ticks, float x, float y);

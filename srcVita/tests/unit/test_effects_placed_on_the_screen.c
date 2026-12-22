@@ -75,7 +75,7 @@ static void test_static_fills_the_screen_wherever_the_camera_is(void)
     scene_stage_set_camera(0.0f, 0.0f);
     check_the_area(0.0f, -88.0f, 960.0f, 720.0f);
     spawn(STATIC_OVER_THE_SCREEN, "-128 -96 128 -96 128 96 -128 96", -128.0f, 0.0f);
-    check_the_area(-360.0f, -88.0f, 960.0f, 720.0f);
+    check_the_area(-480.0f, -88.0f, 960.0f, 720.0f);
 }
 
 static void test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle(void)
@@ -254,7 +254,7 @@ static void check_the_strands(struct renderer_rect *widest)
         }
         strand = strand + 1;
         width = sqrtf(draw->first_piece.width * draw->first_piece.width + draw->first_piece.height * draw->first_piece.height);
-        CHECK_INT((int)(width * 6.0f + 0.5f), 32 * strand);
+        CHECK_INT((int)(width * 6.0f + 0.5f), 36 * strand);
         CHECK(draw->color.red == 1.0f && draw->color.green == 1.0f && draw->color.blue == 0.0f);
         CHECK(draw->screen_area.width > 90.0f * PIXELS_PER_DS_PIXEL && draw->screen_area.width < 130.0f * PIXELS_PER_DS_PIXEL);
         *widest = draw->screen_area;

@@ -2253,7 +2253,7 @@ Reported by the user on the Vita: corpses after Chapter 1 showed blue cores with
 
 The class: two answers to "is this a corpse" in one module.
 
-Guard: the core marks and object styles ask `core_is_for_the_dead`, as the soul does. `tests/unit/test_dead_talk_core_looks_dead.c` checks a dead-talk body and an op 0xe1 body both mark and style as dead while a lamp does not. Not ported: the two native warm colours differ (orange for dead talk, yellow for op 0xe1); the port draws one.
+Guard: the core marks and object styles ask `core_is_for_the_dead`, as the soul does. `tests/unit/test_dead_talk_core_looks_dead.c` checks a dead-talk body and an op 0xe1 body both mark and style as dead while a lamp does not. Root cause 612 gave each kind its own colour.
 
 ### 293. Every language but English was greyed in the language list
 
@@ -2658,7 +2658,7 @@ The full remastered run logged 61 `effect_not_drawn` lines across 41 effect ids,
 
 Guard: `dark_cover.c` and `class_effects.c` draw all 23 darkness, light, goggle, smoke and water classes plus procedural fallbacks for the 9 plain ids when `effects.txt` has no row, `script_view.c` draws the 7 free-unit classes via `free_unit_changed`, `chapter_assets.py` resolves cross-script and naming-variant motion folders, `game.json` maps `final_jump` to `longjump_1920x1080`, and `script_soul.c` logs `hint_has_no_target` only for unpassed `trick`, `swap` and `dead_talk` steps. `tests/unit/test_class_effects.c` and `tests/tools/test_undrawn_effects.py` cover the effect specs, dark cover, smoke and door lifetimes, and motion-folder matching.
 
-Not done: the smoke, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
+Not done: the smoke puffs, the water, the goggles and the nine plain ids are drawn from shapes made in code, and none was compared with the walkthrough. Root cause 580 replaced the smoke curtain. Root cause 468 replaced the made-up telephone lines with the native ones. Root cause 385 replaced the made-up neon with the game's own art. Root cause 387 gave the nine plain ids their own art.
 
 ### 334. Timeleap BREAK cleared the red vortex before topic menus
 
@@ -4787,16 +4787,6 @@ Six stay as they are, and `check_script_modes.py` keeps the reason beside each:
 
 Guard: `test_waiting_ghost_flames.c`, `test_balloon_slots.c` and `test_ghost_copy.c` check the four commands. `check_script_modes.py` fails on a command that neither the engine nor its list knows. Five mutations cover it.
 
-### 590. One page's height tag moved every page of a DS narration
-
-In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.
-
-`m15_0130` has two pages, and only the second asks for a height (message code 0x20). `narration_message` in `ds_set_text.py` used the first tag anywhere in the message for every page, so the first page began 24 DS pixels too low. Root cause 338 fixed the same fault for the remastered set. Native puts the height back to its default of 16 at each page turn (`func_02019964`), and a tag moves only the page it is on (`func_02019b18`).
-
-The class: every DS narration where some pages have the tag and others don't. A sweep of the 133 narrations in the English cartridge found five: `m01_0430`, `m01_1040`, `m01_1160`, `m15_0110` and `m15_0130`. Only `m15_0130` left the screen, in English, German and Italian. The fix needs a bake of the DS set.
-
-Guard: `narration_message` reads each page's own tag, and a narration line that would leave the bottom of the screen stops the bake. `test_ds_set_text.py` covers a tag on either page and the last height that fits. Three mutations cover it.
-
 ### 574. The port read native's draw keys backwards
 
 Root causes 543, 546 and 571 took a higher key to be in front. The DS set then drew the submarine's water over the darkness and the meteorite's arcs under it, and both sets drew the flame and cores over every spotlight in a ghost view.
@@ -4812,6 +4802,128 @@ The class: every place that sorts by a native key. The sweep found these:
 - The side label stays hidden under the clock because PC hides it, and no key decides it.
 
 Guard: `include/native_depth.h` holds the proof and `native_depth_is_in_front`, the one place that compares two keys. `script_effect_depth` holds the effects' keys and `scene_effects_layer_beam` the beams'. `tests/unit/test_effects_show_in_their_view.c` ties the drawing order to the keys in both sets, and `test_submarine_water.c` covers the water. MUTATION_COUNT mutations cover them.
+
+### 575. The phone book left out the new number notice and some names
+
+The DS phone book never said "You got a new phone number." On the Vita the first list showed Junkyard and (SYS)-1729 under the port's own title (`chk-r1c1d-101153.mp4` at 0:26:43). With the remastered art, the list that opens after Trace Complete showed "???" for Lynne's Apartment, which PC names at 0:42:49.
+
+**Native:** `func_02037ac8` picks the title plate once, when the book opens: 0x8010 for a new number or a rename, 0x800e for a call and 0x800f for a traced one. `func_02037408` shows it as soon as the book is in, before the first number turns over. It stays until the book closes, also while the player scrolls. PC shows the notice only in the list the player opens. Six updates between 0:42:48 and 7:18:50 have none.
+
+**Causes:** the converter never baked plate 0x8010, and the wheel skipped the notice. The port also removed it when the cursor moved. The remastered rows hid the name of any place without a note level. In the native tables (`data_0209a7cc`, `data_0209a76c`) only seven places start as a bare number, and they get their name at level 20. The other seven show a name from the start.
+
+**Fix:** the DS set bakes the plate in all five languages, and the wheel draws it in place of the title. The remastered list follows the native levels. It takes its number from a card of level 20 or higher, because the level 10 cards print some numbers as "(???)-????".
+
+The DS set needs a new bake for the plate and keeps the title until then. The remastered notice needs the widget sheets from root cause 511.
+
+Still different: the remastered rows use the notebook's names, so they say Pigeon Man's Office where PC says Super's Office.
+
+Guard: `test_script_ui_view` draws the notice for both sets, in a list and in an update, and with an older DS table. `test_banners_wait_for_play` and `test_phone_book_plates` check when it shows. `test_pause_people` checks the levels of the names, and `test_ds_phone_book.py` checks the plate in every language. Check the first list and the list after Trace Complete on the Vita in both sets.
+
+### 576. The phone book listed places by id and updated over the normal room
+
+In the DS footage at 0:32:45 the first list opens with the cursor on the new number. The port put it on Junkyard. At 0:42:10 the book adds the Luxurious Parlor first and Lynne's Apartment second, over a red room. PC does the same at 0:42:48. The port added them the other way round and left the room in its normal colors.
+
+**Native:** `func_0201f974` numbers each place as the player learns it (`entry->order = table->next++`). `func_0203853c` and `func_020385b4` turn to each new number in that order from `func_02037408`. `func_020326a4` and `func_02037274` put the room in the red ghost view for the book, whether it opens for a call or an update.
+
+**Causes:** the port kept no order, so the list and the updates went by place id. The cursor always started on the current place. Only a call turned the room red, and an update showed rows for numbers it hadn't added yet.
+
+**Fix:** `script_phone_book_learn_place` numbers each place when the player learns it, and the save keeps the numbers in `place_orders`. The list, the updates and the cursor use that order. An update turns the room red, waits 15 ticks for the flash like a call does, and turns the room back when it ends.
+
+The first call of autoplay now goes to the Parlor, because its step takes the row under the cursor. An older save has no numbers. Its places stay in id order, and anything learned later comes after them. The chapter starts need a new bake to carry the order. No art changes.
+
+Guard: `test_phone_book` checks the order and the cursor, `test_banners_wait_for_play` checks the red room, the wait and the rows of an update, and `test_game_save` checks that a save keeps the order.
+
+### 580. Kitchen smoke was a flat grey sheet
+
+In the kitchen scenes of Chapter 7, the port laid one even grey over the whole picture, and over the black beside the room too. On the PC (3:27:30 to 3:30:30) the smoke is thick at the ceiling and clears toward the floor. Root cause 333 drew it from a made-up shape and left the comparison open.
+
+Native `func_02048f9c` hangs cartridge texture 9 from the top of the DS screen, tinted 24 of 31 (`func_02048df4`). The texture is solid in its upper half and fades to clear in its lower half. At full size the smoke is 128 pixels high and only the fading half shows. While it grows (`func_02048ea0`), the fade slides down from the ceiling. Effect 168 covers the left half, for the panel of a call.
+
+`draw_smoke_curtain` now draws that fade and stops at the edges of the room's art. The class: effects 166, 167 and 168, in every room and both sets. It needs no bake.
+
+Guard: `tests/unit/test_smoke_curtain.c` checks the fade, the growth, the left half and the edges of the room.
+
+### 581. Static on tapes and calls left the sides open
+
+The static on the security tape in Chapter 6 covered the middle 720 pixels, and the tape's scene showed on both sides of it. On the PC it fills the picture (2:52:25).
+
+Effect 60 is half as wide as the DS screen, and a script places two side by side. Root cause 388 widened a movie only when one frame reached all four edges of the DS screen, so neither half counted. The test also ran on each frame. Effect 42 passed it on some frames and not on others, and changed size as it played.
+
+`on_screen_growth` now looks at the reach of the whole movie. A movie as tall as the DS screen that touches its left or right edge grows, and its place grows with it, so two halves still meet in the middle. The class: every effect in `script_effect_is_on_the_screen`. It needs no bake.
+
+Guard: `tests/unit/test_effects_stay_on_the_screen.c` checks both halves, and that two frames of one movie have the same scale.
+
+### 582. Rising water ran on across the black beside a narrow room
+
+In the prison cells of Chapter 5 and the credits, a dark teal bar crossed the black on both sides of the room, along the bottom of the screen. It is the water of effect 270.
+
+Native `func_0204b560` moves 17 points, 16 pixels apart, so its water is 256 pixels wide, the width of a DS screen. The port repeats the points across the wider view. It also painted the black beside a narrow room before it drew the room's effects, so any effect could reach past the art.
+
+The app now paints that black again after the room's effects (`draw_effects`). The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
+
+Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
+
+### 590. One page's height tag moved every page of a DS narration
+
+In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.
+
+`m15_0130` has two pages, and only the second asks for a height (message code 0x20). `narration_message` in `ds_set_text.py` used the first tag anywhere in the message for every page, so the first page began 24 DS pixels too low. Root cause 338 fixed the same fault for the remastered set. Native puts the height back to its default of 16 at each page turn (`func_02019964`), and a tag moves only the page it is on (`func_02019b18`).
+
+The class: every DS narration where some pages have the tag and others don't. A sweep of the 133 narrations in the English cartridge found five: `m01_0430`, `m01_1040`, `m01_1160`, `m15_0110` and `m15_0130`. Only `m15_0130` left the screen, in English, German and Italian. The fix needs a bake of the DS set.
+
+Guard: `narration_message` reads each page's own tag, and a narration line that would leave the bottom of the screen stops the bake. `test_ds_set_text.py` covers a tag on either page and the last height that fits. Three mutations cover it.
+
+### 591. The minister's half of the kidnappers' call was black
+
+In Chapter 10 the kidnappers ring the minister (DS video 4:48:59). In both sets most of his half of the split screen was black, and the kidnappers' dark house was fully lit. T9 saw it in Mac renders of `st09_game003`.
+
+Effect 229 darkens half of the screen. Native `func_0204c5c4` gives kind 0x8014 a sheet 128 pixels wide, and `func_02061e90` places it on the screen without the camera. At x 128 it covers the right half, and the candle opens it. The port darkened everything left of x, and measured x in the room, whose objects stand 70 pixels to the left there.
+
+The class: every spawn of effect 229, in both sets. Effects 151 and 228 are the same native class with a sheet as large as the screen, so they were right. The fix needs no bake.
+
+Guard: `tests/unit/test_circles_open_the_darkness.c` checks both halves at two cameras and with the objects moved 70 pixels. Two mutations cover it.
+
+### 610. The ghost's flame slid from one core to the next
+
+Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
+
+Native (`func_0206001c` state 2) makes the new core active on the tick the line's tip meets it. The line then shrinks into that core in about 5 ticks. Nothing carries the flame over: its discs stay where they started and die out, and new ones start along the trail. The PC video at 666.6 s shows the same, and the last flame leaves the old core 17 frames after the jump. The port's leaves it after 18 or 19.
+
+A script now sends the same line the player does (`func_020610ac`). A jump to a corpse still takes the straight beam and the lightning, with the flame left on its own core until the light hides it.
+
+The class: every move of the soul between cores, by script or by the player, with every ghost, in every chapter.
+
+Guard: `tests/unit/test_soul_jumps_at_once.c` steps a scripted jump and a player's jump and fails if the soul is ever shown anywhere but on one of the two cores. Two mutations cover it.
+
+### 611. The ghost's flame was an invented shape, and the line had its own
+
+The remastered set drew the flame as 18 discs that changed every 4 ticks, and a reach drew a second set of random discs over the line. The DS set used native's emitter, but only around the core.
+
+Native has one emitter for both (`func_0205f59c`, `func_0205eb78`). It holds 64 discs, and each belongs to one link of the line. A new disc starts up to two links along, at most a quarter of a link to the side, from the joint that trails. A resting flame is the same emitter with every joint on the core, and a waiting ghost's flame has one link that points a DS pixel down (`func_0205c164`). Over 150 ticks the port's flame covers a median of 423 square DS pixels and is 22.9 wide. Three PC samples give 396 to 417 and 22.1 to 22.4.
+
+The line had square ends and was 11% too thin. `func_020608d8` and `func_02060ae0` give it a half width of 6.375 DS pixels and a cap of 4 past each end. On a first move with a still pen, every joint eases as fast as the tip (`func_0205fe2c`). Inside the ghost, native's depth keys put the orb in front, then the line, the flame and the glow.
+
+The class: every flame and line in both sets, for every ghost.
+
+Guard: `test_soul_cloud.c` checks where the discs start and that old ones stay, `test_soul_chain.c` checks the joints and a sent line, and `test_effects_show_in_their_view.c` checks the order. Three mutations cover it. The flame's PC color, (0,161,241), needs a bake of the remastered set.
+
+### 612. Core lights had the wrong size, and one color stood for two kinds of dead core
+
+The port drew the orb 14.2 DS pixels wide and the glow 29.9. Native sets 16 and 32 (`func_0205cbd4`), and the PC picture agrees. Native also has three pairs of colors (`func_0205d0d4`): 0x7e60 and 0x76d6 for a normal core, 0x17bf and 0x77ff for a corpse marked by op 0xe1, and 0x19f and 0x77df for a dead talk body. Root cause 292 left the last two as one.
+
+On the DS an orb over a glow is a hard disc 6 DS pixels wide, while an orb over a flame is soft. The hardware never blends two translucent polygons of one id, and `func_02056978` gives the glow and the orb id 1. Only the orb's solid texels, which the hardware draws as opaque, show over a glow. Three idle cores in the DS video fall to half at 3.0 to 3.1 DS pixels, and the active one at 4.4.
+
+The class: every core in the ghost view.
+
+Guard: `test_swirl_hides_soul_view.c` checks both sizes and the DS disc, and `test_dead_talk_core_looks_dead.c` checks the two dead colors. Four mutations cover it.
+
+### 613. A core's ring and name came up the moment the soul landed
+
+`arrive_at_core` started the ring's cycle after its wait, so the ring and the name faded in while the line was still shrinking. On the PC the name first shows about 30 frames after the jump, on the guitar (video 242.8 s) and on the star (3783.3 s). The cycle already has that wait, `MARK_TICKS_BEFORE_THE_CORE_SHOWS`, and an arrival now starts at its beginning.
+
+The class: every landing on a core in the ghost view.
+
+Guard: `test_soul_jumps_at_once.c` checks the ring's age on the tick of the jump. One mutation covers it.
 
 ## Still open
 

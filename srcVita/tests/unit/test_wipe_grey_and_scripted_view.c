@@ -343,8 +343,36 @@ static void test_an_object_over_the_fades_stays_solid_while_the_room_fades_in(vo
     stop_the_room();
 }
 
+static void test_an_object_over_the_fades_stops_at_the_edge_of_the_room(void)
+{
+    const struct fake_draw *draw;
+    renderer_texture lamp;
+
+    start_in_a_room();
+    scene_stage_reset();
+    scene_stage_add_plate("room", 0.0f, 0.0f, 256.0f, 192.0f);
+    scene_stage_set_camera(0.0f, 0.0f);
+    fake_files_add_rgba_texture("tex/lamp_00.gtex", 4, 4);
+    lamp = loaded("lamp_00");
+    scene_stage_place_object("lamp", "t_lamp", 2.0f, 96.0f, SCENE_LAYER_OVER_THE_FADES, 0);
+    draw_the_world();
+    draw = find_draw_of(lamp);
+    CHECK(draw != NULL);
+    if (draw != NULL) {
+        CHECK(nearly(draw->screen_area.x, 120.0f));
+        CHECK(nearly(draw->screen_area.width, 12.0f * 2.8125f));
+        CHECK(nearly(draw->texture_area.x, 0.4f));
+        CHECK(nearly(draw->texture_area.width, 0.6f));
+    }
+    scene_stage_place_object("lamp", "t_lamp", -20.0f, 96.0f, SCENE_LAYER_OVER_THE_FADES, 0);
+    draw_the_world();
+    CHECK_INT(draws_of(lamp), 0);
+    stop_the_room();
+}
+
 int main(void)
 {
+    test_an_object_over_the_fades_stops_at_the_edge_of_the_room();
     test_an_object_over_the_fades_stays_solid_while_the_room_fades_in();
     test_an_object_with_no_look_loses_the_tint_it_had();
     test_the_grey_world_drains_the_color_over_time();

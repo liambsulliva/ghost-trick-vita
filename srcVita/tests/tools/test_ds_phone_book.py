@@ -60,13 +60,13 @@ class TableTests(unittest.TestCase):
         for resource in choices:
             for state in ds_phone_book.STATES:
                 self.assertIn(resource + state, resources)
-        for prompt in (ds_phone_book.PROMPT_BAR, ds_phone_book.PROMPT_WHERE_TO, ds_phone_book.PROMPT_TRACE):
+        for prompt in (0x8009, 0x800e, 0x800f, 0x8010):
             self.assertIn(prompt, resources)
 
     def test_the_traced_call_lines_match_what_the_app_reads(self):
         places = [{"place": 22, "resources": (0x8014, 0x8017, 0x801a), "reveals": (20, 30)}]
         lines = ds_phone_book.table_lines(places, {}, {}, (GO_THERE, STAY_HERE))
-        self.assertEqual(lines[2:], ["choice 0 32866", "choice 1 32869", "prompt bar 32777", "prompt where_to 32782", "prompt trace 32783"])
+        self.assertEqual(lines[2:], ["choice 0 32866", "choice 1 32869", "prompt bar 32777", "prompt where_to 32782", "prompt trace 32783", "prompt new_number 32784"])
         with open(PHONE_BOOK_HEADER, encoding="utf-8") as header:
             self.assertIn("#define PHONE_BOOK_PLATES_CHOICES %d" % ds_phone_book.TRACE_CHOICE_COUNT, header.read())
 
@@ -148,7 +148,7 @@ class CartridgePhoneBookTests(unittest.TestCase):
                     for state in ds_phone_book.STATES:
                         self.assertIn(resource + state, plates, "%s place %d plate %#x" % (code, row["place"], resource + state))
 
-    def test_every_cartridge_language_bakes_go_there_stay_here_and_the_three_prompts(self):
+    def test_every_cartridge_language_bakes_go_there_stay_here_and_the_four_prompts(self):
         choices = ds_phone_book.read_trace_choices(self.arm9)
         self.assertEqual(choices, (GO_THERE, STAY_HERE))
         for code, language in sorted(ds_textures.LANGUAGE_NUMBERS.items()):

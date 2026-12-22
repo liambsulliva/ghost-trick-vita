@@ -49,13 +49,13 @@ static void on_mark_changed(int is_shown, int core_info, int age_ticks, float x,
     label_is_shown = is_shown;
 }
 
-static void on_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)
+static void on_core_marked(int object_index, int slot, float x, float y, enum script_core_color color, float opacity)
 {
     (void)object_index;
     (void)slot;
     (void)x;
     (void)y;
-    (void)is_dead;
+    (void)color;
     (void)opacity;
     cores_marked = cores_marked + 1;
 }

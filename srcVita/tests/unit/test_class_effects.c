@@ -50,6 +50,7 @@ static void test_dark_cover_lights_a_circle_inside_darkness(void)
     view.camera_x = 128.0f;
     view.camera_y = 96.0f;
     view.pixels_per_unit = 1.0f;
+    view.ds_screen_left = 0.0f;
     cover.drawn_shape_count = -1;
     class_effects_darken(&cover, list, 2, &view);
     CHECK_INT(dark_cover_finish(&cover), 1);
@@ -132,7 +133,7 @@ static void test_beam_dimensions_use_native_radii_and_lengths(void)
     struct class_effect torch;
     struct class_effect helmet;
     const struct class_effect *lights[] = { &torch, &helmet };
-    struct class_effect_view view = { 0, 0, 0, 0, 1.5f };
+    struct class_effect_view view = { 0, 0, 0, 0, 1.5f, 0 };
 
     class_effect_start(&torch, class_effects_find(56), 20.0f, 80.0f);
     class_effect_start(&helmet, class_effects_find(146), 20.0f, 10.0f);
@@ -161,7 +162,7 @@ static void test_the_torch_shines_away_from_its_second_anchor_and_the_helmet_tow
     struct class_effect helmet;
     struct class_effect chandelier;
     const struct class_effect *lights[] = { &torch, &helmet, &chandelier };
-    struct class_effect_view view = { 0, 0, 0, 0, 1.0f };
+    struct class_effect_view view = { 0, 0, 0, 0, 1.0f, 0 };
 
     class_effect_start(&torch, class_effects_find(56), 128.0f, 80.0f);
     class_effect_start(&helmet, class_effects_find(146), 128.0f, 80.0f);

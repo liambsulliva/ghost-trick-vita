@@ -75,7 +75,8 @@
 #define PHONE_TRACE_PANEL_WIDTH 400.0f
 #define PHONE_TRACE_FIRST_PANEL_Y 232.0f
 #define PHONE_TRACE_PANEL_PITCH 112.0f
-#define PHONE_TRACE_PROMPT_BAR "bar"
+#define PHONE_PROMPT_BAR "bar"
+#define PHONE_NEW_NUMBER_PROMPT "new_number"
 #define PHONE_TRACE_PROMPT "trace"
 #define DEGREES_TO_RADIANS 0.017453293f
 #define BAND_CENTER_Y 272.0f
@@ -1803,21 +1804,27 @@ int script_ui_view_phone_choice_at(float x, float y)
 
 static void draw_choice_button(const struct cached_texture *art, float x, float y, float width, float height, int is_marked);
 
-static void draw_phone_trace_plates(float centre_x)
+static void draw_phone_prompt(const char *name, float centre_x)
 {
     const struct phone_book_plate *bar;
     float prompt_y;
+
+    bar = phone_book_plates_find_prompt(PHONE_PROMPT_BAR);
+    prompt_y = PHONE_BOOK_WHEEL_TITLE_Y;
+    if (bar != NULL) {
+        prompt_y = PHONE_BOOK_WHEEL_TITLE_Y - (bar->top + bar->height / 2.0f) * PHONE_BOOK_PLATE_SCALE;
+        phone_book_plates_draw_prompt(PHONE_PROMPT_BAR, centre_x, prompt_y, PHONE_BOOK_PLATE_SCALE);
+    }
+    phone_book_plates_draw_prompt(name, centre_x, prompt_y, PHONE_BOOK_PLATE_SCALE);
+}
+
+static void draw_phone_trace_plates(float centre_x)
+{
     int choice;
     float x;
     float y;
 
-    bar = phone_book_plates_find_prompt(PHONE_TRACE_PROMPT_BAR);
-    prompt_y = PHONE_BOOK_WHEEL_TITLE_Y;
-    if (bar != NULL) {
-        prompt_y = PHONE_BOOK_WHEEL_TITLE_Y - (bar->top + bar->height / 2.0f) * PHONE_BOOK_PLATE_SCALE;
-        phone_book_plates_draw_prompt(PHONE_TRACE_PROMPT_BAR, centre_x, prompt_y, PHONE_BOOK_PLATE_SCALE);
-    }
-    phone_book_plates_draw_prompt(PHONE_TRACE_PROMPT, centre_x, prompt_y, PHONE_BOOK_PLATE_SCALE);
+    draw_phone_prompt(PHONE_TRACE_PROMPT, centre_x);
     for (choice = 0; choice < SCRIPT_PHONE_TRACE_CHOICES; choice++) {
         phone_book_wheel_spot(choice - hud.phone_book_cursor, centre_x, &x, &y);
         phone_book_plates_draw_choice(choice, choice == hud.phone_book_cursor, x, y, PHONE_BOOK_PLATE_SCALE);
@@ -1886,7 +1893,11 @@ static void draw_phone_book(void)
         return;
     }
     is_wheel = phone_book_plates_is_loaded();
-    pause_draw_text("bar.phone_tab", centre_x, PHONE_BOOK_WHEEL_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+    if (is_wheel && hud.phone_book_shows_new_number && phone_book_plates_find_prompt(PHONE_NEW_NUMBER_PROMPT) != NULL) {
+        draw_phone_prompt(PHONE_NEW_NUMBER_PROMPT, centre_x);
+    } else {
+        pause_draw_text("bar.phone_tab", centre_x, PHONE_BOOK_WHEEL_TITLE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
+    }
     if (is_wheel) {
         draw_phone_book_wheel(centre_x);
     }
@@ -1899,7 +1910,8 @@ static void draw_phone_book(void)
         }
         pause_people_draw_phone_row(hud.phone_book_places[index], hud.phone_book_note_levels[index], centre_x, PHONE_BOOK_ROW_Y + (float)offset * PHONE_BOOK_ROW_PITCH, offset == 0);
     }
-    if (!is_wheel && hud.phone_book_shows_new_number) {
+    //* the remaster shows the notice in the player's own list only, never after trace complete
+    if (!is_wheel && hud.phone_book_shows_new_number && !hud.phone_book_is_update) {
         pause_draw_text("bar.new_number", centre_x, PHONE_BOOK_NOTICE_Y, PAUSE_ANCHOR_CENTRE, 1.0f);
     }
     if (hud.phone_book_is_update) {

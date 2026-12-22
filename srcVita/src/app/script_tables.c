@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "crc32.h"
@@ -250,6 +251,7 @@ static int read_fx_movie_line(struct script_tables *tables, const char *line)
     }
     movie->finish_frame = SCRIPT_FX_NO_FRAME;
     movie->finish_last_frame = SCRIPT_FX_NO_FRAME;
+    memset(movie->reach, 0, sizeof(movie->reach));
     tables->fx_movie_count = tables->fx_movie_count + 1;
     return 1;
 }
@@ -353,6 +355,7 @@ static int read_fx_frame_line(struct script_tables *tables, const char *line)
     struct script_fx_frame *frame;
     float *c;
     int fields;
+    int corner;
 
     if (tables->fx_movie_count == 0) {
         return 0;
@@ -373,6 +376,12 @@ static int read_fx_frame_line(struct script_tables *tables, const char *line)
         return 0;
     }
     frame->first_piece = movie->first_piece + frame->first_piece;
+    for (corner = 0; corner < 4; corner++) {
+        movie->reach[0] = fminf(movie->reach[0], c[corner * 2]);
+        movie->reach[1] = fminf(movie->reach[1], c[corner * 2 + 1]);
+        movie->reach[2] = fmaxf(movie->reach[2], c[corner * 2]);
+        movie->reach[3] = fmaxf(movie->reach[3], c[corner * 2 + 1]);
+    }
     tables->fx_frame_count = tables->fx_frame_count + 1;
     movie->frame_count = movie->frame_count + 1;
     return 1;
