@@ -58,7 +58,7 @@ $(MUSIC_LOG_WRITER): $(LOG_WRITER_SOURCES) $(STB_VORBIS_OBJECT) $(wildcard $(INC
 test: $(TEXTURE_TOOL) $(TEXTURE_TOOL_CHECKED) $(DECODER_SELFTEST) $(MUSIC_REFERENCE) $(MUSIC_LOG_WRITER)
 	$(DECODER_SELFTEST) 20000
 	python3 -I $(TESTS_FOLDER)/run_tests.py
-	node --test $(TESTS_FOLDER)/run_log_check.test.mjs
+	node --test $(TESTS_FOLDER)/run_log_check.test.mjs $(TESTS_FOLDER)/check_effect_places.test.mjs
 
 clean:
 	rm -f $(TEXTURE_TOOL) $(TEXTURE_TOOL_CHECKED) $(DECODER_SELFTEST) $(MUSIC_REFERENCE) $(MUSIC_LOG_WRITER) $(STB_VORBIS_OBJECT)

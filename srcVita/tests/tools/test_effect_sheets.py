@@ -35,6 +35,27 @@ class EffectSheetTest(unittest.TestCase):
         boxes = [box(0.0, 0.0, 10.0, 10.0), box(2.0, 1.0, 12.0, 11.0)]
         self.assertEqual(effect_file.rects_on_their_shapes(sheet_with((1.0, 1.0)), rects, boxes), [(0.0, 0.0, 10.0, 10.0), (2.0, 1.0, 10.0, 10.0)])
 
+    def test_art_smaller_than_its_shapes_keeps_its_first_corner_inside_all_of_them(self):
+        rects = [(100.0, 0.0, 10.0, 10.0), (110.0, 5.0, 10.0, 10.0)]
+        boxes = [box(0.0, 0.0, 12.0, 12.0), box(4.0, -2.0, 30.0, 24.0)]
+        self.assertEqual(effect_file.rects_on_their_shapes(sheet_with((1.0, 1.0)), rects, boxes), [(0.0, 0.0, 10.0, 10.0), (10.0, 5.0, 10.0, 10.0)])
+
+    def test_a_shift_that_takes_a_sheet_off_its_shapes_counts_from_their_middle(self):
+        sheet = sheet_with((1.0, 1.0), shift=(4.0, 80.0))
+        rects = [(-3.0, 5.0, 10.0, 30.0), None]
+        boxes = [box(-7.0, -40.0, 5.0, 0.0), None]
+        self.assertEqual(effect_file.rects_on_their_shapes(sheet, rects, boxes), [(-4.0, -15.0, 10.0, 30.0), None])
+
+    def test_a_shift_that_puts_a_sheet_on_its_shapes_stays(self):
+        rects = [(0.0, 0.0, 10.0, 10.0)]
+        sheet = sheet_with((1.0, 1.0), shift=(200.0, 0.0))
+        self.assertEqual(effect_file.rects_on_their_shapes(sheet, rects, [box(0.0, 0.0, 10.0, 10.0)]), rects)
+
+    def test_a_shift_beside_the_shapes_that_helps_no_more_than_none_stays(self):
+        rects = [(6.0, 0.0, 10.0, 10.0)]
+        sheet = sheet_with((1.0, 1.0), shift=(4.0, 0.0))
+        self.assertEqual(effect_file.rects_on_their_shapes(sheet, rects, [box(0.0, 0.0, 10.0, 10.0)]), rects)
+
     def test_a_sheet_that_touches_its_shapes_stays(self):
         rects = [(5.0, 0.0, 10.0, 10.0)]
         self.assertEqual(effect_file.rects_on_their_shapes(sheet_with((1.0, 1.0)), rects, [box(0.0, 0.0, 10.0, 10.0)]), rects)
