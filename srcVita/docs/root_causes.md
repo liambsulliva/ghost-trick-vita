@@ -4844,6 +4844,16 @@ The class: every blackout with effects 192 and 193, in both sets. Their native c
 
 Guard: `tests/unit/test_circles_open_the_darkness.c` lights the chandelier and checks on every tick that no part of the glow is darker than the room. One mutation covers it.
 
+### 593. The rescue label showed over a call in the present
+
+In Chapter 16, Kamila's call ends with "Move to the other location?". The menu showed the dimmed "Minutes Before Death" label at the left, though no rescue was running. The PC version shows none (PC video 7:26:46). T9 saw it in Mac renders of `st14_game020`.
+
+The label followed script flag 0x1020 alone. Native `func_02011454` also reads that flag when the phone book opens, to offer Go There and Stay Here. This scene sets the flag for that menu and clears it 92 ticks later.
+
+The class: a scene that sets the flag while a call splits the screen. In a replay of the whole story on each set, the flag came on and stayed on 12 times, and only this one was during a split call. The fix needs no bake.
+
+Guard: `tests/unit/test_side_hourglass.c` sets the flag during a split call and expects no label, then starts a rescue and expects it. It also checks that a call during a rescue keeps the label. One mutation covers it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
