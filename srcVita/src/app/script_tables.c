@@ -783,9 +783,10 @@ int script_effect_takes_the_ghost_color(int effect_id)
 }
 
 //* native func_02066b80 gives these key 0x920 or more, and a beam's darkness has 0x560
-int script_effect_is_over_the_beams(int effect_id)
+//* it gives 0x20 key 0x400, but the PC version draws it over the darkness too
+int script_effect_is_over_the_beams(int effect_id, int follows_the_ds)
 {
-    return effect_id == 0x1e || effect_id == 0x1f || effect_id == 0x101 || script_effect_takes_the_ghost_color(effect_id);
+    return (effect_id == 0x20 && !follows_the_ds) || effect_id == 0x1e || effect_id == 0x1f || effect_id == 0x101 || script_effect_takes_the_ghost_color(effect_id);
 }
 
 //* native func_02066b80 marks these, and func_02066574 then draws them from the middle of the DS screen with y pointing up and leaves the camera out

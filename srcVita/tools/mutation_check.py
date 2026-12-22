@@ -409,6 +409,8 @@ MUTATIONS = [
     ("src/app/script_ops_view.c", "x = x + (is_flipped && hold->node < 0 ? -offset_x : offset_x);", "x = x + offset_x;"),
     ("src/app/script_view.c", "*screen_y = (float)RENDERER_HEIGHT * 0.5f - effect->y", "*screen_y = (float)RENDERER_HEIGHT * 0.5f + effect->y"),
     ("src/app/script_view.c", "(effect->is_mirrored ? -effect->scale_x : effect->scale_x)", "effect->scale_x"),
+    ("src/app/script_tables.c", "(effect_id == 0x20 && !follows_the_ds) || ", "(effect_id == 0x20 && follows_the_ds) || "),
+    ("src/app/script_tables.c", "(effect_id == 0x20 && !follows_the_ds) || ", "(effect_id == 0x20 && follows_the_ds < 2) || "),
     ("src/app/script_view.c", "    draw_phone_split_under_the_film(&split);\n    draw_script_effects(1, 0);\n", "    draw_script_effects(1, 0);\n    draw_phone_split_under_the_film(&split);\n"),
     ("src/app/scene_view.c", "color.red = color.red * CAMERA_TONE_RED;", ""),
     ("src/app/script_ops_view.c", "request.opens_from_the_right = words[13] != 0;", "request.opens_from_the_right = 0;"),

@@ -4470,13 +4470,13 @@ Guard: `script_effect_takes_the_ghost_color` holds native's list, and `draw_fx_f
 
 In the last spotlight (Chapter 18, `chk-r1c18-091815.mp4` at 39:18, PC 9:08:48) the blue arcs around the cat stopped at the edge of the light, and the red spokes of the opening ghost view covered the whole screen. On PC the arcs shine over the darkness and the spokes stay inside the light.
 
-Native sorts these by a key, and the higher one is in front. A beam's darkness has 0x560 (`func_02062e50`). The spokes have 0x490 (`func_0205da10`) and the spun picture has 0x480. The soul has 0x910 to 0x940, and `func_02066b80` gives effects 0x1e, 0x1f, 0x101, 0xce, 0xf4 to 0xf6 and 0x100 keys from 0x920 to 0x9a0. Effect 0x20 has 0x400 and stays under the darkness. The port drew the darkness after all of them except the spokes, which it drew last.
+Native sorts these by a key, and the higher one is in front. A beam's darkness has 0x560 (`func_02062e50`). The spokes have 0x490 (`func_0205da10`) and the spun picture has 0x480. The soul has 0x910 to 0x940, and `func_02066b80` gives effects 0x1e, 0x1f, 0x101, 0xce, 0xf4 to 0xf6 and 0x100 keys from 0x920 to 0x9a0. Effect 0x20 has 0x400 and stays under the darkness on the DS. The arcs around the cat are effect 0x20, and the PC version draws them over the darkness and the red flash (9:08:47.5), so only the DS set keeps native's order for it. The port drew the darkness after all of them except the spokes, which it drew last.
 
 The class: every beam that is open in a ghost view. `script_view_draw_on_world` now draws the lines, the spokes, the darkness, those effects and then the soul. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
 
 Not done: other effects start with key 0x800 (`func_02066af8`), which would put them over a beam in the living view too. No PC scene checked so far shows one crossing a beam's edge there.
 
-Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam in the ghost view and checks the order for each of these ids, that the darkness is drawn once, and that the spokes come before it.
+Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam in the ghost view and checks the order for each of these ids, for 0x20 in both sets, that the darkness is drawn once, and that the spokes come before it.
 
 ### 547. The dots in the red vortex flew outwards
 

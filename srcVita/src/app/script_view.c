@@ -1738,7 +1738,7 @@ static void draw_script_effects(int are_on_the_screen, int are_over_the_beams)
 
     soul_is_over_the_beams = scene_view_soul_is_over_the_beams(scene_stage_view());
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effects[index].in_use && (soul_is_over_the_beams && script_effect_is_over_the_beams(effects[index].row->id)) != are_over_the_beams) {
+        if (effects[index].in_use && (soul_is_over_the_beams && script_effect_is_over_the_beams(effects[index].row->id, texture_cache_sharp_art_is_on())) != are_over_the_beams) {
             continue;
         }
         if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_on_the_screen(effects[index].row->id) != are_on_the_screen) {
