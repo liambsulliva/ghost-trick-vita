@@ -4754,6 +4754,36 @@ The class: a `GameApp Exception` command that the port ignores. The sweep of all
 
 Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Seven mutations cover it.
 
+### 575. The phone book left out the new number notice and some names
+
+The DS phone book never said "You got a new phone number." On the Vita the first list showed Junkyard and (SYS)-1729 under the port's own title (`chk-r1c1d-101153.mp4` at 0:26:43). With the remastered art, the list that opens after Trace Complete showed "???" for Lynne's Apartment, which PC names at 0:42:49.
+
+**Native:** `func_02037ac8` picks the title plate once, when the book opens: 0x8010 for a new number or a rename, 0x800e for a call and 0x800f for a traced one. `func_02037408` shows it as soon as the book is in, before the first number turns over. It stays until the book closes, also while the player scrolls. PC shows the notice only in the list the player opens. Six updates between 0:42:48 and 7:18:50 have none.
+
+**Causes:** the converter never baked plate 0x8010, and the wheel skipped the notice. The port also removed it when the cursor moved. The remastered rows hid the name of any place without a note level. In the native tables (`data_0209a7cc`, `data_0209a76c`) only seven places start as a bare number, and they get their name at level 20. The other seven show a name from the start.
+
+**Fix:** the DS set bakes the plate in all five languages, and the wheel draws it in place of the title. The remastered list follows the native levels. It takes its number from a card of level 20 or higher, because the level 10 cards print some numbers as "(???)-????".
+
+The DS set needs a new bake for the plate and keeps the title until then. The remastered notice needs the widget sheets from root cause 511.
+
+Still different: the remastered rows use the notebook's names, so they say Pigeon Man's Office where PC says Super's Office.
+
+Guard: `test_script_ui_view` draws the notice for both sets, in a list and in an update, and with an older DS table. `test_banners_wait_for_play` and `test_phone_book_plates` check when it shows. `test_pause_people` checks the levels of the names, and `test_ds_phone_book.py` checks the plate in every language. Check the first list and the list after Trace Complete on the Vita in both sets.
+
+### 576. The phone book listed places by id and updated over the normal room
+
+In the DS footage at 0:32:45 the first list opens with the cursor on the new number. The port put it on Junkyard. At 0:42:10 the book adds the Luxurious Parlor first and Lynne's Apartment second, over a red room. PC does the same at 0:42:48. The port added them the other way round and left the room in its normal colors.
+
+**Native:** `func_0201f974` numbers each place as the player learns it (`entry->order = table->next++`). `func_0203853c` and `func_020385b4` turn to each new number in that order from `func_02037408`. `func_020326a4` and `func_02037274` put the room in the red ghost view for the book, whether it opens for a call or an update.
+
+**Causes:** the port kept no order, so the list and the updates went by place id. The cursor always started on the current place. Only a call turned the room red, and an update showed rows for numbers it hadn't added yet.
+
+**Fix:** `script_phone_book_learn_place` numbers each place when the player learns it, and the save keeps the numbers in `place_orders`. The list, the updates and the cursor use that order. An update turns the room red, waits 15 ticks for the flash like a call does, and turns the room back when it ends.
+
+The first call of autoplay now goes to the Parlor, because its step takes the row under the cursor. An older save has no numbers. Its places stay in id order, and anything learned later comes after them. The chapter starts need a new bake to carry the order. No art changes.
+
+Guard: `test_phone_book` checks the order and the cursor, `test_banners_wait_for_play` checks the red room, the wait and the rows of an update, and `test_game_save` checks that a save keeps the order.
+
 ### 590. One page's height tag moved every page of a DS narration
 
 In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.

@@ -22,12 +22,14 @@ struct script_phone_book {
     unsigned int update_places;
     int update_place;
     int update_ticks;
+    int update_age;
     int demo_pending;
     int update_is_rename;
 };
 
 struct script_machine;
 
+void script_phone_book_learn_place(struct script_machine *machine, unsigned int place);
 void script_phone_book_open(struct script_machine *machine, unsigned int mode, unsigned int place);
 //* returns 1 when a new number waits for its Trace Complete banner
 int script_phone_book_takes_the_trace(struct script_machine *machine);
