@@ -343,6 +343,39 @@ static void set_flat_drawing(int is_flat)
     glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_ALPHA, GL_SRC_ALPHA);
 }
 
+static float light_above_full(float channel)
+{
+    return channel <= 1.0f ? 0.0f : (channel >= 2.0f ? 1.0f : channel - 1.0f);
+}
+
+//* a vertex color stops at 1, so the light above it is drawn again on top
+static int split_bright_tint(struct renderer_color *tint, struct renderer_color *light)
+{
+    if (tint->red <= 1.0f && tint->green <= 1.0f && tint->blue <= 1.0f) {
+        return 0;
+    }
+    light->red = light_above_full(tint->red);
+    light->green = light_above_full(tint->green);
+    light->blue = light_above_full(tint->blue);
+    light->alpha = tint->alpha;
+    tint->red = tint->red > 1.0f ? 1.0f : tint->red;
+    tint->green = tint->green > 1.0f ? 1.0f : tint->green;
+    tint->blue = tint->blue > 1.0f ? 1.0f : tint->blue;
+    return 1;
+}
+
+static void begin_adding_light(void)
+{
+    flush_batch();
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+}
+
+static void end_adding_light(void)
+{
+    flush_batch();
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+}
+
 static void queue_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color tint)
 {
     struct batch_vertex *quad;
@@ -380,8 +413,17 @@ static void queue_sprite(renderer_texture texture, struct renderer_rect screen_a
 
 void renderer_draw_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color tint)
 {
+    struct renderer_color light;
+    int is_bright;
+
+    is_bright = split_bright_tint(&tint, &light);
     set_flat_drawing(0);
     queue_sprite(texture, screen_area, texture_area, tint);
+    if (is_bright) {
+        begin_adding_light();
+        queue_sprite(texture, screen_area, texture_area, light);
+        end_adding_light();
+    }
 }
 
 void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, float to_x, float to_y, float half_width, struct renderer_color tint)
@@ -412,11 +454,10 @@ void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, fl
     batch_quad_count = batch_quad_count + 1;
 }
 
-void renderer_draw_triangles(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
+static void queue_triangles(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
 {
     int index;
 
-    set_flat_drawing(0);
     for (index = 0; index < triangle_count; index++) {
         const struct renderer_vertex *triangle;
         struct batch_vertex *quad;
@@ -435,6 +476,21 @@ void renderer_draw_triangles(renderer_texture texture, const struct renderer_ver
             set_vertex(&quad[corner], source->x, source->y, source->u, source->v, tint);
         }
         batch_quad_count = batch_quad_count + 1;
+    }
+}
+
+void renderer_draw_triangles(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
+{
+    struct renderer_color light;
+    int is_bright;
+
+    is_bright = split_bright_tint(&tint, &light);
+    set_flat_drawing(0);
+    queue_triangles(texture, corners, triangle_count, tint);
+    if (is_bright) {
+        begin_adding_light();
+        queue_triangles(texture, corners, triangle_count, light);
+        end_adding_light();
     }
 }
 

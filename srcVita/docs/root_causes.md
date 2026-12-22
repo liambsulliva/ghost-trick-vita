@@ -374,7 +374,7 @@ Guard: under auto-play a game over moves on in story order, like the scene timeo
 
 Op 0xf7 (41 sites from Chapter 3 on) scales palette colours. Native (case at `0x02026176`): for `BG` it stores the value at `game+0xdd4` and runs every one of the room's 16 palette blocks through `func_0200d46c`, which multiplies each 5-bit channel by value/256 and clamps at full (`func_0200f1a8`, `func_0200a2f8`); for other names two visitors (`func_02026b40`, `func_02026d34`) apply it to the objects and their attached sprites that match: `*` every object, `@x` names containing x, `?` the object running the script (`func_02028148`), otherwise the exact name. Values run from 0 (black) through 128 to 240 (fades in steps of 16) to 256 (normal) and 400 (brighter). The port ignored it, so rooms stayed lit where the footage dims them.
 
-Guard: the machine keeps a level for the background and for each actor, the bridge hands both to the stage, and the view multiplies the drawn colour by level/256 in normal view (ghost view keeps its own silhouette colours). Still open: levels above 256 draw at full brightness, because the sprite path only multiplies; native brightens and clamps.
+Guard: the machine keeps a level for the background and for each actor, the bridge hands both to the stage, and the view multiplies the drawn colour by level/256 in normal view (ghost view keeps its own silhouette colours). Levels above 256 and effects are covered by root cause 567.
 
 ### 55. Black squares on characters in the grey world
 
@@ -3734,9 +3734,9 @@ Guard: `tests/unit/test_movie_ends.c` checks that only RESTART FINAL starts the 
 
 The six blue ghost scenes in the last chapters (video 7:26:49 to 8:19:25) were light blue, with green at a third to a half of blue. On the PC they stay deep blue, with green at about a tenth of blue and almost no red. The boss's room ramp, `#000317` to `#136ae3`, was measured from earlier footage. Missile's green ramp matches the PC, and so does Sissel's red one with its red and green swapped. The PC's blue is Sissel's ramp with red and blue swapped.
 
-`game.json` now gives the boss `#00000a` to `#010e9b`. The class: every room baked for a script that names `Boss:On` in the remastered set. The DS set follows root cause 459.
+`game.json` gave the boss `#00000a` to `#010e9b`, and root cause 569 measured all three ramps again. The class: every room baked for a script that names `Boss:On` in the remastered set. The DS set follows root cause 459.
 
-Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sissel's with red swapped for the ghost's colour.
+Guard: `tests/tools/test_ghost_plates.py` checks each ghost's ramp against levels read from the PC.
 
 ### 453. The guitar's sparks stopped after a few bursts
 
@@ -4562,7 +4562,7 @@ In Chapter 3 on the Vita with the DS set (`chk-r1c3m-120742`), ten songs started
 
 Sweep on the full DS set baked from `5e482b34`: 382 song starts, 41 of them while another song plays, and 18,039 sounds. One buffer started 59 songs late, and two buffers none. No sound was late. Six more replays at varied player paces started none late either.
 
-Sweep with a fresh plan on Remastered: 379 song starts, 41 of them while another song plays, and 18,024 sounds. One buffer started 58 songs late and no sounds. With two buffers none are late, with original or arranged music and at a varied pace. The installed plan, which lists no sounds or songs, gave 241 late songs and 628 late sounds.
+Sweep on the full Remastered set baked from `671edb45`, played by the code of `d83c9c17`: 382 song starts, 41 of them while another song plays, and 18,024 sounds. One buffer started 58 songs late and no sounds. With two buffers none are late, with original or arranged music, and none in six more replays at varied player paces. The older installed plan, which lists no sounds or songs, gave 241 late songs and 628 late sounds.
 
 Guard: `make audio-timing` replays the whole game with the set's plan and load times measured on the Vita, and fails when a song or sound would start 100 ms or more after its cue. Run it after each `make read-ahead`. `test_music_engine` checks the handover sample by sample, which song the loader overwrites, and that a missing file never starts another song, and that each song still plays with memory for one. `test_read_ahead` checks how long a hint waits. `test_memory_plan` checks that the picture budget stays the same. After installing both sets, check on the Vita that songs 15, 16, 17 and 20 in Chapter 3 and song 30 in the ending start on their cue. Also check that `main_free` stays well above zero in a long Remastered run. The replay models load times, so it doesn't replace these checks.
 
@@ -4687,6 +4687,50 @@ Guard: the slot check of root cause 566, and `test_ds_ui_clips.py` for the card.
 Four entries are left: `ui_hourglass` and `hud_button_art`, which the DS set holds as whole pictures under other names, `hud_sheet`, which holds the Vita's button glyphs, and `talk_cursor`, which the DS does not draw (`func_02054aec`, `func_02055c28`).
 
 Guard: `test_ds_texture_slots.py` fails when the app asks for a picture that the DS set lacks and the list does not name. Each reason has to name a function that exists in `src/`, and cannot say that something was not found or not traced.
+
+### 567. Candle flames stayed grey in the birthday film
+
+In the birthday talk (`st09_game010`, `chk-t7bday-011046.mp4` at 0:30) the flame beside the doll was grey, at 192 or less. On PC it is a flat white, and it reads 235 in the footage at 6:19:40 and 6:19:52. The room around it matched.
+
+**Native:** the script gives the flame level 400 with op 0xf7, where 256 is normal. `func_0200d46c` multiplies each colour channel by level/256 and stops it at full. The case in `func_02023fdc` runs two visitors, `func_02026b40` for objects and `func_02026d34` for effects. The effect's level is stored by `func_0201311c` and applied to its palette by `func_020428f0`.
+
+**Causes:** the port stopped every level at 256, because a sprite's tint could only darken it. Effects ignored op 0xf7.
+
+**Order:** the DS raises the colours first and turns them grey as they are uploaded (`func_0202f1bc`, `func_0200d140`), so an orange flame becomes a light grey. PC turns the picture grey first and brightens it afterwards, so the same flame becomes white. On PC the level doesn't reach effects either: the burning rope at 6:19:33 is plain grey at 160 to 200, although the script gives it level 400. Each set follows its own source.
+
+**Fix:** the renderer takes a tint above 1. It draws the picture at full, then adds the light above full on top. In the DS set, grey art with a raised level gets its own copy, raised before it turns grey (`texture_cache_name_the_grey_art`). Neither set needs new art. A page cut into tiles has no raised copy, so it is brightened after the grey instead. No tiled page gets a raised level today.
+
+Sweep: three scenes raise a level above 256, all to 400: `st07_game000`, `st02_game036` and `st09_game010`. The last one covers four objects and the rope effect. `st03_game012` lowers every level to 140, which now dims the effects in the DS set too.
+
+Measured with `scene_render` on the Mac at the same moment of the film, before and after: the flame's brightest pixel goes from 206 to 255 on Remastered and from 159 to 218 on DS. On Remastered nothing changed outside the pictures the script raises.
+
+Guard: `test_bright_levels_over_grey` draws a raised and a lowered object and effect in both sets, over a grey room and a coloured one. `test_vita_renderer` checks that light above full is added and that blending goes back to normal. `test_texture_file` checks that each channel stops at full before the grey, and `test_color_level` checks which targets of op 0xf7 reach the effects. Check the candle and the burning rope on the Vita in both sets.
+
+### 568. A set kept bundles from before its lights were added
+
+In `st13_demo000` on the Remastered set, the log shows `neon_a` and `neon_b` read from the card one at a time, at about 20 ms each.
+
+The converter has added both lights to the bundles since root cause 476, but the installed Remastered set is older than that change. Root cause 541 fixed the same fault for a set with no light files at all. This set has the files and an old bundle, so nothing stopped, and only a device log showed it.
+
+Sweep: a scene places animations from its motion rows and from the lights its script makes with op 0x82. All 163 scripts of both sets were compared with their bundles. The installed Remastered set leaves out the two lights in `st13_demo000`, `st13_demo001` and `st13_game001`, and nothing else. The DS set baked on 2026-12-22 leaves out nothing.
+
+Guard: the smoke test now has an animation bundles check for each set. It fails and names the scene when a bundle leaves out an animation, when a bundle differs from the set's animations, or when the script pack differs from the files in it. `test_anim_bundles.py` covers each case. The check fails on the installed Remastered set until that set is converted again.
+
+### 569. The remastered ghost rooms were too dark where the art is bright
+
+With the remastered art, the bright parts of a room stopped at 155 of 255 in every ghost view. On the PC they reach about 240 in Sissel's and the boss's views, and about 190 in Missile's. T7 saw it on the Vita.
+
+The old ramp came from a few frames, and it was read off the final picture. That picture already holds the fine lines of the ghost view, which the app draws over the room (`soul_transition.c`, 41 of 255). The room was therefore lifted at the dark end twice and cut off at the bright end.
+
+This time 24 PC frames from 15 rooms were lined up with the room art itself, and three more for the boss. In all of them the PC's main color is a straight line of the room's brightness, weighted 306, 601 and 117 as in native `func_0200d27c`, `func_0200d354` and `func_0200d41c`. It is about 22 + 0.90 times the brightness for Sissel, 17 + 0.70 for Missile and 21 + 0.86 for the boss. With the fine lines taken out, each ramp starts at black as native's does. Sissel's and the boss's reach full strength near white. Missile's stops at 211 on the PC, where native goes to full strength, and the remastered set follows the PC.
+
+`game.json` has the new ramps, and `apply_soul_ramp` weighs the colors as native does. The class: every remastered room a script shows in a ghost view. It needs a bake of the remastered set. The DS set follows root cause 459.
+
+On the matched frames the middle tones are now within 4 levels of the PC. Sissel's bright areas were 20 to 98 levels too dark and are now within 7, apart from one frame at 15.
+
+The objects needed no change. In the basement room at PC 1:28:59, a render of the same moment has the lamp, the two people and the wall within 13 levels of the PC. The blue objects are up to 15 levels brighter than there.
+
+Guard: `test_ghost_plates.py` puts the ramps under the app's own fine lines and compares them with levels read from the PC, and checks the three weights. Four mutations cover it.
 
 ## Still open
 

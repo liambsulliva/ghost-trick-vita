@@ -59,15 +59,19 @@ def light_names(scripts_folder, script_name):
     return [name for name, _, _ in chapter_assets.passing_lights_used(script)]
 
 
+def shown_animations(scripts_folder, script_name):
+    path = os.path.join(scripts_folder, script_name + MOTIONS_EXTENSION)
+    rows = [line.split() for line in read_lines(path)] if os.path.exists(path) else []
+    names = [fields[2] for fields in rows if len(fields) > 2 and fields[0] == "motion"]
+    return list(dict.fromkeys(names + light_names(scripts_folder, script_name)))
+
+
 def bundle_text(scripts_folder, animation_folder, script_name):
     parts = []
     missing = []
-    path = os.path.join(scripts_folder, script_name + MOTIONS_EXTENSION)
-    if not os.path.exists(path):
+    if not os.path.exists(os.path.join(scripts_folder, script_name + MOTIONS_EXTENSION)):
         return ""
-    rows = [line.split() for line in read_lines(path)]
-    names = [fields[2] for fields in rows if len(fields) > 2 and fields[0] == "motion"]
-    for name in dict.fromkeys(names + light_names(scripts_folder, script_name)):
+    for name in shown_animations(scripts_folder, script_name):
         animation_path = os.path.join(animation_folder, name + ".anim")
         if not os.path.exists(animation_path):
             missing.append(name)
@@ -93,6 +97,30 @@ def write_every_bundle(scripts_folder, animation_folder):
     for script_name in names:
         write_bundle(scripts_folder, animation_folder, script_name)
     return names
+
+
+def bundle_problem(scripts_folder, animation_folder, script_name):
+    shown = shown_animations(scripts_folder, script_name)
+    path = os.path.join(scripts_folder, script_name + BUNDLE_EXTENSION)
+    if not os.path.exists(path):
+        return "%s has no bundle for %s" % (script_name, ", ".join(shown)) if shown else None
+    with open(path, "rb") as source:
+        text = packed_file.unpacked(source.read()).decode("ascii")
+    held = {line.split()[1] for line in text.splitlines() if line.startswith("animation ")}
+    left_out = [name for name in shown if name not in held]
+    if left_out:
+        return "%s's bundle leaves out %s" % (script_name, ", ".join(left_out))
+    try:
+        fresh = bundle_text(scripts_folder, animation_folder, script_name)
+    except ReadAheadError as error:
+        return str(error)
+    return None if text == fresh else "%s's bundle differs from the set's animations" % script_name
+
+
+def bundle_problems(scripts_folder, animation_folder):
+    names = sorted({os.path.splitext(name)[0] for name in os.listdir(scripts_folder) if name.endswith((MOTIONS_EXTENSION, SCRIPT_EXTENSION))})
+    problems = [bundle_problem(scripts_folder, animation_folder, name) for name in names]
+    return len(names), [problem for problem in problems if problem]
 
 
 def next_scripts_from_cues(cues_path, scripts_folder):

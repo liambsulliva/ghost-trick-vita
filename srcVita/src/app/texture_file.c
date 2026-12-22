@@ -82,7 +82,15 @@ static unsigned int luma_of(unsigned int red, unsigned int green, unsigned int b
     return (red * LUMA_RED_WEIGHT + green * LUMA_GREEN_WEIGHT + blue * LUMA_BLUE_WEIGHT) >> LUMA_WEIGHT_SHIFT;
 }
 
-static unsigned int gray_565_of(unsigned int color)
+static unsigned int at_level(unsigned int channel, unsigned int level)
+{
+    unsigned int lit;
+
+    lit = channel * level / TEXTURE_FILE_LEVEL_NORMAL;
+    return lit > 255u ? 255u : lit;
+}
+
+static unsigned int gray_565_of(unsigned int color, unsigned int level)
 {
     unsigned int red;
     unsigned int green;
@@ -92,17 +100,17 @@ static unsigned int gray_565_of(unsigned int color)
     red = (color >> 11) & 0x1fu;
     green = (color >> 5) & 0x3fu;
     blue = color & 0x1fu;
-    gray = luma_of((red << 3) | (red >> 2), (green << 2) | (green >> 4), (blue << 3) | (blue >> 2)) >> 3;
+    gray = luma_of(at_level((red << 3) | (red >> 2), level), at_level((green << 2) | (green >> 4), level), at_level((blue << 3) | (blue >> 2), level)) >> 3;
     return (gray << 11) | (((gray << 1) | (gray >> 4)) << 5) | gray;
 }
 
-static void make_color_block_gray(unsigned char *block)
+static void make_color_block_gray(unsigned char *block, unsigned int level)
 {
     unsigned int gray_first;
     unsigned int gray_second;
 
-    gray_first = gray_565_of(read_u16_little_endian(block));
-    gray_second = gray_565_of(read_u16_little_endian(&block[2]));
+    gray_first = gray_565_of(read_u16_little_endian(block), level);
+    gray_second = gray_565_of(read_u16_little_endian(&block[2]), level);
     if (gray_first == gray_second) {
         write_u32_little_endian(&block[4], 0);
     } else if (gray_first < gray_second) {
@@ -123,7 +131,7 @@ static unsigned int swap_first_two_palette_entries(unsigned int indices)
     return indices ^ first_two;
 }
 
-static void make_dxt1_block_gray(unsigned char *block)
+static void make_dxt1_block_gray(unsigned char *block, unsigned int level)
 {
     unsigned int first;
     unsigned int second;
@@ -135,8 +143,8 @@ static void make_dxt1_block_gray(unsigned char *block)
     first = read_u16_little_endian(block);
     second = read_u16_little_endian(&block[2]);
     has_four_colors = first > second;
-    gray_first = gray_565_of(first);
-    gray_second = gray_565_of(second);
+    gray_first = gray_565_of(first, level);
+    gray_second = gray_565_of(second, level);
     indices = read_u32_little_endian(&block[4]);
     if (has_four_colors && gray_first == gray_second) {
         indices = 0;
@@ -155,23 +163,23 @@ static void make_dxt1_block_gray(unsigned char *block)
     write_u32_little_endian(&block[4], indices);
 }
 
-void texture_file_make_grayscale(const struct texture_file_header *header, unsigned char *pixel_data)
+void texture_file_make_grayscale(const struct texture_file_header *header, unsigned char *pixel_data, unsigned int level)
 {
     unsigned int offset;
 
     if (header->format == TEXTURE_FILE_FORMAT_DXT5) {
         for (offset = 0; offset < header->pixel_data_size; offset += DXT5_BYTES_PER_BLOCK) {
-            make_color_block_gray(&pixel_data[offset + DXT5_BYTES_PER_BLOCK - DXT1_BYTES_PER_BLOCK]);
+            make_color_block_gray(&pixel_data[offset + DXT5_BYTES_PER_BLOCK - DXT1_BYTES_PER_BLOCK], level);
         }
     } else if (header->format == TEXTURE_FILE_FORMAT_DXT1) {
         for (offset = 0; offset < header->pixel_data_size; offset += DXT1_BYTES_PER_BLOCK) {
-            make_dxt1_block_gray(&pixel_data[offset]);
+            make_dxt1_block_gray(&pixel_data[offset], level);
         }
     } else {
         for (offset = 0; offset < header->pixel_data_size; offset += RGBA_BYTES_PER_PIXEL) {
             unsigned int gray;
 
-            gray = luma_of(pixel_data[offset], pixel_data[offset + 1], pixel_data[offset + 2]);
+            gray = luma_of(at_level(pixel_data[offset], level), at_level(pixel_data[offset + 1], level), at_level(pixel_data[offset + 2], level));
             pixel_data[offset] = (unsigned char)gray;
             pixel_data[offset + 1] = (unsigned char)gray;
             pixel_data[offset + 2] = (unsigned char)gray;

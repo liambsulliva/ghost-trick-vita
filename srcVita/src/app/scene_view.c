@@ -320,15 +320,21 @@ struct renderer_color scene_view_color_of_art(const char *texture_name, struct r
         color.red = color.red * CAMERA_TONE_RED;
         color.green = color.green * CAMERA_TONE_GREEN;
     }
+    if (texture_cache_grayscale_level_of(texture_name) > SCENE_COLOR_LEVEL_NORMAL) {
+        color.red = fminf(color.red, 1.0f);
+        color.green = fminf(color.green, 1.0f);
+        color.blue = fminf(color.blue, 1.0f);
+    }
     return color;
 }
 
-static struct renderer_color color_at_level(int level)
+//* native func_0200d46c, which stops each channel at full, as the renderer does with a tint above 1
+struct renderer_color scene_view_color_at_level(int level)
 {
     struct renderer_color color;
     float shade;
 
-    shade = level >= SCENE_COLOR_LEVEL_NORMAL ? 1.0f : (level <= 0 ? 0.0f : (float)level / (float)SCENE_COLOR_LEVEL_NORMAL);
+    shade = level <= 0 ? 0.0f : (float)level / (float)SCENE_COLOR_LEVEL_NORMAL;
     color = white;
     color.red = shade;
     color.green = shade;
@@ -390,7 +396,7 @@ static struct renderer_color object_paint(const struct scene_stage *stage, const
         *is_flat = object->soul_paint == SCENE_SOUL_PAINT_FLAT;
         return color;
     }
-    color = color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : object->color_level);
+    color = scene_view_color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : object->color_level);
     if (!stage->soul_mode_is_on && object->color_filter == SCENE_COLOR_FILTER_ALARM) {
         color.green = color.green * ALARM_FILTER_GREEN_AND_BLUE;
         color.blue = color.blue * ALARM_FILTER_GREEN_AND_BLUE;
@@ -400,15 +406,18 @@ static struct renderer_color object_paint(const struct scene_stage *stage, const
 
 static const char *name_of_the_grey_art(const char *texture_name, char *grayscale_name)
 {
-    if (snprintf(grayscale_name, ASSET_NAME_MAX, "%s" TEXTURE_CACHE_GRAYSCALE_SUFFIX, texture_name) >= ASSET_NAME_MAX) {
-        return texture_name;
-    }
+    texture_cache_name_the_grey_art(texture_name, SCENE_COLOR_LEVEL_NORMAL, grayscale_name);
     return grayscale_name;
+}
+
+static int the_room_is_grey(const struct scene_stage *stage)
+{
+    return stage->mono_mode_is_on && !stage->soul_mode_is_on && stage->effects.grey_level.value >= 1.0f;
 }
 
 static const char *art_under_the_screen_filter(const struct scene_stage *stage, const char *texture_name, char *grayscale_name)
 {
-    if (!stage->mono_mode_is_on || stage->soul_mode_is_on || stage->effects.grey_level.value < 1.0f) {
+    if (!the_room_is_grey(stage)) {
         return texture_name;
     }
     return name_of_the_grey_art(texture_name, grayscale_name);
@@ -440,7 +449,11 @@ static const char *object_art_name(const struct scene_stage *stage, const struct
     if (is_painted_by_its_brightness(stage, object)) {
         return name_of_the_grey_art(texture_name, grayscale_name);
     }
-    return object->keeps_its_colors ? texture_name : art_under_the_screen_filter(stage, texture_name, grayscale_name);
+    if (object->keeps_its_colors || !the_room_is_grey(stage)) {
+        return texture_name;
+    }
+    texture_cache_name_the_grey_art(texture_name, object->color_level, grayscale_name);
+    return grayscale_name;
 }
 
 static const char *plate_art_name(const struct scene_stage *stage, const struct scene_plate *plate, char *grayscale_name)
@@ -480,11 +493,11 @@ static void draw_plates(const struct scene_stage *stage, const struct screen_vie
         if (other[0] != '\0') {
             texture_cache_use_or_start_loading(other);
         }
-        if (draw_when_ready(wanted, screen_area, texture_area, color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : stage->background_color_level), 0) || other[0] == '\0') {
-            draw_the_grey_coming_in(stage, plate->texture_name, screen_area, texture_area, color_at_level(stage->background_color_level));
+        if (draw_when_ready(wanted, screen_area, texture_area, scene_view_color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : stage->background_color_level), 0) || other[0] == '\0') {
+            draw_the_grey_coming_in(stage, plate->texture_name, screen_area, texture_area, scene_view_color_at_level(stage->background_color_level));
             continue;
         }
-        draw_when_ready(other, screen_area, texture_area, color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : stage->background_color_level), 0);
+        draw_when_ready(other, screen_area, texture_area, scene_view_color_at_level(stage->soul_mode_is_on ? SCENE_COLOR_LEVEL_NORMAL : stage->background_color_level), 0);
     }
 }
 

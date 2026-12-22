@@ -271,6 +271,7 @@ struct script_outputs {
     void (*effect_scale_ramp_started)(const char *name, int ticks, float scale_x, float scale_y);
     void (*effect_status_set)(const char *name, int status);
     void (*effect_level_set)(const char *name, int level, int is_flipped);
+    void (*effect_color_level_changed)(const char *name, int level);
     void (*effect_fade_out_started)(const char *name, int ticks);
     void (*effect_stepping_changed)(const char *name, int is_stopped);
     void (*staff_roll_changed)(int is_drawn, int page, int screen_count, float scroll);

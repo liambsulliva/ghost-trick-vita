@@ -1217,6 +1217,7 @@ static const struct script_outputs bridge_outputs = {
     .free_unit_changed = on_free_unit_changed,
     .effect_status_set = script_view_effect_status_set,
     .effect_level_set = script_view_effect_level_set,
+    .effect_color_level_changed = script_view_effect_color_level_changed,
     .effect_fade_out_started = script_view_effect_fade_out_started,
     .effect_stepping_changed = script_view_effect_stepping_changed,
     .effect_turned = script_view_effect_turned,
