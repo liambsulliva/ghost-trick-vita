@@ -161,7 +161,7 @@ static void send_buttons(struct script_machine *machine, unsigned int pressed)
     if (pressed & INPUT_CIRCLE) {
         if (machine->choice.is_open) {
             script_choice_note_cancel(machine);
-        } else if (machine->soul.is_on) {
+        } else if (machine->soul.is_on || script_pills_cancel_is_offered(machine)) {
             script_soul_note_ghost(machine);
         }
     }

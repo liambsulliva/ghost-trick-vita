@@ -272,6 +272,8 @@ struct script_balloon {
     const char *tap_target;
     const char *tap_verb;
     const char *tap_arg;
+    int tap_sets_a_flag;
+    unsigned int tap_flag;
     int is_hidden;
     int reach_px;
     int tap_keeps_the_camera;
@@ -524,8 +526,11 @@ struct script_soul {
     int ticks_left_without_a_script;
     int view_was_entered_with_effect;
     int view_follow_is_off;
+    int view_keeps_the_camera;
     int view_back_is_offered;
     int back_is_held_off;
+    int cancel_is_offered;
+    int cancel_was_pressed;
     int action_is_due_in;
     int action_object;
     int action_slot;
@@ -556,6 +561,7 @@ struct script_soul {
     struct script_timed_event phone_event;
     char phone_split_name[SCRIPT_SOURCE_NAME_MAX];
     struct script_timed_event time_jump_event;
+    struct script_timed_event cancel_event;
     int time_jump_holds_the_room;
     int time_leap_is_final;
     char white_wipe_name[SCRIPT_SOURCE_NAME_MAX];
@@ -815,6 +821,7 @@ void script_machine_ask_for_demo_mode(struct script_machine *machine);
 void script_machine_black_out_the_swirl(struct script_machine *machine);
 void script_machine_set_swirl_with_effect(struct script_machine *machine, int is_on, int with_effect);
 int script_machine_picture_is_hidden(const struct script_machine *machine);
+int script_machine_buttons_are_hidden(const struct script_machine *machine);
 
 void script_machine_pan_camera_back_to(struct script_machine *machine, int x, int y);
 int script_machine_pan_camera_home(struct script_machine *machine);
@@ -901,6 +908,7 @@ void script_pills_reset(struct script_machine *machine);
 void script_pills_step(struct script_machine *machine);
 void script_pills_press(struct script_machine *machine, enum script_pill_id id, int ticks_after_press);
 int script_pills_is_up(const struct script_machine *machine, enum script_pill_id id);
+int script_pills_cancel_is_offered(const struct script_machine *machine);
 int script_pills_any_on_screen(const struct script_machine *machine);
 int script_pills_pause_is_offered(const struct script_machine *machine);
 void script_pills_register(struct script_machine *machine, enum script_pill_id id, int is_on);

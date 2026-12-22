@@ -36,7 +36,7 @@ Same class as root cause 18 and the op 0x6b entry (`root_causes.md:387`): an op 
 
 | Op | Native case in `func_02023fdc` | What the port loses |
 |---|---|---|
-| 0x6c | waits while `func_0202657c(game) != 0` (a scene change is pending) | the wait; the script runs on into the change. 0x6b, its twin, is ported (`script_machine.c:1212`) |
+| 0x6c | waits while `func_0202657c(game) != 0` (a scene change is pending) | nothing, ported with 0x6b, its twin (root cause 601) |
 | 0x78 | `s->b10 = func_0201fa5c(game+0xe4c[w1], w2, w3)`: whether entry `w2` of list `w1` is in range and either empty or passes `func_0201f810(entry, w3)` | the condition write. The list at `game+0xe4c` is the one op 0x75 (filed stores-only) writes with `func_0201fcd0`; trace both together |
 | 0xa8 | `s->b10 = 0` | the condition write |
 | 0xe4 | returns 0 without advancing the pc, so that VM never runs again, as ops 0, 1, 0x112 and 0x113 do | the stop: the port steps over it and runs whatever follows |
@@ -44,7 +44,7 @@ Same class as root cause 18 and the op 0x6b entry (`root_causes.md:387`): an op 
 | 0xf2 | waits while `func_02022fa4(sequencer, data_020850b0)` (a state op 0xf1 pushed with `w1` in `data_020cff60`) | the wait and the state 0xf1 pushes |
 | 0x38 | starts the message whose label is `w1` in the message object at `game+0xf04` (`func_02015a54` → `func_02014a8c`), sets bit 2 of `game+8`, then yields | a talk that never shows |
 
-- Effort: S each for 0x6c, 0xa8 and 0xe4 (see quick wins); M for 0x78/0x75 and 0x38 (need tracing); M for 0xc2/0xc3 and 0xf1/0xf2 (identify `game+0xee0` and `data_020850b0` first).
+- Effort: S each for 0xa8 and 0xe4 (see quick wins); M for 0x78/0x75 and 0x38 (need tracing); M for 0xc2/0xc3 and 0xf1/0xf2 (identify `game+0xee0` and `data_020850b0` first).
 
 ### 4. Other ops with no family entry — visible or minor (both)
 
@@ -53,13 +53,13 @@ Same class as root cause 18 and the op 0x6b entry (`root_causes.md:387`): an op 
 - Mode requests: 0xda, 0x100 and 0x101 call `func_02011080(game, 9 / 10 / 11)`, the same request byte (`game+8` byte 2) that code 12 uses for the ghost view; `pGameMainNormal`'s update (`func_02032488`, lines 99-105) pushes `data_02099e74` with argument 0, 1 or 2 for them. So they enter a ghost-view-like sub-state from the script. Visible; M.
 - Actor and motion: 0x9a (`func_0205902c` on a human, a facing or pose call; st03_game003), 0xaf (stops an actor through vtable slot 15 after `func_02059020`), 0x119 (links two actors' motion controllers, `func_02059894`; st03_game031, `root_causes.md:2319`), 0x8c and 0x8d (`func_02027f74`, `func_0202810c`: write a byte or a property on the current actor). Visible; M.
 - Camera: 0xd1 and 0xd2 save and restore the camera (9 and 8 sites from st04_game001), 0xd3 stores a point at `game+0xdac` (52 sites in 14 scripts), 0xc5, 0xc6 and 0xd4 move the top state-1 object of type `data_020ce1e8` (st15_demo110). `root_causes.md:2328-2334`. Visible; M.
-- Balloons: 0x47 (tap balloon on a human, `func_020104b4`), 0x48 (`+0x124` of balloon slot 0, st01_game020), 0x49 (`+0x11c` of balloon slot 0, st02_game000, st03_game003, st09_game004), 0x4f (`func_0201062c`). `root_causes.md:1408` notes the tap rules skip 0x47 and 0x4f. Visible; S-M.
+- Balloons: 0x47 (tap balloon on a human, `func_020104b4`), 0x48 (`+0x124` of balloon slot 0, st01_game020), 0x49 (`+0x11c` of balloon slot 0, st02_game000, st03_game003, st09_game004). Root cause 601 covers 0x4f. `root_causes.md:1408` notes the tap rules skip 0x47. Visible; S-M.
 - Command objects by name: 0x14, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8 and 0xeb each make a 4-byte command (`func_0202697c`, `func_02026a64` … `func_02026ab4`, `func_02026af0`) and run its `c2(script, name)`; 0xb5 and 0xb6 are hit in st05_game001, 0xb6 and 0xb7 in st14. The command classes are not identified. Visible; M.
 - Objects and stills: 0xdd and 0xde make and remove an object of type `data_020cfcf0` (0xde also calls `func_0200c82c`); 0xf4 is op 0xf3's still plus `func_0202681c` (byte `+0xc9` = 1) on the `uSpriteCaptureNormal`. The 0xf4 still follows camera shake. See root 536.
 - Audio and globals: 0x10f (`func_0202a90c` on the sound object, `func_0200847c`), 0x169 and 0x16a (`data_020abf38`, `data_020abf34`; the second is read by `func_020521d4`), 0x8 and 0x9 (`game+0x103e` = 1 and `+0x1040` = 1 or 0; st15_demo110). Minor until a reader is found; S each.
 - No-ops natively: 0x44, 0x7d, 0xab (calls the empty `func_020280c4`, `src/vm/empty_0c4.c`) and 0xdc (advance, and 0xdc yields). They only add `op_not_ported` noise. Minor; S.
 
-Update, 2026-11-23 (root cause 302): the 20 ops the whole-game Vita run logged (0x08, 0x09, 0x14, 0x48, 0x49, 0x9a, 0xaf, 0xb4 to 0xb7, 0xc2, 0xc3, 0xc5, 0xd1 to 0xd4, 0xfd, 0x119) and 0xc6 and 0xeb now have a family, and `log_kinds.txt` fails a run on `op_not_ported`. Three notes above were wrong: 0x9a and 0xaf set and lift a palette override, 0x119 shares tile memory, and 0x14 and 0xb4 to 0xb7 are an actor colour filter and effect move, seek, scale and scale ramp. Still without a family: 0x6c, 0x78, 0xa8, 0xe4, 0xf2, 0x38, 0xda, 0x100, 0x101, 0x8c, 0x8d, 0x47, 0x4f, 0xb8, 0xdd, 0xde, 0x10f, 0x169, 0x16a, 0x44, 0x7d, 0xab and 0xdc; the whole-game replay reaches none of them.
+Update, 2026-11-23 (root cause 302): the 20 ops the whole-game Vita run logged (0x08, 0x09, 0x14, 0x48, 0x49, 0x9a, 0xaf, 0xb4 to 0xb7, 0xc2, 0xc3, 0xc5, 0xd1 to 0xd4, 0xfd, 0x119) and 0xc6 and 0xeb now have a family, and `log_kinds.txt` fails a run on `op_not_ported`. Three notes above were wrong: 0x9a and 0xaf set and lift a palette override, 0x119 shares tile memory, and 0x14 and 0xb4 to 0xb7 are an actor colour filter and effect move, seek, scale and scale ramp. Still without a family: 0x78, 0xa8, 0xe4, 0xf2, 0x38, 0xda, 0x100, 0x101, 0x8c, 0x8d, 0x47, 0xb8, 0xdd, 0xde, 0x10f, 0x169, 0x16a, 0x44, 0x7d, 0xab and 0xdc; the whole-game replay reaches none of them.
 
 ### 5. Routed ops that do nothing although native does something — visible (both)
 
@@ -83,7 +83,7 @@ Flow or state first:
 
 Visual or audio only:
 
-- `CustomSoulVision` `CloseStatus`, `OpenStatus`, `CancelCameraHosei` (`func_020337f8`) fall through at `script_soul.c:1387`. S.
+- `CustomSoulVision` `CloseStatus` and `OpenStatus` do nothing on purpose (root cause 602).
 - Op 0x117's fifth word is never read (`script_motion.c:677`); native `func_020280c8` passes both flags to `func_0205991c`, and `func_0205964c` can keep the old table running until the controller's `+0x10` counter ends, which could shift op 0xa9 waits. M.
 - `Timeleap RESTART FINAL` should build native's final mode (`func_0203e538`, state `ce058` with argument 1, the long jump movie); the port plays the same movie for both (`script_soul.c:1555`). S.
 - Motion word 0xfff3 is skipped (`script_motion.c:58`); native `func_020083fc` sets actor `+0xc2`, read only by the exchange outline (`func_02058bac` → `func_02034b3c`). S.
@@ -130,7 +130,7 @@ From `root_causes.md` Still open, unchanged by this audit: telephone lines and n
 
 Small, low risk, fixed in the shared op table or the VM rather than per asset, as AGENTS.md asks. **Not applied: waiting for Liam's approval.** Each needs a unit test that runs the op in `script_machine` and, for the class, a check that fails on the next op of the same kind.
 
-1. **Op 0x6c**: route it to `SCRIPT_OP_CONTROL` and hold (`SCRIPT_STEP_MOVED_THEN_YIELD`) while `script_change_is_pending`, next to 0x6b. Native case 0x6c in `func_02023fdc`, `func_0202657c`.
+1. **Op 0x6c**: done in root cause 601.
 2. **Op 0xa8**: route it and set `vm->condition = 0`. Native case 0xa8.
 3. **Op 0xe4**: route it as a stop, as ops 0, 1, 0x112 and 0x113 are (`script_machine.c:1104`). Native case 0xe4 returns 0 without moving the pc.
 4. **Ops 0x44, 0x7d, 0xab, 0xdc**: route them as the no-ops they are natively (0xdc yields), so `op_not_ported` only names ops that do something. Native cases 0x44, 0x7d, 0xdc; `func_020280c4` is empty.

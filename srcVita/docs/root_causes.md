@@ -338,7 +338,7 @@ Guard: two rules in the shared path. Under auto-play, a script that was already 
 
 41 scripts send `GameApp CustomSoulVision` commands the port ignored: `DemoModeOn` (343 sends), `DemoModeOff` (88), `CloseStatus` (102), `HoseiOff` (32), `ReturnGame` (25) and a few rarer ones. Native `func_02033504` handles them all, and every one but `Start` and `NoEffectStart` only while the soul-vision task exists. `DemoModeOn` takes the soul's input away (clears bit 0x20 of the soul at +0x7c, `func_02061138`), hides every pill (`func_02010ef4`) and sets the task's demo byte (+0x35). `DemoModeOff` gives input back, clears the demo byte and the camera-correction byte (+0x32), and shows pills 1 and 2, the hourglass and the back pill, even in a view the script opened; `DemoModeOffButtonOff` does the same with those pills hidden. `HoseiOff` sets +0x32. `ReturnGame` and `ReturnDemo` leave the view into play (mode 3) or demo (mode 2) through `func_0201192c`. `CloseStatus` and `OpenStatus` gate the status panel. Chapter 6's floor lifts in st02_game024 hold the view in demo mode and give it back with `DemoModeOff`.
 
-Guard: `run_custom_soul_command` follows the native handler: the commands act only while the view is on or leaving; demo mode stops the soul's movement, the route's `view` wait and the back pill; `DemoModeOff` offers the back pill in a script-opened view; `HoseiOff` stops the camera following the core until `DemoModeOff` or the next view; and `ReturnGame` leaves into play. The demo, follow and back flags reset when a view opens and when it finishes closing, as native builds the task on entry and deletes it on leave; until audit 30 they survived a leave, so a `HoseiOff` before `ReturnDemo` kept the camera from following the core in normal play. A view opened without its effect (`NoEffectStart`) leaves the world running too: only an entry with the effect freezes time, so a script that re-opens the view quietly (Chapter 4's motorAct010 in st02_game004) can run its own `SV_START` handler, which sat paused for about 60,000 ticks until the stuck detector pushed it. Demo mode also lets the world run inside the view: `DemoModeOn` clears the pause bit the view holds and `DemoModeOff` sets it back, because the scripts run timed sequences there (Chapter 4's floor in st02_game004 fades and moves under `DemoModeOn`, and its handler froze at the fade wait while the view kept the world paused). Still open: the status panel (`CloseStatus`, `OpenStatus`) and `CancelCameraHosei` (`func_020337f8`).
+Guard: `run_custom_soul_command` follows the native handler: the commands act only while the view is on or leaving; demo mode stops the soul's movement, the route's `view` wait and the back pill; `DemoModeOff` offers the back pill in a script-opened view; `HoseiOff` stops the camera following the core until `DemoModeOff` or the next view; and `ReturnGame` leaves into play. The demo, follow and back flags reset when a view opens and when it finishes closing, as native builds the task on entry and deletes it on leave; until audit 30 they survived a leave, so a `HoseiOff` before `ReturnDemo` kept the camera from following the core in normal play. A view opened without its effect (`NoEffectStart`) leaves the world running too: only an entry with the effect freezes time, so a script that re-opens the view quietly (Chapter 4's motorAct010 in st02_game004) can run its own `SV_START` handler, which sat paused for about 60,000 ticks until the stuck detector pushed it. Demo mode also lets the world run inside the view: `DemoModeOn` clears the pause bit the view holds and `DemoModeOff` sets it back, because the scripts run timed sequences there (Chapter 4's floor in st02_game004 fades and moves under `DemoModeOn`, and its handler froze at the fade wait while the view kept the world paused). Root cause 602 says why the status panel's `CloseStatus` and `OpenStatus` do nothing here.
 
 ### 49. A rewind the lab never armed
 
@@ -816,7 +816,7 @@ Native's cases 0x4c and 0x4e in `func_02023fdc` call `func_0201052c` and `func_0
 
 The port asked for an actor in both, so a balloon opened from an object with no sprite (`cicel_balloon`, `stage_master`, `sys`, `game_master`: 16 sites of 0x4e and 35 of 0x4c) never opened. It also drew 0x4c as a speech bubble holding the talk's text above the calling actor, and a tap opened nothing. st03_game032 could not be routed: its `CicelBalloon00` balloon holds off the guard's call while its talk plays.
 
-Guard: `open_soul_balloon` in `script_ops_media.c` serves both ops with no owner, and `script_balloons_tap` opens the talk of a 0x4c balloon. The baker lists 0x4c labels as talks (`SOUL_BALLOON_TALK_OP`) and no longer bakes bubbles for 0x4c, 0x46 or 0x4e, whose first words are not bubble labels; the game set gained 163 talks. `tests/unit/test_soul_balloon.c` and `tests/tools/test_choice_talk_labels.py` cover it. Open: `func_0201052c` skips a 0x4c with mode 1 while bits 13 and 14 of `game+0xc` are set, which the port does not model; op 0x45 stores its label at `game+0xf18` for the same talk-on-tap path (`func_02010394`) but is still drawn as a bubble; op 0x4f (`func_0201062c`) is not ported.
+Guard: `open_soul_balloon` in `script_ops_media.c` serves both ops with no owner, and `script_balloons_tap` opens the talk of a 0x4c balloon. The baker lists 0x4c labels as talks (`SOUL_BALLOON_TALK_OP`) and no longer bakes bubbles for 0x4c, 0x46 or 0x4e, whose first words are not bubble labels; the game set gained 163 talks. `tests/unit/test_soul_balloon.c` and `tests/tools/test_choice_talk_labels.py` cover it. Open: `func_0201052c` skips a 0x4c with mode 1 while bits 13 and 14 of `game+0xc` are set, which the port does not model; op 0x45 stores its label at `game+0xf18` for the same talk-on-tap path (`func_02010394`) but is still drawn as a bubble.
 
 ### 121. Lessons from routing Chapter 8
 
@@ -1409,7 +1409,7 @@ Guard: the HUD view carries `swirl_is_on`, and `draw_side_hud` draws nothing whi
 
 Reported: a tap balloon could be opened with SQUARE or TRIANGLE while a scripted event played in the living world, which broke into the event. The port took a tap whenever the world was not paused and the picture was not hidden, in any mode. Native has two rules. The tap balloon ops 0x45, 0x46 and 0x47 (`func_02010394`, `func_02010440`, `func_020104b4`, from `func_02023fdc`) close the balloon in the left slot and open nothing while the game byte at `game+0xa` (`func_02011320`) is 2, demo mode, the mode a scripted event or a trick plays out in. The right slot's balloon (class `data_020a86a4`, ops 0x4c, 0x4e and 0x4f) runs `func_02045cf8` each tick: it shows only once that byte is 3, normal play with the player in control, and the swirl bit (`func_0203435c`) and bit 15 of `game+0xc` (`func_02045ec4`) are clear, and it hides as soon as either changes.
 
-The class: every tap balloon, both slots, and every way to tap one (SQUARE, TRIANGLE, the touch screen and the route pad). Not modelled: bit 15 of `game+0xc`, and ops 0x47 and 0x4f, which the port does not run.
+The class: every tap balloon, both slots, and every way to tap one (SQUARE, TRIANGLE, the touch screen and the route pad). Not modelled: bit 15 of `game+0xc`, and op 0x47, which the port does not run.
 
 Guard: `script_balloons_are_live` (normal play and the picture not hidden) gates the tap, the route pad's balloon lookup and, through the HUD view's `tap_balloons_are_live`, the drawing and the touch hit test. A balloon stays open while it is not live and comes back when the player has control again. The left slot's ops close the balloon there and open nothing in demo mode. `tests/unit/test_balloons_only_in_normal_play.c`.
 
@@ -4955,6 +4955,47 @@ Guard: `test_swirl_hides_soul_view.c` checks both sizes and the DS disc, and `te
 The class: every landing on a core in the ghost view.
 
 Guard: `test_soul_jumps_at_once.c` checks the ring's age on the tick of the jump. One mutation covers it.
+
+### 600. The surveillance recording could not be left
+
+Chapter 6's surveillance recording can be watched again. From the second viewing `st11_game000` sends `GameApp Button Cancel:On`, and its `CANCEL CALL` handler fades the recording out. The port's `run_button_command` had no case for it, so a player had to watch the whole recording again.
+
+Native: `func_020135c8` makes an object for `Cancel:On` (`func_0204f340`, `func_0204f388`, `func_0204f27c`). It draws the Back button's art in Back's place whatever the button groups say, so it shows in a scene that plays by itself. A press plays system sound 3, holds the pressed picture and sends `* CANCEL CALL` 12 ticks later (`func_0204ef1c`).
+
+The recording also plays in a film frame, which hides every button. `script_machine_buttons_are_hidden` lets Cancel show over it, and a black or white screen still hides it.
+
+Neither set held sound 3, because nothing had played it. `NATIVE_SOUND_KINDS` in `chapter_assets.py` now lists it, so both sets need a bake.
+
+The class: any scene that offers Cancel. L, CIRCLE and the button itself all press it, and auto play leaves it alone.
+
+Guard: `tests/unit/test_cancel_button.c` presses it with L and CIRCLE in demo mode. It also checks that the button shows over a film. Mutations cover the sound, the message and the button's place.
+
+### 601. Four script requests in Chapters 2 and 18 did nothing
+
+- **Op 0x4f.** `func_0201062c` opens a tap balloon in the right slot, and a tap sets a flag (`func_02027458`). `st06_game001` opens it for 320 ticks after the Christmas tree stops, and its flag 0x19 starts the talk `cicel_02`. The port never showed the balloon.
+- **Op 0x6c.** `func_0202657c` holds the script while the game has a mode or a scene change pending. `st06_game001` uses it once.
+- **Op 0x6b.** It tests the same word, and the port left out a pending mode.
+- **`CustomSoulVision CancelCameraHosei`.** `func_020337f8` sets a byte on the view, and `func_02033140` then leaves the camera where it is when the view closes. Chapter 18's `st13_game021` sends it twice before `ReturnDemo`, and the port moved the camera back both times.
+
+Guard: `test_soul_balloon.c`, `test_script_change_pending.c` and `test_cancel_button.c` check all four, with a mutation each.
+
+### 602. The port ignored a command's argument without a word
+
+An unknown `GameApp` verb is logged, but a known verb with an unknown argument fell through its `strcmp` chain in silence. Root causes 600 and 601 stayed hidden that way.
+
+Five arguments still do nothing, each for a reason. `Talk:On` and `TalkCancel:On` register the Talk prompt, which the port leaves out. `CloseStatus`, `OpenStatus` and `ResetEndingMode` (`func_020112b4`) only drive the DS bottom screen's status panel.
+
+Guard: `check_script_modes.py` reads every script's ops and `GameApp` arguments and fails on any the engine has no case for, apart from those five. `test_script_modes.py` tests its rules.
+
+### 603. No tap balloon showed in the DS look
+
+The DS set leaves out `hud_sheet`, the Vita's button glyphs, because `func_0204f850` draws none. `draw_tap_balloon` returned when that sheet was missing, so the DS look drew no "..." balloon, no "x x x" balloon and no hint balloon. A tap still worked, but nothing told the player to tap. The balloon now draws without a glyph. Its DS picture already holds the dots.
+
+The class: all three kinds of tap balloon, in every chapter of the DS look. The other uses of the sheet draw only a glyph, which the DS look leaves out.
+
+Not done: native's own art and frames. The right balloon (`data_020a86a4`) uses texture 120, a thought balloon with "x x x", and texture 121 with a red check mark once tapped. Its table at `0x0209b594` holds 12 byte records, with the ticks, the next record, the top row and the height. Records 0 to 3 open it for 4 ticks each, and records 4 and 5 then swap every 8 ticks. The left balloon uses textures 122 and 123 the same way. These need a bake.
+
+Guard: `test_script_ui_view.c` draws all three kinds with and without the sheet. One mutation covers it.
 
 ### 614. The DS set never outlined the object the ghost's line would pick
 

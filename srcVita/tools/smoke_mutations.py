@@ -32,7 +32,7 @@ SOURCE_MUTATIONS = [
     ("a held direction does not pan the camera", "src/app/script_input.c", "        script_soul_set_held(machine, (float)held_x, (float)held_y);", "        script_soul_set_held(machine, 0.0f, 0.0f);", ["action_camera"]),
     ("CROSS does not pick a choice", "src/app/script_soul.c", "        script_choice_pick(machine, machine->choice.cursor);", "        (void)machine;", ["action_choose"]),
     ("L does not open the ghost view", "src/app/script_input.c", "    if (pressed & INPUT_L) {\n        script_soul_note_ghost(machine);\n    }", "", ["action_ghost_on"]),
-    ("CIRCLE does not close the ghost view", "src/app/script_input.c", "        } else if (machine->soul.is_on) {\n            script_soul_note_ghost(machine);\n        }", "        }", ["action_ghost_off"]),
+    ("CIRCLE does not close the ghost view", "src/app/script_input.c", "        } else if (machine->soul.is_on || script_pills_cancel_is_offered(machine)) {\n            script_soul_note_ghost(machine);\n        }", "        }", ["action_ghost_off"]),
     ("SQUARE does not open a balloon", "src/app/script_input.c", "        script_soul_note_tap(machine, SCRIPT_TAP_GROUP_RIGHT);", "", ["action_tap_balloon"]),
     ("TRIANGLE does not switch the character", "src/app/script_input.c", "        script_soul_note_tap(machine, SCRIPT_TAP_GROUP_LEFT);\n        script_soul_note_character_button(machine);", "        script_soul_note_tap(machine, SCRIPT_TAP_GROUP_LEFT);", ["action_character"]),
     ("CROSS does not take a phone line", "src/app/script_input.c", "        script_phone_book_go_there(machine);", "        (void)machine;", ["action_phone_call"]),
