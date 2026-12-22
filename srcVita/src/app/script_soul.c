@@ -1266,6 +1266,18 @@ static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *
     }
 }
 
+//* a call in the present sets the flag only to get the two choices of a traced call
+static void note_a_fate_section_set_for_a_call(struct script_machine *machine)
+{
+    int is_on;
+
+    is_on = script_soul_fate_section_is_on(machine);
+    if (is_on != machine->fate_section_was_on) {
+        machine->fate_section_is_only_for_a_call = is_on && machine->soul.phone_split_name[0] != '\0';
+        machine->fate_section_was_on = is_on;
+    }
+}
+
 static void run_countdown(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1316,7 +1328,7 @@ static void report_hud(struct script_machine *machine)
     if (machine->outputs->hud_changed == NULL) {
         return;
     }
-    view.side_is_on = script_soul_fate_section_is_on(machine);
+    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;
     view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
@@ -4011,6 +4023,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     run_countdown(machine);
     announce_the_fate_level(machine);
     put_the_side_hourglass_away_outside_a_rescue(machine);
+    note_a_fate_section_set_for_a_call(machine);
     script_pills_step(machine);
     script_hints_step(machine);
     report_hud(machine);
