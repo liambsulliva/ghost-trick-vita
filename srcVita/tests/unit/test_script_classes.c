@@ -10,7 +10,7 @@ static void test_both_human_classes_are_human_and_share_the_orange_style(void)
     CHECK_INT((int)script_class_of_soul_style(SCRIPT_CLASS_HUMAN), (int)SCRIPT_CLASS_HUM_COMMON);
     CHECK_INT(script_class_default_level(SCRIPT_CLASS_HUMAN), 6);
     CHECK_INT(script_class_default_level(SCRIPT_CLASS_GMK_COMMON_DEAD), 4);
-    CHECK_INT(script_class_default_level(SCRIPT_CLASS_SCR_OBJ), 9);
+    CHECK_INT(script_class_default_level(SCRIPT_CLASS_SCR_OBJ), 0);
 }
 
 static void test_past_dead_bodies_never_draw_as_sprites(void)
@@ -47,7 +47,7 @@ static const struct native_row native_rows[] = {
     { 0x4da5dd31u, 0, 1, 0, 6 },
     { 0x531e576eu, 0, 0, 0, 6 },
     { 0x6dafaf53u, 0, 0, 0, 6 },
-    { 0x45427fc2u, 1, 0, 0, 9 },
+    { 0x45427fc2u, 1, 0, 0, 0 },
     { 0x5a19ae45u, 1, 1, 1, 9 },
     { 0x789c5740u, 1, 1, 1, 9 },
     { 0x42ffa903u, 1, 1, 1, 9 },
@@ -103,6 +103,20 @@ static void test_every_human_with_a_ghost_view_wears_the_human_orange(void)
     CHECK(!script_class_needs_a_ghost_view_look(SCRIPT_CLASS_SCR_OBJ));
 }
 
+//* the tablecloth of the last party hides the legs of everyone at the table
+static void test_scenery_without_a_level_stands_in_front_of_people_and_props(void)
+{
+    static const unsigned int behind[] = { SCRIPT_CLASS_HUMAN, SCRIPT_CLASS_HUM_COMMON, SCRIPT_CLASS_GIMMICK, SCRIPT_CLASS_GMK_COMMON_DEAD };
+    int scenery;
+    unsigned int index;
+
+    scenery = script_class_layer(SCRIPT_CLASS_SCR_OBJ, script_class_default_level(SCRIPT_CLASS_SCR_OBJ), 200);
+    for (index = 0; index < sizeof(behind) / sizeof(behind[0]); index++) {
+        CHECK(scenery > script_class_layer(behind[index], script_class_default_level(behind[index]), 0));
+    }
+    CHECK(scenery < SCENE_LAYER_OVER_THE_FADES);
+}
+
 static void test_only_a_front_human_stands_over_the_fades(void)
 {
     unsigned int index;
@@ -117,6 +131,7 @@ int main(void)
 {
     test_every_human_with_a_ghost_view_wears_the_human_orange();
     test_only_a_front_human_stands_over_the_fades();
+    test_scenery_without_a_level_stands_in_front_of_people_and_props();
     test_every_native_class_draws_in_the_views_its_draw_slot_names();
     test_both_human_classes_are_human_and_share_the_orange_style();
     test_past_dead_bodies_never_draw_as_sprites();
