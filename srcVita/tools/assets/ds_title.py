@@ -8,6 +8,10 @@ CODE_FILES = ["ds_title.py", "ds_sprites.py", "asset_writers.py"]
 SCREEN_WIDTH = 256
 SCREEN_HEIGHT = 192
 JUNKYARD_RESOURCES = {"title_junkyard": 0x69, "title_junkyard_ghost": 0x6a}
+#! chapter 1's sprite of the body has the pose of the ghost in the red junkyard, and this puts it on the ghost's spot
+BODY_RESOURCE = 0xfb
+BODY_LEFT = 87
+BODY_TOP = 91
 LOGO_NAME = "capcom_logo"
 PICTURE_BLOCK = 2
 LOGO_PALETTE_ENTRY = 1
@@ -56,8 +60,31 @@ def junkyard_pixels(*parts):
     return b"".join(rgba[at:at + RGBA_BYTES] if rgba[at + 3] else BLACK for at in range(0, len(rgba), RGBA_BYTES))
 
 
+def add_body(junkyard, *parts):
+    width, height, rgba, _left, _top = ds_sprites.frames_of_parts(*parts)[0]
+    if BODY_LEFT + width > SCREEN_WIDTH or BODY_TOP + height > SCREEN_HEIGHT:
+        raise TitleRefused("the body is %dx%d and leaves the title picture" % (width, height))
+    pixels = bytearray(junkyard)
+    for at in range(0, len(rgba), RGBA_BYTES):
+        if rgba[at + 3]:
+            across, down = at // RGBA_BYTES % width, at // RGBA_BYTES // width
+            to = ((BODY_TOP + down) * SCREEN_WIDTH + BODY_LEFT + across) * RGBA_BYTES
+            pixels[to:to + RGBA_BYTES] = rgba[at:at + RGBA_BYTES]
+    return bytes(pixels)
+
+
 def picture_sources(arm9, sprites, language):
-    sources = {name: (junkyard_pixels, lambda resource=resource: ds_sprites.resource_parts(sprites, ds_sprites.resolve(arm9, resource, language), language)) for name, resource in JUNKYARD_RESOURCES.items()}
+    def parts_of(resource):
+        return tuple(ds_sprites.resource_parts(sprites, ds_sprites.resolve(arm9, resource, language), language))
+
+    def living_junkyard(*parts):
+        split = len(parts) // 2
+        return add_body(junkyard_pixels(*parts[:split]), *parts[split:])
+
+    sources = {
+        "title_junkyard": (living_junkyard, lambda: parts_of(JUNKYARD_RESOURCES["title_junkyard"]) + parts_of(BODY_RESOURCE)),
+        "title_junkyard_ghost": (junkyard_pixels, lambda: parts_of(JUNKYARD_RESOURCES["title_junkyard_ghost"])),
+    }
     sources[LOGO_NAME] = (logo_pixels, lambda: (sprites.entry(ds_sprites.PALETTE_BLOCK, LOGO_PALETTE_ENTRY), sprites.entry(PICTURE_BLOCK, LOGO_TILES_ENTRY), sprites.entry(PICTURE_BLOCK, LOGO_MAP_ENTRY)))
     return sources
 

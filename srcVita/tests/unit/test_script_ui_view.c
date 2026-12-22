@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_renderer.h"
@@ -574,6 +575,45 @@ static void test_every_open_choice_panel_draws_its_button_icon_and_caption_over_
     CHECK_INT(draws_with_texture(font, 0.0f, 544.0f), 0);
 }
 
+static int cells_drawn_from(renderer_texture art, float cell_x, float cell_y)
+{
+    const struct fake_draw *draw;
+    int count;
+    int index;
+
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        draw = fake_renderer_draw(index);
+        count = count + (!draw->is_filled_rect && draw->texture == art && fabsf(draw->texture_area.x - cell_x / 512.0f) < 0.0001f && fabsf(draw->texture_area.y - cell_y / 236.0f) < 0.0001f);
+    }
+    return count;
+}
+
+static void check_choice_cells(int sharp_art, float plain_x, float plain_y, float marked_x, float marked_y)
+{
+    static struct script_talk_book book;
+    struct script_hud_view view;
+    renderer_texture art;
+
+    CHECK(script_talk_book_parse(choice_book_text, sizeof(choice_book_text) - 1, &book));
+    start_choice_textures(1);
+    texture_cache_use_sharp_art(sharp_art);
+    art = texture_cache_load_now("ui_choice_buttons")->texture;
+    open_three_panels(&view, &book);
+    script_ui_view_hud_changed(&view);
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    CHECK_INT(cells_drawn_from(art, plain_x, plain_y), 2);
+    CHECK_INT(cells_drawn_from(art, marked_x, marked_y), 1);
+    texture_cache_use_sharp_art(0);
+}
+
+static void test_choice_panels_are_orange_in_both_sets(void)
+{
+    check_choice_cells(0, 8.0f, 8.0f, 117.0f, 0.0f);
+    check_choice_cells(1, 125.0f, 125.0f, 0.0f, 117.0f);
+}
+
 static void test_choice_panels_still_draw_without_their_button_art(void)
 {
     static struct script_talk_book book;
@@ -901,6 +941,7 @@ int main(void)
     test_the_rewind_button_answers_only_while_it_is_up();
     test_the_start_button_shows_top_right_with_the_ui_and_steps_aside_for_the_hourglass();
     test_every_open_choice_panel_draws_its_button_icon_and_caption_over_the_swirl();
+    test_choice_panels_are_orange_in_both_sets();
     test_choice_panels_still_draw_without_their_button_art();
     test_a_caption_sits_at_the_same_height_in_its_panel_whatever_the_font();
     test_the_ds_set_never_asks_for_the_remastered_pill_art();

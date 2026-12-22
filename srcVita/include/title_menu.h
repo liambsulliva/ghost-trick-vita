@@ -2,11 +2,16 @@
 #define TITLE_MENU_H
 
 #include "input.h"
+#include "texture_cache.h"
 
 #define TITLE_LOGO_NAME "title_logo"
 #define TITLE_HUD_ART_NAME "hud_button_art"
 #define TITLE_JUNKYARD_NAME "title_junkyard"
 #define TITLE_GHOST_JUNKYARD_NAME "title_junkyard_ghost"
+#define TITLE_HD_JUNKYARD_NAME "st01-01"
+#define TITLE_HD_GHOST_JUNKYARD_NAME "st01-01-soul"
+#define TITLE_HD_BODY_NAME "st01_cicel_003_00"
+#define TITLE_HD_GHOST_BODY_NAME TITLE_HD_BODY_NAME TEXTURE_CACHE_GRAYSCALE_SUFFIX
 #define TITLE_BOOT_LOGO_NAME "capcom_logo"
 
 enum title_menu_item {
@@ -17,6 +22,7 @@ enum title_menu_item {
     TITLE_ITEM_RECORD,
     TITLE_ITEM_NEW_GAME,
     TITLE_ITEM_OPTIONS,
+    TITLE_ITEM_CREDITS,
     TITLE_MENU_ITEM_COUNT
 };
 

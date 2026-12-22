@@ -593,7 +593,8 @@
         "chapter_select": "Chapter Select",
         "new_game": "New Game",
         "options": "Options",
-        "language": "Language"
+        "language": "Language",
+        "credits": "Credits"
       }
     },
     "people": {
@@ -3753,13 +3754,6 @@
         0.66,
         1,
         1
-      ],
-      "4d5b0354": [
-        0.95,
-        0.3,
-        0.22,
-        1,
-        0
       ]
     },
     "objects": {

@@ -31,10 +31,12 @@ static const char widget_text[] =
     "slice title_icon 14 128 0 48 48\nslice title_icon_selected 14 176 0 48 48\n"
     "slice title_button_pressed 18 0 192 58 58\nslice title_icon_pressed 15 64 192 48 48\n"
     "slice button 28 0 64 64 56\nslice button_selected 28 64 64 64 56\nslice back 17 128 64 42 34\nslice box 22 0 128 56 56\nslice choice 17 64 128 42 34\n"
-    "text title.continue 0 200 120 40\ntext title.chapter_select 0 240 200 40\ntext title.new_game 0 280 130 40\ntext title.options 0 320 110 40\ntext title.language 0 360 120 40\n"
+    "text title.continue 0 200 120 40\ntext title.chapter_select 0 240 200 40\ntext title.new_game 0 280 130 40\ntext title.options 0 320 110 40\ntext title.language 0 360 120 40\ntext title.credits 0 450 110 40\n"
     "text row.yes 0 400 40 30\ntext row.no 0 430 40 30\ntext row.reset_ask 0 460 200 30\ntext row.new_game_ask 0 490 200 30\n"
     "text bar.back 200 200 40 20\ntext bar.title_continue 200 220 200 20\ntext bar.title_new_game 200 240 200 20\n"
     "cell trash 300 0 40 44\nglyph circle 0 0 40\n";
+
+static const char credits_rows[] = "staffpage 0 1 15 120 45\nstaffpage 1 2 25 0 45\n";
 
 static int save_is_there;
 static int clear_is_marked;
@@ -84,6 +86,8 @@ static void start_with_art(int with_save)
     fake_files_add_rgba_texture("set/textures/title_logo.gtex", 720, 232);
     fake_files_add_rgba_texture("set/textures/hud_button_art.gtex", 512, 512);
     texture_cache_init("set/textures", 8u << 20);
+    fake_files_add("set/scripts/effects.txt", (const unsigned char *)credits_rows, (unsigned int)strlen(credits_rows));
+    CHECK_INT(pause_options_read_credits("set/scripts"), 2);
     game_settings_defaults(game_settings_now());
     CHECK(pause_widgets_load("set") > 0);
     save_is_there = with_save;
@@ -138,7 +142,7 @@ static void open_until_shown(void)
     CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
 }
 
-static void test_without_a_save_only_new_game_options_and_language_show(void)
+static void test_without_a_save_only_new_game_options_language_and_credits_show(void)
 {
     int chapter;
 
@@ -148,6 +152,7 @@ static void test_without_a_save_only_new_game_options_and_language_show(void)
     CHECK(title_menu_shows(TITLE_ITEM_NEW_GAME));
     CHECK(title_menu_shows(TITLE_ITEM_OPTIONS));
     CHECK(title_menu_shows(TITLE_ITEM_LANGUAGE));
+    CHECK(title_menu_shows(TITLE_ITEM_CREDITS));
     CHECK(!title_menu_shows(TITLE_ITEM_CONTINUE));
     CHECK(!title_menu_shows(TITLE_ITEM_CHAPTERS));
     CHECK(!title_menu_shows(TITLE_ITEM_ERASE));
@@ -193,10 +198,14 @@ static void test_the_cursor_moves_to_the_nearest_entry_each_way(void)
     press(INPUT_DOWN);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_LANGUAGE);
     press(INPUT_RIGHT);
-    CHECK_INT(title_menu_cursor(), TITLE_ITEM_ERASE);
+    CHECK_INT(title_menu_cursor(), TITLE_ITEM_CREDITS);
     press(INPUT_UP);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_OPTIONS);
     press(INPUT_UP);
+    CHECK_INT(title_menu_cursor(), TITLE_ITEM_CONTINUE);
+    press(INPUT_UP);
+    CHECK_INT(title_menu_cursor(), TITLE_ITEM_ERASE);
+    press(INPUT_DOWN);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_CONTINUE);
 }
 
@@ -204,9 +213,7 @@ static void test_erasing_asks_first_and_yes_leaves_only_a_new_game(void)
 {
     start_with_art(1);
     open_until_shown();
-    press(INPUT_DOWN);
-    press(INPUT_DOWN);
-    press(INPUT_RIGHT);
+    press(INPUT_UP);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_ERASE);
     press(INPUT_CROSS);
     CHECK(title_menu_dialog_is_open());
@@ -289,7 +296,6 @@ static void test_language_opens_the_options_language_list_and_closing_it_returns
     start_with_art(0);
     open_until_shown();
     press(INPUT_DOWN);
-    press(INPUT_DOWN);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_LANGUAGE);
     press(INPUT_CROSS);
     wait_steps(SETTLE_STEPS);
@@ -304,7 +310,7 @@ static void test_options_opens_the_pause_options_screen(void)
 {
     start_with_art(0);
     open_until_shown();
-    press(INPUT_DOWN);
+    press(INPUT_RIGHT);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_OPTIONS);
     press(INPUT_CROSS);
     wait_steps(SETTLE_STEPS);
@@ -318,10 +324,10 @@ static void test_tapping_an_entry_selects_it_and_lifting_on_it_picks_it(void)
 {
     start_with_art(1);
     open_until_shown();
-    touch(1, 630.0f, 350.0f);
+    touch(1, 790.0f, 350.0f);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_OPTIONS);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
-    touch(0, 630.0f, 350.0f);
+    touch(0, 790.0f, 350.0f);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_PANNING_OUT);
 }
 
@@ -425,10 +431,7 @@ static void test_the_trash_looks_pressed_while_its_ask_is_open_and_not_after_no(
 {
     start_with_art(1);
     open_until_shown();
-    press(INPUT_LEFT);
-    press(INPUT_DOWN);
-    press(INPUT_DOWN);
-    press(INPUT_RIGHT);
+    press(INPUT_UP);
     CHECK_INT(title_menu_cursor(), TITLE_ITEM_ERASE);
     CHECK_INT(slice_draws(64.0f, 192.0f, 48.0f), 0);
     press(INPUT_CROSS);
@@ -455,19 +458,16 @@ static void test_moving_the_cursor_and_opening_the_chapters_both_play_the_cursor
 static int steer_to(int item)
 {
     static const unsigned int ways[4] = { INPUT_UP, INPUT_DOWN, INPUT_LEFT, INPUT_RIGHT };
-    int first;
-    int second;
+    int route;
+    int step;
 
-    for (first = 0; first < 4; first++) {
-        for (second = 0; second < 5; second++) {
-            open_until_shown();
-            press(ways[first]);
-            if (second < 4 && title_menu_cursor() != item) {
-                press(ways[second]);
-            }
-            if (title_menu_cursor() == item) {
-                return 1;
-            }
+    for (route = 0; route < 64; route++) {
+        open_until_shown();
+        for (step = 0; step < 3 && title_menu_cursor() != item; step++) {
+            press(ways[(route >> (step * 2)) & 3]);
+        }
+        if (title_menu_cursor() == item) {
+            return 1;
         }
     }
     return 0;
@@ -555,6 +555,15 @@ static void start_with_ds_art(int with_save)
     texture_cache_use_sharp_art(1);
 }
 
+static void start_with_hd_art(int with_save)
+{
+    start_with_art(with_save);
+    fake_files_add_rgba_texture("set/textures/st01-01.gtex", 1440, 1080);
+    fake_files_add_rgba_texture("set/textures/st01-01-soul.gtex", 1440, 1080);
+    fake_files_add_rgba_texture("set/textures/st01_cicel_003_00.gtex", 200, 208);
+    texture_cache_init("set/textures", 32u << 20);
+}
+
 static int draws_of(const char *name)
 {
     const struct cached_texture *texture;
@@ -605,7 +614,111 @@ static void test_a_set_without_the_junkyard_keeps_the_gear_picture(void)
     texture_cache_use_sharp_art(0);
 }
 
-static void test_the_ds_buttons_leave_the_middle_clear_and_every_one_can_be_reached(void)
+static void test_the_remastered_title_shows_the_body_in_the_junkyard_and_a_pick_turns_both_to_ghosts(void)
+{
+    start_with_hd_art(1);
+    open_until_shown();
+    (void)cover();
+    CHECK_INT(draws_of(TITLE_HD_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_HD_BODY_NAME), 1);
+    CHECK_INT(draws_of(TITLE_HD_GHOST_JUNKYARD_NAME), 0);
+    CHECK_INT(draws_of("pause_backdrop"), 0);
+    press(INPUT_CROSS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_HOLDING);
+    (void)cover();
+    CHECK_INT(draws_of(TITLE_HD_JUNKYARD_NAME), 0);
+    CHECK_INT(draws_of(TITLE_HD_BODY_NAME), 0);
+    CHECK_INT(draws_of(TITLE_HD_GHOST_JUNKYARD_NAME), 1);
+    CHECK_INT(draws_of(TITLE_HD_GHOST_BODY_NAME), 1);
+}
+
+static void test_the_credits_button_fades_to_the_staff_roll_and_back_with_no_glimpse_of_a_page(void)
+{
+    int step;
+
+    start_with_art(1);
+    open_until_shown();
+    press(INPUT_DOWN);
+    press(INPUT_DOWN);
+    CHECK_INT(title_menu_cursor(), TITLE_ITEM_CREDITS);
+    press(INPUT_CROSS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_PANNING_OUT);
+    CHECK(!pause_options_credits_are_playing());
+    wait_steps(9);
+    CHECK(title_menu_cover_alpha() > 0.4f && title_menu_cover_alpha() < 0.6f);
+    wait_steps(SETTLE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SUBMENU);
+    CHECK(pause_options_credits_are_playing());
+    CHECK(title_menu_cover_alpha() == 1.0f);
+    touch(1, 5.0f, 5.0f);
+    touch(0, 5.0f, 5.0f);
+    CHECK(pause_options_credits_are_playing());
+    press(INPUT_CIRCLE);
+    CHECK(!pause_options_credits_are_playing());
+    for (step = 0; step < SETTLE_STEPS && title_menu_phase() == TITLE_PHASE_SUBMENU; step++) {
+        CHECK(title_menu_cover_alpha() == 1.0f);
+        press(0);
+    }
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_PANNING_BACK);
+    CHECK(title_menu_cover_alpha() > 0.9f);
+    wait_steps(SETTLE_STEPS);
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+    CHECK_INT(title_menu_cursor(), TITLE_ITEM_CREDITS);
+    CHECK(title_menu_cover_alpha() == 0.0f);
+}
+
+static void test_a_set_with_no_staff_pages_offers_no_credits(void)
+{
+    start_with_art(1);
+    fake_files_reset();
+    CHECK_INT(pause_options_read_credits("set/scripts"), 0);
+    title_menu_open();
+    CHECK(!title_menu_shows(TITLE_ITEM_CREDITS));
+}
+
+static int widget_draws_over_the_body(void)
+{
+    static const struct renderer_rect body = { 326.0f, 207.0f, 269.0f, 275.0f };
+    const struct cached_texture *sheet;
+    const struct fake_draw *draw;
+    const struct renderer_rect *area;
+    int count;
+    int index;
+
+    sheet = texture_cache_use_or_start_loading("pause_widgets");
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        draw = fake_renderer_draw(index);
+        area = &draw->screen_area;
+        if (!draw->is_filled_rect && draw->texture == sheet->texture && area->x < body.x + body.width && area->x + area->width > body.x && area->y < body.y + body.height && area->y + area->height > body.y) {
+            count = count + 1;
+        }
+    }
+    return count;
+}
+
+static void test_the_buttons_of_both_sets_frame_the_body_and_never_cover_it(void)
+{
+    int with_save;
+
+    for (with_save = 0; with_save < 2; with_save++) {
+        start_with_ds_art(with_save);
+        open_until_shown();
+        (void)cover();
+        CHECK(draws_of("pause_widgets") > 0);
+        CHECK_INT(widget_draws_over_the_body(), 0);
+    }
+    texture_cache_use_sharp_art(0);
+    for (with_save = 0; with_save < 2; with_save++) {
+        start_with_hd_art(with_save);
+        open_until_shown();
+        (void)cover();
+        CHECK_INT(draws_of(TITLE_HD_BODY_NAME), 1);
+        CHECK_INT(widget_draws_over_the_body(), 0);
+    }
+}
+
+static void test_the_buttons_leave_the_middle_clear_and_every_one_can_be_reached(void)
 {
     int with_save;
     int item;
@@ -708,10 +821,10 @@ static void test_a_press_or_a_tap_ends_the_logo_and_picks_nothing(void)
     open_logo_until_held();
     wait_steps(LOGO_FADE_STEPS);
     touch(0, 0.0f, 0.0f);
-    touch(1, 630.0f, 262.0f);
+    touch(1, 790.0f, 262.0f);
     wait_steps(LOGO_FADE_STEPS);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
-    touch(1, 630.0f, 262.0f);
+    touch(1, 790.0f, 262.0f);
     wait_steps(SETTLE_STEPS);
     CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
 }
@@ -728,13 +841,17 @@ int main(void)
 {
     test_the_ds_title_shows_the_junkyard_and_a_pick_turns_it_to_the_ghost_one();
     test_a_set_without_the_junkyard_keeps_the_gear_picture();
-    test_the_ds_buttons_leave_the_middle_clear_and_every_one_can_be_reached();
+    test_the_buttons_of_both_sets_frame_the_body_and_never_cover_it();
+    test_the_remastered_title_shows_the_body_in_the_junkyard_and_a_pick_turns_both_to_ghosts();
+    test_the_credits_button_fades_to_the_staff_roll_and_back_with_no_glimpse_of_a_page();
+    test_a_set_with_no_staff_pages_offers_no_credits();
+    test_the_buttons_leave_the_middle_clear_and_every_one_can_be_reached();
     test_the_boot_logo_fades_in_holds_and_fades_out_before_the_title();
     test_the_titles_own_art_loads_behind_the_logo();
     test_a_press_or_a_tap_ends_the_logo_and_picks_nothing();
     test_a_set_without_the_logo_opens_the_title_at_once();
     test_the_ds_title_never_asks_for_the_remastered_notebook_art();
-    test_without_a_save_only_new_game_options_and_language_show();
+    test_without_a_save_only_new_game_options_language_and_credits_show();
     test_with_a_save_the_cursor_starts_on_continue_and_picks_it();
     test_the_cursor_moves_to_the_nearest_entry_each_way();
     test_erasing_asks_first_and_yes_leaves_only_a_new_game();

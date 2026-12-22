@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets"))
 import chapter_assets
 import convert_assets
+import ds_ghost_looks
 import script_assets
 
 
@@ -57,8 +58,7 @@ class GhostTurnTest(unittest.TestCase):
         with open(game_path) as source:
             soul_view = json.load(source)["soul_view"]
         lines = [line.split() for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("class ")]
-        turning = [line[1] for line in lines if line[-1] == "1"]
-        self.assertTrue(turning)
+        self.assertTrue(lines)
         for line in lines:
             red, green, blue = (float(value) for value in line[2:5])
             self.assertEqual(line[-1] == "1", red >= 2 * max(green, blue), line[1])
@@ -72,8 +72,9 @@ class GhostTurnTest(unittest.TestCase):
     def test_a_plain_object_is_painted_by_its_brightness_in_both_sets(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
             soul_view = json.load(source)["soul_view"]
-        for plain in ("789c5740", "5a19ae45", "42ffa903", "6309aa5a"):
-            self.assertNotIn(plain, soul_view["classes"])
+        #! native paints every other gimmick with no core by its brightness, so a row for one would hide that look
+        native_exceptions = {*ds_ghost_looks.HUMAN_CLASSES, *ds_ghost_looks.CLASSES_THAT_STAY_PLAIN}
+        self.assertEqual(sorted(set(soul_view["classes"]) - native_exceptions), [])
         coreless = [line.split() for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("object coreless ")][0]
         self.assertEqual(coreless[6:], ["2", "1"])
         self.assertGreaterEqual(float(coreless[2]), 0.95)

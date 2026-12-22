@@ -175,7 +175,8 @@
               "chapter_select": "チャプターセレクト",
               "new_game": "はじめから",
               "options": "オプション",
-              "language": "言語"
+              "language": "言語",
+              "credits": "クレジット"
             }
           }
         }
@@ -346,7 +347,8 @@
               "chapter_select": "Chapitres",
               "new_game": "Nouvelle partie",
               "options": "Options",
-              "language": "Langue"
+              "language": "Langue",
+              "credits": "Crédits"
             }
           }
         }
@@ -517,7 +519,8 @@
               "chapter_select": "Capitoli",
               "new_game": "Nuova partita",
               "options": "Opzioni",
-              "language": "Lingua"
+              "language": "Lingua",
+              "credits": "Riconoscimenti"
             }
           }
         }
@@ -688,7 +691,8 @@
               "chapter_select": "Kapitelauswahl",
               "new_game": "Neues Spiel",
               "options": "Optionen",
-              "language": "Sprache"
+              "language": "Sprache",
+              "credits": "Mitwirkende"
             }
           }
         }
@@ -859,7 +863,8 @@
               "chapter_select": "Capítulos",
               "new_game": "Partida nueva",
               "options": "Opciones",
-              "language": "Idioma"
+              "language": "Idioma",
+              "credits": "Créditos"
             }
           }
         }
@@ -1035,7 +1040,8 @@
               "chapter_select": "選擇章節",
               "new_game": "新遊戲",
               "options": "選項",
-              "language": "語言"
+              "language": "語言",
+              "credits": "製作人員"
             }
           }
         }
@@ -1216,7 +1222,8 @@
               "chapter_select": "选择章节",
               "new_game": "新游戏",
               "options": "选项",
-              "language": "语言"
+              "language": "语言",
+              "credits": "制作人员"
             }
           }
         }
@@ -1397,7 +1404,8 @@
               "chapter_select": "챕터 선택",
               "new_game": "처음부터",
               "options": "옵션",
-              "language": "언어"
+              "language": "언어",
+              "credits": "크레딧"
             }
           }
         }
