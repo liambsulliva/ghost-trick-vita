@@ -149,6 +149,10 @@ static void begin_script(struct script_machine *machine, const struct script_sou
         machine->side_hourglass_leaves_with_the_scene = 0;
         machine->side_hourglass_is_out = 0;
     }
+    if (machine->rescue_ends_with_the_scene) {
+        machine->rescue_ends_with_the_scene = 0;
+        machine->rescue_is_over = 1;
+    }
     if (machine->scene_is_being_retried && !machine->scene_is_the_checkpoint) {
         put_the_story_back_for_the_retry(machine);
     } else {
@@ -1519,6 +1523,8 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         return SCRIPT_STEP_NEXT;
     case 0xef:
         machine->side_hourglass_is_out = 0;
+        //* native func_02032018 opens the next chapter with the rollback off, and op 0xfe brings it back
+        machine->soul.rollback_is_on = 0;
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x6a:
         machine->ending_mode_is_on = 1;
@@ -1597,6 +1603,9 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         return SCRIPT_STEP_MOVED;
     case 0x61:
         write_flag(machine, vm, words, 1);
+        if (vm->owner != NULL) {
+            script_soul_note_a_set_flag(machine, script_machine_u32(words, 0));
+        }
         return SCRIPT_STEP_NEXT;
     case 0x62:
         write_flag(machine, vm, words, 0);
