@@ -4996,6 +4996,16 @@ The class: every connection to a body, a dead talk core or the other ghost's cor
 
 Guard: `test_soul_chain.c` holds a connected line for 70 ticks. `test_route_pad.c` reaches a core by hand and checks the line, its length in ticks and the camera. `test_soul_jumps_at_once.c` does it from a script. `test_effects_show_in_their_view.c` checks the lime tick. Six mutations cover it.
 
+### 618. A view opened with a disc of flame where the soul had been
+
+When a script opened Missile's view in the park (`st13_game012`), one disc hung above his core and faded there. The view opens a tick before the script changes the ghost, and the port's flame made its first disc on that tick, at Sissel's old core.
+
+Native's `func_02032914` builds a new flame with each view (`func_0205e8a8`), so nothing is left from an earlier view and the first update comes on the next tick. The port kept one flame for the whole game. It now empties it when a view opens and starts it a tick later.
+
+The class: every view that opens together with a change of ghost, core or room.
+
+Guard: `test_effects_show_in_their_view.c` moves the soul on the tick after a view opens and looks for discs at the old place. Two mutations cover it.
+
 ## Still open
 
 A player can see or hear these:

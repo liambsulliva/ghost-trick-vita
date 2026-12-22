@@ -272,6 +272,7 @@ static float talk_plate_white;
 static int talk_is_showing;
 static int soul_is_on;
 static struct soul_cloud soul_flame;
+static int soul_flame_is_new;
 static struct script_ghost_flame waiting_flames[SCRIPT_GHOST_COUNT];
 static struct soul_cloud waiting_flame_clouds[SCRIPT_GHOST_COUNT];
 static int active_flame_is_hidden;
@@ -398,6 +399,7 @@ void script_view_start(const struct script_tables *new_tables)
     soul_transition_stop();
     soul_is_on = 0;
     soul_cloud_reset(&soul_flame);
+    soul_flame_is_new = 0;
     forget_the_waiting_flames();
     active_flame_is_hidden = 0;
     active_flame_is_dim = 0;
@@ -464,6 +466,11 @@ void script_view_talk_plate_changed(int is_up, float white_amount)
 
 void script_view_soul_changed(int is_on, int with_effect)
 {
+    //* native func_02032914 builds a new flame with each view, and its first update comes on the next tick
+    if (is_on && !soul_is_on) {
+        soul_cloud_reset(&soul_flame);
+        soul_flame_is_new = 1;
+    }
     soul_is_on = is_on;
     soul_cloud_set_on(&soul_flame, is_on);
     scene_stage_set_soul_mode(is_on);
@@ -1149,7 +1156,10 @@ void script_view_advance(void)
         playing_movie = NULL;
         movie_stops_at_the_next_tick = 0;
     }
-    soul_cloud_step(&soul_flame, &line);
+    if (!soul_flame_is_new) {
+        soul_cloud_step(&soul_flame, &line);
+    }
+    soul_flame_is_new = 0;
     for (index = 0; index < SCRIPT_GHOST_COUNT; index++) {
         soul_cloud_step_at(&waiting_flame_clouds[index], waiting_flames[index].x, waiting_flames[index].y);
     }

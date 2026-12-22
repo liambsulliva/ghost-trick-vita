@@ -452,6 +452,57 @@ static int flat_draws_of_the_flame(int ticks_connected)
     return count;
 }
 
+static int discs_left_of(float world_x)
+{
+    float screen_x;
+    float screen_y;
+    int count;
+    int index;
+
+    scene_view_world_to_screen(scene_stage_view(), world_x, 100.0f, &screen_x, &screen_y);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        count += draw->screen_area.width < 200.0f && draw->texture == texture_cache_load_now("soul_blob")->texture && draw->screen_area.x + draw->screen_area.width / 2.0f < screen_x;
+    }
+    return count;
+}
+
+static void put_the_soul_at(float x)
+{
+    struct soul_chain chain;
+
+    soul_chain_rest_at(&chain, x, 100.0f);
+    script_view_cursor_moved(1, x, 100.0f, x, 100.0f, SCRIPT_SOUL_RESTING);
+    script_view_chain_moved(&chain, 0);
+}
+
+static void test_a_new_view_makes_no_disc_where_the_soul_was(void)
+{
+    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1 };
+    int tick;
+
+    (void)views_that_draw(0x20);
+    fake_files_add_rgba_texture("assets/textures/soul_blob.gtex", FLAME_SIDE, FLAME_SIDE);
+    (void)texture_cache_load_now("soul_blob");
+    script_view_soul_changed(0, 0);
+    script_view_soul_changed(1, 0);
+    script_view_flame_changed(&flame);
+    put_the_soul_at(40.0f);
+    for (tick = 0; tick < 20; tick++) {
+        script_view_advance();
+        put_the_soul_at(200.0f);
+        CHECK_INT(discs_left_of(150.0f), 0);
+    }
+    CHECK(discs_left_of(400.0f) > 0);
+    script_view_soul_changed(0, 0);
+    script_view_soul_changed(1, 0);
+    CHECK_INT(discs_left_of(400.0f), 0);
+}
+
 static void test_the_flame_is_lime_on_the_tick_the_line_connects(void)
 {
     CHECK(flat_draws_of_the_flame(0) > 5);
@@ -494,6 +545,7 @@ int main(void)
     test_a_spotlight_covers_the_soul_until_a_script_brings_it_forward();
     test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds();
     test_the_flame_is_lime_on_the_tick_the_line_connects();
+    test_a_new_view_makes_no_disc_where_the_soul_was();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");

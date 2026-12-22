@@ -136,8 +136,21 @@ static void test_only_a_corpse_in_reach_takes_the_lightning(void)
     CHECK(line_is_out);
 }
 
+static void test_a_soul_with_no_view_stays_when_the_core_is_out_of_reach(void)
+{
+    start_between_two_cores();
+    machine.soul.is_on = 0;
+    machine.objects[TO].actor.x = 400;
+    script_soul_travel_to_core(&machine, TO, 0);
+    CHECK_INT(machine.soul.active_object, FROM);
+    machine.objects[TO].actor.x = (int)TO_X;
+    script_soul_travel_to_core(&machine, TO, 0);
+    CHECK_INT(machine.soul.active_object, TO);
+}
+
 int main(void)
 {
+    test_a_soul_with_no_view_stays_when_the_core_is_out_of_reach();
     test_only_a_corpse_in_reach_takes_the_lightning();
     test_a_scripted_jump_never_shows_the_soul_between_two_cores();
     test_a_players_jump_never_shows_the_soul_between_two_cores_and_its_ring_waits();
