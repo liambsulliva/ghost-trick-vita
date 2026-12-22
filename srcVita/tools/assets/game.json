@@ -4059,6 +4059,16 @@
           "texture": {
             "sprite": 32895
           },
+          "crop": [
+            0,
+            0,
+            128,
+            24
+          ],
+          "off_a_plate": {
+            "plate": 8,
+            "rim": 2
+          },
           "cell": [
             0,
             0,
