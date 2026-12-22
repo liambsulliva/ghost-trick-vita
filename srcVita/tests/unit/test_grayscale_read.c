@@ -22,7 +22,7 @@ static void test_a_finished_read_turns_gray_and_keeps_its_alpha(void)
     memset(&finished, 0, sizeof(finished));
     finished.data = file;
     finished.size = sizeof(file);
-    background_reader_make_grayscale(&finished);
+    background_reader_make_grayscale(&finished, 256);
     CHECK_INT(file[TEXTURE_FILE_HEADER_SIZE], file[TEXTURE_FILE_HEADER_SIZE + 1]);
     CHECK_INT(file[TEXTURE_FILE_HEADER_SIZE + 1], file[TEXTURE_FILE_HEADER_SIZE + 2]);
     CHECK_INT(file[TEXTURE_FILE_HEADER_SIZE + 3], 77);
@@ -33,7 +33,7 @@ static void test_a_failed_read_is_left_alone(void)
     struct finished_read finished;
 
     memset(&finished, 0, sizeof(finished));
-    background_reader_make_grayscale(&finished);
+    background_reader_make_grayscale(&finished, 256);
     CHECK(finished.data == NULL);
 }
 

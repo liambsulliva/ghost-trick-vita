@@ -773,6 +773,28 @@ def check_loop_points(set_kind, set_folder):
     return result
 
 
+def check_animation_bundles(set_kind, set_folder):
+    import read_ahead
+    import script_pack
+
+    result = Result("set %s animation bundles" % set_kind, "568")
+    scripts = os.path.join(set_folder, "scripts")
+    count, problems = read_ahead.bundle_problems(scripts, os.path.join(set_folder, "animations"))
+    for problem in problems:
+        result.fail("%s; convert the set again" % problem)
+    pack_path = os.path.join(scripts, script_pack.PACK_FILE_NAME)
+    if not os.path.isfile(pack_path):
+        result.fail("no scripts/%s" % script_pack.PACK_FILE_NAME)
+    else:
+        with open(pack_path, "rb") as source:
+            if source.read() != script_pack.pack_bytes(scripts):
+                result.fail("scripts/%s differs from the files it packs; convert the set again" % script_pack.PACK_FILE_NAME)
+    if count == 0:
+        result.fail("no scripts")
+    result.detail = "%d scripts" % count
+    return result
+
+
 def check_route_is_current(set_kind, set_folder, description_path):
     import script_assets
 
@@ -1014,6 +1036,7 @@ def run(arguments, write=print, make_target=make_mac_target):
         if set_kind == "remastered":
             results.append(check_languages(set_kind, folder))
         results.append(check_loop_points(set_kind, folder))
+        results.append(check_animation_bundles(set_kind, folder))
         results.append(check_route_is_current(set_kind, folder, os.path.join(TOOLS_FOLDER, "assets", SET_DESCRIPTIONS[set_kind])))
         if arguments.reuse_replay:
             replayed, story = earlier_replay(set_kind, folder, state_folders[set_kind])

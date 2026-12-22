@@ -415,6 +415,50 @@ int texture_cache_name_asks_for_grayscale(const char *name)
     return name_length > suffix_length && strcmp(&name[name_length - suffix_length], TEXTURE_CACHE_GRAYSCALE_SUFFIX) == 0;
 }
 
+static const char *level_mark_in(const char *name)
+{
+    const char *mark;
+    const char *next;
+
+    mark = strstr(name, TEXTURE_CACHE_LEVEL_MARK);
+    while (mark != NULL && (next = strstr(mark + 1, TEXTURE_CACHE_LEVEL_MARK)) != NULL) {
+        mark = next;
+    }
+    return mark;
+}
+
+int texture_cache_grayscale_level_of(const char *name)
+{
+    const char *mark;
+    char *end;
+    long level;
+
+    if (!texture_cache_name_asks_for_grayscale(name)) {
+        return 0;
+    }
+    mark = level_mark_in(name);
+    if (mark == NULL) {
+        return TEXTURE_FILE_LEVEL_NORMAL;
+    }
+    level = strtol(&mark[strlen(TEXTURE_CACHE_LEVEL_MARK)], &end, 10);
+    return strcmp(end, TEXTURE_CACHE_GRAYSCALE_SUFFIX) == 0 && level > TEXTURE_FILE_LEVEL_NORMAL ? (int)level : TEXTURE_FILE_LEVEL_NORMAL;
+}
+
+//* a page cut into tiles only has plain grey twins, so it keeps the plain name
+void texture_cache_name_the_grey_art(const char *name, int level, char *grey_name)
+{
+    int written;
+
+    if (sharp_art_is_on && level > TEXTURE_FILE_LEVEL_NORMAL && page_tiles_find(name) == NULL) {
+        written = snprintf(grey_name, ASSET_NAME_MAX, "%s" TEXTURE_CACHE_LEVEL_MARK "%d" TEXTURE_CACHE_GRAYSCALE_SUFFIX, name, level);
+    } else {
+        written = snprintf(grey_name, ASSET_NAME_MAX, "%s" TEXTURE_CACHE_GRAYSCALE_SUFFIX, name);
+    }
+    if (written < 0 || written >= ASSET_NAME_MAX) {
+        snprintf(grey_name, ASSET_NAME_MAX, "%s", name);
+    }
+}
+
 static int join_bucketed_texture_path(char *path, const char *textures_folder, const char *file_name)
 {
     char bucket_folder[FILE_PATH_MAX];
@@ -452,7 +496,9 @@ static int join_language_texture_path(char *path, const char *file_name)
 static void art_name_of(const char *name, char *file_name)
 {
     snprintf(file_name, ASSET_NAME_MAX, "%s", name);
-    if (texture_cache_name_asks_for_grayscale(file_name)) {
+    if (texture_cache_grayscale_level_of(name) > TEXTURE_FILE_LEVEL_NORMAL) {
+        file_name[level_mark_in(name) - name] = '\0';
+    } else if (texture_cache_name_asks_for_grayscale(file_name)) {
         file_name[strlen(file_name) - strlen(TEXTURE_CACHE_GRAYSCALE_SUFFIX)] = '\0';
     }
 }
@@ -470,7 +516,7 @@ static void start_read(struct cached_texture *entry)
         mark_missing(entry, "path_too_long", 0);
         return;
     }
-    if (!background_reader_submit(entry->request_id, path, texture_cache_name_asks_for_grayscale(entry->name))) {
+    if (!background_reader_submit(entry->request_id, path, texture_cache_grayscale_level_of(entry->name))) {
         retry_later(entry, "read_queue_full");
         return;
     }

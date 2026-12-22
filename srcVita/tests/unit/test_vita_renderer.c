@@ -28,7 +28,7 @@
 #include "fakes/fake_platform.h"
 #include "test_support.h"
 
-#define FAKE_RECORD_MAX 32
+#define FAKE_RECORD_MAX 64
 #define FAKE_TEXTURE_ID_MAX 64
 #define FAKE_RENDER_TARGET_BYTES 1234
 #define FREE_VIDEO_BYTES_BEFORE 100000000u
@@ -54,6 +54,7 @@ struct draw_record {
     GLuint texture;
     GLuint framebuffer;
     GLenum equation;
+    GLenum destination_factor;
     GLsizei viewport_width;
     GLsizei vertex_count;
     struct batch_vertex vertices[VERTICES_PER_QUAD];
@@ -92,6 +93,7 @@ static int textures_with_no_pixels_fail;
 static int vblank_waits;
 static int blend_equation_count;
 static GLenum blend_equation = GL_FUNC_ADD;
+static GLenum destination_blend = GL_ONE_MINUS_SRC_ALPHA;
 static GLsizei viewport_width = RENDERER_WIDTH;
 static GLsizei viewport_height = RENDERER_HEIGHT;
 static int device_stats_reads;
@@ -261,7 +263,7 @@ void glEnable(GLenum capability)
 void glBlendFunc(GLenum source_factor, GLenum destination_factor)
 {
     (void)source_factor;
-    (void)destination_factor;
+    destination_blend = destination_factor;
 }
 
 void glEnableClientState(GLenum array)
@@ -315,6 +317,7 @@ void glDrawArrays(GLenum mode, GLint first, GLsizei count)
     draws[draw_count].texture = bound_texture;
     draws[draw_count].framebuffer = bound_framebuffer;
     draws[draw_count].equation = blend_equation;
+    draws[draw_count].destination_factor = destination_blend;
     draws[draw_count].viewport_width = viewport_width;
     draws[draw_count].vertex_count = count;
     memcpy(draws[draw_count].vertices, batch_vertices, sizeof(draws[draw_count].vertices));
@@ -795,6 +798,64 @@ static void test_high_contrast_lowers_the_floor_then_scales_and_puts_blending_ba
     CHECK_INT(blend_equation, GL_FUNC_ADD);
 }
 
+static struct renderer_color tint_of(float red, float green, float blue, float alpha)
+{
+    struct renderer_color color;
+
+    color.red = red;
+    color.green = green;
+    color.blue = blue;
+    color.alpha = alpha;
+    return color;
+}
+
+static void check_the_vertex(const struct draw_record *draw, struct renderer_color color)
+{
+    const struct batch_vertex *vertex = &draw->vertices[0];
+
+    CHECK(vertex->red == color.red);
+    CHECK(vertex->green == color.green);
+    CHECK(vertex->blue == color.blue);
+    CHECK(vertex->alpha == color.alpha);
+}
+
+static void draw_one(int is_triangles, renderer_texture texture, struct renderer_color tint)
+{
+    static const struct renderer_vertex corners[3] = { { 0.0f, 0.0f, 0.0f, 0.0f }, { 8.0f, 0.0f, 1.0f, 0.0f }, { 0.0f, 8.0f, 0.0f, 1.0f } };
+
+    start_renderer();
+    real_renderer_begin_frame(white_at(1.0f));
+    if (is_triangles) {
+        real_renderer_draw_triangles(texture, corners, 1, tint);
+    } else {
+        real_renderer_draw_sprite(texture, rect_of(0.0f, 0.0f, 8.0f, 8.0f), rect_of(0.0f, 0.0f, 1.0f, 1.0f), tint);
+    }
+    flush_batch();
+}
+
+static void check_the_light_above_full(int is_triangles)
+{
+    draw_one(is_triangles, 9, tint_of(1.5f, 0.5f, 1.25f, 0.5f));
+    CHECK_INT(draw_count, 2);
+    CHECK_INT(draws[0].destination_factor, GL_ONE_MINUS_SRC_ALPHA);
+    check_the_vertex(&draws[0], tint_of(1.0f, 0.5f, 1.0f, 0.5f));
+    CHECK_INT(draws[1].destination_factor, GL_ONE);
+    CHECK_INT(draws[1].texture, 9);
+    CHECK_INT(draws[1].vertex_count, draws[0].vertex_count);
+    check_the_vertex(&draws[1], tint_of(0.5f, 0.0f, 0.25f, 0.5f));
+    CHECK_INT(destination_blend, GL_ONE_MINUS_SRC_ALPHA);
+    draw_one(is_triangles, 9, tint_of(3.0f, 1.0f, 1.0f, 1.0f));
+    check_the_vertex(&draws[1], tint_of(1.0f, 0.0f, 0.0f, 1.0f));
+    draw_one(is_triangles, 9, tint_of(1.0f, 1.0f, 1.0f, 1.0f));
+    CHECK_INT(draw_count, 1);
+}
+
+static void test_a_tint_above_full_adds_its_light_on_top(void)
+{
+    check_the_light_above_full(0);
+    check_the_light_above_full(1);
+}
+
 static void test_an_empty_compressed_texture_is_filled_with_the_swizzle_vitagl_uses(void)
 {
     unsigned char blocks[16];
@@ -828,6 +889,7 @@ int main(void)
     test_vsync_off_stops_vitagl_waiting_for_the_vblank();
     test_a_sharp_texture_samples_its_nearest_texel();
     test_high_contrast_lowers_the_floor_then_scales_and_puts_blending_back();
+    test_a_tint_above_full_adds_its_light_on_top();
     test_the_target_is_one_rgb565_texture_the_size_of_the_screen();
     test_the_target_costs_under_three_mib_of_video_memory();
     test_the_debug_build_leaves_eight_mib_of_video_memory_for_the_recorder();

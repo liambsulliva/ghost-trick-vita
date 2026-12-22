@@ -12,6 +12,8 @@ sys.path.insert(0, os.path.join(TOOLS_FOLDER, "assets"))
 sys.path.insert(0, TOOLS_FOLDER)
 
 import output_folders
+import packed_file
+import read_ahead
 import smoke_test
 
 WORK_FOLDER = os.path.join(SRC_VITA_FOLDER, "build", "smoke_mutations")
@@ -244,6 +246,14 @@ def break_loop_points(copy):
     copy.rewrite(a_loop_file(copy), lambda text: "%s 999999999\n" % text.split()[0])
 
 
+def break_bundle(copy):
+    scripts = os.path.join(copy.real, "scripts")
+    name = next(name for name in sorted(os.listdir(scripts)) if name.endswith(read_ahead.MOTIONS_EXTENSION) and read_ahead.shown_animations(scripts, name[:-len(read_ahead.MOTIONS_EXTENSION)]))
+    path = copy.own_file("scripts/" + name[:-len(read_ahead.MOTIONS_EXTENSION)] + read_ahead.BUNDLE_EXTENSION)
+    with open(path, "wb") as output:
+        output.write(packed_file.packed(b""))
+
+
 def break_route_text(copy):
     copy.rewrite("scripts/route_steps.txt", lambda text: text.replace(" move ", " trick ", 1))
 
@@ -264,6 +274,7 @@ SET_MUTATIONS = [
     ("a language has no file list", break_language_list, lambda copy: smoke_test.check_languages("remastered", copy.folder)),
     ("a language lists a file it does not have", break_language_file, lambda copy: smoke_test.check_languages("remastered", copy.folder)),
     ("a sound loops past its end", break_loop_points, lambda copy: smoke_test.check_loop_points("remastered", copy.folder)),
+    ("a scene's bundle leaves out its animations", break_bundle, lambda copy: smoke_test.check_animation_bundles("remastered", copy.folder)),
     ("the set's route is not the repository's", break_route_text, lambda copy: smoke_test.check_route_is_current("remastered", copy.folder, os.path.join(TOOLS_FOLDER, "assets", smoke_test.SET_DESCRIPTIONS["remastered"]))),
     ("the route lacks a step the story needs", break_route_for_replay, lambda copy: smoke_test.run_replay("remastered", copy.folder, os.path.join(WORK_FOLDER, "states"), os.path.join(SRC_VITA_FOLDER, "build", "tests", "golden", "script_replay"))[0]),
 ]

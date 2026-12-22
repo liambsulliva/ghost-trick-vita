@@ -200,6 +200,7 @@ struct view_effect {
     struct fx_playhead playhead;
     int is_stopped;
     int spared_from_grey;
+    int color_level;
     int fade_ticks;
     int fade_ticks_left;
     float scale_x;
@@ -702,6 +703,7 @@ static void start_effect_at(struct view_effect *effect, const struct script_effe
     effect->x = x;
     effect->y = y;
     effect->spared_from_grey = scene_stage_grey_new_art_is_spared();
+    effect->color_level = SCENE_COLOR_LEVEL_NORMAL;
     effect->scale_x = 1.0f;
     effect->scale_y = 1.0f;
     fx_playhead_start(&effect->playhead);
@@ -1030,6 +1032,21 @@ void script_view_free_units_cleared(void)
     memset(free_units, 0, sizeof(free_units));
 }
 
+//* native func_020273dc gives a movie its level, and the remaster leaves its effects alone
+void script_view_effect_color_level_changed(const char *name, int level)
+{
+    int index;
+
+    if (!texture_cache_sharp_art_is_on()) {
+        return;
+    }
+    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        if (effect_is_named(&effects[index], name)) {
+            effects[index].color_level = level;
+        }
+    }
+}
+
 void script_view_effect_fade_out_started(const char *name, int ticks)
 {
     int index;
@@ -1243,13 +1260,15 @@ static void fx_point_at(const float *screen_corners, float s, float t, struct re
     vertex->y = top_y + (bottom_y - top_y) * t;
 }
 
-static void turn_grey_with_the_room(char *name, int spared_from_grey)
+static void turn_grey_with_the_room(char *name, int spared_from_grey, int color_level)
 {
+    char plain_name[ASSET_NAME_MAX];
     int spared_now;
 
     spared_now = scene_stage_grey_new_art_is_spared();
     if (scene_stage_is_all_grey() && !soul_is_on && (spared_from_grey == 0 || spared_from_grey != spared_now)) {
-        strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
+        snprintf(plain_name, sizeof(plain_name), "%s", name);
+        texture_cache_name_the_grey_art(plain_name, color_level, name);
     }
 }
 
@@ -1258,7 +1277,7 @@ static int is_painted_by_its_brightness(const struct view_effect *effect)
     return soul_is_on && script_effect_takes_the_ghost_color(effect->row->id);
 }
 
-static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page, const struct view_effect *effect)
+static const struct cached_texture *fx_page_texture(const struct script_fx_movie *movie, int page, const struct view_effect *effect, struct renderer_color *tint)
 {
     char name[ASSET_NAME_MAX];
     const struct cached_texture *texture;
@@ -1267,13 +1286,19 @@ static const struct cached_texture *fx_page_texture(const struct script_fx_movie
     if (is_painted_by_its_brightness(effect)) {
         strncat(name, TEXTURE_CACHE_GRAYSCALE_SUFFIX, ASSET_NAME_MAX - strlen(name) - 1u);
     } else if (!scene_stage_view()->camera_tone_is_on) {
-        turn_grey_with_the_room(name, effect->spared_from_grey);
+        turn_grey_with_the_room(name, effect->spared_from_grey, effect->color_level);
     }
+    *tint = scene_view_color_of_art(name, *tint);
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
         return NULL;
     }
     return texture;
+}
+
+static struct renderer_color living_color_of(const struct view_effect *effect)
+{
+    return scene_view_color_at_level(soul_is_on ? SCENE_COLOR_LEVEL_NORMAL : effect->color_level);
 }
 
 static void effect_place_on_screen(const struct view_effect *effect, float *screen_x, float *screen_y)
@@ -1319,6 +1344,7 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
     const struct cached_texture *texture;
     const struct script_fx_piece *piece;
     struct renderer_color tint;
+    struct renderer_color page_tint;
     float screen_corners[8];
     float screen_x;
     float screen_y;
@@ -1341,7 +1367,8 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
         screen_corners[index * 2] = screen_x + (x * cosine - y * sine) * pixels;
         screen_corners[index * 2 + 1] = screen_y + (x * sine + y * cosine) * pixels;
     }
-    tint = is_painted_by_its_brightness(effect) ? ghost_tint_turned(room_red, scene_stage_soul_ghost()) : white;
+    page_tint = white;
+    tint = is_painted_by_its_brightness(effect) ? ghost_tint_turned(room_red, scene_stage_soul_ghost()) : living_color_of(effect);
     tint.alpha = frame->alpha;
     if (effect->fade_ticks > 0) {
         tint.alpha = frame->alpha * (float)effect->fade_ticks_left / (float)effect->fade_ticks;
@@ -1352,18 +1379,19 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
         piece = &tables->fx_pieces[frame->first_piece + index];
         if (batched > 0 && (piece->page != tables->fx_pieces[frame->first_piece + index - 1].page || batched == FX_PIECES_PER_DRAW)) {
             if (texture != NULL) {
-                renderer_draw_triangles(texture->texture, corners, batched * 2, tint);
+                renderer_draw_triangles(texture->texture, corners, batched * 2, page_tint);
             }
             batched = 0;
         }
         if (batched == 0) {
-            texture = fx_page_texture(movie, piece->page, effect);
+            page_tint = tint;
+            texture = fx_page_texture(movie, piece->page, effect, &page_tint);
         }
         add_fx_piece(piece, screen_corners, &corners[batched * 6]);
         batched = batched + 1;
     }
     if (batched > 0 && texture != NULL) {
-        renderer_draw_triangles(texture->texture, corners, batched * 2, tint);
+        renderer_draw_triangles(texture->texture, corners, batched * 2, page_tint);
     }
 }
 
@@ -1395,12 +1423,12 @@ static void draw_effect(const struct view_effect *effect)
     effect_place_on_screen(effect, &screen_x, &screen_y);
     book = script_tables_find_flipbook(tables, effect->row->texture_name);
     if (book != NULL) {
-        draw_flipbook(book, (unsigned int)effect->age_ticks, screen_x, screen_y, effect->row->width * effect->scale_x, effect->row->height * effect->scale_y, white);
+        draw_flipbook(book, (unsigned int)effect->age_ticks, screen_x, screen_y, effect->row->width * effect->scale_x, effect->row->height * effect->scale_y, living_color_of(effect));
         return;
     }
     keyed_pulse = script_tables_find_pulse(tables, effect->row->texture_name);
     if (keyed_pulse != NULL) {
-        tint = white;
+        tint = living_color_of(effect);
         if (script_pulse_at(keyed_pulse, (unsigned int)effect->age_ticks, &size, &tint.alpha)) {
             draw_named_texture(effect->row->texture_name, screen_x - size / 2.0f, screen_y - size / 2.0f, size, size, tint);
         }
@@ -1408,7 +1436,7 @@ static void draw_effect(const struct view_effect *effect)
     }
     pulse = (float)((unsigned int)effect->age_ticks % RING_PULSE_TICKS) / (float)RING_PULSE_TICKS;
     size = RING_SMALLEST_SIZE + (1.0f - RING_SMALLEST_SIZE) * pulse;
-    draw_named_texture(effect->row->texture_name, screen_x - effect->row->width * size / 2.0f, screen_y - effect->row->height * size / 2.0f, effect->row->width * size, effect->row->height * size, white);
+    draw_named_texture(effect->row->texture_name, screen_x - effect->row->width * size / 2.0f, screen_y - effect->row->height * size / 2.0f, effect->row->width * size, effect->row->height * size, living_color_of(effect));
 }
 
 static void draw_rain(void)
@@ -1840,7 +1868,7 @@ static void draw_face(const struct script_talk_page *page)
     char name[ASSET_NAME_MAX];
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
-    turn_grey_with_the_room(name, scene_stage_grey_new_art_is_spared());
+    turn_grey_with_the_room(name, scene_stage_grey_new_art_is_spared(), SCENE_COLOR_LEVEL_NORMAL);
     texture = texture_cache_use_or_start_loading(name);
     if (texture == NULL || texture->state != CACHED_TEXTURE_READY) {
         return;
@@ -1864,7 +1892,7 @@ static void draw_head(const struct script_talk_page *page, float slide_y)
     char name[ASSET_NAME_MAX];
 
     snprintf(name, sizeof(name), "%s", page->face_texture);
-    turn_grey_with_the_room(name, scene_stage_grey_new_art_is_spared());
+    turn_grey_with_the_room(name, scene_stage_grey_new_art_is_spared(), SCENE_COLOR_LEVEL_NORMAL);
     draw_named_texture(name, HEAD_X, HEAD_Y + slide_y, HEAD_SIZE, HEAD_SIZE, scene_view_color_of_art(name, white));
 }
 

@@ -196,11 +196,11 @@ static void read_header_only(const char *path, struct finished_read *finished)
     finished->result = FILE_OK;
 }
 
-int background_reader_submit(unsigned int request_id, const char *path, int wants_grayscale)
+int background_reader_submit(unsigned int request_id, const char *path, int grayscale_level)
 {
     struct timed_read *read;
 
-    (void)wants_grayscale;
+    (void)grayscale_level;
     if (read_count >= BACKGROUND_READER_QUEUE_MAX) {
         return 0;
     }

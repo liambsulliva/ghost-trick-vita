@@ -715,9 +715,9 @@ static void fill_triangle(float *canvas, const struct shape *shape)
             source[3] = texel[3] * shape->tint.alpha;
             source[3] = source[3] < 0.0f ? 0.0f : (source[3] > 1.0f ? 1.0f : source[3]);
             pixel = &canvas[(y * RENDERER_WIDTH + x) * 3];
-            pixel[0] = pixel[0] * (1.0f - source[3]) + source[0] * source[3];
-            pixel[1] = pixel[1] * (1.0f - source[3]) + source[1] * source[3];
-            pixel[2] = pixel[2] * (1.0f - source[3]) + source[2] * source[3];
+            pixel[0] = fminf(pixel[0] * (1.0f - source[3]) + source[0] * source[3], 1.0f);
+            pixel[1] = fminf(pixel[1] * (1.0f - source[3]) + source[1] * source[3], 1.0f);
+            pixel[2] = fminf(pixel[2] * (1.0f - source[3]) + source[2] * source[3], 1.0f);
         }
     }
 }

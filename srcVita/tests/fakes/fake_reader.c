@@ -8,7 +8,7 @@
 struct fake_read {
     unsigned int request_id;
     char path[FILE_PATH_MAX];
-    int wants_grayscale;
+    int grayscale_level;
 };
 
 static struct fake_read pending[BACKGROUND_READER_QUEUE_MAX];
@@ -76,14 +76,14 @@ int background_reader_start(void)
     return !start_should_fail;
 }
 
-int background_reader_submit(unsigned int request_id, const char *path, int wants_grayscale)
+int background_reader_submit(unsigned int request_id, const char *path, int grayscale_level)
 {
     if (submits_are_refused || pending_count >= BACKGROUND_READER_QUEUE_MAX) {
         return 0;
     }
     pending[pending_count].request_id = request_id;
     snprintf(pending[pending_count].path, FILE_PATH_MAX, "%s", path);
-    pending[pending_count].wants_grayscale = wants_grayscale;
+    pending[pending_count].grayscale_level = grayscale_level;
     pending_count = pending_count + 1;
     return 1;
 }
@@ -114,7 +114,7 @@ static void complete_pending(int at, struct finished_read *finished)
         reads_out_of_memory = reads_out_of_memory - 1;
         finished->result = FILE_ERR_MEMORY;
     } else {
-        texture_read_whole(pending[at].path, pending[at].wants_grayscale, finished);
+        texture_read_whole(pending[at].path, pending[at].grayscale_level, finished);
     }
     for (index = at + 1; index < pending_count; index++) {
         pending[index - 1] = pending[index];

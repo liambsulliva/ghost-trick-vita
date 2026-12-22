@@ -374,7 +374,7 @@ Guard: under auto-play a game over moves on in story order, like the scene timeo
 
 Op 0xf7 (41 sites from Chapter 3 on) scales palette colours. Native (case at `0x02026176`): for `BG` it stores the value at `game+0xdd4` and runs every one of the room's 16 palette blocks through `func_0200d46c`, which multiplies each 5-bit channel by value/256 and clamps at full (`func_0200f1a8`, `func_0200a2f8`); for other names two visitors (`func_02026b40`, `func_02026d34`) apply it to the objects and their attached sprites that match: `*` every object, `@x` names containing x, `?` the object running the script (`func_02028148`), otherwise the exact name. Values run from 0 (black) through 128 to 240 (fades in steps of 16) to 256 (normal) and 400 (brighter). The port ignored it, so rooms stayed lit where the footage dims them.
 
-Guard: the machine keeps a level for the background and for each actor, the bridge hands both to the stage, and the view multiplies the drawn colour by level/256 in normal view (ghost view keeps its own silhouette colours). Still open: levels above 256 draw at full brightness, because the sprite path only multiplies; native brightens and clamps.
+Guard: the machine keeps a level for the background and for each actor, the bridge hands both to the stage, and the view multiplies the drawn colour by level/256 in normal view (ghost view keeps its own silhouette colours). Levels above 256 and effects are covered by root cause 567.
 
 ### 55. Black squares on characters in the grey world
 
@@ -4721,3 +4721,31 @@ Nothing a player can notice:
 - The world stays held for 13 ticks after a ghost view closes, as native's does (`func_0205d984` adds 2 a tick up to 26). The PC version holds it for about 45, so routes copied from PC footage need their pacing measured on the port.
 
 Chapter 18 (st13_game020 to 022, then st15) can be entered in `script_replay` with `--start chapter --chapter-mark 17 --set-flag 1232 --set-flag 11c0 --set-flag 1145 --set-flag 11c3 --set-flag 11ea`. That is a diagnostic entry, not a route.
+
+### 567. Candle flames stayed grey in the birthday film
+
+In the birthday talk (`st09_game010`, `chk-t7bday-011046.mp4` at 0:30) the flame beside the doll was grey, at 192 or less. On PC it is a flat white, and it reads 235 in the footage at 6:19:40 and 6:19:52. The room around it matched.
+
+**Native:** the script gives the flame level 400 with op 0xf7, where 256 is normal. `func_0200d46c` multiplies each colour channel by level/256 and stops it at full. The case in `func_02023fdc` runs two visitors, `func_02026b40` for objects and `func_02026d34` for effects. The effect's level is stored by `func_0201311c` and applied to its palette by `func_020428f0`.
+
+**Causes:** the port stopped every level at 256, because a sprite's tint could only darken it. Effects ignored op 0xf7.
+
+**Order:** the DS raises the colours first and turns them grey as they are uploaded (`func_0202f1bc`, `func_0200d140`), so an orange flame becomes a light grey. PC turns the picture grey first and brightens it afterwards, so the same flame becomes white. On PC the level doesn't reach effects either: the burning rope at 6:19:33 is plain grey at 160 to 200, although the script gives it level 400. Each set follows its own source.
+
+**Fix:** the renderer takes a tint above 1. It draws the picture at full, then adds the light above full on top. In the DS set, grey art with a raised level gets its own copy, raised before it turns grey (`texture_cache_name_the_grey_art`). Neither set needs new art. A page cut into tiles has no raised copy, so it is brightened after the grey instead. No tiled page gets a raised level today.
+
+Sweep: three scenes raise a level above 256, all to 400: `st07_game000`, `st02_game036` and `st09_game010`. The last one covers four objects and the rope effect. `st03_game012` lowers every level to 140, which now dims the effects in the DS set too.
+
+Measured with `scene_render` on the Mac at the same moment of the film, before and after: the flame's brightest pixel goes from 206 to 255 on Remastered and from 159 to 218 on DS. On Remastered nothing changed outside the pictures the script raises.
+
+Guard: `test_bright_levels_over_grey` draws a raised and a lowered object and effect in both sets, over a grey room and a coloured one. `test_vita_renderer` checks that light above full is added and that blending goes back to normal. `test_texture_file` checks that each channel stops at full before the grey, and `test_color_level` checks which targets of op 0xf7 reach the effects. Check the candle and the burning rope on the Vita in both sets.
+
+### 568. A set kept bundles from before its lights were added
+
+In `st13_demo000` on the Remastered set, the log shows `neon_a` and `neon_b` read from the card one at a time, at about 20 ms each.
+
+The converter has added both lights to the bundles since root cause 476, but the installed Remastered set is older than that change. Root cause 541 fixed the same fault for a set with no light files at all. This set has the files and an old bundle, so nothing stopped, and only a device log showed it.
+
+Sweep: a scene places animations from its motion rows and from the lights its script makes with op 0x82. All 163 scripts of both sets were compared with their bundles. The installed Remastered set leaves out the two lights in `st13_demo000`, `st13_demo001` and `st13_game001`, and nothing else. The DS set baked on 2026-12-22 leaves out nothing.
+
+Guard: the smoke test now has an animation bundles check for each set. It fails and names the scene when a bundle leaves out an animation, when a bundle differs from the set's animations, or when the script pack differs from the files in it. `test_anim_bundles.py` covers each case. The check fails on the installed Remastered set until that set is converted again.
