@@ -4493,7 +4493,11 @@ int script_soul_route_balloon_group(const struct script_machine *machine, const 
         return 0;
     }
     balloon = balloon_named(machine, name);
-    return balloon < 0 || !script_balloon_takes_a_tap(&machine->balloons[balloon]) ? 0 : machine->balloons[balloon].tap_group;
+    //* a tap from out of reach answers nothing, so the route has to move closer first
+    if (balloon < 0 || machine->balloons[balloon].is_out_of_reach || !script_balloon_is_in_view(machine, &machine->balloons[balloon])) {
+        return 0;
+    }
+    return script_balloon_takes_a_tap(&machine->balloons[balloon]) ? machine->balloons[balloon].tap_group : 0;
 }
 
 int script_soul_page_wants_a_press(const struct script_machine *machine)

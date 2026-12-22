@@ -13,6 +13,7 @@ void script_ui_view_tap_balloon_opened(int slot, int kind, float anchor_x, float
 void script_ui_view_tap_balloon_moved(int slot, float anchor_x, float anchor_y);
 void script_ui_view_tap_balloon_closed(int slot);
 void script_ui_view_tap_balloon_look(int slot, const struct script_tap_balloon_look *look);
+int script_ui_view_tap_balloon_can_be_seen(float anchor_x, float anchor_y);
 void script_ui_view_hint_changed(const struct script_hint_view *view);
 int script_ui_view_pill_at(float x, float y);
 int script_ui_view_shows_swap(void);

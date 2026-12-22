@@ -6612,15 +6612,39 @@
         "action": "tap_balloon",
         "object": "keijitalk",
         "pace": "normal",
-        "footage_s": 4971.0,
+        "footage_s": 4652.0,
         "wait": "balloon:keijitalk"
+      },
+      {
+        "script": "st01-st01_game020_Expand",
+        "action": "ghost_on",
+        "object": "dn_cardoor",
+        "pace": "normal",
+        "footage_s": 4701.0,
+        "wait": "free & no_talk"
+      },
+      {
+        "script": "st01-st01_game020_Expand",
+        "action": "move",
+        "object": "dn_cardoor",
+        "pace": "normal",
+        "footage_s": 4702.0,
+        "wait": "view & usable:dn_cardoor"
+      },
+      {
+        "script": "st01-st01_game020_Expand",
+        "action": "ghost_off",
+        "object": "dn_cardoor",
+        "pace": "quick",
+        "footage_s": 4704.0,
+        "wait": "core:dn_cardoor"
       },
       {
         "script": "st01-st01_game020_Expand",
         "action": "tap_balloon",
         "object": "kanshikitalk",
         "pace": "normal",
-        "footage_s": 4998.0,
+        "footage_s": 4705.0,
         "wait": "balloon:kanshikitalk"
       },
       {
@@ -6628,7 +6652,7 @@
         "action": "tap_balloon",
         "object": "keijitalk",
         "pace": "normal",
-        "footage_s": 5004.0,
+        "footage_s": 4827.0,
         "wait": "act:game:gameAct045 & balloon:keijitalk"
       },
       {
@@ -6636,7 +6660,7 @@
         "action": "ghost_on",
         "object": "dn_telephone",
         "pace": "normal",
-        "footage_s": 5006.0,
+        "footage_s": 4829.0,
         "wait": "act:game:gameAct045 & free & no_talk"
       },
       {
@@ -6644,7 +6668,7 @@
         "action": "move",
         "object": "dn_telephone",
         "pace": "normal",
-        "footage_s": 5007.0,
+        "footage_s": 4829.75,
         "wait": "view & usable:dn_telephone"
       },
       {
@@ -6652,15 +6676,39 @@
         "action": "tap_balloon",
         "object": "keijitalk",
         "pace": "normal",
-        "footage_s": 5030.0,
+        "footage_s": 4973.0,
         "wait": "act:game:gameAct065 & balloon:keijitalk"
+      },
+      {
+        "script": "st01-st01_game020_Expand",
+        "action": "ghost_on",
+        "object": "dn_cardoor",
+        "pace": "normal",
+        "footage_s": 5000.5,
+        "wait": "act:game:gameAct065 & free & no_talk"
+      },
+      {
+        "script": "st01-st01_game020_Expand",
+        "action": "move",
+        "object": "dn_cardoor",
+        "pace": "normal",
+        "footage_s": 5002.0,
+        "wait": "view & usable:dn_cardoor"
+      },
+      {
+        "script": "st01-st01_game020_Expand",
+        "action": "ghost_off",
+        "object": "dn_cardoor",
+        "pace": "quick",
+        "footage_s": 5005.5,
+        "wait": "core:dn_cardoor"
       },
       {
         "script": "st01-st01_game020_Expand",
         "action": "tap_balloon",
         "object": "kanshikitalk",
         "pace": "normal",
-        "footage_s": 5035.0,
+        "footage_s": 5009.0,
         "wait": "act:game:gameAct065 & balloon:kanshikitalk"
       },
       {

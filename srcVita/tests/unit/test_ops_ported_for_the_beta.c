@@ -338,8 +338,9 @@ static void let_the_tapped_balloon_close(void)
 
 static void test_the_listening_reach_is_kept_on_the_balloon(void)
 {
-    set_up_a_listener_and_a_talker(100 + REACH_PX + 60);
+    set_up_a_listener_and_a_talker(100 + REACH_PX - 1);
     run_media_op(0x48, REACH_PX);
+    script_balloons_report_changes(&machine);
     CHECK_INT(machine.balloons[0].reach_px, REACH_PX);
     run_media_op(0x49, 0);
     script_balloons_tap(&machine, SCRIPT_TAP_GROUP_LEFT);

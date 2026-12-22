@@ -2349,7 +2349,7 @@ The whole-game run on the Vita logged `op_not_ported` for 20 ops. Each had a len
 - **0xd3** sets a camera home (`func_0200fa64`: a point at `game+0xdac` and bit 26 of `game+0x10`; 0xffff in either word clears it). `func_0200f9e8` reads it: when the ghost view closes (`func_02033140`) the camera pans to the home at 0x10000 and sends `* camera custom cancel`, instead of going back to where it was. The port does that in `set_soul_view_with_effect`. 52 sites, in the prison, st09 and st13. Native also uses the home on the character switch and in `func_02035078`; those are not ported.
 - **0xc2, 0xc3** wait for the room picture and load the rest of it now (`func_0200eec4`, `func_0200eee0` on the tile loader at `game+0xee0`). The port has the whole room as soon as op 0xc1 returns, so both pass, as op 0xc4 already did.
 - **0x08, 0x09** swap which DS screen shows the main picture (`func_02026534`, `func_02026544`, read by `func_0203164c`, which writes POWCNT1 bit 15). **0xc5, 0xc6, 0xd4** show, place and slide the ending's picture on the other screen (`pGameSubEnding`, `func_02026770`, `func_0203f1b8`, `func_0203f134`, stepped by `func_0203f024`). The port keeps all of it as state (`main_picture_is_on_the_top_screen`, `ending_picture`), steps the slide, and yields after 0xc5 as native does. Nothing is drawn, because the port has one screen. The bake rewrites the one script that needs these ops (root cause 392).
-- **0x48** sets how near the soul's core must be to a tap balloon (`func_020106ec`, balloon `+0x124`, read by `func_020451ec`: a far balloon is dimmed and its tap sends `* talk out of range`). The port keeps `reach_px` and does not enforce it. Measured from the balloon's anchor, the technician's balloon in st01_game020 is 161 pixels from the umbrella's core against a reach of 144, yet the footage route taps it from there and the scene goes on, so the port's point is not native's. Enforcing it stopped the route at step 251.
+- **0x48** sets how near the soul's core must be to a tap balloon (`func_020106ec`, balloon `+0x124`, read by `func_020451ec`: a far balloon is dimmed and its tap sends `* talk out of range`). The port follows it since root cause 608.
 - **0x49** keeps the camera where it is on a tap (`func_0201070c`, balloon `+0x11c`). Without it native's tap (`func_020453fc`) pans to the balloon's owner (`func_0200f718`, 0x10000) and delivers when the pan ends (`func_020450ec`). The port delivered at once and never panned, as if every balloon had 0x49. `script_balloons_tap` now pans first for a left-group balloon with an owner, and `script_balloons_count_down` delivers when the pan is over.
 - **0x14** sets an actor colour filter (`func_0205953c`, actor `+0xc3`): mode 9 is the red alarm filter `data_020cf828` (`func_0200d2c8`: saturation times 3/4, red times 5/4, green and blue times 3/4), any other mode none. The port keeps `color_filter` on the actor and multiplies green and blue by 0.6 outside the ghost view, which is close and not exact. st14, beside the `red_efec` effect.
 - **0x9a, 0xaf** set and lift a palette override on an actor (`func_0205902c`, actor `+0xc0`, applied by `func_0205964c` through `func_0200bb8c`; `func_02059020` and slot 15 restore it). The port keeps `palette_override` and draws nothing from it: the second palette is not baked. Op 0xaf also gives an actor its colours back under the gray filter, which root cause 348 covers. One guard in st03_game003 and four sites in st14_game050.
@@ -2362,7 +2362,7 @@ The class: an op in the length table with no family logs once and is skipped, an
 
 Guard: `tests/smoke/log_kinds.txt` now fails a run on `op_not_ported` and keeps the other three kinds as known by name. `tests/unit/test_ops_ported_for_the_beta.c` runs each of the 20 ops in a scene and checks none logs it, and checks the camera save, the home pan and its message, the ending picture's slide, the effect ops' values, the alarm filter, the trick release, the balloon pan and the checkpoint's keeping and dropping.
 
-Still open: the palette override's art, the balloon reach, a resume from the checkpoint mid-scene with the rollback menu, and the camera home on the character switch.
+Still open: the palette override's art, a resume from the checkpoint mid-scene with the rollback menu, and the camera home on the character switch.
 
 ### 303. Four pieces of DS art the DS set left empty
 
@@ -5119,6 +5119,30 @@ The sizes now come from the PC video, frame by frame: the right balloon's openin
 
 Guard: `test_tap_balloon_shapes.c` and `test_script_ui_view.c`.
 
+### 608. A tap balloon answered from any distance, in both sets
+
+In Chapter 3, a player could tap the technician's balloon from the telephone and hear the talk. On PC the balloon is grey from there (4693 s). A tap closes it, and Sissel says "He's saying something, but I can't hear him from here." The player has to move to the Door first.
+
+Op 0x48 gives the left balloon a reach. Until the tap, native `func_020451ec` measures from the ghost's core to the balloon each tick. At or past the reach, it colors the balloon 0x10 of 0x1f. `func_020453fc` still takes the tap but leaves the heard flag alone. Once the balloon has closed, `func_020450ec` sends `* talk out of range` in place of the balloon's own event.
+
+Root cause 302 kept the reach and ignored it, because the route tapped this balloon from 161 pixels against a reach of 144. It concluded that the port measured from the wrong point. The point was right and the route was wrong. The route tapped the technician twice from places where the PC player had moved to the Door first (4702 s and 5002 s). It now makes both moves. Every other tap in the route is within reach.
+
+`measure_the_reach` follows native in the shared balloon code. The balloon's picture dims in both sets, and the button icon stays white, as on PC. A tap from too far doesn't move the hints on.
+
+The class: every balloon with a reach. Eight scripts set one, from Chapter 3 to st13_game010.
+
+Guard: `test_tap_balloon_flight.c` checks the grey, the refused talk and the heard flag, and `test_script_ui_view.c` checks the color in both sets. The route only taps a balloon that would answer, so a route step from too far now fails `make route-check`.
+
+### 609. A button could tap a balloon that was off the screen
+
+TRIANGLE answered the left balloon wherever it was, even with the camera far away. Native `func_020453fc` refuses the tap when the balloon's middle is more than 144 pixels to the side of the screen's middle, or 96 above or below it.
+
+The port's picture is wider than the DS screen, so native's limits would refuse some balloons a player can see. The port refuses a tap only when the balloon's whole 64 pixel picture is outside its own view (`script_ui_view_tap_balloon_can_be_seen`). The right balloon always sits at the top of the screen, so the rule never touches it.
+
+The class: every left balloon, from a button, a touch or the route.
+
+Guard: `test_script_ui_view.c` checks all four edges, and `test_tap_balloon_flight.c` checks the refused tap. The replay uses native's narrower limits, so `make route-check` fails if the route taps a balloon native would refuse.
+
 ### 614. The DS set never outlined the object the ghost's line would pick
 
 While the line is out, native's `func_02061388` takes the enabled core nearest the tip, on another object and within the ghost's reach of the tip, and turns that object's outline on (`func_0201013c`, slot 21, `func_020593a8`). The sprite code (`func_0200bdcc`) then draws the object's picture twice more behind it, one pixel up and to the left and one pixel down and to the right, in palette 0x83 (`func_0200ef98`), which is the color of the object the ghost is in. The two classes with shared parts (`func_02053104`, `func_020531ec`) outline their parts too. The port drew none of this. The PC version has no outline, so only the DS set draws one.
@@ -5224,6 +5248,12 @@ The rooms were off for the same reason. With the matrix put right, the three ram
 The class: every color measured on the PC video. Read it with `in_color_matrix=bt601`.
 
 Guard: `test_ghost_plates.py` compares every look with the DS set's palettes and the rooms with native's filter and the PC's levels. `test_effects_show_in_their_view.c` checks that a marked effect has one channel only. Eight mutations cover it. The fix needs a bake of the remastered set.
+
+### 690. The tap's own effect never shows on the DS
+
+This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.
+
+Neither video shows a ring, at 566.8 s and 4693.8 s on PC, and at about 3935 s and 4850.5 s on the DS. The port draws nothing there in either set. The sound that comes with the effect is kind 17, which the port plays (root cause 606).
 
 ## Still open
 
