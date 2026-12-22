@@ -2527,7 +2527,7 @@ The cap added one `sceDisplayWaitVblankStart` after `vglSwapBuffers`. The swap o
 
 The class: any pacing that counts on `vglSwapBuffers` to block. It blocks only when the display queue is full, so a loop slower than the refresh never waits in it.
 
-Guard: `renderer_end_frame` waits every vblank of a capped frame on the main thread, two for the 30 cap, and leaves the uncapped path to the queue. On the Vita the DS title now logs `stats fps=29.9 frames=30` with frames of 33,315 to 33,424 us. `publish_frame_stats` writes `frame cap_missed` when a capped window shows more than a tenth over its cap, so every device log reports this fault. The stats line also counts frames that kept the old picture while art loaded (`held`, `held_us`), and a frame is slow a fifth over its own period, 40 ms under the cap. `tests/unit/test_vita_renderer.c` and `tests/unit/test_frame_stats.c` cover the wait count, the cap check and both limits. The unit tests model the swap as returning at once, so only a device log proves the pacing.
+Guard: `renderer_end_frame` waits on the main thread for what is left of a capped frame, two vblanks for the 30 cap (root cause 552), and leaves the uncapped path to the queue. On the Vita the DS title now logs `stats fps=29.9 frames=30` with frames of 33,315 to 33,424 us. `publish_frame_stats` writes `frame cap_missed` when a capped window shows more than a tenth over its cap, so every device log reports this fault. The stats line also counts frames that kept the old picture while art loaded (`held`, `held_us`), and a frame is slow a fifth over its own period, 40 ms under the cap. `tests/unit/test_vita_renderer.c` and `tests/unit/test_frame_stats.c` cover the wait count, the cap check and both limits. The unit tests model the swap as returning at once, so only a device log proves the pacing.
 
 Still open: fast forward runs under the cap too, so it covers about 143 ticks a second in DS art against about 340 in the remastered set.
 
@@ -4519,6 +4519,16 @@ The class is every place that turns the filter off, 92 in the game, in both sets
 A PC frame can only prove a rule once the script shows what is on the screen at that moment. Look for a still or a cover first.
 
 Guard: `test_wipe_grey_and_scripted_view.c` turns the filter off in both sets and checks that the room has its colours, then checks that a grey effect outlasts the op, a new room and the ghost view. `test_colors_kept_under_the_gray_filter.c` checks the actors. Four mutations cover the rule.
+
+### 552. A capped frame that ran a little late lost a whole refresh
+
+With DS art, ten seconds of the flashlight scene in Chapter 16 ran at 23 to 27 fps on the Vita (`chk-t7c16d2-175038.mp4` from 3:02, after step 1597). Update and draw took about 17 ms there, which fits easily in the 33 ms of a 30 fps frame, but each slow frame lasted 50 ms.
+
+`renderer_end_frame` waited two full vblanks after every swap, however much of the frame had already gone. Work of over 16.7 ms had passed one vblank before the wait began, so the frame took three.
+
+The class: every capped frame in either set whose work passes a vblank. The Chapter 10 phone call and the Chapter 16 light trick ran at 20 fps for the same reason, and only making them draw in under 16.7 ms helped.
+
+Guard: `renderer_end_frame` counts the vblanks since the last frame ended and waits for the ones that are left. `tests/unit/test_vita_renderer.c` checks frames that pass none, one, two and five vblanks, and the wrap of the 16-bit count. Four mutations cover it. Only a device log proves the pacing.
 
 ## Still open
 

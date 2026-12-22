@@ -18,6 +18,7 @@
 #define DEGREES_TO_RADIANS 0.017453293f
 #define CONTRAST_FLOOR 0.06f
 #define CONTRAST_GAIN 0.3f
+#define VCOUNT_MASK 0xFFFF
 #define LOG_FOR_TOOLS_SNAPSHOT_TARGET "renderer snapshot_target ok=%d video_bytes=%d main_bytes=%d render_target_bytes=%u"
 
 struct batch_vertex {
@@ -40,6 +41,7 @@ static renderer_texture snapshot_texture;
 static GLuint snapshot_framebuffer;
 static unsigned int live_texture_count;
 static int vblanks_per_frame = 1;
+static int vcount_at_last_frame;
 
 static void flush_batch(void)
 {
@@ -201,17 +203,18 @@ void renderer_begin_frame(struct renderer_color clear_color)
 
 void renderer_end_frame(void)
 {
-    int extra;
+    int passed;
 
     flush_batch();
     vglSwapBuffers(GL_FALSE);
     if (vblanks_per_frame == 1) {
         return;
     }
-    //* the swap only queues the picture and vitaGL waits for the vblank on its own thread, so a cap counts every vblank here
-    for (extra = 0; extra < vblanks_per_frame; extra++) {
+    //* the swap only queues the picture and vitaGL waits for the vblank on its own thread, so a cap waits here for what is left of the frame
+    for (passed = (sceDisplayGetVcount() - vcount_at_last_frame) & VCOUNT_MASK; passed < vblanks_per_frame; passed++) {
         sceDisplayWaitVblankStart();
     }
+    vcount_at_last_frame = sceDisplayGetVcount();
 }
 
 void renderer_set_vblanks_per_frame(int vblanks)
