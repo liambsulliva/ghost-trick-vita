@@ -1,14 +1,16 @@
 import os
+import re
 import struct
 import unittest
 from unittest import mock
 
+import ds_rooms
 import ds_set
 import ds_sprites
 import ds_title
 
 DS_ROM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "extracted", "ds_rom", "game.nds")
-BLACK = bytes((0, 0, 0, 255))
+TITLE_HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "include", "title_menu.h")
 RED = bytes((255, 0, 0, 255))
 PALETTE = struct.pack("<256H", 0, 0x1f, *([0] * 254))
 TILES = bytes(64) + bytes((1,)) + bytes(63)
@@ -37,9 +39,6 @@ class FakeRecord:
         self.stored[(path, key)] = data
 
 
-BODY = (2, 2, RED + bytes(4) + bytes(4) + RED, 0, 0)
-
-
 class FakeSprites:
     def __init__(self, logo_tiles=TILES):
         self.entries = {(0, 1): PALETTE, (2, 1): logo_tiles, (2, 2): logo_map([1])}
@@ -63,57 +62,29 @@ class LogoTests(unittest.TestCase):
 
 
 class BakeTests(unittest.TestCase):
-    def bake(self, frame, sprites=None, body=BODY):
-        resolved = []
-        with mock.patch.object(ds_sprites, "resolve", lambda _arm9, resource, _language: resolved.append(resource)), \
-                mock.patch.object(ds_sprites, "resource_parts", lambda *_: (b"body" if resolved[-1] == ds_title.BODY_RESOURCE else b"room",)), \
-                mock.patch.object(ds_sprites, "frames_of_parts", lambda part: [body if part == b"body" else frame]):
-            paths, sizes = ds_title.bake(b"", sprites or FakeSprites(), 1, FakeRecord())
-        return paths, sizes, resolved
+    def test_the_logo_is_baked_as_a_whole_screen(self):
+        self.assertEqual(ds_title.bake(FakeSprites(), FakeRecord()), (["textures/capcom_logo.gtex"], {"capcom_logo": (256, 192)}))
 
-    def test_both_junkyards_and_the_logo_are_baked_as_whole_screens(self):
-        paths, sizes, resolved = self.bake((256, 192, bytes(256 * 192 * 4), -128, -96))
-        self.assertEqual(paths, ["textures/capcom_logo.gtex", "textures/title_junkyard.gtex", "textures/title_junkyard_ghost.gtex"])
-        self.assertEqual(set(sizes.values()), {(256, 192)})
-        self.assertEqual(resolved, [0x69, 0xfb, 0x6a])
-
-    def test_clear_pixels_turn_black(self):
-        with mock.patch.object(ds_sprites, "frames_of_parts", lambda *_: [(256, 192, RED + bytes(256 * 192 * 4 - 4), 0, 0)]):
-            pixels = ds_title.junkyard_pixels(b"")
-        self.assertEqual(pixels[:8], RED + BLACK)
-
-    def test_the_body_lies_in_the_living_junkyard_and_its_clear_pixels_show_the_room(self):
-        with mock.patch.object(ds_sprites, "frames_of_parts", lambda *_: [BODY]):
-            pixels = ds_title.add_body(BLACK * (256 * 192), b"")
-        left, top = ds_title.BODY_LEFT, ds_title.BODY_TOP
-        self.assertEqual([pixel(pixels, left, top), pixel(pixels, left + 1, top), pixel(pixels, left + 1, top + 1)], [RED, BLACK, RED])
-        self.assertEqual(sum(pixels[at:at + 4] == RED for at in range(0, len(pixels), 4)), 2)
-
-    def test_a_body_that_leaves_the_picture_is_refused(self):
-        whole = (256, 192, bytes(256 * 192 * 4), 0, 0)
-        self.assertEqual(self.bake(whole, body=(200, 8, bytes(200 * 8 * 4), 0, 0))[0], ["textures/capcom_logo.gtex", "textures/title_junkyard_ghost.gtex"])
-
-    def test_a_picture_that_does_not_fit_is_left_out_and_the_rest_stay(self):
-        self.assertEqual(self.bake((8, 8, bytes(256), 0, 0))[0], ["textures/capcom_logo.gtex"])
-        whole = (256, 192, bytes(256 * 192 * 4), 0, 0)
-        self.assertEqual(self.bake(whole, FakeSprites(bytes(64)))[0], ["textures/title_junkyard.gtex", "textures/title_junkyard_ghost.gtex"])
+    def test_a_broken_logo_is_left_out(self):
+        self.assertEqual(ds_title.bake(FakeSprites(bytes(64)), FakeRecord()), ([], {}))
 
 
-@unittest.skipUnless(os.path.exists(DS_ROM), "needs the DS ROM")
-class CartridgeTests(unittest.TestCase):
-    def test_the_body_covers_the_ghost_that_takes_its_place(self):
-        import chapter_assets
-        import ds_rom
-        sprites = ds_set.Cartridge(DS_ROM).sprites
-        with ds_rom.DsRom(DS_ROM) as rom:
-            arm9 = chapter_assets.read_arm9(rom)
-        pictures = {name: draw(*parts()) for name, (draw, parts) in ds_title.picture_sources(arm9, sprites, 1).items()}
-        empty = ds_title.junkyard_pixels(*ds_sprites.resource_parts(sprites, ds_sprites.resolve(arm9, 0x69, 1), 1))
-        ghost = pictures["title_junkyard_ghost"]
-        spots = range(0, len(empty), 4)
-        body = {at for at in spots if pictures["title_junkyard"][at:at + 4] != empty[at:at + 4]}
-        glow = {at for at in spots if ghost[at + 2] > 120 and ghost[at + 2] > ghost[at]}
-        self.assertGreater(len(body & glow) / len(body | glow), 0.8)
+def title_name(constant):
+    with open(TITLE_HEADER) as header:
+        return re.search(r'#define %s "([^"]+)"' % constant, header.read()).group(1)
+
+
+class TitleRoomTests(unittest.TestCase):
+    def test_the_title_asks_for_art_by_the_names_the_set_gives_it(self):
+        number = int(title_name("TITLE_DS_JUNKYARD_NAME").rsplit("_", 1)[1])
+        self.assertEqual(title_name("TITLE_DS_JUNKYARD_NAME"), ds_set.PLATE_NAME % number)
+        self.assertEqual(title_name("TITLE_DS_GHOST_JUNKYARD_NAME"), ds_set.PLATE_NAME % number + "-soul")
+        self.assertEqual(title_name("TITLE_DS_BODY_NAME"), ds_set.page_name(0xfb, 0))
+
+    @unittest.skipUnless(os.path.exists(DS_ROM), "needs the DS ROM")
+    def test_the_cartridge_has_the_room_at_the_size_the_title_cuts_it_from(self):
+        entries = ds_rooms.read_plate_entries(ds_set.Cartridge(DS_ROM).pack_bytes)
+        self.assertEqual(ds_rooms.plate_size(entries[int(title_name("TITLE_DS_JUNKYARD_NAME").rsplit("_", 1)[1])]), (1024, 384))
 
 
 class SetWiringTests(unittest.TestCase):
@@ -124,11 +95,11 @@ class SetWiringTests(unittest.TestCase):
                 mock.patch.object(ds_set.ds_ui, "bake", return_value=([], {})), \
                 mock.patch.object(ds_set.ds_balloons, "bake", return_value=([], [], {})), \
                 mock.patch.object(ds_set.ds_phone_book, "bake", return_value=({}, [], {})), \
-                mock.patch.object(ds_set.ds_title, "bake", return_value=(["textures/title_junkyard.gtex"], {"title_junkyard": (256, 192)})) as title:
+                mock.patch.object(ds_set.ds_title, "bake", return_value=(["textures/capcom_logo.gtex"], {"capcom_logo": (256, 192)})) as title:
             art = ds_set.bake_text_and_menus({"texture_paths": [], "texture_sizes": {}, "animation_texts": {}}, {"scripts": {"language": "fr"}}, {}, b"arm9", cartridge, "rom", "record", "work")
-        title.assert_called_once_with(b"arm9", cartridge.sprites, ds_set.ds_textures.LANGUAGE_NUMBERS["fr"], "record")
-        self.assertIn("textures/title_junkyard.gtex", art["texture_paths"])
-        self.assertEqual(art["texture_sizes"]["title_junkyard"], (256, 192))
+        title.assert_called_once_with(cartridge.sprites, "record")
+        self.assertIn("textures/capcom_logo.gtex", art["texture_paths"])
+        self.assertEqual(art["texture_sizes"]["capcom_logo"], (256, 192))
 
 
 if __name__ == "__main__":

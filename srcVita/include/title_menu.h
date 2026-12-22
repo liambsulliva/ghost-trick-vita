@@ -6,8 +6,10 @@
 
 #define TITLE_LOGO_NAME "title_logo"
 #define TITLE_HUD_ART_NAME "hud_button_art"
-#define TITLE_JUNKYARD_NAME "title_junkyard"
-#define TITLE_GHOST_JUNKYARD_NAME "title_junkyard_ghost"
+#define TITLE_DS_JUNKYARD_NAME "ds_plate_9"
+#define TITLE_DS_GHOST_JUNKYARD_NAME "ds_plate_9-soul"
+#define TITLE_DS_BODY_NAME "ds_sprite_251"
+#define TITLE_DS_GHOST_BODY_NAME TITLE_DS_BODY_NAME TEXTURE_CACHE_GRAYSCALE_SUFFIX
 #define TITLE_HD_JUNKYARD_NAME "st01-01"
 #define TITLE_HD_GHOST_JUNKYARD_NAME "st01-01-soul"
 #define TITLE_HD_BODY_NAME "st01_cicel_003_00"

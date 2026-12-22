@@ -32,7 +32,7 @@
 
 static const char *const tables[] = { "pause/cat.txt", "pause/cat_track.txt", "pause/labels.txt", "pause/widgets.txt", "pause/people.txt", "pause/clock.txt", "scripts/effects.txt" };
 static const char *const fixed_textures[] = { "pause_backdrop", "pause_spotlight", "pause_labels", "pause_widgets", "hud_sheet", "pause_people_thumbs", "pause_people_spot", "pause_clock", "title_logo", "hud_button_art" };
-static const char *const title_textures[] = { TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, "title_junkyard", "title_junkyard_ghost", "capcom_logo" };
+static const char *const title_textures[] = { TITLE_HD_JUNKYARD_NAME, TITLE_HD_GHOST_JUNKYARD_NAME, TITLE_HD_BODY_NAME, TITLE_HD_GHOST_BODY_NAME, TITLE_DS_JUNKYARD_NAME, TITLE_DS_GHOST_JUNKYARD_NAME, TITLE_DS_BODY_NAME, TITLE_DS_GHOST_BODY_NAME, "capcom_logo" };
 static int drawing_the_title;
 static int drawing_the_loading_screen;
 static int title_has_save;

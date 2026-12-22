@@ -4102,9 +4102,9 @@ With both sets installed, DS art takes Arranged from the remastered set. If the 
 
 The DS title is two pictures. The top screen has the gears and the logo (`func_ov005_020d443c`, texture 1042). The bottom screen has the junkyard behind the buttons, a sprite that `func_020679b8` makes and `func_02067a04` plays from resource `state + 0x69`. Resource 0x69 is the junkyard in its real colours, with an empty chair in the middle (root cause 555), and 0x6a is the same junkyard as a red wireframe with Sissel's glowing pose. `func_ov005_020d44f4` starts on the first. `func_ov005_020d40c0` changes to the second on the white flash after a pick that starts play. The port took the title's art from `cpac_3d.bin` alone, so it never saw the pictures in `cpac_2d.bin`. The remaster's own title (`ui020100.gui`) has no junkyard, so the remastered set was already complete.
 
-`tools/assets/ds_title.py` bakes both pictures from the sprite pack, and `title_menu.c` draws them behind the DS set's title, changing on the same flash. The DS buttons stand at the sides, because Sissel is in the middle of the picture. A set without the pictures keeps the gears.
+The title now shows the same scene, built from chapter 1's own room and body (root cause 555), and `title_menu.c` changes it to the ghost view on the same flash. The DS buttons stand at the sides, because Sissel is in the middle of the picture. A set without the pictures keeps the gears.
 
-Guard: `tests/unit/test_title_menu.c` checks which picture shows while the menu waits, holds and fades, the fallback, and that every button can still be reached with the d-pad. `tests/tools/test_ds_title.py` checks the bake and that a picture that is not a whole screen is left out.
+Guard: `tests/unit/test_title_menu.c` checks which picture shows while the menu waits, holds and fades, the fallback, and that every button can still be reached with the d-pad.
 
 ### 503. DS chapter openings stayed black
 
@@ -4578,9 +4578,9 @@ Guard: `tests/unit/test_script_ui_view.c` checks which cells each set draws.
 
 Root cause 499 says the junkyard on the DS title has Sissel's body in it. It doesn't. Resource 0x69 has an empty blue chair, and only the red junkyard (0x6a) has Sissel, as a ghost in the chair. Liam asked for the body there. This departs from the cartridge's title on purpose.
 
-Chapter 1's own sprite of the body (resource 0xfb, `t_st01_cicel_003`) has the ghost's pose and size. `ds_title.py` draws it on the ghost's spot, so a pick turns the body into the ghost without a jump. The Language button covered the feet, so it moved to the left column, and the picture sits 16 pixels lower to clear the logo. The DS set needs a new bake.
+The title draws chapter 1's own art, which every DS set has: the room (`ds_plate_9`), its ghost view (`ds_plate_9-soul`) and the body (`ds_sprite_251`, resource 0xfb, `t_st01_cicel_003`). The room is cut so that the body lies between the buttons, on the spot where the chapter has it, and the chair in the room is the one from the cartridge's title. A pick swaps in the ghost view and a grey copy of the body, tinted blue. No picture is baked for the title, so an older set shows the scene too.
 
-Guard: `tests/tools/test_ds_title.py` checks that the body and the ghost share over 80% of their pixels. `tests/unit/test_title_menu.c` checks that no button touches the body, with and without a save.
+Guard: `tests/unit/test_title_menu.c` checks the body's place in the room, that a pick swaps both pictures, and that no button touches the body, with and without a save. `tests/tools/test_ds_title.py` checks that the title asks for the names the set gives its art.
 
 ### 556. The two sets had different title layouts
 
