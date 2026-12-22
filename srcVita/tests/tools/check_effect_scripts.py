@@ -12,6 +12,8 @@ import pack_files
 
 APK = os.path.join(SRC_VITA, "..", "extracted", "remaster_apk")
 RESOURCE_LIST = os.path.join(APK, "GTPD_ANDROID_Release.list")
+#* the core swap's sheet is drawn at one cell a tick and its movie is not
+SHEETS_THAT_KEEP_THEIR_OWN_TIME = ("coreactionexchangecore",)
 TABLES_HEADER = os.path.join(SRC_VITA, "include", "script_tables.h")
 MOVIE_PATH = re.compile(r"charfiles/3d/05_effect/([^/]+)/23_\1\.user\.2$")
 
@@ -54,6 +56,9 @@ def main():
                 targets = {row["target"] for row in effect["jumps"] if row["condition"] == effect_file.JUMP_ROLL_AND_SIDE}
                 if len(targets) != len(rows) or effect["after_last"] != "end":
                     failures.append("%s lost a burst or loops after its last burst" % name)
+        movie_length = len(main_sprite["frames"])
+        if frame_count > movie_length and frame_count % movie_length and name not in SHEETS_THAT_KEEP_THEIR_OWN_TIME:
+            failures.append("%s: %d baked frames do not divide over its %d movie frames, so it plays at the wrong speed" % (name, frame_count, movie_length))
         for jump in effect["jumps"]:
             if not 0 <= jump["frame"] < frame_count or not (jump["target"] == effect_file.FALL_THROUGH or 0 <= jump["target"] < frame_count):
                 failures.append("%s: jump %r points outside its %d frames" % (name, jump, frame_count))
