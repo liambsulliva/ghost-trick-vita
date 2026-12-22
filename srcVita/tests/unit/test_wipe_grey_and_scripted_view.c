@@ -383,6 +383,14 @@ static void test_an_object_over_the_fades_stops_at_the_edge_of_the_room(void)
     scene_stage_place_object("lamp", "t_lamp", -20.0f, 96.0f, SCENE_LAYER_OVER_THE_FADES, 0);
     draw_the_world();
     CHECK_INT(draws_of(lamp), 0);
+    scene_stage_place_object("lamp", "t_lamp", 128.0f, 0.0f, SCENE_LAYER_OVER_THE_FADES, 0);
+    draw_the_world();
+    draw = find_draw_of(lamp);
+    CHECK(draw != NULL);
+    if (draw != NULL) {
+        CHECK(nearly(draw->texture_area.y, 0.0f));
+        CHECK(nearly(draw->texture_area.height, 1.0f));
+    }
     stop_the_room();
 }
 

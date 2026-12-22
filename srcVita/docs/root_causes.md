@@ -4886,9 +4886,9 @@ In the prison cells of Chapter 5 and the credits, a dark teal bar crossed the bl
 
 Native `func_0204b560` moves 17 points, 16 pixels apart, so its water is 256 pixels wide, the width of a DS screen. The port repeats the points across the wider view. It also painted the black beside a narrow room before it drew the room's effects, so any effect could reach past the art.
 
-The app now paints that black again after the room's effects (`draw_effects`). The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
+The app now paints the black at the sides again after the room's effects (`scene_view_draw_black_beside_art`, called from `draw_effects`). It leaves the top and bottom alone, because the sea in the torpedo room (`st14_04`) runs a few pixels past its art there. The ghost, the labels, the film strips and the panels of a call come later and still use the whole screen. Objects over the fades are drawn after those, so `cut_at_the_room_edges` cuts them at the sides of the art instead. The class: every effect placed in a room narrower than the view, in both sets. It needs no bake.
 
-Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
+Guard: `tests/unit/test_effects_stop_at_the_room.c` starts every class effect, and movies 134 and 135, in a narrow room and fails when one shows beside it. `tests/unit/test_wipe_grey_and_scripted_view.c` checks an object over the fades at the side and at the top. `scene_render` has a `beside:FILE` point that prints how much is lit beside the room on the frames in the file.
 
 ### 590. One page's height tag moved every page of a DS narration
 
