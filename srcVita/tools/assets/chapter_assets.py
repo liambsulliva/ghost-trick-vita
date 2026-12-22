@@ -72,6 +72,9 @@ SET_WIDE_ENTRIES = "set"
 EXPAND_SUFFIX = "_Expand"
 MESSAGE_FILE_NUMBER_LIMIT = 10000
 TABLE_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+_\d{3})_(\d{2,3}[a-z]?)$")
+WAIT_TABLE_SUFFIX = "_wait"
+LIT_ART_SUFFIX = "_light"
+EMPTY_ART = "dummy"
 LETTERED_VARIANT_PATTERN = re.compile(r"^(st\d\d_.+)_\d{2}[a-z]$")
 NARRATION_OP = 0x5d
 WORDED_BALLOON_OP = 0x51
@@ -470,8 +473,8 @@ def folder_of_stem(stem, folders):
         return lettered.group(1) + "_000"
     if lowered + "_000" in folders:
         return lowered + "_000"
-    if lowered.endswith("_wait"):
-        base = lowered[:-len("_wait")]
+    if lowered.endswith(WAIT_TABLE_SUFFIX):
+        base = lowered[:-len(WAIT_TABLE_SUFFIX)]
         if base in folders:
             return base
         if base + "_000" in folders:
@@ -513,6 +516,12 @@ def folders_named_by_one_begin(scripts, folders_by_script):
     return {begin: next(iter(found)) for begin, found in {**variant_names, **whole_names}.items() if len(found) == 1}
 
 
+def lit_copy_of(names, folders):
+    """A script set in a lit room lists its own copy of the art, named after the plain one."""
+    plain_names = [strip_table_variant(name) or name for name in names if name is not None]
+    return next((name + LIT_ART_SUFFIX for name in plain_names if name + LIT_ART_SUFFIX in folders), None)
+
+
 def resolve_tables(packs, scripts):
     motion_tables = {}
     frames_by_folder = collections.defaultdict(set)
@@ -546,8 +555,13 @@ def resolve_tables(packs, scripts):
         for stem, begin, frames in table_rows:
             folder = next((peer.lower() for peer in stems_by_begin[begin] if peer.lower() in folders), None)
             source_folders = folders
+            if folder is None:
+                folder = lit_copy_of([peer.lower() for peer in stems_by_begin[begin]] + [folder_of_begin.get(begin)], folders)
             if folder is None and begin in folder_of_begin:
                 folder = folder_of_begin[begin]
+                #! a list that names the empty art gives it to the resources it has no other art for
+                if folder not in folders and EMPTY_ART in folders:
+                    folder = EMPTY_ART
                 source_folders = folders if folder in folders else all_folders
             if folder is None:
                 folder = folder_of_stem(stem, unclaimed_folders) or folder_of_stem(stem, folders)
@@ -556,7 +570,8 @@ def resolve_tables(packs, scripts):
                     folder = folder_of_stem(peer, folders)
                     if folder is not None:
                         break
-            if folder is None:
+            #! a wait table doesn't name its art, so another stage's art of the same name is another object
+            if folder is None and not stem.lower().endswith(WAIT_TABLE_SUFFIX):
                 folder = folder_of_stem(stem, all_folders)
                 source_folders = all_folders
             if folder is None:
