@@ -4470,13 +4470,13 @@ Guard: `script_effect_takes_the_ghost_color` holds native's list, and `draw_fx_f
 
 In the last spotlight (Chapter 18, `chk-r1c18-091815.mp4` at 39:18, PC 9:08:48) the blue arcs around the cat stopped at the edge of the light, and the red spokes of the opening ghost view covered the whole screen. On PC the arcs shine over the darkness and the spokes stay inside the light.
 
-Native sorts these by a key, and the lower one is in front (root cause 574). A beam's darkness has 0x560 (`func_02062e50`). The arcs around the cat are effect 0x20, which `func_02066b80` gives 0x400, so they shine over the darkness. The DS video shows that at 9:28:54 and PC at 9:08:47.5. The port drew the darkness after the arcs and the spokes last.
+Native sorts these by a key, and the lower one is in front (root cause 574). A beam's darkness has 0x550 (`func_02061de0`, root cause 691). The arcs around the cat are effect 0x20, which `func_02066b80` gives 0x400, so they shine over the darkness. The DS video shows that at 9:28:54 and PC at 9:08:47.5. The port drew the darkness after the arcs and the spokes last.
 
-The spokes have 0x490 (`func_0205da10`), but this beam asks for 0x462 with the last word of op 0xbb (`func_02063294`, table `data_0209dd38`), so it covers them. An ordinary beam at 0x560 would not.
+The spokes have 0x490 (`func_0205da10`), but this beam asks for 0x461 with the last word of op 0xbb (`func_020634d8`, table `data_0209dcfc`), so it covers them. An ordinary beam at 0x550 would not.
 
 The class: every open beam, in the ghost view and the living one. `script_view_draw_on_world` puts each effect, the spokes, the cores and the flame in front of the beam or behind it by their native keys, in both sets. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
 
-Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam at each of the five keys and checks 17 effects against it in both sets, that the darkness is drawn once, and which beams cover the spokes. `test_light_ops.c` checks the last word of op 0xbb.
+Guard: `tests/unit/test_effects_show_in_their_view.c` puts up a beam at each of the five keys, open and closed, and checks 18 effects against it in both sets, that the darkness is drawn once, and which beams cover the spokes. `test_light_ops.c` checks the last word of op 0xbb.
 
 ### 547. The dots in the red vortex flew outwards
 
@@ -4791,7 +4791,7 @@ Guard: `test_waiting_ghost_flames.c`, `test_balloon_slots.c` and `test_ghost_cop
 
 Root causes 543, 546 and 571 took a higher key to be in front. The DS set then drew the submarine's water over the darkness and the meteorite's arcs under it, and both sets drew the flame and cores over every spotlight in a ghost view.
 
-A lower key is in front. `func_0200ad58`, which the main loop calls each frame, leaves the projection matrix at identity. `func_020570e4` then puts an object at a depth of its key minus 0x1000, `func_02063164` does the same for a beam and `func_0204b774` for the water. The DS keeps the smaller depth. The DS video agrees at 9:28:54 to 9:28:58, where the flame (0x390) covers the arcs (0x400) and the arcs cover the darkness (0x462).
+A lower key is in front. `func_0200ad58`, which the main loop calls each frame, leaves the projection matrix at identity. `func_020570e4` then puts an object at a depth of its key minus 0x1000, `func_02063164` does the same for a beam and `func_0204b774` for the water. The DS keeps the smaller depth. The DS video agrees at 9:28:54 to 9:28:58, where the flame (0x390) covers the arcs (0x400) and the arcs cover the darkness (0x461).
 
 The class: every place that sorts by a native key. The sweep found these:
 
@@ -4799,7 +4799,7 @@ The class: every place that sorts by a native key. The sweep found these:
 - The film belts (0x470) and corners (0x460) are in front of an ordinary beam, and the port already draws the corners over the belts and both over the light.
 - Effects start at 0x800 (`func_02066af8`), behind every beam, and the port draws them there.
 - The darkness of a room (0x610) covers them too. In the Chapter 9 blackout the water of movies 134 and 135 showed through it (DS 4:20:22 and 4:28:00 and PC 4:10:37 are black there). The steam in the dark submarine was white, with a peak level of 255. It now peaks at 107, against 106 in the DS video and 109 on PC. The lamps, candles and splashes in the other dark rooms follow the same rule.
-- In the living view a beam covered every effect. Effect 264, the red lamp of the masked man, has 0x530 and shines over the darkness on PC (7:19:55). A sweep of the whole autoplay route found no other effect in the living view with a key in front of an open beam.
+- In the living view a beam covered every effect. Effect 264, the red lamp of the masked man, has 0x530 and shines over the darkness on PC (7:19:55). A sweep of the whole autoplay route found no other effect in the living view with a key in front of an open beam. The lamp stayed hidden while the beam was still closed (root cause 691).
 - The side label stays hidden under the clock because PC hides it, and no key decides it.
 
 Guard: `include/native_depth.h` holds the proof and `native_depth_is_in_front`, the one place that compares two keys. `script_effect_depth` holds the effects' keys and `scene_effects_layer_beam` the beams'. `tests/unit/test_effects_show_in_their_view.c` ties the drawing order to the keys in both sets, and `test_submarine_water.c` covers the water. Thirteen mutations cover them.
@@ -5089,6 +5089,8 @@ A set without the new sheet keeps the plain picture. The hint balloon is the por
 
 The class: ops 0x45, 0x46, 0x4c, 0x4e and 0x4f, in every chapter.
 
+The crosses don't mean the talk was heard. In the DS video the right balloon opens with three dots and then shows three crosses, before anyone has tapped it (3933.4 to 3934.9 s), as PC's does at 3915 s. The port shows the same with `ds_tap_balloons`. A DS set baked without that sheet shows only the plain picture with dots.
+
 Not checked against footage: no balloon with a check mark turned up in either video, so its size in the Remastered set and its paler crosses follow native's art.
 
 Guard: `test_tap_balloon_shapes.c` checks the records, `test_script_ui_view.c` the picture, column and fallback, `test_tap_balloon_flight.c` the flag, and `test_ds_ui.py` the sheet. Six mutations cover it.
@@ -5228,6 +5230,20 @@ Guard: `test_effect_pieces.py` packs a sheet of random art and compares every pi
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.
 
 Neither video shows a ring, at 566.8 s and 4693.8 s on PC, and at about 3935 s and 4850.5 s on the DS. The port draws nothing there in either set. The sound that comes with the effect is kind 17, which the port plays (root cause 606).
+
+### 691. The masked man's lamp stayed off until the light opened
+
+In `st14_game020` a small red lamp shines alone on a black screen, and "Welcome to the Yonoa..." comes up under it (PC 7:19:49, DS 7:34:43). In both looks the port kept it dark until the spotlight opened (viewer tick 941315 in the Remastered look).
+
+**Native:** a beam comes with a black sheet of its own (`func_0206338c`, `func_02061de0`). The sheet covers the whole screen at key 0x550, and the light cuts a hole in it. The beam here is made with width 0, so nothing is cut and the sheet covers the room. The lamp (effect 264) has 0x530, so it is in front of the sheet whether the light is open or not. The last word of op 0xbb picks the sheet's key from `data_0209dcfc` (`func_020634d8`): 0x550, 0x610, 0x440, 0x550 or 0x461.
+
+**Causes:** the port drew effects over the darkness only while a beam was open. A closed beam's black went over everything at the end. The port also compared effects with the keys of the light strip (`data_0209dd38`) and not with those of the sheet, which puts an effect between 0x550 and 0x620 in front of layer 3 when it belongs behind.
+
+**Fix:** `scene_effects_any_beam_dark` and `scene_effects_beam_dark_depth` count every beam whose darkness is up, open or closed. Effects, the flame, the cores and the spokes all go through them. A beam whose darkness has faded out covers nothing.
+
+The class: anything in front of a closed beam. The autoplay route has ten effects that share a scene with a beam and have a key below 0x610. Old and new code drew the same picture at 50 of 52 moments in each set, including the Chapter 9 blackout. The other two are this lamp. A round light has the same kind of sheet (`func_02062d1c`), and no effect the port draws on the route has a key that would change its place there. The spokes also take the light that the darkness leaves, so a closed beam at 0x550 would still hide them. That never happens on the route.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` checks 18 effects, the flame and the cores against an open and a closed beam at each key in both sets, and that a faded beam covers nothing. Four mutations cover it.
 
 ## Still open
 
