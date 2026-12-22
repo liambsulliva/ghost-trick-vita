@@ -3734,9 +3734,9 @@ Guard: `tests/unit/test_movie_ends.c` checks that only RESTART FINAL starts the 
 
 The six blue ghost scenes in the last chapters (video 7:26:49 to 8:19:25) were light blue, with green at a third to a half of blue. On the PC they stay deep blue, with green at about a tenth of blue and almost no red. The boss's room ramp, `#000317` to `#136ae3`, was measured from earlier footage. Missile's green ramp matches the PC, and so does Sissel's red one with its red and green swapped. The PC's blue is Sissel's ramp with red and blue swapped.
 
-`game.json` now gives the boss `#00000a` to `#010e9b`. The class: every room baked for a script that names `Boss:On` in the remastered set. The DS set follows root cause 459.
+`game.json` gave the boss `#00000a` to `#010e9b`, and root cause 569 measured all three ramps again. The class: every room baked for a script that names `Boss:On` in the remastered set. The DS set follows root cause 459.
 
-Guard: `tests/tools/test_ghost_plates.py` checks that each ghost's ramp is Sissel's with red swapped for the ghost's colour.
+Guard: `tests/tools/test_ghost_plates.py` checks each ghost's ramp against levels read from the PC.
 
 ### 453. The guitar's sparks stopped after a few bursts
 
@@ -4687,6 +4687,22 @@ Guard: the slot check of root cause 566, and `test_ds_ui_clips.py` for the card.
 Four entries are left: `ui_hourglass` and `hud_button_art`, which the DS set holds as whole pictures under other names, `hud_sheet`, which holds the Vita's button glyphs, and `talk_cursor`, which the DS does not draw (`func_02054aec`, `func_02055c28`).
 
 Guard: `test_ds_texture_slots.py` fails when the app asks for a picture that the DS set lacks and the list does not name. Each reason has to name a function that exists in `src/`, and cannot say that something was not found or not traced.
+
+### 569. The remastered ghost rooms were too dark where the art is bright
+
+With the remastered art, the bright parts of a room stopped at 155 of 255 in every ghost view. On the PC they reach about 240 in Sissel's and the boss's views, and about 190 in Missile's. T7 saw it on the Vita.
+
+The old ramp came from a few frames, and it was read off the final picture. That picture already holds the fine lines of the ghost view, which the app draws over the room (`soul_transition.c`, 41 of 255). The room was therefore lifted at the dark end twice and cut off at the bright end.
+
+This time 24 PC frames from 15 rooms were lined up with the room art itself, and three more for the boss. In all of them the PC's main color is a straight line of the room's brightness, weighted 306, 601 and 117 as in native `func_0200d27c`, `func_0200d354` and `func_0200d41c`. It is about 22 + 0.90 times the brightness for Sissel, 17 + 0.70 for Missile and 21 + 0.86 for the boss. With the fine lines taken out, each ramp starts at black as native's does. Sissel's and the boss's reach full strength near white. Missile's stops at 211 on the PC, where native goes to full strength, and the remastered set follows the PC.
+
+`game.json` has the new ramps, and `apply_soul_ramp` weighs the colors as native does. The class: every remastered room a script shows in a ghost view. It needs a bake of the remastered set. The DS set follows root cause 459.
+
+On the matched frames the middle tones are now within 4 levels of the PC. Sissel's bright areas were 20 to 98 levels too dark and are now within 7, apart from one frame at 15.
+
+The objects needed no change. In the basement room at PC 1:28:59, a render of the same moment has the lamp, the two people and the wall within 13 levels of the PC. The blue objects are up to 15 levels brighter than there.
+
+Guard: `test_ghost_plates.py` puts the ramps under the app's own fine lines and compares them with levels read from the PC, and checks the three weights. Four mutations cover it.
 
 ## Still open
 

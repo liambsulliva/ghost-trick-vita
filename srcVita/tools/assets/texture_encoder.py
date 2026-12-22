@@ -87,9 +87,10 @@ def apply_hue_turn(rgba_path, width, height, degrees):
     os.replace(turned_path, rgba_path)
 
 
+#* native weighs a color 306, 601 and 117 for its brightness, func_0200d27c, func_0200d354 and func_0200d41c
 def apply_soul_ramp(rgba_path, width, height, ramp):
     ramped_path = rgba_path + ".ramped"
-    subprocess.run(["magick", "-size", "%dx%d" % (width, height), "-depth", "8", "rgba:" + rgba_path, "-alpha", "off", "-colorspace", "gray", "-level", "0%%,%d%%" % ramp["white_percent"], "+level-colors", ramp["dark"] + "," + ramp["bright"], "-alpha", "opaque", "-depth", "8", "rgba:" + ramped_path], check=True)
+    subprocess.run(["magick", "-size", "%dx%d" % (width, height), "-depth", "8", "rgba:" + rgba_path, "-alpha", "off", "-grayscale", "Rec601Luma", "-level", "0%%,%d%%" % ramp["white_percent"], "+level-colors", ramp["dark"] + "," + ramp["bright"], "-alpha", "opaque", "-depth", "8", "rgba:" + ramped_path], check=True)
     os.replace(ramped_path, rgba_path)
 
 

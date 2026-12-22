@@ -1,6 +1,8 @@
 import json
 import os
+import re
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets"))
@@ -8,6 +10,28 @@ import chapter_assets
 import convert_assets
 import ds_ghost_looks
 import script_assets
+import texture_encoder
+
+SRC_VITA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+GAME_DESCRIPTION = os.path.join(SRC_VITA, "tools", "assets", "game.json")
+SOUL_TRANSITION = os.path.join(SRC_VITA, "src", "app", "soul_transition.c")
+#* the brightness of the room's art against the PC's main channel there, PC 3:11:33, 6:55:58, 8:58:18 and 8:40:28
+PC_ROOM_LEVELS = {
+    "red": [(0, 25), (40, 50), (60, 75), (100, 113), (160, 159), (200, 198), (240, 234)],
+    "green": [(20, 34), (40, 43), (80, 75), (140, 122), (180, 149), (240, 188)],
+    "blue": [(0, 23), (40, 52), (80, 94), (140, 137), (160, 166), (200, 188)],
+}
+
+
+def ramped(pixels, ramp):
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "room.rgba")
+        with open(path, "wb") as output:
+            output.write(b"".join(bytes(pixel) + b"\xff" for pixel in pixels))
+        texture_encoder.apply_soul_ramp(path, len(pixels), 1, ramp)
+        with open(path, "rb") as source:
+            stored = source.read()
+    return [tuple(stored[place:place + 3]) for place in range(0, len(stored), 4)]
 
 
 class ScriptWithRoomsAndStrings(chapter_assets.Script):
@@ -37,16 +61,25 @@ class GhostPlatesTest(unittest.TestCase):
 
 
 class GhostTurnTest(unittest.TestCase):
-    def test_each_ghost_room_ramp_is_sissels_with_red_swapped_for_the_ghosts_colour(self):
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
+    def test_a_room_under_the_fine_lines_matches_the_pc_in_every_ghosts_view(self):
+        with open(GAME_DESCRIPTION) as source:
             soul_view = json.load(source)["soul_view"]
-        rgb = lambda text: [int(text[index:index + 2], 16) for index in (1, 3, 5)]
-        for ghost, channel in (("missile", 1), ("boss", 2)):
-            for end in ("dark", "bright"):
-                turned = rgb(soul_view["ramp"][end])
-                turned[0], turned[channel] = turned[channel], turned[0]
-                for wanted, got in zip(turned, rgb(soul_view["ghost_ramps"][ghost][end])):
-                    self.assertLessEqual(abs(wanted - got), 6, (ghost, end))
+        with open(SOUL_TRANSITION) as source:
+            fine_lines = dict(re.findall(r"#define FINE_LINE_(\w+) (\d+)\n", source.read()))
+        share = int(fine_lines["ALPHA"]) / 255.0
+        #* half of the rows are bright
+        line = int(fine_lines["BRIGHT_CHANNEL"]) / 2.0
+        ramps = {"red": soul_view["ramp"], "green": soul_view["ghost_ramps"]["missile"], "blue": soul_view["ghost_ramps"]["boss"]}
+        for channel, (color, ramp) in enumerate(ramps.items()):
+            grays = [gray for gray, _ in PC_ROOM_LEVELS[color]]
+            for (gray, pc), pixel in zip(PC_ROOM_LEVELS[color], ramped([(gray, gray, gray) for gray in grays], ramp)):
+                self.assertAlmostEqual(pixel[channel] * (1.0 - share) + line * share, pc, delta=10, msg=(color, gray))
+            self.assertEqual(ramped([(0, 0, 0)], ramp), [(0, 0, 0)])
+
+    def test_a_rooms_brightness_weighs_the_colors_as_native_does(self):
+        whole = {"white_percent": 100, "dark": "#000000", "bright": "#ffffff"}
+        for pixel, weight in zip(ramped([(255, 0, 0), (0, 255, 0), (0, 0, 255)], whole), (306, 601, 117)):
+            self.assertAlmostEqual(pixel[0], 255 * weight / 1024.0, delta=1)
 
     def test_only_soul_red_classes_turn_with_the_ghost(self):
         soul_view = {"owner": "a", "classes": {"0000000a": [0.85, 0.12, 0.07, 1, 0], "0000000b": [0.7, 0.38, 0.03, 1, 1], "0000000c": [0.17, 0.41, 0.66, 1, 1]}}
