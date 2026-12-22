@@ -14,6 +14,7 @@
 #define READ_AHEAD_NEXT_SCAN "next %47s"
 #define READ_AHEAD_NEXT_PREFIX "next "
 #define READ_AHEAD_NEXT_FOR_SCAN "next_for %d %47s"
+#define SCENE_LINE "scene "
 #define ART_LINE "art "
 #define SOUND_LINE "sound "
 #define MUSIC_LINE "music "
@@ -385,6 +386,25 @@ static int scene_of_start(const char *script_name)
     return nearest_point(hash_of(script_name, (unsigned int)strlen(script_name)), 1, 0u);
 }
 
+//* a script that asks for the song already playing changes nothing, so the plan lists that song in an earlier scene
+static int song_playing_before(unsigned int line_start, char *name)
+{
+    const char *text;
+    unsigned int line_end;
+    unsigned int due_tick;
+    unsigned int length;
+
+    while (line_start > 0) {
+        line_end = line_start - 1;
+        for (line_start = line_end; line_start > 0 && timeline[line_start - 1] != '\n'; line_start--) {
+        }
+        if (line_is(line_start, line_end, MUSIC_LINE)) {
+            return read_line(line_start, line_end, &due_tick, &text, &length) && copy_name(name, text, length);
+        }
+    }
+    return 0;
+}
+
 int read_ahead_prepare_the_start_of(const char *script_name)
 {
     char name[ASSET_NAME_MAX];
@@ -406,7 +426,73 @@ int read_ahead_prepare_the_start_of(const char *script_name)
             sound_request_prepare_first(name);
         }
     }
+    if (!song_is_found && song_playing_before(points[scene].line_start, name)) {
+        music_request_prepare(name);
+    }
     return 1;
+}
+
+void read_ahead_read_the_art_of_the_start(const char *script_name)
+{
+    char name[ASSET_NAME_MAX];
+    const char *text;
+    unsigned int line_start;
+    unsigned int line_end;
+    unsigned int due_tick;
+    unsigned int length;
+    int scene;
+
+    scene = scene_of_start(script_name);
+    if (scene == NO_POINT) {
+        return;
+    }
+    for (line_start = points[scene].line_start; line_start < timeline_size; line_start = line_end + 1) {
+        line_end = end_of_line(line_start);
+        if (line_end == line_start || !read_line(line_start, line_end, &due_tick, &text, &length)) {
+            continue;
+        }
+        if (due_tick > points[scene].tick + READ_AHEAD_START_ART_TICKS) {
+            return;
+        }
+        if (line_is(line_start, line_end, ART_LINE) && copy_name(name, text, length)) {
+            texture_cache_keep_or_start_reading_ahead(name);
+        }
+    }
+}
+
+//* a chain's root script has no art of its own, so it counts as one scene with the script after it
+static int scene_draws(unsigned int line_start, const char *texture_name)
+{
+    const char *text;
+    unsigned int line_end;
+    unsigned int due_tick;
+    unsigned int length;
+    int has_art;
+
+    has_art = 0;
+    for (; line_start < timeline_size; line_start = line_end + 1) {
+        line_end = end_of_line(line_start);
+        if (has_art && line_is(line_start, line_end, SCENE_LINE)) {
+            return 0;
+        }
+        if (!line_is(line_start, line_end, ART_LINE) || !read_line(line_start, line_end, &due_tick, &text, &length)) {
+            continue;
+        }
+        has_art = 1;
+        if (strlen(texture_name) == length && memcmp(text, texture_name, length) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* the preload list holds the opening scene's art, which a start in a later scene doesn't draw
+int read_ahead_start_can_skip(const char *script_name, const char *texture_name)
+{
+    int scene;
+
+    scene = scene_of_start(script_name);
+    return scene != NO_POINT && scene_draws(0, texture_name) && !scene_draws(points[scene].line_start, texture_name);
 }
 
 int read_ahead_start_is_ready(const char *script_name)
