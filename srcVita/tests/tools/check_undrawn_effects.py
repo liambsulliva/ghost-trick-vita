@@ -15,7 +15,10 @@ TABLES_WITH_NO_ART = {
     "dool_wait", "onlycore_000", "st02_03lamp", "st02_toy_001", "st03_guit_018", "st03_rock_007", "st03_rock_018", "st03_bottle_000", "st03_isur_007",
     "st03_juwaki_007", "st03_kan_000", "st11_noise_001", "st14_01cupsel_003", "st14_v01switch_001", "st14_v01telephone_000", "winebottle_wait",
 }
-TABLES_WITH_NO_ART_IN_ONE_SCRIPT = {("st04-st04_game004_Expand", "st04_nabe_000"), ("st04-st04_game005_Expand", "st04_nabe_000"), ("st15-st15_demo010_Expand", "st04_nabe_000")}
+TABLES_WITH_NO_ART_IN_ONE_SCRIPT = {("st04-st04_game004_Expand", "st04_nabe_000"), ("st04-st04_game005_Expand", "st04_nabe_000"), ("st15-st15_demo010_Expand", "st04_nabe_000")} | {
+    ("st01-st01_game020_Expand", name) for name in ("st01_bed_001", "st01_bicycle_006_00b", "st01_bicycle_009", "st01_cable_000_00a", "st01_flag_001", "st01_rope_001")}
+#* the Android scripts give these no art, and other stages have art for tables of the same name
+TABLES_WITH_NO_ART_IN_ONE_STAGE = {("st02", "lighter_wait"), ("st14", "table_wait")}
 
 
 def tables_without_art(scripts_folder):
@@ -37,7 +40,8 @@ def tables_without_art(scripts_folder):
 
 def table_problems(missing):
     return ["table %s in %s has no art, though the Android scripts give it some" % (table_name, script_name) for script_name, table_name in missing
-            if table_name not in TABLES_WITH_NO_ART and (script_name, table_name) not in TABLES_WITH_NO_ART_IN_ONE_SCRIPT]
+            if table_name not in TABLES_WITH_NO_ART and (script_name, table_name) not in TABLES_WITH_NO_ART_IN_ONE_SCRIPT
+            and (script_name.split("-")[0], table_name) not in TABLES_WITH_NO_ART_IN_ONE_STAGE]
 
 
 def ids_with_rows(scripts_folder):

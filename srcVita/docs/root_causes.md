@@ -4506,7 +4506,7 @@ The script is right: `containerAct000` in st01_game013 plays `container_wait` on
 
 The class: every table whose name doesn't name its art. 21 tables in 22 scripts drew another resource's art: the crane's hook, two balls, the lid, the shelf, a book, the phone stand, the ceiling door, the drums, two phones, the umbrella and eight parts of the cabin in st13_demo000. `resolve_tables` now uses the name that other scripts give the same resource. Without one, it guesses among the folders that no other table in the script names. The new art has as many frames as the DS resource in every case but the phone stand (37 against 22). These need a new bake of the remastered set.
 
-Guard: `tests/tools/test_table_art.py` checks both rules, then resolves every table in the game and fails when two resources share one art. Two pairs are listed there because their scripts list no art of their own: the lighter in the st02 scripts and the table in four st14 scripts.
+Guard: `tests/tools/test_table_art.py` checks both rules, then resolves every table in the game and fails when two resources share one art.
 
 ### 550. The junkyard stayed grey after a phone flashback
 
@@ -4531,6 +4531,33 @@ The class is every pan with a talk opened over it: 162 places in 56 scripts star
 `func_0205a694` also holds a pan while the swirl is up. The port doesn't, but the stopped sea pan was the only one that ever ran under the swirl in the replay, and it now ends before the swirl comes back.
 
 Guard: `test_camera_waits_after_control_returns.c` pans down a room of this size, opens a talk after 40 ticks and checks that the pan moves on the next tick and ends at the bottom. One mutation covers it.
+
+### 560. The basement lighter and the minister's table drew another stage's art
+
+The remastered bake gave the lighter in the st02 basement the art of st05's lighter, and gave the table in four st14 scripts the turntable from st04. PC shows neither at 0:36:10 and 2:09:15. This was found in the converter's output, not in a recording.
+
+The DS keeps a white 16x16 lighter (resource 3911, uGmkSoulVision, so only the ghost view shows it) and a grey table leg (4789). The remaster's Android scripts give the two tables resource 0, which means no art, and the lists of those 17 and 4 scripts name none. The converter then searched the art of the whole game for the word in `lighter_wait` and `table_wait`.
+
+The class: every script whose list lacks the art its table asks for. Comparing all tables with the art in the Android scripts found one more, st01_game020, the junkyard under the investigators' lamps in Chapter 3:
+
+- Its list names a lit copy of five objects: both crane arms, the breaker, the ladder and the guitar (`st01_guitar_001_Light`). The bake used the dark ones.
+- It names the empty art `dummy` six times, for the fallen bed, two poses of the hanging bicycle, the cable, the flag and the rope. The bake drew the dark junkyard's art for them. The PC footage never shows these six, so the rule here rests on the Android script and list, which both give the empty art.
+
+`resolve_tables` now takes the lit copy when the list names one, draws nothing when the list names `dummy` in place of the art, and never gives a wait table art that only other scripts list. A table that names its art outright, such as `st03_tunnel_000`, still finds it in another list, as in the Android scripts. The remastered set needs a new bake. The DS set takes its art from the cartridge and doesn't change.
+
+Guard: `tests/tools/test_table_art.py` checks the four rules. Over the whole game it fails when two resources share one art, with no exceptions left, or when a script whose list names `dummy` draws art from another list. `check_undrawn_effects.py` lists the tables that draw nothing. Three mutations cover it.
+
+### 561. The crane was pale orange in the ghost view
+
+From 14:16 to 16:15 in `chk-r1c1r-105027.mp4` the crane arm kept its painted stripes under a pale orange tint. PC (0:24:35) shows it in shades of deep red.
+
+Native `func_02059cac` paints every gimmick with no enabled core by its brightness, in red. Root cause 488 gave the remastered set that look, but the crane's class (4d5b0354) still had a row of its own in `game.json`, measured on footage before the rule was known. A class's own row wins over the `coreless` one. In a scripted view the same row made the arm a flat red.
+
+The class: every gimmick of 4d5b0354. That covers the crane, its cable, hook, switches and containers in the junkyard, the doors of st04, the pane in the st02 scripts and the wrecking ball in st13_game022. The row is gone, so they take `coreless` in both views.
+
+The burst beside the gunman (29:17 in `chk-r1c18-091815.mp4`) was pale yellow for another reason. It is `demogim4`, a plain gimmick, and the set on the card was older than root cause 488. With the `coreless` row it turns green for Missile, as on PC (8:58:14). Both need a new `soul.txt` and script pack.
+
+Guard: `test_ghost_plates.py` allows a row only for the classes native paints in another way, which `ds_ghost_looks.py` names. One mutation covers it.
 
 ## Still open
 
