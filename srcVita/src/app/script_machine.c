@@ -1512,6 +1512,8 @@ static enum script_step_result run_control_op(struct script_machine *machine, st
         return SCRIPT_STEP_NEXT;
     case 0xef:
         machine->side_hourglass_is_out = 0;
+        //* native func_02032018 opens the next chapter with the rollback off, and op 0xfe brings it back
+        machine->soul.rollback_is_on = 0;
         return SCRIPT_STEP_NEXT_THEN_YIELD;
     case 0x6a:
         machine->ending_mode_is_on = 1;

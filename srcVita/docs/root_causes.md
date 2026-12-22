@@ -4914,6 +4914,26 @@ The class: every balloon line without code 3, in every language of the DS set. T
 
 Guard: `tests/tools/test_ds_balloons.py` checks the left edge of both lines of a two-line balloon of every kind, with no code in the text. One mutation covers it.
 
+### 595. Steam jets took each other's size and moved while people talked
+
+The submarine's engine room starts six steam jets (`pipe_efc`) that share the name `iEffect::ST14_STEAM_00`. The port gave each new jet's turn, mirror, size and level to every live effect with that name, so all six ended up with the last jet's size and direction. Native `func_02052ad8` sets them on the new sprite only. Later commands by name (`func_02026d34`) still reach every match, and the port keeps that.
+
+The jets also moved behind an open text box. Native `func_02066fdc` skips a movie effect's whole step, with its fade and size change, while `func_0200f330` says the world is halted, and an open message halts it. A spawn whose last word is above 0 keeps running, and so do the 24 effects that `func_02066b80` lists. Effect 0xeb always stops, and `func_0206705c` hides it until the world runs again. The lamps, smoke, curtains, goggles and water have the same check in their own steps. The port stepped all of them on every tick.
+
+Both videos agree. The red alarm pulses with no box open (89 to 128 on the DS from 27,995 s, 83 to 143 on PC from 27,028 s), holds one level for as long as a box is open, and goes on from there.
+
+The class: every effect a script or a motion table starts, in both sets. A replay of the whole story found 90 different starts that share a name with a live effect, 25 of them steam jets, and 52 effect numbers that wait for a talk or a ghost view.
+
+Guard: `test_effects_keep_their_own_setup.c` checks sizes, turns, the wait, the exceptions and the hidden light, and `test_effects_turn_and_mirror.c` checks what a script's spawn passes on. Seven mutations cover it.
+
+### 596. The hourglass button showed over the Final Chapter's opening
+
+After the Final Chapter's title card, the round hourglass button sat at the top right over the spotlight and the red park, where neither video shows it. Chapter 17 ends inside a rescue with the button on, and the port kept it on into the next chapter. In native, "Continue playing" after a chapter's save starts `pGameMain` again (`func_0203e9d0`), and its first step `func_02032018` turns the hourglass off through `func_02011cdc`. Op 0xfe turns it back on once the rescue begins. The port's op 0xef put away only the large hourglass at the side.
+
+The class: every chapter that ends inside a rescue, in both sets.
+
+Guard: `test_side_hourglass.c` ends a chapter with the button up and checks that the next one opens without it until op 0xfe. One mutation covers it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.

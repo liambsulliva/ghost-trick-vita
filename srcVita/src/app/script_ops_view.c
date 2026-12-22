@@ -1,6 +1,7 @@
 #include <math.h>
 #include <string.h>
 #include <stddef.h>
+#include "class_effects.h"
 #include "phone_split.h"
 #include "script_machine.h"
 #include "ds_units.h"
@@ -110,16 +111,18 @@ float script_machine_turn_degrees(unsigned int word)
     return (float)(word & 0xffffu) * DEGREES_PER_TURN / ANGLE_UNITS_PER_TURN;
 }
 
-static void turn_effect(struct script_machine *machine, const char *name, float own_degrees, float aim_degrees, int is_mirrored)
+//* native func_02066574 turns against the clock by the effect's own angle, and a mirrored effect the other way round
+static float turn_of_effect(float own_degrees, float aim_degrees, int is_mirrored)
 {
-    float degrees;
+    return is_mirrored ? own_degrees - aim_degrees : aim_degrees - own_degrees;
+}
 
-    if (machine->outputs->effect_turned == NULL) {
-        return;
+//* native func_02052ad8 gives these to the new sprite alone, so effects that share a name keep their own
+static void set_up_effect(struct script_machine *machine, const char *name, const struct script_effect_setup *setup)
+{
+    if (machine->outputs->effect_set_up != NULL) {
+        machine->outputs->effect_set_up(name, setup);
     }
-    //* native func_02066574 turns against the clock by the effect's own angle, and a mirrored effect the other way round
-    degrees = aim_degrees - own_degrees;
-    machine->outputs->effect_turned(name, is_mirrored ? -degrees : degrees, is_mirrored);
 }
 
 static void anchor_effect(struct script_machine *machine, const struct script_object *object, const char *name, const struct script_effect_hold *hold, float offset_x, float offset_y)
@@ -166,7 +169,12 @@ static void move_an_anchored_effect(struct script_machine *machine, const struct
     if (machine->outputs->effect_moved != NULL) {
         machine->outputs->effect_moved(anchored->name, x, y, aim_degrees);
     }
-    turn_effect(machine, anchored->name, anchored->own_degrees, aim_degrees, anchored->is_mirrored != object->actor.is_flipped);
+    if (machine->outputs->effect_turned != NULL) {
+        int is_mirrored;
+
+        is_mirrored = anchored->is_mirrored != object->actor.is_flipped;
+        machine->outputs->effect_turned(anchored->name, turn_of_effect(anchored->own_degrees, aim_degrees, is_mirrored), is_mirrored);
+    }
 }
 
 void script_machine_move_anchored_effects(struct script_machine *machine)
@@ -183,6 +191,7 @@ void script_machine_move_anchored_effects(struct script_machine *machine)
 //* native func_02007cd4 places the effects of a motion table, and turns over only the ones that let go of their actor
 void script_machine_spawn_table_effect(struct script_machine *machine, struct script_object *object, int effect_id, float offset_x, float offset_y, const char *name, const struct script_effect_hold *hold)
 {
+    struct script_effect_setup setup = { .level = CLASS_EFFECT_DEFAULT_LEVEL, .scale_x = 1.0f, .scale_y = 1.0f };
     int is_flipped;
     float x;
     float y;
@@ -195,7 +204,9 @@ void script_machine_spawn_table_effect(struct script_machine *machine, struct sc
     x = x + (is_flipped && hold->node < 0 ? -offset_x : offset_x);
     forget_the_anchor_of(machine, name);
     machine->outputs->effect_spawned(effect_id, name, x, y + offset_y);
-    turn_effect(machine, name, hold->own_degrees, 0.0f, hold->is_mirrored != is_flipped);
+    setup.is_mirrored = hold->is_mirrored != is_flipped;
+    setup.degrees = turn_of_effect(hold->own_degrees, 0.0f, setup.is_mirrored);
+    set_up_effect(machine, name, &setup);
     if (hold->node >= 0) {
         anchor_effect(machine, object, name, hold, offset_x, offset_y);
     }
@@ -221,6 +232,7 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
 {
     const struct script_object *object;
     struct script_effect_hold hold;
+    struct script_effect_setup setup;
     const char *name;
     float x;
     float y;
@@ -255,15 +267,16 @@ static void spawn_effect(struct script_machine *machine, struct script_vm *vm, c
     }
     forget_the_anchor_of(machine, name);
     machine->outputs->effect_spawned((int)words[0], name, x, y);
-    turn_effect(machine, name, hold.own_degrees, 0.0f, holds_on ? hold.is_mirrored != object->actor.is_flipped : hold.is_mirrored);
+    setup.is_mirrored = holds_on ? hold.is_mirrored != object->actor.is_flipped : hold.is_mirrored;
+    setup.degrees = turn_of_effect(hold.own_degrees, 0.0f, setup.is_mirrored);
+    setup.level = signed_word(words[14]);
+    setup.is_flipped = has_actor ? object->actor.is_flipped : 0;
+    setup.scale_x = fixed_to_float(script_machine_u32(words, 5));
+    setup.scale_y = fixed_to_float(script_machine_u32(words, 7));
+    setup.runs_in_a_halted_world = signed_word(words[16]) > 0;
+    set_up_effect(machine, name, &setup);
     if (words[0] == PHONE_SPLIT_THAT_KEEPS_THE_OLD_ROOM || words[0] == PHONE_SPLIT_THAT_DROPS_THE_OLD_ROOM) {
         spawn_phone_split(machine, words, name, x, y);
-    }
-    if (machine->outputs->effect_level_set != NULL) {
-        machine->outputs->effect_level_set(name, signed_word(words[14]), has_actor ? object->actor.is_flipped : 0);
-    }
-    if (machine->outputs->effect_scaled != NULL && (script_machine_u32(words, 5) != NATIVE_FIXED_ONE || script_machine_u32(words, 7) != NATIVE_FIXED_ONE)) {
-        machine->outputs->effect_scaled(name, fixed_to_float(script_machine_u32(words, 5)), fixed_to_float(script_machine_u32(words, 7)));
     }
     if (holds_on) {
         anchor_effect(machine, object, name, &hold, offset_x, offset_y);

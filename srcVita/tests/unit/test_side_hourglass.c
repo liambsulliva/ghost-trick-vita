@@ -9,6 +9,7 @@
 #define OP_NORMAL_PLAY 0x67
 #define OP_DEMO 0x68
 #define OP_CHAPTER_END_SAVE 0xef
+#define OP_ROLLBACK_ON 0xfe
 #define OP_FATE_FULL 0x102
 #define OP_FATE_SET 0x103
 #define OP_FATE_DOWN 0x105
@@ -136,6 +137,24 @@ static void test_the_chapter_end_save_puts_it_away_until_the_next_rescue_starts(
     check_the_hourglass_shows_at(FULL_LEVEL);
 }
 
+static void test_the_chapter_end_save_puts_the_button_away_until_a_script_asks_for_it(void)
+{
+    static const unsigned int ending[] = { OP_ROLLBACK_ON, OP_WAIT, 60, OP_CHAPTER_END_SAVE, OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+    static const unsigned int opening[] = { OP_WAIT, 60, OP_ROLLBACK_ON, OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+
+    start_a_rescue(ending, 7, FULL_LEVEL);
+    run_ticks(40);
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_HOURGLASS));
+    run_ticks(60);
+    CHECK(!machine.soul.rollback_is_on);
+    add_scene("opening", second_scene, opening, 6);
+    CHECK(script_machine_start(&machine, "opening"));
+    run_ticks(40);
+    CHECK(!script_pills_is_up(&machine, SCRIPT_PILL_HOURGLASS));
+    run_ticks(80);
+    CHECK(script_pills_is_up(&machine, SCRIPT_PILL_HOURGLASS));
+}
+
 static void test_the_leap_back_puts_it_away_with_the_next_scene(void)
 {
     static const unsigned int words[] = { OP_WAIT, LONG_WAIT_TICKS, 0x0 };
@@ -219,6 +238,7 @@ int main(void)
     test_normal_play_brings_it_out();
     test_it_stays_out_empty_at_level_zero();
     test_the_chapter_end_save_puts_it_away_until_the_next_rescue_starts();
+    test_the_chapter_end_save_puts_the_button_away_until_a_script_asks_for_it();
     test_the_leap_back_puts_it_away_with_the_next_scene();
     test_another_scene_of_the_same_rescue_keeps_it();
     test_the_end_of_a_rescue_puts_it_away_for_the_next_one();

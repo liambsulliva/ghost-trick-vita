@@ -186,6 +186,17 @@ struct script_exchange_picture {
     struct script_exchange_ring rings[2];
 };
 
+//* what a spawn gives to its own effect only, when others with the same name are still alive
+struct script_effect_setup {
+    float degrees;
+    int is_mirrored;
+    int level;
+    int is_flipped;
+    float scale_x;
+    float scale_y;
+    int runs_in_a_halted_world;
+};
+
 struct script_outputs {
     void (*fetched)(const struct script_fetch *fetch);
     void (*stage_cleared)(void);
@@ -272,13 +283,13 @@ struct script_outputs {
     void (*effect_deleted)(const char *name);
     void (*effect_signalled)(const char *name);
     void (*effect_moved)(const char *name, float x, float y, float aim_degrees);
+    void (*effect_set_up)(const char *name, const struct script_effect_setup *setup);
     void (*effect_turned)(const char *name, float degrees, int is_mirrored);
     void (*effect_placed)(const char *name, float x, float y);
     void (*effect_seeked)(const char *name, int ticks);
     void (*effect_scaled)(const char *name, float scale_x, float scale_y);
     void (*effect_scale_ramp_started)(const char *name, int ticks, float scale_x, float scale_y);
     void (*effect_status_set)(const char *name, int status);
-    void (*effect_level_set)(const char *name, int level, int is_flipped);
     void (*effect_color_level_changed)(const char *name, int level);
     void (*effect_fade_out_started)(const char *name, int ticks);
     void (*effect_stepping_changed)(const char *name, int is_stopped);

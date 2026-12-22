@@ -472,9 +472,9 @@ MUTATIONS = [
     ("src/app/script_talk.c", "talk->message != NULL && !talk->close_was_asked_for && ", "talk->message != NULL && "),
     ("src/app/script_talk.c", "page->pace == SCRIPT_TALK_IS_A_PICTURE && talk->glyphs_shown > 0", "page->pace == SCRIPT_TALK_IS_A_PICTURE"),
     ("src/app/script_talk.c", "page->pace == SCRIPT_TALK_HAS_NO_DELAY ? page->glyph_count : ", ""),
-    ("src/app/script_ops_view.c", "degrees = aim_degrees - own_degrees;", "degrees = aim_degrees;"),
-    ("src/app/script_ops_view.c", "effect_turned(name, is_mirrored ? -degrees : degrees, is_mirrored);", "effect_turned(name, degrees, is_mirrored);"),
-    ("src/app/script_ops_view.c", "anchored->is_mirrored != object->actor.is_flipped);", "anchored->is_mirrored);"),
+    ("src/app/script_ops_view.c", "own_degrees - aim_degrees : aim_degrees - own_degrees;", "own_degrees - aim_degrees : aim_degrees;"),
+    ("src/app/script_ops_view.c", "own_degrees - aim_degrees : aim_degrees - own_degrees;", "aim_degrees - own_degrees : aim_degrees - own_degrees;"),
+    ("src/app/script_ops_view.c", "anchored->is_mirrored != object->actor.is_flipped;", "anchored->is_mirrored;"),
     ("src/app/script_ops_view.c", "x = x + (is_flipped && hold->node < 0 ? -offset_x : offset_x);", "x = x + offset_x;"),
     ("src/app/script_view.c", "*screen_y = (float)RENDERER_HEIGHT * 0.5f - effect->y", "*screen_y = (float)RENDERER_HEIGHT * 0.5f + effect->y"),
     ("src/app/script_view.c", "(effect->is_mirrored ? -effect->scale_x : effect->scale_x)", "effect->scale_x"),
@@ -924,6 +924,14 @@ MUTATIONS = [
     ("src/app/soul_cloud.c", "line->trail_x[joint] + link_x", "line->x[joint] + link_x"),
     ("src/app/soul_cloud.c", "joint = index / (SOUL_CLOUD_PARTICLES / (line->points - 1) + 1);", "joint = 0;"),
     ("src/app/script_soul.c", "    if (soul->is_on) {\n        soul->mark_age_ticks = 0;\n    }\n", "    if (soul->is_on) {\n        soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS;\n    }\n"),
+    ("src/app/script_view.c", "        newest_effect->scale_x = setup->scale_x;", "        script_view_effect_scaled(name, setup->scale_x, setup->scale_y);"),
+    ("src/app/script_view.c", "        turn_one_effect(newest_effect, setup->degrees, setup->is_mirrored);", "        script_view_effect_turned(name, setup->degrees, setup->is_mirrored);"),
+    ("src/app/script_view.c", "    if (!world_is_halted || effect->row->kind", "    if (world_is_halted || effect->row->kind"),
+    ("src/app/script_view.c", "!(effect->runs_in_a_halted_world || script_effect_ignores_the_halt(effect->row->id))", "!script_effect_ignores_the_halt(effect->row->id)"),
+    ("src/app/script_view.c", "class_effects[index].state, world_is_halted,", "class_effects[index].state, 0,"),
+    ("src/app/script_view.c", "if (world_is_halted && script_effect_hides_in_a_halted_world(", "if (0 && script_effect_hides_in_a_halted_world("),
+    ("src/app/script_ops_view.c", "setup.runs_in_a_halted_world = signed_word(words[16]) > 0;", "setup.runs_in_a_halted_world = 0;"),
+    ("src/app/script_machine.c", "        machine->soul.rollback_is_on = 0;\n        return SCRIPT_STEP_NEXT_THEN_YIELD;", "        return SCRIPT_STEP_NEXT_THEN_YIELD;"),
 ]
 
 PYTHON_MUTATIONS = [

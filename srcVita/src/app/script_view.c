@@ -202,6 +202,7 @@ struct view_effect {
     int age_ticks;
     struct fx_playhead playhead;
     int is_stopped;
+    int runs_in_a_halted_world;
     int spared_from_grey;
     int color_level;
     int fade_ticks;
@@ -281,6 +282,9 @@ static int active_flame_is_hidden;
 static int active_flame_is_dim;
 static int cores_are_in_front;
 static struct view_effect effects[VIEW_EFFECT_MAX];
+static struct view_effect *newest_effect;
+static struct view_class_effect *newest_class_effect;
+static int world_is_halted;
 static unsigned int age_ticks;
 static int cursor_is_shown;
 static int cursor_motion;
@@ -410,6 +414,9 @@ void script_view_start(const struct script_tables *new_tables)
     start_pulse_opacity = 0.0f;
     start_pulse_ticks = 0;
     age_ticks = 0;
+    world_is_halted = 0;
+    newest_effect = NULL;
+    newest_class_effect = NULL;
     memset(effects, 0, sizeof(effects));
     memset(class_effects, 0, sizeof(class_effects));
     memset(free_units, 0, sizeof(free_units));
@@ -726,6 +733,8 @@ void script_view_effect_spawned(const struct script_effect_row *row, const char 
     }
     start_effect_at(effect, row, x, y);
     snprintf(effect->name, sizeof(effect->name), "%s", name);
+    newest_effect = effect;
+    newest_class_effect = NULL;
     effect->fx_movie = row->kind == SCRIPT_EFFECT_MOVIE ? script_tables_find_fx_movie(tables, row->texture_name) : NULL;
     if (row->kind == SCRIPT_EFFECT_RAIN) {
         float center_x;
@@ -778,6 +787,8 @@ void script_view_class_effect_spawned(const struct class_effect_spec *spec, cons
     class_effects[slot].in_use = 1;
     snprintf(class_effects[slot].name, sizeof(class_effects[slot].name), "%s", name);
     class_effect_start(&class_effects[slot].state, spec, x, y);
+    newest_effect = NULL;
+    newest_class_effect = &class_effects[slot];
 }
 
 void script_view_effect_signalled(const char *name)
@@ -847,15 +858,37 @@ void script_view_effect_moved(const char *name, float x, float y, float aim_degr
     }
 }
 
+static void turn_one_effect(struct view_effect *effect, float degrees, int is_mirrored)
+{
+    effect->playhead.flip_h = is_mirrored;
+    effect->is_mirrored = is_mirrored && script_effect_turns_over(effect->row->id);
+    effect->degrees = is_mirrored && !effect->is_mirrored ? -degrees : degrees;
+}
+
+void script_view_effect_set_up(const char *name, const struct script_effect_setup *setup)
+{
+    if (newest_effect != NULL && newest_effect->in_use && strcmp(newest_effect->name, name) == 0) {
+        turn_one_effect(newest_effect, setup->degrees, setup->is_mirrored);
+        newest_effect->scale_x = setup->scale_x;
+        newest_effect->scale_y = setup->scale_y;
+        newest_effect->runs_in_a_halted_world = setup->runs_in_a_halted_world;
+    }
+    if (newest_class_effect != NULL && newest_class_effect->in_use && strcmp(newest_class_effect->name, name) == 0) {
+        class_effect_set_level(&newest_class_effect->state, setup->level, setup->is_flipped);
+        newest_class_effect->state.scale_x = setup->scale_x;
+        newest_class_effect->state.scale_y = setup->scale_y;
+    }
+    newest_effect = NULL;
+    newest_class_effect = NULL;
+}
+
 void script_view_effect_turned(const char *name, float degrees, int is_mirrored)
 {
     int index;
 
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effects[index].in_use && strcmp(effects[index].name, name) == 0) {
-            effects[index].playhead.flip_h = is_mirrored;
-            effects[index].is_mirrored = is_mirrored && script_effect_turns_over(effects[index].row->id);
-            effects[index].degrees = is_mirrored && !effects[index].is_mirrored ? -degrees : degrees;
+            turn_one_effect(&effects[index], degrees, is_mirrored);
         }
     }
 }
@@ -1004,17 +1037,6 @@ void script_view_effect_status_set(const char *name, int status)
     }
 }
 
-void script_view_effect_level_set(const char *name, int level, int is_flipped)
-{
-    int index;
-
-    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
-        if (class_effect_is_named(&class_effects[index], name)) {
-            class_effect_set_level(&class_effects[index].state, level, is_flipped);
-        }
-    }
-}
-
 void script_view_free_unit_changed(int index, int in_use, unsigned int class_id, float x, float y, float depth)
 {
     if (index < 0 || index >= VIEW_FREE_UNIT_MAX) {
@@ -1134,6 +1156,20 @@ static void dim_the_lamps_with(const struct class_effect *darkness)
     }
 }
 
+void script_view_set_world_is_halted(int is_halted)
+{
+    world_is_halted = is_halted;
+}
+
+//* native func_02066fdc, which steps only the effects that play a movie
+static int effect_waits_for_the_world(const struct view_effect *effect)
+{
+    if (!world_is_halted || effect->row->kind != SCRIPT_EFFECT_MOVIE) {
+        return 0;
+    }
+    return script_effect_hides_in_a_halted_world(effect->row->id) || !(effect->runs_in_a_halted_world || script_effect_ignores_the_halt(effect->row->id));
+}
+
 void script_view_advance(void)
 {
     const struct soul_cloud_line line = { soul_line.x, soul_line.y, soul_line.trail_x, soul_line.trail_y, SOUL_CHAIN_POINTS };
@@ -1168,7 +1204,7 @@ void script_view_advance(void)
         rain_field_advance(&rain, center_x, top_y);
     }
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
-        if (effects[index].in_use && !effects[index].is_stopped) {
+        if (effects[index].in_use && !effects[index].is_stopped && !effect_waits_for_the_world(&effects[index])) {
             effects[index].age_ticks = effects[index].age_ticks + 1;
             step_the_scale_ramp(&effects[index]);
             fx_playhead_advance(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps);
@@ -1192,7 +1228,7 @@ void script_view_advance(void)
             int radius_before;
 
             radius_before = class_effects[index].state.radius;
-            class_effect_step(&class_effects[index].state, 0, 1);
+            class_effect_step(&class_effects[index].state, world_is_halted, script_effect_ignores_the_halt(class_effects[index].state.spec->id));
             if (class_effects[index].state.radius != radius_before) {
                 dim_the_lamps_with(&class_effects[index].state);
             }
@@ -1866,6 +1902,9 @@ static void draw_script_effects(int are_on_the_screen, enum effect_place place)
             continue;
         }
         if (!effects[index].in_use || !script_effect_shows_in(effects[index].row->id, soul_is_on) || script_effect_is_on_the_screen(effects[index].row->id) != are_on_the_screen) {
+            continue;
+        }
+        if (world_is_halted && script_effect_hides_in_a_halted_world(effects[index].row->id)) {
             continue;
         }
         if (effects[index].row->kind == SCRIPT_EFFECT_MOVIE) {
