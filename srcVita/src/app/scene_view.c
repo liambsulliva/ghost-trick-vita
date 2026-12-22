@@ -342,6 +342,37 @@ struct renderer_color scene_view_color_at_level(int level)
     return color;
 }
 
+//* set while the objects over the fades are drawn, which come after the black beside the room
+static const struct renderer_rect *objects_stop_at;
+
+static int cut_at_the_room_edges(struct renderer_rect *area, struct renderer_rect *part)
+{
+    float left;
+    float top;
+    float right;
+    float bottom;
+
+    if (objects_stop_at == NULL) {
+        return 1;
+    }
+    left = fmaxf(area->x, objects_stop_at->x);
+    top = fmaxf(area->y, objects_stop_at->y);
+    right = fminf(area->x + area->width, objects_stop_at->x + objects_stop_at->width);
+    bottom = fminf(area->y + area->height, objects_stop_at->y + objects_stop_at->height);
+    if (right <= left || bottom <= top) {
+        return 0;
+    }
+    part->x += part->width * (left - area->x) / area->width;
+    part->y += part->height * (top - area->y) / area->height;
+    part->width *= (right - left) / area->width;
+    part->height *= (bottom - top) / area->height;
+    area->x = left;
+    area->y = top;
+    area->width = right - left;
+    area->height = bottom - top;
+    return 1;
+}
+
 static int draw_when_ready(const char *texture_name, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color, int is_flat)
 {
     const struct cached_texture *texture;
@@ -356,6 +387,9 @@ static int draw_when_ready(const char *texture_name, struct renderer_rect screen
     }
     if (texture->state != CACHED_TEXTURE_READY) {
         return 0;
+    }
+    if (!cut_at_the_room_edges(&screen_area, &texture_area)) {
+        return 1;
     }
     draw_page_area(texture_name, texture, screen_area, texture_area, is_flat ? color : scene_view_color_of_art(texture_name, color), is_flat);
     return 1;
@@ -705,19 +739,43 @@ static void fill_black_when_visible(float x, float y, float width, float height)
     renderer_draw_filled_rect(area, black);
 }
 
+static struct renderer_rect art_on_screen(const struct screen_view *view)
+{
+    return world_area_to_screen(view, view->art.left, view->art.top, view->art.right - view->art.left, view->art.bottom - view->art.top);
+}
+
+struct renderer_rect scene_view_art_on_screen(const struct scene_stage *stage)
+{
+    struct screen_view view;
+
+    view = view_of_stage(stage);
+    return art_on_screen(&view);
+}
+
 static void draw_black_around_art(const struct screen_view *view)
 {
     struct renderer_rect art;
     float art_screen_right;
     float art_screen_bottom;
 
-    art = world_area_to_screen(view, view->art.left, view->art.top, view->art.right - view->art.left, view->art.bottom - view->art.top);
+    art = art_on_screen(view);
     art_screen_right = art.x + art.width;
     art_screen_bottom = art.y + art.height;
     fill_black_when_visible(0.0f, 0.0f, RENDERER_WIDTH, art.y);
     fill_black_when_visible(0.0f, art_screen_bottom, RENDERER_WIDTH, RENDERER_HEIGHT - art_screen_bottom);
     fill_black_when_visible(0.0f, art.y, art.x, art.height);
     fill_black_when_visible(art_screen_right, art.y, RENDERER_WIDTH - art_screen_right, art.height);
+}
+
+void scene_view_draw_black_around_art(const struct scene_stage *stage)
+{
+    struct screen_view view;
+
+    if (stage->world_is_covered || stage->plate_count == 0) {
+        return;
+    }
+    view = view_of_stage(stage);
+    draw_black_around_art(&view);
 }
 
 static void draw_card(const char *texture_name)
@@ -1298,6 +1356,7 @@ void scene_view_draw_beams(const struct scene_stage *stage)
 
 static void draw_layers_over_the_world(const struct scene_stage *stage)
 {
+    struct renderer_rect room_edges;
     struct screen_view view;
 
     view = view_of_world_objects(stage);
@@ -1306,7 +1365,10 @@ static void draw_layers_over_the_world(const struct scene_stage *stage)
     }
     scene_view_draw_scripted_cover(&stage->effects);
     if (!stage->world_is_covered) {
+        room_edges = scene_view_art_on_screen(stage);
+        objects_stop_at = stage->plate_count > 0 ? &room_edges : NULL;
         draw_objects_in_layer_order(stage, &view, last_layer_under_the_fades(stage), HIGHER_THAN_ANY_LAYER);
+        objects_stop_at = NULL;
     }
     if (!stage->soul_mode_is_on) {
         draw_overlays(stage, &view);

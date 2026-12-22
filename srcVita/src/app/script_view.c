@@ -27,6 +27,9 @@
 #define VIEW_CLASS_EFFECT_MAX 24
 #define WATER_FADE_ROWS 64
 #define WATER_FADE_WIDTH 8
+#define SMOKE_FADE_ROWS 32
+#define SMOKE_FADE_WIDTH 8
+#define SMOKE_FADE_DS_HEIGHT 128.0f
 #define WATER_POINTS_ACROSS_SCREEN 24
 #define VIEW_FREE_UNIT_MAX 16
 #define COVER_PIXELS_PER_SCREEN_PIXEL ((float)DARK_COVER_WIDTH / (float)RENDERER_WIDTH)
@@ -341,6 +344,7 @@ static struct dark_cover dark_cover_state;
 static renderer_texture dark_cover_texture = RENDERER_NO_TEXTURE;
 
 static renderer_texture water_texture = RENDERER_NO_TEXTURE;
+static renderer_texture smoke_texture = RENDERER_NO_TEXTURE;
 
 static void clear_dark_cover_texture(void)
 {
@@ -415,6 +419,10 @@ void script_view_start(const struct script_tables *new_tables)
     if (water_texture != RENDERER_NO_TEXTURE) {
         renderer_texture_destroy(water_texture);
         water_texture = RENDERER_NO_TEXTURE;
+    }
+    if (smoke_texture != RENDERER_NO_TEXTURE) {
+        renderer_texture_destroy(smoke_texture);
+        smoke_texture = RENDERER_NO_TEXTURE;
     }
     phone_split_index = -1;
     staff_roll_is_drawn = 0;
@@ -1304,23 +1312,36 @@ static struct renderer_color living_color_of(const struct view_effect *effect)
     return scene_view_color_at_level(soul_is_on ? SCENE_COLOR_LEVEL_NORMAL : effect->color_level);
 }
 
+//* a movie as tall as the DS screen that reaches one of its sides fills the wider view, like either half of the static
+static float on_screen_growth(const struct view_effect *effect)
+{
+    const float *reach;
+    float left;
+    float right;
+
+    if (effect->fx_movie == NULL || !script_effect_is_on_the_screen(effect->row->id)) {
+        return 1.0f;
+    }
+    reach = effect->fx_movie->reach;
+    left = effect->x + (effect->is_mirrored ? -reach[2] : reach[0]) * effect->scale_x;
+    right = effect->x + (effect->is_mirrored ? -reach[0] : reach[2]) * effect->scale_x;
+    if (reach[1] > -DS_HALF_HEIGHT || reach[3] < DS_HALF_HEIGHT || right - left < DS_HALF_WIDTH || (left > -DS_HALF_WIDTH && right < DS_HALF_WIDTH)) {
+        return 1.0f;
+    }
+    return (float)RENDERER_WIDTH / ((float)DS_VIEW_WIDTH * VITA_PIXELS_PER_DS_PIXEL);
+}
+
 static void effect_place_on_screen(const struct view_effect *effect, float *screen_x, float *screen_y)
 {
     if (script_effect_is_on_the_screen(effect->row->id)) {
-        *screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * VITA_PIXELS_PER_DS_PIXEL;
-        *screen_y = (float)RENDERER_HEIGHT * 0.5f - effect->y * VITA_PIXELS_PER_DS_PIXEL;
+        float pixels;
+
+        pixels = VITA_PIXELS_PER_DS_PIXEL * on_screen_growth(effect);
+        *screen_x = (float)RENDERER_WIDTH * 0.5f + effect->x * pixels;
+        *screen_y = (float)RENDERER_HEIGHT * 0.5f - effect->y * pixels;
         return;
     }
     scene_view_world_to_screen(scene_stage_view(), effect->x, effect->y, screen_x, screen_y);
-}
-
-//* a movie that fills the DS screen has to fill the wider view too
-static float fx_frame_growth(const struct script_fx_frame *frame, const struct view_effect *effect)
-{
-    if (script_effect_is_on_the_screen(effect->row->id) && frame->corners[0] <= -DS_HALF_WIDTH && frame->corners[1] <= -DS_HALF_HEIGHT && frame->corners[4] >= DS_HALF_WIDTH && frame->corners[5] >= DS_HALF_HEIGHT) {
-        return (float)RENDERER_WIDTH / ((float)DS_VIEW_WIDTH * VITA_PIXELS_PER_DS_PIXEL);
-    }
-    return 1.0f;
 }
 
 static void add_fx_piece(const struct script_fx_piece *piece, const float *screen_corners, struct renderer_vertex *corners)
@@ -1360,7 +1381,7 @@ static void draw_fx_frame(const struct script_fx_movie *movie, const struct scri
     effect_place_on_screen(effect, &screen_x, &screen_y);
     sine = sinf(effect->degrees * FX_DEGREES_TO_RADIANS);
     cosine = cosf(effect->degrees * FX_DEGREES_TO_RADIANS);
-    pixels = VITA_PIXELS_PER_DS_PIXEL * fx_frame_growth(frame, effect);
+    pixels = VITA_PIXELS_PER_DS_PIXEL * on_screen_growth(effect);
     for (index = 0; index < 4; index++) {
         float x;
         float y;
@@ -1590,10 +1611,57 @@ static void draw_water(const struct class_effect *effect)
     }
 }
 
+//* the fading rows of cartridge texture 9, the rows above them are solid
+static void make_the_smoke_texture(void)
+{
+    unsigned char rgba[SMOKE_FADE_ROWS * SMOKE_FADE_WIDTH * 4];
+    int pixel;
+
+    memset(rgba, 255, sizeof(rgba));
+    for (pixel = 0; pixel < SMOKE_FADE_ROWS * SMOKE_FADE_WIDTH; pixel++) {
+        rgba[pixel * 4 + 3] = (unsigned char)(255.0f * (1.0f - ((float)(pixel / SMOKE_FADE_WIDTH) + 0.5f) / (float)SMOKE_FADE_ROWS));
+    }
+    smoke_texture = renderer_texture_create(rgba, SMOKE_FADE_WIDTH, SMOKE_FADE_ROWS);
+}
+
+//* native func_02048f9c hangs it from the top of the DS screen and slides the fade down as it grows
+static void draw_smoke_curtain(const struct class_effect *effect)
+{
+    const struct renderer_color grey = { 24.0f / 31.0f, 24.0f / 31.0f, 24.0f / 31.0f, 1.0f };
+    const float half_row = 0.5f / (float)SMOKE_FADE_ROWS;
+    const float fade_height = SMOKE_FADE_DS_HEIGHT * VITA_PIXELS_PER_DS_PIXEL;
+    struct renderer_rect art;
+    struct renderer_rect part;
+    struct renderer_rect area;
+    float bottom;
+    float right;
+
+    if (smoke_texture == RENDERER_NO_TEXTURE) {
+        make_the_smoke_texture();
+    }
+    if (smoke_texture == RENDERER_NO_TEXTURE) {
+        return;
+    }
+    art = scene_view_art_on_screen(scene_stage_view());
+    bottom = ((float)RENDERER_HEIGHT - (float)DS_VIEW_HEIGHT * VITA_PIXELS_PER_DS_PIXEL) / 2.0f + (float)effect->width / 4096.0f * 2.0f * VITA_PIXELS_PER_DS_PIXEL;
+    right = fminf(art.x + art.width, effect->spec->variant == 2 ? (float)RENDERER_WIDTH / 2.0f : (float)RENDERER_WIDTH);
+    area.x = fmaxf(art.x, 0.0f);
+    area.y = fmaxf(art.y, 0.0f);
+    area.width = right - area.x;
+    area.height = bottom - area.y;
+    if (area.width <= 0.0f || area.height <= 0.0f || effect->width <= 0) {
+        return;
+    }
+    part.x = 0.5f;
+    part.y = fmaxf(1.0f - area.height / fade_height, half_row);
+    part.width = 0.0f;
+    part.height = 1.0f - half_row - part.y;
+    renderer_draw_sprite(smoke_texture, area, part, grey);
+}
+
 static void draw_class_effect(const struct class_effect *effect)
 {
     struct renderer_color color;
-    struct renderer_rect area;
     float screen_x;
     float screen_y;
     int index;
@@ -1639,24 +1707,11 @@ static void draw_class_effect(const struct class_effect *effect)
             draw_named_texture(SOUL_GLOW_TEXTURE, screen_x - size * 0.5f, screen_y - size * 0.5f, size, size, color);
         }
         break;
-    case CLASS_EFFECT_SMOKE_CURTAIN: {
-        float share;
-
-        if (soul_is_on || effect->width <= 0) {
-            return;
+    case CLASS_EFFECT_SMOKE_CURTAIN:
+        if (!soul_is_on) {
+            draw_smoke_curtain(effect);
         }
-        share = (float)effect->width / (float)0x40000;
-        area.x = 0.0f;
-        area.y = 0.0f;
-        area.width = effect->spec->variant == 2 ? (float)RENDERER_WIDTH * 0.5f : (float)RENDERER_WIDTH;
-        area.height = (float)RENDERER_HEIGHT * share;
-        color.red = 0.75f;
-        color.green = 0.75f;
-        color.blue = 0.75f;
-        color.alpha = 0.55f * share;
-        renderer_draw_filled_rect(area, color);
         break;
-    }
     case CLASS_EFFECT_WATER:
         if (!soul_is_on) {
             draw_water(effect);
@@ -1801,6 +1856,7 @@ static void draw_effects(void)
     draw_script_effects(0, 0);
     scene_view_draw_light_circles(scene_stage_view());
     draw_class_effects(1);
+    scene_view_draw_black_around_art(scene_stage_view());
 }
 
 static void draw_glyph(const struct cached_texture *font, const struct script_talk_glyph *glyph, float x, float y, struct renderer_color tint)
