@@ -277,6 +277,7 @@ static struct script_ghost_flame waiting_flames[SCRIPT_GHOST_COUNT];
 static struct soul_cloud ds_waiting_clouds[SCRIPT_GHOST_COUNT];
 static int active_flame_is_hidden;
 static int active_flame_is_dim;
+static int cores_are_under_the_dark;
 static struct view_effect effects[VIEW_EFFECT_MAX];
 static unsigned int age_ticks;
 static int cursor_is_shown;
@@ -401,6 +402,7 @@ void script_view_start(const struct script_tables *new_tables)
     forget_the_waiting_flames();
     active_flame_is_hidden = 0;
     active_flame_is_dim = 0;
+    cores_are_under_the_dark = 0;
     cursor_is_shown = 0;
     hint_pulse_is_on = 0;
     start_pulse_opacity = 0.0f;
@@ -645,6 +647,7 @@ void script_view_flame_changed(const struct script_ghost_flame *flame)
     if (flame->is_active) {
         active_flame_is_hidden = !flame->is_shown;
         active_flame_is_dim = flame->is_dim;
+        cores_are_under_the_dark = flame->is_under_the_dark;
     }
     waiting_flames[flame->ghost] = *flame;
     waiting_flames[flame->ghost].is_shown = is_waiting;
@@ -2566,7 +2569,17 @@ static void draw_the_swap(void)
     }
 }
 
-static void draw_soul(void)
+static void draw_the_other_cores(void)
+{
+    if (!soul_is_on || swirl_is_on || tables == NULL) {
+        return;
+    }
+    draw_core_marks();
+    draw_hint_pulse();
+    draw_the_waiting_flames();
+}
+
+static void draw_the_active_soul(void)
 {
     float screen_x;
     float screen_y;
@@ -2574,9 +2587,6 @@ static void draw_soul(void)
     if (!soul_is_on || swirl_is_on || tables == NULL) {
         return;
     }
-    draw_core_marks();
-    draw_hint_pulse();
-    draw_the_waiting_flames();
     draw_the_swap();
     if (cursor_is_shown && !active_flame_is_hidden) {
         scene_view_world_to_screen(scene_stage_view(), cursor_x, cursor_y, &screen_x, &screen_y);
@@ -2937,7 +2947,16 @@ static void draw_the_start_core(void)
 void script_view_draw_on_world(void)
 {
     struct phone_split_layout split;
+    int others_are_under;
+    int soul_is_under;
 
+    //* native func_0205cdac and func_0205eb78 drop the cores and the flame to 0x3c0 and 0x390, while the PC version keeps the flame over the arcs
+    others_are_under = cores_are_under_the_dark && scene_view_soul_is_over_the_beams(scene_stage_view());
+    soul_is_under = others_are_under && texture_cache_sharp_art_is_on();
+    if (soul_is_under) {
+        draw_the_other_cores();
+        draw_the_active_soul();
+    }
     phone_split_layout(&split);
     draw_effects();
     draw_phone_split_under_the_film(&split);
@@ -2949,12 +2968,20 @@ void script_view_draw_on_world(void)
     if (soul_is_on && !swirl_is_on && tables != NULL) {
         soul_transition_draw_ghost_lines(scene_stage_soul_ghost());
     }
+    if (others_are_under && !soul_is_under) {
+        draw_the_other_cores();
+    }
     if (scene_view_soul_is_over_the_beams(scene_stage_view())) {
         soul_transition_draw(scene_stage_soul_ghost(), 1.0f);
         scene_view_draw_beams(scene_stage_view());
         draw_script_effects(0, 1);
     }
-    draw_soul();
+    if (!others_are_under) {
+        draw_the_other_cores();
+    }
+    if (!soul_is_under) {
+        draw_the_active_soul();
+    }
     draw_mark();
 }
 

@@ -108,7 +108,7 @@ static void test_a_requested_script_change_sets_the_condition(void)
 
 static void test_the_ghosts_flames_and_long_hands_last_into_the_next_script(void)
 {
-    static const char *const commands[] = { "SoulFireDisp:Off", "MissileFireDisp:Off", "BossFireDisp:Off", "SoulFireColorActive:On", "BossFireColorActive:On", "CicelHandLong:On", "MissileHandLong:On", "BossHandLong:On", "CoreHoseiOff" };
+    static const char *const commands[] = { "SoulFireDisp:Off", "MissileFireDisp:Off", "BossFireDisp:Off", "SoulFireColorActive:On", "BossFireColorActive:On", "CoreAndFirePrio:On", "CicelHandLong:On", "MissileHandLong:On", "BossHandLong:On", "CoreHoseiOff" };
     const struct script_ghost_rules *rules;
     unsigned int index;
     int ghost;
@@ -122,7 +122,9 @@ static void test_the_ghosts_flames_and_long_hands_last_into_the_next_script(void
     CHECK(machine.has_runner && strcmp(machine.runner.source->name, "b") == 0);
     rules = &machine.ghost_rules;
     CHECK(rules->active_flame_is_off && rules->missile_flame_is_off && rules->boss_flame_is_off);
-    CHECK(rules->waiting_flames_are_bright && rules->boss_flame_is_bright);
+    CHECK(rules->waiting_flames_are_bright && rules->boss_flame_is_bright && rules->cores_are_under_the_dark);
+    script_soul_run_command(&machine, "Exception", "CoreAndFirePrio:Off");
+    CHECK(!rules->cores_are_under_the_dark);
     for (ghost = 0; ghost < SCRIPT_GHOST_COUNT; ghost++) {
         CHECK(rules->hand_is_long[ghost]);
     }

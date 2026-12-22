@@ -27,6 +27,7 @@ TESTS_THAT_INCLUDE_THE_SOURCE = {
     "src/vita/screen_burst.c": ["unit/test_vita_screen_pictures"],
     "src/vita/screen_capture.c": ["unit/test_vita_screen_pictures"],
     "src/vita/screen_copy.c": ["unit/test_vita_screen_pictures"],
+    "tests/host/host_renderer.c": ["unit/test_host_renderer"],
 }
 TEST_FILES_MOST_LIKELY_TO_CATCH = {
     "bake_record.py": ("test_bake_record.py", "test_narration.py"),
@@ -44,6 +45,16 @@ TEST_FILES_MOST_LIKELY_TO_CATCH = {
 }
 
 MUTATIONS = [
+    ("tests/host/host_renderer.c", "(side == 0 && !(down < 0 || (down == 0 && across > 0)))", "0"),
+    ("tests/host/host_renderer.c", "if (side < 0 || (side == 0 &&", "if (side <= 0 || (side == 0 &&"),
+    ("tests/host/host_renderer.c", "            side = -side;\n", ""),
+    ("src/app/script_soul.c", '{ "CoreAndFirePrio:On", &rules->cores_are_under_the_dark, 1 }', '{ "CoreAndFirePrio:On", &rules->cores_are_under_the_dark, 0 }'),
+    ("src/app/script_soul.c", '{ "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 0 }', '{ "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 1 }'),
+    ("src/app/script_soul.c", "        flame.is_under_the_dark = rules->cores_are_under_the_dark;\n", ""),
+    ("src/app/script_view.c", "others_are_under = cores_are_under_the_dark && scene", "others_are_under = scene"),
+    ("src/app/script_view.c", "soul_is_under = others_are_under && texture_cache_sharp_art_is_on();", "soul_is_under = others_are_under;"),
+    ("src/app/script_view.c", "soul_is_under = others_are_under && texture_cache_sharp_art_is_on();", "soul_is_under = 0;"),
+    ("src/app/script_view.c", "    if (others_are_under && !soul_is_under) {\n        draw_the_other_cores();\n    }\n", ""),
     ("src/app/fx_playhead.c", "playhead->is_finishing && playhead->frame >= movie->finish_last_frame", "0"),
     ("src/app/fx_playhead.c", "movie->finish_last_frame >= movie->frame_count", "0"),
     ("src/app/script_view.c", "tint.alpha = frame->alpha * (float)effect->fade_ticks_left", "tint.alpha = (float)effect->fade_ticks_left"),

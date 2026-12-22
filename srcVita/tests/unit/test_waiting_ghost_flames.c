@@ -161,6 +161,18 @@ static void test_a_script_turns_every_core_off_and_some_back_on(void)
     CHECK(is_marked[PILLOW] && is_marked[PHONE]);
 }
 
+static void test_a_script_puts_the_cores_and_flames_under_the_dark(void)
+{
+    put_three_ghosts_in_view();
+    CHECK(!flames[SCRIPT_GHOST_CICEL].is_under_the_dark);
+    script_soul_run_command(&machine, "Exception", "CoreAndFirePrio:On");
+    look();
+    CHECK(flames[SCRIPT_GHOST_CICEL].is_under_the_dark && flames[SCRIPT_GHOST_MISSILE].is_under_the_dark);
+    script_soul_run_command(&machine, "Exception", "CoreAndFirePrio:Off");
+    look();
+    CHECK(!flames[SCRIPT_GHOST_CICEL].is_under_the_dark);
+}
+
 static void test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair(void)
 {
     put_three_ghosts_in_view();
@@ -240,6 +252,7 @@ int main(void)
     test_the_scripts_put_flames_out();
     test_a_waiting_flame_is_dim_until_the_script_brightens_it();
     test_a_script_turns_every_core_off_and_some_back_on();
+    test_a_script_puts_the_cores_and_flames_under_the_dark();
     test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair();
     test_a_joined_corpse_hides_the_active_flame_and_every_dot_but_no_waiting_flame();
     test_the_view_draws_every_flame_and_the_last_objects_core();

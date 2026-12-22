@@ -27,6 +27,7 @@ struct script_ghost_flame {
     int is_active;
     int is_dim;
     int has_core;
+    int is_under_the_dark;
     float x;
     float y;
 };
