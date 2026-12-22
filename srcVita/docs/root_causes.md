@@ -5177,6 +5177,18 @@ The class: every scenery object whose script sets no level. There are 39 of them
 
 Guard: `test_script_classes.c` holds the level of each native class and checks that scenery stands in front of people and gimmicks but under the fades. One mutation covers it.
 
+### 621. A dashed line crossed the arcs around the cat
+
+With Remastered art, a faint dashed line one pixel high crossed the top of the arcs in the last spotlight (effect 32, st15_demo000) for 4 ticks of every loop.
+
+The converter cuts each effect sheet into pieces and packs them together, each with a border of 4 pixels copied from the sheet (root cause 208). A piece at the edge of its sheet got no border on that side, so it lay right against the next piece's border. The Vita smooths each edge with the pixel beside it, and there it read a row of the neighbour's art.
+
+Every piece now has a border on all four sides. Past the edge of a sheet the border repeats the last pixel, which is what a sampler shows there. A piece as wide or as high as a whole page keeps the sheet's own edge, because nothing lies beside it.
+
+The class: every effect movie of the remastered set. A sweep of the Android package found art from another piece along 2,091 of 28,777 pieces, in 132 of the 141 movies. The pages grow from 139.0 MB to 140.5 MB in all, and no movie passes its limit of 16 MB. The DS set and the effects taken from the cartridge pad each cell on all sides already.
+
+Guard: `test_effect_pieces.py` packs a sheet of random art and compares every pixel of each piece, and the ring of pixels around it, with the sheet. Four mutations cover it. The fix needs a bake of the remastered set.
+
 ## Still open
 
 A player can see or hear these:

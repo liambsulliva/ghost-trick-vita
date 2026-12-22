@@ -19,8 +19,11 @@ FLAT_COLOR_NOISE_MOST = 3
 COLOR_BYTES = 8
 PARALLELOGRAM_SLACK = 0.01
 NUMBER_DIGITS = 6
+INDEX_ROW_BYTES = 4
+ALPHA_ROW_BITS = 12
+ALPHA_TEXEL_BITS = 3
 MOVIE_MEMORY_MOST = 16 * 1024 * 1024
-LAYOUT_VERSION = 2
+LAYOUT_VERSION = 3
 
 
 def power_of_two_at_least(length):
@@ -143,6 +146,44 @@ def flat_block_of(page, cell):
     return column + int(lefts[0]), row + int(tops[0])
 
 
+def stored_span(first, last, sheet_blocks):
+    start = (first - GUTTER) // BLOCK_SIDE
+    end = (last + GUTTER + BLOCK_SIDE - 1) // BLOCK_SIDE
+    if (end - start) * BLOCK_SIDE > PAGE_SIDE_MOST:
+        return max(0, start), min(sheet_blocks, end)
+    return start, end
+
+
+def with_held_texels(blocks, across, texel):
+    """Blocks that repeat one row or one column of their own texels, as a clamped sampler shows past the edge of a sheet."""
+    held = blocks.copy()
+    colors = blocks[..., -INDEX_ROW_BYTES:]
+    held[..., -INDEX_ROW_BYTES:] = ((colors >> (2 * texel)) & 3) * 0x55 if across else colors[..., texel:texel + 1]
+    if blocks.shape[-1] == COLOR_BYTES:
+        return held
+    indices = sum(blocks[..., 2 + byte].astype(numpy.uint64) << numpy.uint64(8 * byte) for byte in range(6))
+    if across:
+        one_column = sum(7 << (ALPHA_ROW_BITS * row) for row in range(BLOCK_SIDE))
+        indices = ((indices >> numpy.uint64(ALPHA_TEXEL_BITS * texel)) & numpy.uint64(one_column)) * numpy.uint64(sum(1 << (ALPHA_TEXEL_BITS * column) for column in range(BLOCK_SIDE)))
+    else:
+        indices = ((indices >> numpy.uint64(ALPHA_ROW_BITS * texel)) & numpy.uint64((1 << ALPHA_ROW_BITS) - 1)) * numpy.uint64(sum(1 << (ALPHA_ROW_BITS * row) for row in range(BLOCK_SIDE)))
+    for byte in range(6):
+        held[..., 2 + byte] = (indices >> numpy.uint64(8 * byte)).astype(numpy.uint8)
+    return held
+
+
+def stored_blocks(blocks, stored):
+    left, top, right, bottom = stored
+    rows, columns = numpy.arange(top, bottom), numpy.arange(left, right)
+    last_row, last_column = blocks.shape[0] - 1, blocks.shape[1] - 1
+    picked = blocks[numpy.clip(rows, 0, last_row)][:, numpy.clip(columns, 0, last_column)]
+    for outside, texel in ((rows < 0, 0), (rows > last_row, BLOCK_SIDE - 1)):
+        picked[outside] = with_held_texels(picked[outside], False, texel)
+    for outside, texel in ((columns < 0, 0), (columns > last_column, BLOCK_SIDE - 1)):
+        picked[:, outside] = with_held_texels(picked[:, outside], True, texel)
+    return picked
+
+
 def pieces_of_cell(page, cell, keeps_whole_cell):
     x, y, width, height = cell
     right = x + width
@@ -163,7 +204,8 @@ def pieces_of_cell(page, cell, keeps_whole_cell):
         inner_rects = runs_of_squares(page["shows"], x, y, right, bottom)
     pieces = []
     for left, top, inner_right, inner_bottom in inner_rects:
-        stored = (max(0, (left - GUTTER) // BLOCK_SIDE), max(0, (top - GUTTER) // BLOCK_SIDE), min(page["blocks"].shape[1], (inner_right + GUTTER + BLOCK_SIDE - 1) // BLOCK_SIDE), min(page["blocks"].shape[0], (inner_bottom + GUTTER + BLOCK_SIDE - 1) // BLOCK_SIDE))
+        (stored_left, stored_right), (stored_top, stored_bottom) = stored_span(left, inner_right, page["blocks"].shape[1]), stored_span(top, inner_bottom, page["blocks"].shape[0])
+        stored = (stored_left, stored_top, stored_right, stored_bottom)
         if (stored[2] - stored[0]) * BLOCK_SIDE > PAGE_SIDE_MOST or (stored[3] - stored[1]) * BLOCK_SIDE > PAGE_SIDE_MOST:
             raise ValueError("an effect cell kept whole is larger than a page")
         pieces.append({"inner": (left, top, inner_right, inner_bottom), "stored": stored, "fractions": ((left - x) / width, (top - y) / height, (inner_right - x) / width, (inner_bottom - y) / height)})
@@ -242,7 +284,7 @@ def page_gtex_bytes(page, pieces, source_pages, texture_format, page_index):
             continue
         left, top, right, bottom = piece["stored"]
         placed_x, placed_y = piece["placed"]
-        blocks[placed_y:placed_y + bottom - top, placed_x:placed_x + right - left] = source_pages[piece["source_page"]]["blocks"][top:bottom, left:right]
+        blocks[placed_y:placed_y + bottom - top, placed_x:placed_x + right - left] = stored_blocks(source_pages[piece["source_page"]]["blocks"], piece["stored"])
     return asset_writers.gtex_bytes(page["width"], page["height"], texture_format, blocks.tobytes())
 
 
