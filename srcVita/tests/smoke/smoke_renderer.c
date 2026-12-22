@@ -46,6 +46,7 @@ struct shape {
     renderer_texture texture;
     struct renderer_vertex corners[CORNERS_PER_SHAPE];
     struct renderer_color tint;
+    enum renderer_overlap overlap;
 };
 
 struct shape_list {
@@ -58,6 +59,8 @@ static struct texture_slot slots[TEXTURE_SLOT_COUNT];
 static unsigned int serial;
 static unsigned int live_textures;
 static struct shape_list frame_shapes;
+static enum renderer_overlap overlap_now;
+static unsigned char is_painted[SCREEN_PIXELS];
 static struct shape_list snapshot_shapes;
 static int snapshot_is_open;
 static float *snapshot_pixels;
@@ -225,6 +228,11 @@ static struct shape *next_shape(void)
     return &list->shapes[list->count - 1u];
 }
 
+void renderer_set_overlap(enum renderer_overlap overlap)
+{
+    overlap_now = overlap;
+}
+
 static void note_texture_use(renderer_texture texture)
 {
     struct texture_slot *slot;
@@ -254,6 +262,7 @@ static void add_triangle(enum shape_kind kind, renderer_texture texture, struct 
     shape->corners[1] = second;
     shape->corners[2] = third;
     shape->tint = tint;
+    shape->overlap = overlap_now;
 }
 
 static struct renderer_vertex corner(float x, float y, float u, float v)
@@ -714,6 +723,10 @@ static void fill_triangle(float *canvas, const struct shape *shape)
             }
             source[3] = texel[3] * shape->tint.alpha;
             source[3] = source[3] < 0.0f ? 0.0f : (source[3] > 1.0f ? 1.0f : source[3]);
+            if (source[3] <= 0.0f || (shape->overlap == RENDERER_OVERLAP_PAINTS_ONCE && is_painted[y * RENDERER_WIDTH + x])) {
+                continue;
+            }
+            is_painted[y * RENDERER_WIDTH + x] = shape->overlap == RENDERER_OVERLAP_PAINTS_ONCE;
             pixel = &canvas[(y * RENDERER_WIDTH + x) * 3];
             pixel[0] = fminf(pixel[0] * (1.0f - source[3]) + source[0] * source[3], 1.0f);
             pixel[1] = fminf(pixel[1] * (1.0f - source[3]) + source[1] * source[3], 1.0f);
@@ -760,6 +773,9 @@ static void paint(float *canvas, const struct shape_list *list)
 
     memset(canvas, 0, SCREEN_PIXELS * 3 * sizeof(float));
     for (index = 0; index < list->count; index++) {
+        if (list->shapes[index].overlap != RENDERER_OVERLAP_BLENDS && (index == 0u || list->shapes[index - 1u].overlap == RENDERER_OVERLAP_BLENDS)) {
+            memset(is_painted, 0, sizeof(is_painted));
+        }
         if (list->shapes[index].kind == SHAPE_CONTRAST) {
             raise_contrast_on(canvas, &list->shapes[index]);
         } else {

@@ -720,21 +720,48 @@ static int find_lowest_layer_above(const struct scene_stage *stage, int layer, i
     return found;
 }
 
+static int is_a_see_through_look(const struct scene_stage *stage, const struct scene_object *object)
+{
+    return object->in_use && object->has_soul_tint && object->ghost_copy_level == SCENE_NO_GHOST_COPY && object->soul_alpha < 1.0f && !object_is_hidden(stage, object);
+}
+
+//* native func_0205c7b8 gives every person polygon id 0x31, and the ds never blends two see-through polygons of one id on a pixel
+static int people_share_one_layer_of_color(const struct scene_stage *stage)
+{
+    int count;
+    int index;
+
+    if (!stage->soul_mode_is_on || !texture_cache_sharp_art_is_on()) {
+        return 0;
+    }
+    count = 0;
+    for (index = 0; index < SCENE_OBJECT_MAX; index++) {
+        count = count + is_a_see_through_look(stage, &stage->objects[index]);
+    }
+    return count > 1;
+}
+
 static void draw_objects_in_layer_order(const struct scene_stage *stage, const struct screen_view *view, int above_layer, int last_layer)
 {
     int layer;
     int next_layer;
     int index;
+    int people_share;
 
+    people_share = people_share_one_layer_of_color(stage);
     layer = above_layer;
     while (find_lowest_layer_above(stage, layer, &next_layer) && next_layer <= last_layer) {
         layer = next_layer;
         for (index = 0; index < SCENE_OBJECT_MAX; index++) {
             if (stage->objects[index].in_use && stage->objects[index].layer == layer) {
+                if (people_share) {
+                    renderer_set_overlap(is_a_see_through_look(stage, &stage->objects[index]) ? RENDERER_OVERLAP_PAINTS_ONCE : RENDERER_OVERLAP_IS_COVERED);
+                }
                 draw_object(stage, view, &stage->objects[index]);
             }
         }
     }
+    renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
 }
 
 static void fill_black_when_visible(float x, float y, float width, float height)

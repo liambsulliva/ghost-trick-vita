@@ -14,6 +14,7 @@
 //* what vglInitExtended leaves for common dialogs
 #define RENDERER_MEMORY_LEFT_FOR_DIALOGS 0x8C6000
 #define BATCH_QUAD_MAX 1024
+#define STENCIL_ALL_BITS 0xFF
 #define VERTICES_PER_QUAD 6
 #define DEGREES_TO_RADIANS 0.017453293f
 #define CONTRAST_FLOOR 0.06f
@@ -37,6 +38,7 @@ static int batch_quad_count;
 static renderer_texture batch_texture;
 static renderer_texture white_texture;
 static int batch_is_flat;
+static enum renderer_overlap batch_overlap;
 static renderer_texture snapshot_texture;
 static GLuint snapshot_framebuffer;
 static unsigned int live_texture_count;
@@ -341,6 +343,35 @@ static void set_flat_drawing(int is_flat)
     glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND0_ALPHA, GL_SRC_ALPHA);
     glTexEnvi(GL_TEXTURE_ENV, GL_SRC1_ALPHA, GL_PRIMARY_COLOR);
     glTexEnvi(GL_TEXTURE_ENV, GL_OPERAND1_ALPHA, GL_SRC_ALPHA);
+}
+
+//* the stencil holds 1 where a see-through sprite has painted, and the alpha test keeps a sprite's clear texels out of it
+void renderer_set_overlap(enum renderer_overlap overlap)
+{
+    if (batch_overlap == overlap) {
+        return;
+    }
+    flush_batch();
+    if (overlap == RENDERER_OVERLAP_BLENDS) {
+        glDisable(GL_STENCIL_TEST);
+        glDisable(GL_ALPHA_TEST);
+        batch_overlap = overlap;
+        return;
+    }
+    if (batch_overlap == RENDERER_OVERLAP_BLENDS) {
+        glClearStencil(0);
+        glClear(GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_STENCIL_TEST);
+        glEnable(GL_ALPHA_TEST);
+        glAlphaFunc(GL_GREATER, 0.0f);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    }
+    if (overlap == RENDERER_OVERLAP_PAINTS_ONCE) {
+        glStencilFunc(GL_NOTEQUAL, 1, STENCIL_ALL_BITS);
+    } else {
+        glStencilFunc(GL_ALWAYS, 0, STENCIL_ALL_BITS);
+    }
+    batch_overlap = overlap;
 }
 
 static float light_above_full(float channel)

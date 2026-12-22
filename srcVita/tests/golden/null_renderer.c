@@ -103,6 +103,11 @@ void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, fl
     (void)tint;
 }
 
+void renderer_set_overlap(enum renderer_overlap overlap)
+{
+    (void)overlap;
+}
+
 void renderer_draw_flat_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color)
 {
     (void)texture;

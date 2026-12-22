@@ -22,6 +22,7 @@
 #define renderer_draw_triangles real_renderer_draw_triangles
 #define renderer_set_vblanks_per_frame real_renderer_set_vblanks_per_frame
 #define renderer_set_vsync real_renderer_set_vsync
+#define renderer_set_overlap real_renderer_set_overlap
 #define renderer_raise_contrast real_renderer_raise_contrast
 #define renderer_raise_contrast_in real_renderer_raise_contrast_in
 #include "../../src/vita/renderer.c"
@@ -35,6 +36,7 @@
 #define FREE_MAIN_BYTES_BEFORE 50000000u
 #define VIDEO_BYTES_TAKEN 3133440u
 #define MAIN_BYTES_TAKEN 4096u
+#define HALF 0.5f
 #define THREE_MIB (3u * 1024u * 1024u)
 #define BYTES_PER_PIXEL_OF_VITAGL_DEPTH_BUFFER 4u
 #define BYTES_PER_PIXEL_OF_RGB565 2u
@@ -57,6 +59,10 @@ struct draw_record {
     GLenum destination_factor;
     GLsizei viewport_width;
     GLsizei vertex_count;
+    int stencil_is_on;
+    int alpha_test_is_on;
+    GLenum stencil_function;
+    GLint stencil_reference;
     struct batch_vertex vertices[VERTICES_PER_QUAD];
 };
 
@@ -97,6 +103,14 @@ static GLenum destination_blend = GL_ONE_MINUS_SRC_ALPHA;
 static GLsizei viewport_width = RENDERER_WIDTH;
 static GLsizei viewport_height = RENDERER_HEIGHT;
 static int device_stats_reads;
+static int stencil_is_on;
+static int alpha_test_is_on;
+static GLenum stencil_function;
+static GLint stencil_reference;
+static GLenum stencil_on_pass;
+static GLenum alpha_function;
+static GLfloat alpha_reference;
+static GLint cleared_stencil = -1;
 static SceGxmRenderTargetParams seen_target_params;
 static const unsigned char some_pixels[4] = { 1, 2, 3, 4 };
 
@@ -250,14 +264,48 @@ void glOrtho(GLdouble left, GLdouble right, GLdouble bottom, GLdouble top, GLdou
     (void)far_value;
 }
 
+static void switch_test(GLenum capability, int is_on)
+{
+    if (capability == GL_STENCIL_TEST) {
+        stencil_is_on = is_on;
+    }
+    if (capability == GL_ALPHA_TEST) {
+        alpha_test_is_on = is_on;
+    }
+}
+
 void glDisable(GLenum capability)
 {
-    (void)capability;
+    switch_test(capability, 0);
 }
 
 void glEnable(GLenum capability)
 {
-    (void)capability;
+    switch_test(capability, 1);
+}
+
+void glAlphaFunc(GLenum function, GLfloat reference)
+{
+    alpha_function = function;
+    alpha_reference = reference;
+}
+
+void glStencilFunc(GLenum function, GLint reference, GLuint mask)
+{
+    CHECK(mask == 0xFFu);
+    stencil_function = function;
+    stencil_reference = reference;
+}
+
+void glStencilOp(GLenum stencil_fail, GLenum depth_fail, GLenum depth_pass)
+{
+    CHECK(stencil_fail == GL_KEEP && depth_fail == GL_KEEP);
+    stencil_on_pass = depth_pass;
+}
+
+void glClearStencil(GLint value)
+{
+    cleared_stencil = value;
 }
 
 void glBlendFunc(GLenum source_factor, GLenum destination_factor)
@@ -320,6 +368,10 @@ void glDrawArrays(GLenum mode, GLint first, GLsizei count)
     draws[draw_count].destination_factor = destination_blend;
     draws[draw_count].viewport_width = viewport_width;
     draws[draw_count].vertex_count = count;
+    draws[draw_count].stencil_is_on = stencil_is_on;
+    draws[draw_count].alpha_test_is_on = alpha_test_is_on;
+    draws[draw_count].stencil_function = stencil_function;
+    draws[draw_count].stencil_reference = stencil_reference;
     memcpy(draws[draw_count].vertices, batch_vertices, sizeof(draws[draw_count].vertices));
     draw_count = draw_count + 1;
 }
@@ -688,6 +740,44 @@ static void test_with_no_texture_there_is_no_target_and_a_snapshot_is_refused(vo
     CHECK_HAS_TEXT((const char *)fake_files_contents("run.log", &size), "renderer snapshot_target ok=0");
 }
 
+static void draw_a_square_that(enum renderer_overlap overlap)
+{
+    real_renderer_set_overlap(overlap);
+    real_renderer_draw_filled_rect(rect_of(0.0f, 0.0f, 10.0f, 10.0f), white_at(HALF));
+}
+
+static void test_sprites_that_paint_once_mark_the_stencil_and_a_cover_wipes_the_mark(void)
+{
+    int frame;
+
+    start_renderer();
+    for (frame = 0; frame < 2; frame++) {
+        draw_count = 0;
+        clear_count = 0;
+        real_renderer_begin_frame(white_at(1.0f));
+        draw_a_square_that(RENDERER_OVERLAP_BLENDS);
+        draw_a_square_that(RENDERER_OVERLAP_PAINTS_ONCE);
+        draw_a_square_that(RENDERER_OVERLAP_PAINTS_ONCE);
+        draw_a_square_that(RENDERER_OVERLAP_IS_COVERED);
+        draw_a_square_that(RENDERER_OVERLAP_PAINTS_ONCE);
+        draw_a_square_that(RENDERER_OVERLAP_BLENDS);
+        real_renderer_end_frame();
+        CHECK_INT(draw_count, 5);
+        CHECK(!draws[0].stencil_is_on && !draws[0].alpha_test_is_on);
+        CHECK_INT(draws[1].vertex_count, 2 * VERTICES_PER_QUAD);
+        CHECK(draws[1].stencil_is_on && draws[1].alpha_test_is_on);
+        CHECK(draws[1].stencil_function == GL_NOTEQUAL && draws[1].stencil_reference == 1);
+        CHECK(draws[2].stencil_is_on && draws[2].stencil_function == GL_ALWAYS && draws[2].stencil_reference == 0);
+        CHECK(draws[3].stencil_function == GL_NOTEQUAL && draws[3].stencil_reference == 1);
+        CHECK(!draws[4].stencil_is_on && !draws[4].alpha_test_is_on);
+        CHECK(stencil_on_pass == GL_REPLACE);
+        CHECK(alpha_function == GL_GREATER && alpha_reference == 0.0f);
+        CHECK_INT(clear_count, 2);
+        CHECK_INT(clears[1].mask, GL_STENCIL_BUFFER_BIT);
+        CHECK_INT(cleared_stencil, 0);
+    }
+}
+
 static void test_shutting_down_deletes_the_target_and_its_texture(void)
 {
     GLuint target_texture;
@@ -903,6 +993,7 @@ int main(void)
     test_the_snapshot_is_drawn_from_its_texture_with_the_rows_turned_over();
     test_a_part_of_the_snapshot_is_cut_from_its_top_left();
     test_with_no_texture_there_is_no_target_and_a_snapshot_is_refused();
+    test_sprites_that_paint_once_mark_the_stencil_and_a_cover_wipes_the_mark();
     test_shutting_down_deletes_the_target_and_its_texture();
     test_shutting_down_with_no_target_deletes_only_the_white_texture();
     fake_files_reset();

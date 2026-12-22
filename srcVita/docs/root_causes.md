@@ -5082,7 +5082,7 @@ Guard: `test_soul_cloud.c` checks where the discs start and that old ones stay, 
 
 ### 612. Core lights had the wrong size, and one color stood for two kinds of dead core
 
-The port drew the orb 14.2 DS pixels wide and the glow 29.9. Native sets 16 and 32 (`func_0205cbd4`), and the PC picture agrees. Native also has three pairs of colors (`func_0205d0d4`): 0x7e60 and 0x76d6 for a normal core, 0x17bf and 0x77ff for a corpse marked by op 0xe1, and 0x19f and 0x77df for a dead talk body. Root cause 292 left the last two as one.
+The port drew the orb 14.2 DS pixels wide and the glow 29.9. Native sets 16 and 32 (`func_0205cbd4`), and then draws the glow at 0.7 of that (root cause 626). Native also has three pairs of colors (`func_0205d0d4`): 0x7e60 and 0x76d6 for a normal core, 0x17bf and 0x77ff for a corpse marked by op 0xe1, and 0x19f and 0x77df for a dead talk body. Root cause 292 left the last two as one.
 
 On the DS an orb over a glow is a hard disc 6 DS pixels wide, while an orb over a flame is soft. The hardware never blends two translucent polygons of one id, and `func_02056978` gives the glow and the orb id 1. Only the orb's solid texels, which the hardware draws as opaque, show over a glow. Three idle cores in the DS video fall to half at 3.0 to 3.1 DS pixels, and the active one at 4.4.
 
@@ -5345,6 +5345,34 @@ The buttons' pulse runs straight down to four fifths over 40 ticks and straight 
 The class: every word and button color, in both sets. The pause screens, Options and the title aren't in it, because their colors came with the design Liam approved and not from the video.
 
 Guard: `test_words_and_buttons_wear_the_games_colors.c` checks the words of both sets, both ghosts' buttons at the top, middle and bottom of the pulse, the pressed button, and the Rewind Time button at rest and pressed. Seven mutations cover it. No bake is needed.
+
+### 625. People who overlap in the DS ghost view got brighter where they crossed
+
+In the DS look's ghost view, two people who overlap showed a brighter orange patch where they cross. The DS game draws them as one flat color (DS 5:33:24 and 5:37:30).
+
+**Native:** `func_0205c7b8` draws every person through `func_02029030`, which passes `func_02029314` the same polygon id each time, 0x31. The DS never blends two see-through polygons with the same id on one pixel, so the first person drawn there keeps it. A person behind an opaque object is hidden there, so an object between two people keeps their colors apart.
+
+**Cause:** the port blended every see-through sprite over the last one. That is right for the Remastered look, because the PC version shows the overlap twice as strong (PC 5:15:22 and 5:25:02), so that look keeps it.
+
+**Fix:** `renderer_set_overlap` marks painted pixels in the stencil. `draw_objects_in_layer_order` in `scene_view.c` uses it when the DS set's ghost view has two or more see-through people, and every other object wipes the mark where it paints. The loading screen's warm-up draws a sprite in this mode too, because its alpha test needs shaders of its own (root cause 193).
+
+The class: every room where people cross in the ghost view. The autoplay route has 14 such rooms, and the check goes by the look, never by a name. No bake is needed.
+
+Guard: `test_ds_ghost_looks` checks when the mode is on, `test_vita_renderer` checks the stencil calls, `test_host_renderer` checks the colors and `test_loading_screen` checks the warm-up. Seven mutations cover it.
+
+### 626. The glow around a core was too wide and never pulsed
+
+The glow around every core reached 16 DS pixels from the middle, in both looks. It ends at 11 in the DS video (4:10) and in the PC video (4:24).
+
+**Native:** `func_0205cbd4` makes the glow 32 DS pixels wide, and `func_0205cdac` changes it every tick. It adds 0x29 to a scale that stops at 0xb33 of 0x1000, and it sets the step back to 0x29 each time, so the scale stays at 0xb33 and the glow is 22.4 wide. Its alpha runs from 0x48 to 0x5d and back, one a tick, and is divided by 3, so it goes from 24 to 31 of 31 and back in 42 ticks. The same function works out a doubling for the ghost's own core and never uses the result.
+
+**Cause:** root cause 612 read only the function that makes the glow. Its size and alpha there are starting values.
+
+**Proof:** on PC the light between 5.5 and 9 DS pixels from the core rises and falls every 42 or so frames, and its lowest level is what 24 of 31 gives at the new size. The compressed video shows less of the swing than native has.
+
+The class: every core's glow in both looks, the ghost's own core and the two ends of a swap too, because all of them go through `draw_core_glow`. No bake is needed.
+
+Guard: `test_swirl_hides_soul_view.c` checks the size, the lowest and highest alpha and the 42 ticks. Three mutations cover it.
 
 ### 690. The tap's own effect never shows on the DS
 

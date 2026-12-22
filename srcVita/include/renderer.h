@@ -39,6 +39,14 @@ void renderer_texture_set_sharp(renderer_texture texture);
 unsigned int renderer_live_texture_count(void);
 //* a tint above 1 brightens what it draws up to white, and above 2 counts as 2
 void renderer_draw_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color tint);
+enum renderer_overlap {
+    RENDERER_OVERLAP_BLENDS,
+    RENDERER_OVERLAP_PAINTS_ONCE,
+    RENDERER_OVERLAP_IS_COVERED
+};
+
+//* sprites that paint once share each pixel's first color, and one that covers lets the pixel be painted again
+void renderer_set_overlap(enum renderer_overlap overlap);
 void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, float to_x, float to_y, float half_width, struct renderer_color tint);
 void renderer_draw_flat_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color);
 struct renderer_vertex {

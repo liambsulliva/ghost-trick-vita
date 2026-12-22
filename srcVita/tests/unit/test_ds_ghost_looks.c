@@ -353,6 +353,52 @@ static void test_an_outline_is_two_flat_copies_behind_the_object(void)
     scene_stage_set_soul_mode(0);
 }
 
+static void place_person(const char *name, float x, float alpha)
+{
+    scene_stage_place_object(name, "t_vase", x, 120.0f, 1, 0);
+    scene_stage_set_object_soul_tint(name, 1.0f, 0.5f, 0.0f, alpha, SCENE_SOUL_PAINT_FLAT, 0);
+}
+
+static void check_overlaps(enum renderer_overlap of_the_vase, enum renderer_overlap of_people)
+{
+    renderer_texture vase;
+    int count;
+    int index;
+
+    vase = loaded("vase_00");
+    first_draw();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        const struct fake_draw *draw = fake_renderer_draw(index);
+
+        if (draw->texture == vase) {
+            count = count + 1;
+            CHECK_INT(draw->overlap, draw->color.alpha < 1.0f ? of_people : of_the_vase);
+        }
+    }
+    CHECK(count >= 2);
+    CHECK_INT(fake_renderer_overlap(), RENDERER_OVERLAP_BLENDS);
+}
+
+static void test_people_share_one_layer_of_color_in_the_ds_sets_ghost_view(void)
+{
+    scene_stage_set_soul_mode(1);
+    texture_cache_use_sharp_art(1);
+    place_person("a", 118.0f, 0.5f);
+    check_overlaps(RENDERER_OVERLAP_BLENDS, RENDERER_OVERLAP_BLENDS);
+    place_person("b", 122.0f, 0.5f);
+    check_overlaps(RENDERER_OVERLAP_IS_COVERED, RENDERER_OVERLAP_PAINTS_ONCE);
+    texture_cache_use_sharp_art(0);
+    check_overlaps(RENDERER_OVERLAP_BLENDS, RENDERER_OVERLAP_BLENDS);
+    texture_cache_use_sharp_art(1);
+    place_person("b", 122.0f, 1.0f);
+    check_overlaps(RENDERER_OVERLAP_BLENDS, RENDERER_OVERLAP_BLENDS);
+    place_person("b", 122.0f, 0.5f);
+    scene_stage_set_soul_mode(0);
+    check_overlaps(RENDERER_OVERLAP_BLENDS, RENDERER_OVERLAP_BLENDS);
+    texture_cache_use_sharp_art(0);
+}
+
 int main(void)
 {
     test_an_object_with_no_core_is_painted_by_its_brightness_in_the_ds_set();
@@ -363,6 +409,7 @@ int main(void)
     test_the_outline_lasts_through_the_tick_of_a_connection();
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
     test_an_outline_is_two_flat_copies_behind_the_object();
+    test_people_share_one_layer_of_color_in_the_ds_sets_ghost_view();
     animation_library_clear();
     fake_files_reset();
     return test_finish("unit/ds_ghost_looks");

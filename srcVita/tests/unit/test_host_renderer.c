@@ -22,6 +22,7 @@
 #define renderer_draw_triangles real_renderer_draw_triangles
 #define renderer_set_vblanks_per_frame real_renderer_set_vblanks_per_frame
 #define renderer_set_vsync real_renderer_set_vsync
+#define renderer_set_overlap real_renderer_set_overlap
 #define renderer_raise_contrast real_renderer_raise_contrast
 #define renderer_raise_contrast_in real_renderer_raise_contrast_in
 #include "../host/host_renderer.c"
@@ -118,11 +119,42 @@ static void test_the_order_of_the_corners_does_not_matter(void)
     CHECK_INT(pixels_filled_once_and_never_twice(), count);
 }
 
+static void draw_a_square(float x, enum renderer_overlap overlap, struct renderer_color color)
+{
+    renderer_set_overlap(overlap);
+    renderer_draw_filled_rect((struct renderer_rect){ x, 0.0f, 20.0f, 20.0f }, color);
+}
+
+static float level_at(int x)
+{
+    return screen[(10 * RENDERER_WIDTH + x) * CHANNELS];
+}
+
+static void test_sprites_that_paint_once_share_one_layer_of_color(void)
+{
+    renderer_begin_frame(black);
+    draw_a_square(0.0f, RENDERER_OVERLAP_BLENDS, half_white);
+    draw_a_square(10.0f, RENDERER_OVERLAP_BLENDS, half_white);
+    CHECK(level_at(5) == HALF && level_at(15) == 0.75f && level_at(25) == HALF);
+    renderer_begin_frame(black);
+    draw_a_square(0.0f, RENDERER_OVERLAP_PAINTS_ONCE, half_white);
+    draw_a_square(10.0f, RENDERER_OVERLAP_PAINTS_ONCE, half_white);
+    CHECK(level_at(5) == HALF && level_at(15) == HALF && level_at(25) == HALF);
+    draw_a_square(10.0f, RENDERER_OVERLAP_IS_COVERED, black);
+    draw_a_square(0.0f, RENDERER_OVERLAP_PAINTS_ONCE, half_white);
+    CHECK(level_at(5) == HALF && level_at(15) == HALF && level_at(25) == 0.0f);
+    renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
+    draw_a_square(0.0f, RENDERER_OVERLAP_PAINTS_ONCE, half_white);
+    CHECK(level_at(5) == 0.75f);
+    renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
+}
+
 int main(void)
 {
     test_a_quad_fills_every_pixel_once();
     test_tiles_side_by_side_leave_no_line_between_them();
     test_a_turned_quad_has_no_hole_and_no_pixel_twice();
     test_the_order_of_the_corners_does_not_matter();
+    test_sprites_that_paint_once_share_one_layer_of_color();
     return test_finish("unit/host_renderer");
 }

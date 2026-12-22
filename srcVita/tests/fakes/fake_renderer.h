@@ -19,6 +19,7 @@ struct fake_draw {
     int is_snapshot;
     int is_contrast;
     int is_flat;
+    enum renderer_overlap overlap;
 };
 
 typedef void (*fake_triangle_watcher)(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint);
@@ -27,6 +28,7 @@ void fake_renderer_reset(void);
 void fake_renderer_watch_triangles(fake_triangle_watcher watcher);
 void fake_renderer_clear_draws(void);
 int fake_renderer_draw_count(void);
+enum renderer_overlap fake_renderer_overlap(void);
 const struct fake_draw *fake_renderer_draw(int index);
 const struct renderer_rect *fake_renderer_batched_rects(const struct fake_draw *draw);
 int fake_renderer_textures_alive(void);
