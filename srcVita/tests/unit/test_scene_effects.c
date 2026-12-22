@@ -401,6 +401,31 @@ static void test_only_a_light_marked_for_it_shows_in_the_ghost_view(void)
     CHECK(scene_effects_iris_is_drawn(&effects, &effects.irises[1]));
 }
 
+static void test_only_sheets_that_let_the_room_through_are_counted(void)
+{
+    set_up();
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 0);
+    effects.brightness.value = 0.35f;
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 1);
+    scene_effects_set_cover_mask(&effects, 1, 0, 0.5f, 0);
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 2);
+    scene_effects_set_cover_mask(&effects, 1, 0, 1.0f, 0);
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 1);
+    effects.brightness.value = 1.0f;
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 0);
+    effects.beams[0].in_use = 1;
+    effects.beams[0].cover_alpha.value = 0.6f;
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 1);
+    scene_effects_set_cover_mask(&effects, 1, 1, 0.0f, 0);
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 0);
+    effects.irises[0].in_use = 1;
+    effects.irises[0].alpha.value = 0.6f;
+    scene_effects_set_cover_mask(&effects, 1, 0, 0.0f, 0);
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 1);
+    effects.irises[0].alpha.value = 1.0f;
+    CHECK_INT(scene_effects_see_through_sheet_count(&effects), 0);
+}
+
 int main(void)
 {
     test_lights_keep_their_own_shape_and_one_delete_leaves_the_others();
@@ -427,6 +452,7 @@ int main(void)
     test_a_new_dissolve_starts_over_from_nothing();
     test_resetting_the_effects_ends_a_dissolve();
     test_effects_run_side_by_side();
+    test_only_sheets_that_let_the_room_through_are_counted();
     fake_files_reset();
     test_an_iris_mask_fades_out_by_its_alpha_ramp();
     return test_finish("unit/scene_effects");

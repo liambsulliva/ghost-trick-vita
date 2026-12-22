@@ -47,6 +47,10 @@ enum renderer_overlap {
 
 //* sprites that paint once share each pixel's first color, and one that covers lets the pixel be painted again
 void renderer_set_overlap(enum renderer_overlap overlap);
+//* between begin and end shapes blend as the DS 3D layer does, a pixel's first color goes in whole and its largest alpha stays, and the end lays them over the picture
+int renderer_glass_begin(void);
+void renderer_glass_end(void);
+void renderer_glass_free(void);
 void renderer_draw_beam(renderer_texture texture, float from_x, float from_y, float to_x, float to_y, float half_width, struct renderer_color tint);
 void renderer_draw_flat_sprite(renderer_texture texture, struct renderer_rect screen_area, struct renderer_rect texture_area, struct renderer_color color);
 struct renderer_vertex {

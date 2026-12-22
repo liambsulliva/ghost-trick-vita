@@ -420,12 +420,25 @@ static void test_a_faint_glow_in_the_pause_circle_reds_rises_from_the_floor_behi
     CHECK(backdrop_at >= 0 && backdrop_at < first_strip_at);
 }
 
+static void test_the_warm_up_draws_on_the_glass_in_the_ds_set_alone(void)
+{
+    fake_renderer_clear_draws();
+    loading_screen_warm_up_the_renderer();
+    CHECK_INT(fake_renderer_glass_begin_count(), 0);
+    texture_cache_use_sharp_art(1);
+    loading_screen_warm_up_the_renderer();
+    CHECK_INT(fake_renderer_glass_begin_count(), 1);
+    CHECK_INT(fake_renderer_glass_is_on(), 0);
+    texture_cache_use_sharp_art(0);
+}
+
 int main(void)
 {
     test_each_load_stage_fills_its_share_of_the_bar();
     test_the_bar_eases_forward_and_never_goes_back();
     test_the_screen_draws_a_fill_that_grows_with_progress();
     test_the_warm_up_draws_every_kind_of_primitive_unseen();
+    test_the_warm_up_draws_on_the_glass_in_the_ds_set_alone();
     test_the_cat_walks_in_from_the_left_out_to_the_right_and_comes_round_again();
     test_the_walk_waits_for_every_page_before_entering();
     test_the_cat_walks_at_two_thirds_of_the_game_pace();

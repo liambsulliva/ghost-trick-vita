@@ -56,6 +56,12 @@ typedef void GLvoid;
 #define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT 0x83F3
 #define GL_COLOR_ATTACHMENT0 0x8CE0
 #define GL_FRAMEBUFFER 0x8D40
+#define GL_RENDERBUFFER 0x8D41
+#define GL_FRAMEBUFFER_COMPLETE 0x8CD5
+#define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
+#define GL_DEPTH24_STENCIL8 0x88F0
+#define GL_ZERO 0
+#define GL_MAX 0x8008
 
 GLboolean vglInitExtended(int pool_size, int width, int height, int ram_threshold, int msaa);
 GLboolean vglInitWithCustomThreshold(int pool_size, int width, int height, int ram_threshold, int cdram_threshold, int phycont_threshold, int cdlg_threshold, int msaa);
@@ -91,6 +97,13 @@ void glCompressedTexImage2D(GLenum target, GLint level, GLenum internal_format, 
 void glGenFramebuffers(GLsizei count, GLuint *framebuffers);
 void glDeleteFramebuffers(GLsizei count, const GLuint *framebuffers);
 void glBindFramebuffer(GLenum target, GLuint framebuffer);
+void glBlendEquationSeparate(GLenum color_mode, GLenum alpha_mode);
+void glGenRenderbuffers(GLsizei count, GLuint *renderbuffers);
+void glDeleteRenderbuffers(GLsizei count, const GLuint *renderbuffers);
+void glBindRenderbuffer(GLenum target, GLuint renderbuffer);
+void glRenderbufferStorage(GLenum target, GLenum internal_format, GLsizei width, GLsizei height);
+void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffer_target, GLuint renderbuffer);
+GLenum glCheckFramebufferStatus(GLenum target);
 void glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum texture_target, GLuint texture, GLint level);
 
 #define GL_TEXTURE_ENV 0x2300

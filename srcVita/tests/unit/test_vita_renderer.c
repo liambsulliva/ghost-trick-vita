@@ -23,6 +23,9 @@
 #define renderer_set_vblanks_per_frame real_renderer_set_vblanks_per_frame
 #define renderer_set_vsync real_renderer_set_vsync
 #define renderer_set_overlap real_renderer_set_overlap
+#define renderer_glass_begin real_renderer_glass_begin
+#define renderer_glass_end real_renderer_glass_end
+#define renderer_glass_free real_renderer_glass_free
 #define renderer_raise_contrast real_renderer_raise_contrast
 #define renderer_raise_contrast_in real_renderer_raise_contrast_in
 #include "../../src/vita/renderer.c"
@@ -108,6 +111,19 @@ static int alpha_test_is_on;
 static GLenum stencil_function;
 static GLint stencil_reference;
 static GLenum stencil_on_pass;
+static GLuint stencil_mask = 0xFFu;
+static GLenum source_blend = GL_SRC_ALPHA;
+static GLenum alpha_equation = GL_FUNC_ADD;
+static int renderbuffers_deleted;
+static GLuint stencil_attached_on;
+static int framebuffers_are_incomplete;
+
+//* one pixel under every quad, drawn by the rules of the GPU
+struct one_pixel {
+    float color[4];
+    unsigned int stencil;
+};
+static struct one_pixel glass_pixel;
 static GLenum alpha_function;
 static GLfloat alpha_reference;
 static GLint cleared_stencil = -1;
@@ -221,7 +237,50 @@ void glViewport(GLint x, GLint y, GLsizei width, GLsizei height)
 void glBlendEquation(GLenum mode)
 {
     blend_equation = mode;
+    alpha_equation = mode;
     blend_equation_count = blend_equation_count + 1;
+}
+
+void glBlendEquationSeparate(GLenum color_mode, GLenum alpha_mode)
+{
+    blend_equation = color_mode;
+    alpha_equation = alpha_mode;
+}
+
+void glGenRenderbuffers(GLsizei count, GLuint *renderbuffers)
+{
+    (void)count;
+    renderbuffers[0] = 700;
+}
+
+void glDeleteRenderbuffers(GLsizei count, const GLuint *renderbuffers)
+{
+    (void)count;
+    CHECK_INT(renderbuffers[0], 700);
+    renderbuffers_deleted = renderbuffers_deleted + 1;
+}
+
+void glBindRenderbuffer(GLenum target, GLuint renderbuffer)
+{
+    CHECK(target == GL_RENDERBUFFER && renderbuffer == 700);
+}
+
+void glRenderbufferStorage(GLenum target, GLenum internal_format, GLsizei width, GLsizei height)
+{
+    CHECK(target == GL_RENDERBUFFER && internal_format == GL_DEPTH24_STENCIL8);
+    CHECK(width == RENDERER_WIDTH && height == RENDERER_HEIGHT);
+}
+
+void glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffer_target, GLuint renderbuffer)
+{
+    CHECK(target == GL_FRAMEBUFFER && attachment == GL_DEPTH_STENCIL_ATTACHMENT && renderbuffer_target == GL_RENDERBUFFER && renderbuffer == 700);
+    stencil_attached_on = bound_framebuffer;
+}
+
+GLenum glCheckFramebufferStatus(GLenum target)
+{
+    CHECK(target == GL_FRAMEBUFFER);
+    return framebuffers_are_incomplete ? 0 : GL_FRAMEBUFFER_COMPLETE;
 }
 
 static int vcount;
@@ -292,7 +351,8 @@ void glAlphaFunc(GLenum function, GLfloat reference)
 
 void glStencilFunc(GLenum function, GLint reference, GLuint mask)
 {
-    CHECK(mask == 0xFFu);
+    CHECK(mask == 0xFFu || bound_framebuffer == stencil_attached_on);
+    stencil_mask = mask;
     stencil_function = function;
     stencil_reference = reference;
 }
@@ -310,7 +370,7 @@ void glClearStencil(GLint value)
 
 void glBlendFunc(GLenum source_factor, GLenum destination_factor)
 {
-    (void)source_factor;
+    source_blend = source_factor;
     destination_blend = destination_factor;
 }
 
@@ -332,6 +392,7 @@ void glClear(GLbitfield mask)
     clears[clear_count].mask = mask;
     clears[clear_count].framebuffer = bound_framebuffer;
     clear_count = clear_count + 1;
+    memset(&glass_pixel, 0, sizeof(glass_pixel));
 }
 
 void glVertexPointer(GLint size, GLenum type, GLsizei stride, const GLvoid *pointer)
@@ -358,8 +419,48 @@ void glColorPointer(GLint size, GLenum type, GLsizei stride, const GLvoid *point
     (void)pointer;
 }
 
+static float share_of(GLenum factor, float alpha)
+{
+    switch (factor) {
+    case GL_ZERO:
+        return 0.0f;
+    case GL_ONE:
+        return 1.0f;
+    case GL_SRC_ALPHA:
+        return alpha;
+    default:
+        CHECK(factor == GL_ONE_MINUS_SRC_ALPHA);
+        return 1.0f - alpha;
+    }
+}
+
+static void draw_on_the_glass_pixel(const struct batch_vertex *vertex)
+{
+    const float source[4] = { vertex->red, vertex->green, vertex->blue, vertex->alpha };
+    int channel;
+
+    CHECK(stencil_is_on && alpha_test_is_on && stencil_on_pass == GL_REPLACE && blend_equation == GL_FUNC_ADD);
+    if (vertex->alpha <= 0.0f || (stencil_function == GL_NOTEQUAL && ((unsigned int)stencil_reference & stencil_mask) == (glass_pixel.stencil & stencil_mask))) {
+        return;
+    }
+    glass_pixel.stencil = (unsigned int)stencil_reference;
+    for (channel = 0; channel < 4; channel++) {
+        float mixed;
+
+        mixed = source[channel] * share_of(source_blend, vertex->alpha) + glass_pixel.color[channel] * share_of(destination_blend, vertex->alpha);
+        glass_pixel.color[channel] = channel == 3 && alpha_equation == GL_MAX ? fmaxf(source[channel], glass_pixel.color[channel]) : fminf(mixed, 1.0f);
+    }
+}
+
 void glDrawArrays(GLenum mode, GLint first, GLsizei count)
 {
+    int vertex;
+
+    if (stencil_attached_on != 0 && bound_framebuffer == stencil_attached_on) {
+        for (vertex = 0; vertex < count; vertex += VERTICES_PER_QUAD) {
+            draw_on_the_glass_pixel(&batch_vertices[vertex]);
+        }
+    }
     (void)mode;
     (void)first;
     draws[draw_count].texture = bound_texture;
@@ -505,6 +606,8 @@ static const struct texture_request *request_of_the_target(void)
 static void forget_everything(void)
 {
     texture_request_count = 0;
+    real_renderer_glass_free();
+    renderbuffers_deleted = 0;
     draw_count = 0;
     clear_count = 0;
     deleted_texture_count = 0;
@@ -778,6 +881,97 @@ static void test_sprites_that_paint_once_mark_the_stencil_and_a_cover_wipes_the_
     }
 }
 
+struct glass_shape {
+    float color;
+    float alpha;
+    enum renderer_overlap overlap;
+};
+
+static void draw_shapes(const struct glass_shape *shapes, int count)
+{
+    int index;
+
+    for (index = 0; index < count; index++) {
+        real_renderer_set_overlap(shapes[index].overlap);
+        real_renderer_draw_filled_rect(rect_of(0.0f, 0.0f, 10.0f, 10.0f), (struct renderer_color){ shapes[index].color, 0.0f, 0.0f, shapes[index].alpha });
+    }
+}
+
+static void check_glass(const struct glass_shape *shapes, int count, float color, float alpha)
+{
+    draw_count = 0;
+    real_renderer_begin_frame(white_at(1.0f));
+    CHECK(real_renderer_glass_begin());
+    CHECK_INT(bound_framebuffer, stencil_attached_on);
+    draw_shapes(shapes, count);
+    real_renderer_glass_end();
+    CHECK_INT(bound_framebuffer, 0);
+    CHECK(!stencil_is_on && !alpha_test_is_on);
+    real_renderer_end_frame();
+    CHECK(fabsf(glass_pixel.color[0] - color) < 0.0001f);
+    CHECK(fabsf(glass_pixel.color[3] - alpha) < 0.0001f);
+    CHECK_INT(draws[draw_count - 1].framebuffer, 0);
+    CHECK_INT(draws[draw_count - 1].texture, glass_texture);
+    CHECK(draws[draw_count - 1].vertices[0].v == 1.0f && draws[draw_count - 1].vertices[4].v == 0.0f);
+    CHECK(draws[draw_count - 1].destination_factor == GL_ONE_MINUS_SRC_ALPHA && draws[draw_count - 1].equation == GL_FUNC_ADD);
+}
+
+static void test_the_glass_blends_as_the_ds_3d_layer_does(void)
+{
+    static const struct glass_shape water_in_the_dark[] = { { 0.8f, 0.5f, RENDERER_OVERLAP_BLENDS }, { 0.0f, 0.6f, RENDERER_OVERLAP_BLENDS } };
+    static const struct glass_shape two_sheets[] = { { 0.0f, 0.6f, RENDERER_OVERLAP_BLENDS }, { 0.0f, 0.4f, RENDERER_OVERLAP_BLENDS } };
+    static const struct glass_shape people[] = { { 0.8f, 0.5f, RENDERER_OVERLAP_PAINTS_ONCE }, { 0.4f, 0.5f, RENDERER_OVERLAP_PAINTS_ONCE }, { 0.0f, 0.25f, RENDERER_OVERLAP_BLENDS } };
+    static const struct glass_shape apart[] = { { 0.8f, 0.5f, RENDERER_OVERLAP_PAINTS_ONCE }, { 0.2f, 1.0f, RENDERER_OVERLAP_IS_COVERED }, { 0.4f, 0.5f, RENDERER_OVERLAP_PAINTS_ONCE } };
+    static const struct glass_shape person_on_water[] = { { 0.8f, 0.5f, RENDERER_OVERLAP_BLENDS }, { 0.4f, 0.5f, RENDERER_OVERLAP_PAINTS_ONCE } };
+
+    start_renderer();
+    check_glass(water_in_the_dark, 1, 0.8f, 0.5f);
+    check_glass(water_in_the_dark, 2, 0.8f * 0.4f, 0.6f);
+    check_glass(two_sheets, 2, 0.0f, 0.6f);
+    check_glass(people, 3, 0.8f * 0.75f, 0.5f);
+    check_glass(apart, 3, 0.3f, 1.0f);
+    check_glass(person_on_water, 2, 0.6f, 0.5f);
+    CHECK_INT(framebuffers_generated, 2);
+}
+
+static void test_an_ordinary_frame_draws_as_before_after_the_glass(void)
+{
+    start_renderer();
+    CHECK(real_renderer_glass_begin());
+    CHECK(real_renderer_glass_begin());
+    real_renderer_glass_end();
+    real_renderer_glass_end();
+    draw_count = 0;
+    real_renderer_begin_frame(white_at(1.0f));
+    draw_a_square_that(RENDERER_OVERLAP_BLENDS);
+    real_renderer_end_frame();
+    CHECK_INT(draw_count, 1);
+    CHECK(!draws[0].stencil_is_on && draws[0].framebuffer == 0);
+    CHECK_INT(framebuffers_generated, 2);
+    real_renderer_glass_free();
+    CHECK_INT(renderbuffers_deleted, 1);
+    CHECK_INT(framebuffers_deleted, 1);
+}
+
+static void test_a_glass_that_cannot_be_made_is_refused_once_and_the_frame_goes_on(void)
+{
+    start_renderer();
+    framebuffers_are_incomplete = 1;
+    CHECK(!real_renderer_glass_begin());
+    CHECK(!real_renderer_glass_begin());
+    CHECK_INT(framebuffers_generated, 2);
+    CHECK_INT(framebuffers_deleted, 1);
+    CHECK_INT(bound_framebuffer, 0);
+    draw_count = 0;
+    real_renderer_begin_frame(white_at(1.0f));
+    draw_a_square_that(RENDERER_OVERLAP_BLENDS);
+    real_renderer_glass_end();
+    real_renderer_end_frame();
+    CHECK_INT(draw_count, 1);
+    CHECK_INT(draws[0].framebuffer, 0);
+    framebuffers_are_incomplete = 0;
+}
+
 static void test_shutting_down_deletes_the_target_and_its_texture(void)
 {
     GLuint target_texture;
@@ -994,6 +1188,9 @@ int main(void)
     test_a_part_of_the_snapshot_is_cut_from_its_top_left();
     test_with_no_texture_there_is_no_target_and_a_snapshot_is_refused();
     test_sprites_that_paint_once_mark_the_stencil_and_a_cover_wipes_the_mark();
+    test_the_glass_blends_as_the_ds_3d_layer_does();
+    test_an_ordinary_frame_draws_as_before_after_the_glass();
+    test_a_glass_that_cannot_be_made_is_refused_once_and_the_frame_goes_on();
     test_shutting_down_deletes_the_target_and_its_texture();
     test_shutting_down_with_no_target_deletes_only_the_white_texture();
     fake_files_reset();

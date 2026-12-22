@@ -69,6 +69,7 @@ void scene_effects_move_beam_apex(struct scene_effects *effects, const char *nam
 void scene_effects_ramp_beam_cover(struct scene_effects *effects, const char *name, float cover_alpha, int ticks);
 void scene_effects_delete_beam(struct scene_effects *effects, const char *name);
 void scene_effects_set_cover_mask(struct scene_effects *effects, int should_be_on, int is_opaque, float fade_alpha, int fade_is_white);
+int scene_effects_see_through_sheet_count(const struct scene_effects *effects);
 float scene_effects_strongest_beam_cover(const struct scene_effects *effects);
 float scene_effects_cover_amount(const struct scene_effects *effects);
 void scene_effects_set_mask(struct scene_effects *effects, int should_be_on);

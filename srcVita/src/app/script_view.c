@@ -3219,6 +3219,54 @@ static void draw_the_start_core(void)
     }
 }
 
+static int something_see_through_is_in_the_room(void)
+{
+    int index;
+
+    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        if (effects[index].in_use) {
+            return 1;
+        }
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use && !class_effect_is_dark_or_light(&class_effects[index].state)) {
+            return 1;
+        }
+    }
+    return rain_is_alive();
+}
+
+static int a_darkness_or_water_is_in_the_room(void)
+{
+    int index;
+
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        const struct class_effect *effect;
+
+        effect = &class_effects[index].state;
+        if (class_effects[index].in_use && effect->spec != NULL && !effect->is_over && (class_effect_is_dark_or_light(effect) || effect->spec->kind == CLASS_EFFECT_WATER)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* the DS draws effects, water and every sheet of darkness in one 3D layer over the 2D room, where two see-through shapes never dim the room twice
+static int needs_the_glass(void)
+{
+    int sheet_count;
+
+    if (!texture_cache_sharp_art_is_on()) {
+        return 0;
+    }
+    sheet_count = scene_effects_see_through_sheet_count(scene_stage_effects());
+    if (soul_is_on) {
+        return sheet_count > 0;
+    }
+    sheet_count = sheet_count + a_darkness_or_water_is_in_the_room();
+    return sheet_count > 1 || (sheet_count > 0 && something_see_through_is_in_the_room());
+}
+
 void script_view_draw_on_world(void)
 {
     struct phone_split_layout split;
@@ -3226,6 +3274,9 @@ void script_view_draw_on_world(void)
     int soul_is_over_the_beam_dark;
 
     phone_split_layout(&split);
+    if (needs_the_glass()) {
+        renderer_glass_begin();
+    }
     draw_effects();
     draw_phone_split_under_the_film(&split);
     draw_script_effects(1, EFFECTS_BEHIND_THE_DARK);

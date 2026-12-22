@@ -20,6 +20,9 @@
 #define CONTRAST_FLOOR 0.06f
 #define CONTRAST_GAIN 0.3f
 #define VCOUNT_MASK 0xFFFF
+#define STENCIL_PAINTED 1
+#define STENCIL_PERSON 2
+#define LOG_FOR_TOOLS_GLASS_TARGET "renderer glass_target ok=%d video_bytes=%d main_bytes=%d"
 #define LOG_FOR_TOOLS_SNAPSHOT_TARGET "renderer snapshot_target ok=%d video_bytes=%d main_bytes=%d render_target_bytes=%u"
 
 struct batch_vertex {
@@ -41,9 +44,41 @@ static int batch_is_flat;
 static enum renderer_overlap batch_overlap;
 static renderer_texture snapshot_texture;
 static GLuint snapshot_framebuffer;
+static GLuint framebuffer_in_use;
+static renderer_texture glass_texture;
+static GLuint glass_framebuffer;
+static GLuint glass_stencil;
+static GLuint framebuffer_under_the_glass;
+static int glass_has_failed;
+static int glass_is_on;
+static int is_adding_light;
 static unsigned int live_texture_count;
 static int vblanks_per_frame = 1;
 static int vcount_at_last_frame;
+
+static void paint_the_untouched_pixels(void)
+{
+    glBlendFunc(GL_ONE, GL_ZERO);
+    glStencilFunc(GL_NOTEQUAL, batch_overlap == RENDERER_OVERLAP_PAINTS_ONCE ? STENCIL_PAINTED | STENCIL_PERSON : STENCIL_PAINTED, STENCIL_PAINTED);
+    glDrawArrays(GL_TRIANGLES, 0, batch_quad_count * VERTICES_PER_QUAD);
+}
+
+//* painting an untouched pixel again changes nothing, because a color blended with itself stays and so does the larger of two equal alphas
+static void draw_batch_on_the_glass(void)
+{
+    if (!is_adding_light) {
+        paint_the_untouched_pixels();
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
+    glBlendEquationSeparate(GL_FUNC_ADD, GL_MAX);
+    if (batch_overlap == RENDERER_OVERLAP_PAINTS_ONCE) {
+        glStencilFunc(GL_NOTEQUAL, STENCIL_PAINTED | STENCIL_PERSON, STENCIL_PERSON);
+    } else {
+        glStencilFunc(GL_ALWAYS, STENCIL_PAINTED, STENCIL_PAINTED);
+    }
+    glDrawArrays(GL_TRIANGLES, 0, batch_quad_count * VERTICES_PER_QUAD);
+    glBlendEquation(GL_FUNC_ADD);
+}
 
 static void flush_batch(void)
 {
@@ -54,7 +89,11 @@ static void flush_batch(void)
     glVertexPointer(2, GL_FLOAT, sizeof(struct batch_vertex), &batch_vertices[0].x);
     glTexCoordPointer(2, GL_FLOAT, sizeof(struct batch_vertex), &batch_vertices[0].u);
     glColorPointer(4, GL_FLOAT, sizeof(struct batch_vertex), &batch_vertices[0].red);
-    glDrawArrays(GL_TRIANGLES, 0, batch_quad_count * VERTICES_PER_QUAD);
+    if (glass_is_on) {
+        draw_batch_on_the_glass();
+    } else {
+        glDrawArrays(GL_TRIANGLES, 0, batch_quad_count * VERTICES_PER_QUAD);
+    }
     batch_quad_count = 0;
 }
 
@@ -168,6 +207,7 @@ static void bind_target(GLuint framebuffer, int width, int height)
     flush_batch();
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     glViewport(0, 0, width, height);
+    framebuffer_in_use = framebuffer;
 }
 
 int renderer_init(void)
@@ -188,6 +228,7 @@ int renderer_init(void)
 
 void renderer_shutdown(void)
 {
+    renderer_glass_free();
     if (snapshot_framebuffer != 0) {
         glDeleteFramebuffers(1, &snapshot_framebuffer);
         renderer_texture_destroy(snapshot_texture);
@@ -352,6 +393,10 @@ void renderer_set_overlap(enum renderer_overlap overlap)
         return;
     }
     flush_batch();
+    if (glass_is_on) {
+        batch_overlap = overlap;
+        return;
+    }
     if (overlap == RENDERER_OVERLAP_BLENDS) {
         glDisable(GL_STENCIL_TEST);
         glDisable(GL_ALPHA_TEST);
@@ -398,12 +443,14 @@ static int split_bright_tint(struct renderer_color *tint, struct renderer_color 
 static void begin_adding_light(void)
 {
     flush_batch();
+    is_adding_light = 1;
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 }
 
 static void end_adding_light(void)
 {
     flush_batch();
+    is_adding_light = 0;
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 }
 
@@ -564,6 +611,91 @@ int renderer_snapshot_begin(void)
 void renderer_snapshot_end(void)
 {
     bind_target(0, RENDERER_WIDTH, RENDERER_HEIGHT);
+}
+
+void renderer_glass_free(void)
+{
+    if (glass_framebuffer != 0) {
+        glDeleteFramebuffers(1, &glass_framebuffer);
+        glDeleteRenderbuffers(1, &glass_stencil);
+        renderer_texture_destroy(glass_texture);
+        glass_framebuffer = 0;
+    }
+    glass_has_failed = 0;
+}
+
+static void create_glass_target(void)
+{
+    struct device_stats before;
+    struct device_stats after;
+    GLuint texture;
+    int is_ready;
+
+    device_stats_read(&before);
+    texture = start_new_texture();
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, RENDERER_WIDTH, RENDERER_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glass_texture = finish_new_texture(texture);
+    is_ready = glass_texture != RENDERER_NO_TEXTURE;
+    if (is_ready) {
+        glGenFramebuffers(1, &glass_framebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, glass_framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, glass_texture, 0);
+        glGenRenderbuffers(1, &glass_stencil);
+        glBindRenderbuffer(GL_RENDERBUFFER, glass_stencil);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, RENDERER_WIDTH, RENDERER_HEIGHT);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, glass_stencil);
+        is_ready = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer_in_use);
+    }
+    if (!is_ready) {
+        renderer_glass_free();
+        glass_has_failed = 1;
+    }
+    device_stats_read(&after);
+    run_log_write(LOG_FOR_TOOLS_GLASS_TARGET, is_ready, (int)(before.video_memory_free - after.video_memory_free), (int)(before.main_memory_free - after.main_memory_free));
+}
+
+int renderer_glass_begin(void)
+{
+    if (glass_is_on) {
+        return 1;
+    }
+    flush_batch();
+    if (glass_framebuffer == 0 && !glass_has_failed) {
+        create_glass_target();
+    }
+    if (glass_framebuffer == 0) {
+        return 0;
+    }
+    framebuffer_under_the_glass = framebuffer_in_use;
+    bind_target(glass_framebuffer, RENDERER_WIDTH, RENDERER_HEIGHT);
+    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glClearStencil(0);
+    glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    glEnable(GL_STENCIL_TEST);
+    glEnable(GL_ALPHA_TEST);
+    glAlphaFunc(GL_GREATER, 0.0f);
+    glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+    glass_is_on = 1;
+    return 1;
+}
+
+void renderer_glass_end(void)
+{
+    const struct renderer_rect screen = { 0.0f, 0.0f, (float)RENDERER_WIDTH, (float)RENDERER_HEIGHT };
+    const struct renderer_rect stored_bottom_row_first = { 0.0f, 1.0f, 1.0f, -1.0f };
+    const struct renderer_color as_it_is = { 1.0f, 1.0f, 1.0f, 1.0f };
+
+    if (!glass_is_on) {
+        return;
+    }
+    bind_target(framebuffer_under_the_glass, RENDERER_WIDTH, RENDERER_HEIGHT);
+    glass_is_on = 0;
+    batch_overlap = RENDERER_OVERLAP_BLENDS;
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_ALPHA_TEST);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    renderer_draw_sprite(glass_texture, screen, stored_bottom_row_first, as_it_is);
 }
 
 void renderer_raise_contrast(void)

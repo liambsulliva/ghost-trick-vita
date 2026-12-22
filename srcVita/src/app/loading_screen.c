@@ -256,4 +256,9 @@ void loading_screen_warm_up_the_renderer(void)
     renderer_draw_sprite(texture->texture, area(0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE), area(0.0f, 0.0f, 1.0f, 1.0f), hidden);
     renderer_draw_flat_sprite(texture->texture, area(0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE), area(0.0f, 0.0f, 1.0f, 1.0f), hidden);
     renderer_set_overlap(RENDERER_OVERLAP_BLENDS);
+    if (texture_cache_sharp_art_is_on() && renderer_glass_begin()) {
+        renderer_draw_sprite(texture->texture, area(0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE), area(0.0f, 0.0f, 1.0f, 1.0f), hidden);
+        renderer_draw_flat_sprite(texture->texture, area(0.0f, 0.0f, WARM_UP_SIZE, WARM_UP_SIZE), area(0.0f, 0.0f, 1.0f, 1.0f), hidden);
+        renderer_glass_end();
+    }
 }

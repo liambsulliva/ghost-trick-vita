@@ -5,6 +5,7 @@
 #include "fakes/fake_reader.h"
 #include "fakes/fake_renderer.h"
 #include "scene_stage.h"
+#include "scene_view.h"
 #include "script_bridge.h"
 #include "script_tables.h"
 #include "script_view.h"
@@ -12,6 +13,10 @@
 #include "test_support.h"
 
 #define MOST_CORNERS 256
+#define WATER 270
+#define DARKNESS 151
+#define SMOKE 165
+#define NARRATION_DIM 0.35f
 
 static struct script_tables tables;
 static struct renderer_vertex water[MOST_CORNERS];
@@ -89,6 +94,42 @@ static void test_the_darkness_covers_the_water_in_both_sets(void)
     CHECK_INT(draws_with_art(), 2);
 }
 
+static int glass_uses(int is_ds_art, int first_effect, int second_effect, float brightness)
+{
+    show_the_water(is_ds_art);
+    script_view_start(&tables);
+    script_bridge_outputs()->effect_spawned(first_effect, "first", 0.0f, 40.0f);
+    if (second_effect != 0) {
+        script_bridge_outputs()->effect_spawned(second_effect, "second", 0.0f, 0.0f);
+    }
+    script_view_advance();
+    scene_stage_effects()->brightness.value = brightness;
+    fake_renderer_reset();
+    script_view_draw_on_world();
+    CHECK_INT(fake_renderer_glass_is_on(), fake_renderer_glass_begin_count());
+    scene_view_draw_covers(scene_stage_view());
+    CHECK_INT(fake_renderer_glass_is_on(), 0);
+    return fake_renderer_glass_begin_count();
+}
+
+static void test_the_ds_set_blends_water_smoke_and_every_darkness_in_one_layer(void)
+{
+    CHECK_INT(glass_uses(1, WATER, DARKNESS, 1.0f), 1);
+    CHECK_INT(glass_uses(1, SMOKE, DARKNESS, 1.0f), 1);
+    CHECK_INT(glass_uses(1, WATER, SMOKE, 1.0f), 1);
+    CHECK_INT(glass_uses(1, WATER, 0, NARRATION_DIM), 1);
+    CHECK_INT(glass_uses(1, SMOKE, 0, NARRATION_DIM), 1);
+    CHECK_INT(glass_uses(1, DARKNESS, 0, NARRATION_DIM), 1);
+    CHECK_INT(glass_uses(1, DARKNESS, 0, 1.0f), 0);
+    CHECK_INT(glass_uses(1, SMOKE, 0, 1.0f), 0);
+}
+
+static void test_the_remastered_set_never_uses_the_layer(void)
+{
+    CHECK_INT(glass_uses(0, WATER, DARKNESS, NARRATION_DIM), 0);
+    CHECK_INT(glass_uses(0, SMOKE, DARKNESS, 1.0f), 0);
+}
+
 static void test_the_waves_stay_in_place_when_the_camera_moves(void)
 {
     struct class_effect effect;
@@ -133,6 +174,8 @@ int main(void)
 {
     test_the_strip_covers_the_screen_once();
     test_the_darkness_covers_the_water_in_both_sets();
+    test_the_ds_set_blends_water_smoke_and_every_darkness_in_one_layer();
+    test_the_remastered_set_never_uses_the_layer();
     test_the_waves_stay_in_place_when_the_camera_moves();
     test_a_ripple_starts_at_the_height_the_script_gives();
     fake_files_reset();

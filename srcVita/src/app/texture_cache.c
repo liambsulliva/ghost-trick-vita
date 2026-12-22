@@ -1101,6 +1101,9 @@ void texture_cache_clear(void)
 void texture_cache_use_sharp_art(int is_on)
 {
     sharp_art_is_on = is_on != 0;
+    if (!sharp_art_is_on) {
+        renderer_glass_free();
+    }
     run_log_write("texture sharp_art on=%d", sharp_art_is_on);
 }
 
