@@ -145,6 +145,21 @@ static void open_a_balloon_that_sets_a_flag(unsigned int ticks)
     run_script(words, count);
 }
 
+static void let_the_tapped_balloon_close(void)
+{
+    int tick;
+
+    for (tick = 0; tick < SCRIPT_TAP_BALLOON_CLOSE_TICKS; tick++) {
+        script_balloons_count_down(&machine);
+    }
+}
+
+static void let_the_balloon_land(void)
+{
+    machine.balloons[SOUL_BALLOON_SLOT].waits_to_fly = 0;
+    machine.balloons[SOUL_BALLOON_SLOT].lands_in_ticks = 0;
+}
+
 static void test_tapping_an_op_4f_balloon_sets_its_flag(void)
 {
     open_a_balloon_that_sets_a_flag(320);
@@ -152,7 +167,9 @@ static void test_tapping_an_op_4f_balloon_sets_its_flag(void)
     CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].timer, 320);
     CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].kind, SCRIPT_BALLOON_KIND_TAP_MARKS);
     CHECK_INT(script_flags_read(&machine.flags, A_FLAG), 0);
+    let_the_balloon_land();
     script_balloons_tap(&machine, SCRIPT_TAP_GROUP_RIGHT);
+    let_the_tapped_balloon_close();
     CHECK_INT(script_flags_read(&machine.flags, A_FLAG), 1);
     CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].in_use, 0);
     CHECK_INT(machine.talk.phase, SCRIPT_TALK_CLOSED);
@@ -192,7 +209,9 @@ static void test_tapping_a_balloon_that_talks_opens_its_talk(void)
     CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].in_use, 1);
     CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].kind, SCRIPT_BALLOON_KIND_TAP_MARKS);
     CHECK_INT(machine.talk.phase, SCRIPT_TALK_CLOSED);
+    let_the_balloon_land();
     script_balloons_tap(&machine, SCRIPT_TAP_GROUP_RIGHT);
+    let_the_tapped_balloon_close();
     CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].in_use, 0);
     CHECK(machine.talk.phase != SCRIPT_TALK_CLOSED);
 }
@@ -237,6 +256,7 @@ static void test_tapping_an_op_45_balloon_opens_its_talk_and_follows_its_owner(v
     CHECK_INT(move_count, 1);
     CHECK_INT((int)moved_x, 140);
     script_balloons_tap(&machine, SCRIPT_TAP_GROUP_LEFT);
+    let_the_tapped_balloon_close();
     while (machine.pan_is_active) {
         script_machine_tick(&machine);
     }

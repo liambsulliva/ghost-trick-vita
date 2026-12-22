@@ -126,6 +126,15 @@ static void run_ticks(int ticks)
     }
 }
 
+static void let_the_tapped_balloon_close(void)
+{
+    int tick;
+
+    for (tick = 0; tick < SCRIPT_TAP_BALLOON_CLOSE_TICKS; tick++) {
+        script_balloons_count_down(&machine);
+    }
+}
+
 static void press(int tap_group)
 {
     script_soul_note_tap(&machine, tap_group);
@@ -208,6 +217,7 @@ static void test_the_bubble_takes_the_tap_button_no_balloon_holds(void)
     CHECK_INT(view.bubble_tap_group, SCRIPT_TAP_GROUP_LEFT);
     press(SCRIPT_TAP_GROUP_RIGHT);
     CHECK(!machine.hints.was_used);
+    let_the_tapped_balloon_close();
     CHECK(!machine.balloons[RIGHT_SLOT].in_use);
     run_ticks(1);
     CHECK_INT(view.bubble_tap_group, SCRIPT_TAP_GROUP_RIGHT);

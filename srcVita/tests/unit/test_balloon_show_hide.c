@@ -55,8 +55,17 @@ static void test_hidden_balloons_stay_open_but_cannot_be_tapped_or_run_out(void)
     }
     CHECK(machine.balloons[0].in_use);
     CHECK_INT(machine.balloons[0].timer, TICKS_LEFT_ON_THE_TIMER);
-    script_balloons_tap(&machine, 0);
+    CHECK_INT(script_balloons_tap(&machine, 0), 0);
     CHECK(machine.balloons[0].in_use);
+}
+
+static void let_the_tapped_balloon_close(void)
+{
+    int tick;
+
+    for (tick = 0; tick < SCRIPT_TAP_BALLOON_CLOSE_TICKS; tick++) {
+        script_balloons_count_down(&machine);
+    }
 }
 
 static void test_showing_reopens_hidden_balloons_and_their_timers_run(void)
@@ -69,7 +78,8 @@ static void test_showing_reopens_hidden_balloons_and_their_timers_run(void)
     CHECK(machine.balloons[THIRD_SLOT].open_is_pending);
     script_balloons_count_down(&machine);
     CHECK_INT(machine.balloons[0].timer, TICKS_LEFT_ON_THE_TIMER - 1);
-    script_balloons_tap(&machine, 0);
+    CHECK_INT(script_balloons_tap(&machine, 0), 1);
+    let_the_tapped_balloon_close();
     CHECK(!machine.balloons[0].in_use);
 }
 
