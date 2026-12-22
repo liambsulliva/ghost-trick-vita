@@ -3,6 +3,9 @@
 #include "fakes/fake_renderer.h"
 #include "fakes/fake_reader.h"
 #include "fakes/fake_texture_files.h"
+#include "ds_units.h"
+#include "scene_stage.h"
+#include "scene_view.h"
 #include "script_tables.h"
 #include "script_view.h"
 #include "texture_cache.h"
@@ -77,7 +80,7 @@ static void test_the_ghost_view_draws_its_cores_without_the_swirl(void)
     glow = loaded("soul_glow");
     orb = loaded("soul_orb");
     draw_with_a_core_marked();
-    CHECK_INT(draws_of(glow), 2);
+    CHECK_INT(draws_of(glow), 3);
     CHECK(draws_of(orb) >= 3);
 }
 
@@ -95,7 +98,7 @@ static void test_the_swirl_hides_every_part_of_the_ghost_view(void)
     CHECK_INT(draws_of(orb), 0);
     script_view_swirl_changed(0);
     draw_with_a_core_marked();
-    CHECK_INT(draws_of(glow), 2);
+    CHECK_INT(draws_of(glow), 3);
 }
 
 static void test_the_ds_soul_shows_its_core_orb_over_its_cloud(void)
@@ -135,8 +138,57 @@ static void test_the_ds_soul_shows_its_core_orb_over_its_cloud(void)
     texture_cache_use_sharp_art(0);
 }
 
+static const struct fake_draw *draw_at(float center_x, renderer_texture texture)
+{
+    int index;
+
+    for (index = fake_renderer_draw_count() - 1; index >= 0; index--) {
+        const struct fake_draw *draw;
+        float away;
+
+        draw = fake_renderer_draw(index);
+        away = draw->screen_area.x + draw->screen_area.width / 2.0f - center_x;
+        if (draw->texture == texture && away > -1.0f && away < 1.0f) {
+            return draw;
+        }
+    }
+    return NULL;
+}
+
+static void test_a_core_has_native_size_and_only_its_solid_middle_on_the_ds(void)
+{
+    const struct fake_draw *draw;
+    renderer_texture blob;
+    renderer_texture glow;
+    renderer_texture orb;
+    float screen_x;
+    float screen_y;
+
+    start_in_the_ghost_view_on_a_dead_core();
+    fake_files_add_rgba_texture("tex/soul_blob.gtex", 2, 2);
+    blob = loaded("soul_blob");
+    glow = loaded("soul_glow");
+    orb = loaded("soul_orb");
+    scene_view_world_to_screen(scene_stage_view(), 200.0f, 120.0f, &screen_x, &screen_y);
+    draw_with_a_core_marked();
+    draw = draw_at(screen_x, glow);
+    CHECK(draw != NULL && draw->screen_area.width == 32.0f * VITA_PIXELS_PER_DS_PIXEL);
+    draw = draw_at(screen_x, orb);
+    CHECK(draw != NULL && draw->screen_area.width == 16.0f * VITA_PIXELS_PER_DS_PIXEL);
+    texture_cache_use_sharp_art(1);
+    blob = loaded("soul_blob");
+    glow = loaded("soul_glow");
+    orb = loaded("soul_orb");
+    draw_with_a_core_marked();
+    CHECK(draw_at(screen_x, orb) == NULL);
+    draw = draw_at(screen_x, blob);
+    CHECK(draw != NULL && draw->is_flat);
+    texture_cache_use_sharp_art(0);
+}
+
 int main(void)
 {
+    test_a_core_has_native_size_and_only_its_solid_middle_on_the_ds();
     test_the_ghost_view_draws_its_cores_without_the_swirl();
     test_the_swirl_hides_every_part_of_the_ghost_view();
     test_the_ds_soul_shows_its_core_orb_over_its_cloud();

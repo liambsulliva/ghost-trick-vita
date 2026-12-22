@@ -2253,7 +2253,7 @@ Reported by the user on the Vita: corpses after Chapter 1 showed blue cores with
 
 The class: two answers to "is this a corpse" in one module.
 
-Guard: the core marks and object styles ask `core_is_for_the_dead`, as the soul does. `tests/unit/test_dead_talk_core_looks_dead.c` checks a dead-talk body and an op 0xe1 body both mark and style as dead while a lamp does not. Not ported: the two native warm colours differ (orange for dead talk, yellow for op 0xe1); the port draws one.
+Guard: the core marks and object styles ask `core_is_for_the_dead`, as the soul does. `tests/unit/test_dead_talk_core_looks_dead.c` checks a dead-talk body and an op 0xe1 body both mark and style as dead while a lamp does not. Root cause 612 gave each kind its own colour.
 
 ### 293. Every language but English was greyed in the language list
 
@@ -4823,6 +4823,48 @@ In the ending on the DS set, "...watch the strange and beautiful patterns of the
 The class: every DS narration where some pages have the tag and others don't. A sweep of the 133 narrations in the English cartridge found five: `m01_0430`, `m01_1040`, `m01_1160`, `m15_0110` and `m15_0130`. Only `m15_0130` left the screen, in English, German and Italian. The fix needs a bake of the DS set.
 
 Guard: `narration_message` reads each page's own tag, and a narration line that would leave the bottom of the screen stops the bake. `test_ds_set_text.py` covers a tag on either page and the last height that fits. Three mutations cover it.
+
+### 610. The ghost's flame slid from one core to the next
+
+Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
+
+Native (`func_0206001c` state 2) makes the new core active on the tick the line's tip meets it. The line then shrinks into that core in about 5 ticks. Nothing carries the flame over: its discs stay where they started and die out, and new ones start along the trail. The PC video at 666.6 s shows the same, and the last flame leaves the old core 17 frames after the jump. The port's leaves it after 18 or 19.
+
+A script now sends the same line the player does (`func_020610ac`). A jump to a corpse still takes the straight beam and the lightning, with the flame left on its own core until the light hides it.
+
+The class: every move of the soul between cores, by script or by the player, with every ghost, in every chapter.
+
+Guard: `tests/unit/test_soul_jumps_at_once.c` steps a scripted jump and a player's jump and fails if the soul is ever shown anywhere but on one of the two cores. Two mutations cover it.
+
+### 611. The ghost's flame was an invented shape, and the line had its own
+
+The remastered set drew the flame as 18 discs that changed every 4 ticks, and a reach drew a second set of random discs over the line. The DS set used native's emitter, but only around the core.
+
+Native has one emitter for both (`func_0205f59c`, `func_0205eb78`). It holds 64 discs, and each belongs to one link of the line. A new disc starts up to two links along, at most a quarter of a link to the side, from the joint that trails. A resting flame is the same emitter with every joint on the core, and a waiting ghost's flame has one link that points a DS pixel down (`func_0205c164`). Over 150 ticks the port's flame covers a median of 423 square DS pixels and is 22.9 wide. Three PC samples give 396 to 417 and 22.1 to 22.4.
+
+The line had square ends and was 11% too thin. `func_020608d8` and `func_02060ae0` give it a half width of 6.375 DS pixels and a cap of 4 past each end. On a first move with a still pen, every joint eases as fast as the tip (`func_0205fe2c`). Inside the ghost, native's depth keys put the orb in front, then the line, the flame and the glow.
+
+The class: every flame and line in both sets, for every ghost.
+
+Guard: `test_soul_cloud.c` checks where the discs start and that old ones stay, `test_soul_chain.c` checks the joints and a sent line, and `test_effects_show_in_their_view.c` checks the order. Three mutations cover it. The flame's PC color, (0,161,241), needs a bake of the remastered set.
+
+### 612. Core lights had the wrong size, and one color stood for two kinds of dead core
+
+The port drew the orb 14.2 DS pixels wide and the glow 29.9. Native sets 16 and 32 (`func_0205cbd4`), and the PC picture agrees. Native also has three pairs of colors (`func_0205d0d4`): 0x7e60 and 0x76d6 for a normal core, 0x17bf and 0x77ff for a corpse marked by op 0xe1, and 0x19f and 0x77df for a dead talk body. Root cause 292 left the last two as one.
+
+On the DS an orb over a glow is a hard disc 6 DS pixels wide, while an orb over a flame is soft. The hardware never blends two translucent polygons of one id, and `func_02056978` gives the glow and the orb id 1. Only the orb's solid texels, which the hardware draws as opaque, show over a glow. Three idle cores in the DS video fall to half at 3.0 to 3.1 DS pixels, and the active one at 4.4.
+
+The class: every core in the ghost view.
+
+Guard: `test_swirl_hides_soul_view.c` checks both sizes and the DS disc, and `test_dead_talk_core_looks_dead.c` checks the two dead colors. Four mutations cover it.
+
+### 613. A core's ring and name came up the moment the soul landed
+
+`arrive_at_core` started the ring's cycle after its wait, so the ring and the name faded in while the line was still shrinking. On the PC the name first shows about 30 frames after the jump, on the guitar (video 242.8 s) and on the star (3783.3 s). The cycle already has that wait, `MARK_TICKS_BEFORE_THE_CORE_SHOWS`, and an arrival now starts at its beginning.
+
+The class: every landing on a core in the ghost view.
+
+Guard: `test_soul_jumps_at_once.c` checks the ring's age on the tick of the jump. One mutation covers it.
 
 ## Still open
 

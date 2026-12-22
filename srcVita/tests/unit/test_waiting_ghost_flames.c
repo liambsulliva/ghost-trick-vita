@@ -37,12 +37,12 @@ static void note_flame(const struct script_ghost_flame *flame)
     flames[flame->ghost] = *flame;
 }
 
-static void note_core(int object_index, int slot, float x, float y, int is_dead, float opacity)
+static void note_core(int object_index, int slot, float x, float y, enum script_core_color color, float opacity)
 {
     (void)slot;
     (void)x;
     (void)y;
-    (void)is_dead;
+    (void)color;
     (void)opacity;
     is_marked[object_index] = 1;
 }
@@ -103,7 +103,7 @@ static void test_every_ghost_in_a_visible_core_has_a_flame(void)
     look();
     CHECK(flames[SCRIPT_GHOST_CICEL].is_shown && flames[SCRIPT_GHOST_CICEL].is_active);
     CHECK(flames[SCRIPT_GHOST_MISSILE].is_shown && !flames[SCRIPT_GHOST_MISSILE].is_active);
-    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && flames[SCRIPT_GHOST_BOSS].has_core);
+    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && is_marked[LYNNE]);
     CHECK(flames[SCRIPT_GHOST_BOSS].x == 200.0f);
     machine.objects[PILLOW].actor.is_visible = 0;
     look();
@@ -151,7 +151,7 @@ static void test_a_script_turns_every_core_off_and_some_back_on(void)
     run_core_op(OP_DISABLE_CORE, EVERY_OBJECT, EVERY_CORE);
     look();
     CHECK(!is_marked[PILLOW] && !is_marked[LYNNE] && !is_marked[PHONE]);
-    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && !flames[SCRIPT_GHOST_BOSS].has_core);
+    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown);
     run_core_op(OP_ENABLE_CORE, NAMED_LIKE_LYNNE, EVERY_CORE);
     look();
     CHECK(!is_marked[PILLOW] && is_marked[LYNNE] && !is_marked[PHONE]);
@@ -182,8 +182,8 @@ static void test_a_swap_hides_the_active_flame_and_only_the_dots_of_its_pair(voi
     machine.soul.exchange.target_object = LYNNE;
     look();
     CHECK(!flames[SCRIPT_GHOST_MISSILE].is_shown);
-    CHECK(flames[SCRIPT_GHOST_CICEL].is_shown && flames[SCRIPT_GHOST_CICEL].has_core);
-    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && !flames[SCRIPT_GHOST_BOSS].has_core);
+    CHECK(flames[SCRIPT_GHOST_CICEL].is_shown);
+    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown);
     CHECK(is_marked[BAG] && !is_marked[PILLOW] && !is_marked[LYNNE] && is_marked[PHONE]);
 }
 
@@ -193,9 +193,18 @@ static void test_a_joined_corpse_hides_the_active_flame_and_every_dot_but_no_wai
     machine.soul.dead_core_holds_the_tip = 1;
     look();
     CHECK(!flames[SCRIPT_GHOST_CICEL].is_shown);
-    CHECK(flames[SCRIPT_GHOST_MISSILE].is_shown && !flames[SCRIPT_GHOST_MISSILE].has_core);
-    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown && !flames[SCRIPT_GHOST_BOSS].has_core);
+    CHECK(flames[SCRIPT_GHOST_MISSILE].is_shown);
+    CHECK(flames[SCRIPT_GHOST_BOSS].is_shown);
     CHECK(!is_marked[BAG] && !is_marked[PILLOW] && !is_marked[LYNNE] && !is_marked[PHONE]);
+}
+
+static void let_the_flames_grow(void)
+{
+    int tick;
+
+    for (tick = 0; tick < 60; tick++) {
+        script_view_advance();
+    }
 }
 
 static int draws_of(const char *name)
@@ -217,7 +226,7 @@ static int draws_of(const char *name)
 static void test_the_view_draws_every_flame_and_the_last_objects_core(void)
 {
     struct script_ghost_flame active = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1 };
-    struct script_ghost_flame waiting = { .ghost = SCRIPT_GHOST_BOSS, .is_shown = 1, .has_core = 1, .x = 60.0f, .y = 60.0f };
+    struct script_ghost_flame waiting = { .ghost = SCRIPT_GHOST_BOSS, .is_shown = 1, .x = 60.0f, .y = 60.0f };
     int one_flame;
 
     fake_files_reset();
@@ -233,17 +242,20 @@ static void test_the_view_draws_every_flame_and_the_last_objects_core(void)
     script_view_soul_changed(1, 0);
     script_view_cursor_moved(1, 100.0f, 100.0f, 100.0f, 100.0f, SCRIPT_SOUL_RESTING);
     script_view_flame_changed(&active);
+    let_the_flames_grow();
     one_flame = draws_of("soul_blob");
-    CHECK(one_flame > 0);
+    CHECK(one_flame > 32);
     CHECK_INT(draws_of("soul_orb"), 1);
     script_view_flame_changed(&waiting);
-    CHECK_INT(draws_of("soul_blob"), 2 * one_flame);
-    CHECK_INT(draws_of("soul_orb"), 2);
+    let_the_flames_grow();
+    CHECK(draws_of("soul_blob") > one_flame + 32);
+    CHECK_INT(draws_of("soul_orb"), 1);
     active.is_shown = 0;
     script_view_flame_changed(&active);
-    CHECK_INT(draws_of("soul_blob"), one_flame);
+    let_the_flames_grow();
+    CHECK(draws_of("soul_blob") > 32 && draws_of("soul_blob") < 80);
     script_view_core_marked(SCRIPT_OBJECT_MAX - 1, SCRIPT_CORE_SLOT_COUNT - 1, 50.0f, 50.0f, 0, 1.0f);
-    CHECK_INT(draws_of("soul_orb"), 2);
+    CHECK_INT(draws_of("soul_orb"), 1);
 }
 
 int main(void)
