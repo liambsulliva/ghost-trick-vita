@@ -49,6 +49,9 @@ void script_pills_reset(struct script_machine *machine)
     soul->ghost_pill_is_held_out = 0;
     soul->trick_pill_is_held_out = 0;
     soul->rollback_is_on = 0;
+    soul->cancel_is_offered = 0;
+    soul->cancel_was_pressed = 0;
+    soul->cancel_event.target = NULL;
 }
 
 void script_pills_register(struct script_machine *machine, enum script_pill_id id, int is_on)
@@ -165,6 +168,11 @@ static int the_switch_is_offered(const struct script_soul *soul, enum pill_group
     return both_ghosts_can_switch(soul) && (group == GROUP_NORMAL || (group == GROUP_GHOST && !soul->view_demo_is_on));
 }
 
+int script_pills_cancel_is_offered(const struct script_machine *machine)
+{
+    return machine->soul.cancel_is_offered && !machine->soul.is_on;
+}
+
 static int pill_is_wanted(const struct script_machine *machine, enum script_pill_id id, enum pill_group group)
 {
     const struct script_soul *soul;
@@ -172,6 +180,10 @@ static int pill_is_wanted(const struct script_machine *machine, enum script_pill
 
     soul = &machine->soul;
     if (soul->pills_shown_by_effect & BIT(id)) {
+        return 1;
+    }
+    //* native Cancel is its own object in Back's place with Back's art, func_0204f340, and no button group hides it
+    if (id == SCRIPT_PILL_BACK && script_pills_cancel_is_offered(machine)) {
         return 1;
     }
     is_registered = (soul->pills_registered & BIT(id)) != 0;
@@ -294,6 +306,9 @@ void script_pills_step(struct script_machine *machine)
         int is_wanted;
 
         pill = &soul->pills[index];
+        if (index == SCRIPT_PILL_BACK && soul->cancel_was_pressed && pill->state == PILL_PRESSED) {
+            continue;
+        }
         was_hidden = pill->state == PILL_HIDDEN;
         is_wanted = pill_is_wanted(machine, (enum script_pill_id)index, group) && (was_hidden || pill->is_missiles == is_missiles);
         step_pill(pill, is_wanted || (view_press_holds_the_others && pill->state == PILL_SHOWN), !is_leaving && soul->pill_slide_in_wait == 0);
