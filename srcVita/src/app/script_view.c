@@ -1119,6 +1119,20 @@ static void step_the_telephone_light(struct view_free_unit *unit)
     }
 }
 
+static void dim_the_lamps_with(const struct class_effect *darkness)
+{
+    int index;
+
+    if (darkness->spec->kind != CLASS_EFFECT_DARK_CHANDELIER) {
+        return;
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        if (class_effects[index].in_use) {
+            class_effect_dim_with(&class_effects[index].state, darkness);
+        }
+    }
+}
+
 void script_view_advance(void)
 {
     const struct soul_cloud_line line = { soul_line.x, soul_line.y, soul_line.trail_x, soul_line.trail_y, SOUL_CHAIN_POINTS };
@@ -1174,7 +1188,13 @@ void script_view_advance(void)
     }
     for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
         if (class_effects[index].in_use && !class_effects[index].is_stopped) {
+            int radius_before;
+
+            radius_before = class_effects[index].state.radius;
             class_effect_step(&class_effects[index].state, 0, 1);
+            if (class_effects[index].state.radius != radius_before) {
+                dim_the_lamps_with(&class_effects[index].state);
+            }
             if (class_effects[index].state.is_over) {
                 class_effects[index].in_use = 0;
             }

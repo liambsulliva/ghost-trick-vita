@@ -4834,6 +4834,16 @@ The class: every spawn of effect 229, in both sets. Effects 151 and 228 are the 
 
 Guard: `tests/unit/test_circles_open_the_darkness.c` checks both halves at two cameras and with the objects moved 70 pixels. Two mutations cover it.
 
+### 592. A dark ring stood around the lamp once the chandelier was lit
+
+In the Chapter 13 blackout (DS video 5:45:00 to 5:48:20), a hard dark circle stood around the lamp after the chandelier was lit. The DS shows a soft glow. T9 saw it in Mac renders of `st05_game001`.
+
+A lamp's glow ends as dark as its own level. Native `func_0204d0a0` (effect 193, the room's darkness) moves from level 25 to 12 when the chandelier is lit, and passes each step to the lamp (effect 192) through `func_0204d18c`. The port moved the darkness and left the lamp at 25.
+
+The class: every blackout with effects 192 and 193, in both sets. Their native classes are named after this stage. The fix needs no bake.
+
+Guard: `tests/unit/test_circles_open_the_darkness.c` lights the chandelier and checks on every tick that no part of the glow is darker than the room. One mutation covers it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.
