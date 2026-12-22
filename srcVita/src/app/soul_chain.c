@@ -146,6 +146,51 @@ static void step_unlocking(struct soul_chain *chain)
     ease_trail(chain);
 }
 
+void soul_chain_connect(struct soul_chain *chain, float core_x, float core_y)
+{
+    int index;
+
+    chain->x[SOUL_CHAIN_TIP] = core_x;
+    chain->y[SOUL_CHAIN_TIP] = core_y;
+    for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
+        chain->shift_x[index] = 0.0f;
+        chain->shift_y[index] = 0.0f;
+    }
+    chain->state = SOUL_CHAIN_CONNECTED;
+    chain->still_ticks = 0;
+    chain->shift_seed = 1u;
+}
+
+int soul_chain_just_connected(const struct soul_chain *chain)
+{
+    return chain->state == SOUL_CHAIN_CONNECTED && chain->still_ticks == 0;
+}
+
+static float next_shift(struct soul_chain *chain)
+{
+    static const float shifts[4] = { -1.0f, 1.0f, -2.0f, 2.0f };
+
+    chain->shift_seed = chain->shift_seed * 1103515245u + 12345u;
+    return shifts[(chain->shift_seed >> 16) & 3u];
+}
+
+//* native func_0206001c in state 4 puts each joint one or two DS pixels off its place, somewhere new each tick
+static void step_connected(struct soul_chain *chain)
+{
+    int index;
+
+    chain->still_ticks++;
+    for (index = 1; index < SOUL_CHAIN_TIP; index++) {
+        chain->x[index] = chain->x[index] - chain->shift_x[index];
+        chain->y[index] = chain->y[index] - chain->shift_y[index];
+        chain->shift_x[index] = next_shift(chain);
+        chain->shift_y[index] = next_shift(chain);
+        chain->x[index] = chain->x[index] + chain->shift_x[index];
+        chain->y[index] = chain->y[index] + chain->shift_y[index];
+    }
+    ease_trail(chain);
+}
+
 void soul_chain_retract(struct soul_chain *chain)
 {
     chain->state = SOUL_CHAIN_RETRACTING;
@@ -230,6 +275,9 @@ void soul_chain_step(struct soul_chain *chain)
         break;
     case SOUL_CHAIN_UNLOCKING:
         step_unlocking(chain);
+        break;
+    case SOUL_CHAIN_CONNECTED:
+        step_connected(chain);
         break;
     case SOUL_CHAIN_RETRACTING:
         step_retracting(chain);

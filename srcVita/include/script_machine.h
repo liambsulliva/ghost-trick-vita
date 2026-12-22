@@ -516,11 +516,8 @@ struct script_soul {
     int sparks_elapsed_ticks;
     int dead_light_ticks_left;
     int drag_ticks_left;
-    int drag_stream_ticks;
     int drag_object;
     int drag_slot;
-    float drag_from_x;
-    float drag_from_y;
     int camera_follow_is_off;
     int view_demo_is_on;
     int the_view_returned_to_demo;
