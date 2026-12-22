@@ -5,6 +5,7 @@
 #define DEFAULT_LEVEL_FOR_HUMAN 6
 #define DEFAULT_LEVEL_FOR_DEAD_GIMMICK 4
 #define DEFAULT_LEVEL_FOR_GIMMICK 9
+#define DEFAULT_LEVEL_FOR_SCENERY 0
 #define LAYER_PER_LEVEL 256
 #define HIGHEST_LEVEL 15
 #define LEVEL_OVER_EVERY_OBJECT (-1)
@@ -180,7 +181,7 @@ const char *script_class_light_animation(unsigned int class_id)
     return light == NULL ? NULL : light->animation_name;
 }
 
-//* native func_02059c1c gives 6 to every class built on uHuman
+//* native func_02059c1c gives 6 to every class built on uHuman, and uScrObj sets no level (func_020595fc), so it keeps the 0 its cleared memory starts with
 int script_class_default_level(unsigned int class_id)
 {
     const struct native_class *found;
@@ -191,6 +192,9 @@ int script_class_default_level(unsigned int class_id)
     found = find_native_class(class_id);
     if (found != NULL && found->family == FAMILY_HUMAN) {
         return DEFAULT_LEVEL_FOR_HUMAN;
+    }
+    if (class_id == SCRIPT_CLASS_SCR_OBJ) {
+        return DEFAULT_LEVEL_FOR_SCENERY;
     }
     return class_id == SCRIPT_CLASS_GMK_COMMON_DEAD ? DEFAULT_LEVEL_FOR_DEAD_GIMMICK : DEFAULT_LEVEL_FOR_GIMMICK;
 }

@@ -5167,6 +5167,16 @@ The class: every start and end of an outline, at a jump, a connection or a refus
 
 Guard: `test_ds_ghost_looks.c` checks the first tick of a line, the tick it connects and the tick after. One mutation covers it.
 
+### 620. Scenery stood behind the people it should hide
+
+At the last party in Chapter 18 the legs of Lynne, Alma and Jowd showed in front of the tablecloth. On the DS (34143 s) and on PC (9:09:05) the cloth hides them. In the prison tunnel (st03_game031) the prisoner covered the rocks in front of him, which PC draws over him (4:06:20).
+
+The tablecloth and the rocks are `uScrObj`, native's scenery class. Each native class sets a drawing level when it is created: people take 6 (`func_02059c1c`) and gimmicks take 9 (`func_02059c54`), and a lower level is in front. `uScrObj` runs `func_020595fc`, which sets no level. Its memory comes from a pool that clears each object (`func_0201e3dc`), so its level is 0, in front of both. The port gave it 9, the level of a gimmick.
+
+The class: every scenery object whose script sets no level. There are 39 of them in 29 scripts, in both sets. On the autoplay route the picture changes in three places: the party, the tunnel and a few pixels of the junkyard dust in st02_game034. The level of every other class matches its native setup.
+
+Guard: `test_script_classes.c` holds the level of each native class and checks that scenery stands in front of people and gimmicks but under the fades. One mutation covers it.
+
 ## Still open
 
 A player can see or hear these:

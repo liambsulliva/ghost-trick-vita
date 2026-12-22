@@ -975,6 +975,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "object->soul_paint == SCENE_SOUL_PAINT_BRIGHTNESS &&", "object->soul_paint != SCENE_SOUL_PAINT_ART &&"),
     ("src/app/scene_view.c", "    if (is_painted_by_its_brightness(stage, object) && draw_when_ready(", "    if (0 && draw_when_ready("),
     ("src/app/scene_view.c", "*is_flat = object->soul_paint == SCENE_SOUL_PAINT_FLAT;", "*is_flat = object->soul_paint;"),
+    ("src/app/script_classes.c", "DEFAULT_LEVEL_FOR_SCENERY 0", "DEFAULT_LEVEL_FOR_SCENERY 9"),
     ("src/app/script_classes.c", "{ SCRIPT_CLASS_HUM_SOUL_VISION, FAMILY_HUMAN, VIEWS_GHOST }", "{ SCRIPT_CLASS_HUM_SOUL_VISION, FAMILY_HUMAN, VIEWS_BOTH }"),
     ("src/app/script_classes.c", "{ SCRIPT_CLASS_GMK_STEALTH, FAMILY_GIMMICK, VIEWS_LIVING }", "{ SCRIPT_CLASS_GMK_STEALTH, FAMILY_GIMMICK, VIEWS_BOTH }"),
     ("src/app/script_classes.c", "{ SCRIPT_CLASS_GIMMICK, FAMILY_GIMMICK, VIEWS_BOTH }", "{ SCRIPT_CLASS_GIMMICK, FAMILY_OTHER, VIEWS_BOTH }"),
