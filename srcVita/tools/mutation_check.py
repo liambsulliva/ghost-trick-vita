@@ -886,6 +886,9 @@ MUTATIONS = [
 ]
 
 PYTHON_MUTATIONS = [
+    ("tools/assets/ds_set_text.py", "pos_y_of_page(page), self.windows", "pos_y_of_page(message[\"pages\"][0]), self.windows"),
+    ("tools/assets/ds_set_text.py", "narration.DEFAULT_POS_Y if pos_y is None else pos_y", "narration.DEFAULT_POS_Y"),
+    ("tools/assets/ds_set_text.py", "        if image[\"top\"] + image[\"height\"] > SCREEN_HEIGHT:", "        if False:"),
     ("tools/assets/ds_rooms.py", "\"missile\": 1, \"boss\": 2}", "\"missile\": 2, \"boss\": 1}"),
     ("tools/assets/ds_rooms.py", " if channel == GHOST_CHANNELS[ghost] else 0", ""),
     ("tools/assets/cartridge_effects.py", "        if str(bitmap) in pictures:", "        if False:"),

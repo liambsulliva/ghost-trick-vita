@@ -4784,6 +4784,15 @@ Six stay as they are, and `check_script_modes.py` keeps the reason beside each:
 - `OpenSubScreen` (`st06_game002`) opens that panel, and `ShutterFadeIn` (`st14_game061`) fades the bottom screen to its shutter.
 
 Guard: `test_waiting_ghost_flames.c`, `test_balloon_slots.c` and `test_ghost_copy.c` check the four commands. `check_script_modes.py` fails on a command that neither the engine nor its list knows. Five mutations cover it.
+### 590. One page's height tag moved every page of a DS narration
+
+In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.
+
+`m15_0130` has two pages, and only the second asks for a height (message code 0x20). `narration_message` in `ds_set_text.py` used the first tag anywhere in the message for every page, so the first page began 24 DS pixels too low. Root cause 338 fixed the same fault for the remastered set. Native puts the height back to its default of 16 at each page turn (`func_02019964`), and a tag moves only the page it is on (`func_02019b18`).
+
+The class: every DS narration where some pages have the tag and others don't. A sweep of the 133 narrations in the English cartridge found five: `m01_0430`, `m01_1040`, `m01_1160`, `m15_0110` and `m15_0130`. Only `m15_0130` left the screen, in English, German and Italian. The fix needs a bake of the DS set.
+
+Guard: `narration_message` reads each page's own tag, and a narration line that would leave the bottom of the screen stops the bake. `test_ds_set_text.py` covers a tag on either page and the last height that fits. Three mutations cover it.
 
 ## Still open
 
