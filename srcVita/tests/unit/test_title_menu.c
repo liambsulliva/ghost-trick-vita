@@ -21,8 +21,6 @@
 #define FLASH_STEPS 4
 #define HOLD_STEPS 120
 #define FADE_STEPS 60
-#define LOGO_FADE_STEPS 15
-#define LOGO_HOLD_STEPS 90
 #define CURSOR_SOUND 1
 #define PICK_SOUND 26
 #define SOUND_LOG_MAX 16
@@ -873,102 +871,6 @@ static void test_the_buttons_leave_the_middle_clear_and_every_one_can_be_reached
     texture_cache_use_sharp_art(0);
 }
 
-static void open_logo_until_held(void)
-{
-    fake_files_add_rgba_texture("set/textures/capcom_logo.gtex", 560, 124);
-    title_menu_open_after_the_logo();
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_LOGO);
-    while (title_menu_phase() == TITLE_PHASE_WAITING_FOR_LOGO) {
-        press(0);
-    }
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
-}
-
-static float logo_alpha(void)
-{
-    const struct fake_draw *draw;
-
-    draw = cover();
-    CHECK(title_menu_cover_alpha() >= 1.0f);
-    return draw->is_filled_rect ? 0.0f : draw->color.alpha;
-}
-
-static void test_the_boot_logo_fades_in_holds_and_fades_out_before_the_title(void)
-{
-    start_with_art(1);
-    open_logo_until_held();
-    CHECK(logo_alpha() == 0.0f);
-    wait_steps(LOGO_FADE_STEPS / 3);
-    CHECK(logo_alpha() > 0.3f && logo_alpha() < 0.4f);
-    wait_steps(LOGO_FADE_STEPS - LOGO_FADE_STEPS / 3);
-    CHECK(logo_alpha() == 1.0f);
-    CHECK_INT(draws_of(TITLE_BOOT_LOGO_NAME), 1);
-    wait_steps(LOGO_HOLD_STEPS);
-    CHECK(logo_alpha() == 1.0f);
-    wait_steps(LOGO_FADE_STEPS - 1);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
-    CHECK(logo_alpha() < 0.1f);
-    wait_steps(1);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
-    wait_steps(SETTLE_STEPS);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
-}
-
-static void test_the_titles_own_art_loads_behind_the_logo(void)
-{
-    static const char *const names[] = { "pause_backdrop", "title_logo", "hud_button_art", "pause_widgets" };
-    unsigned int index;
-
-    start_with_art(1);
-    open_logo_until_held();
-    wait_steps(LOGO_FADE_STEPS + LOGO_HOLD_STEPS / 2);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
-    for (index = 0; index < sizeof(names) / sizeof(names[0]); index++) {
-        CHECK_INT(texture_cache_use_or_start_loading(names[index])->state, CACHED_TEXTURE_READY);
-    }
-}
-
-static void test_a_press_or_a_tap_ends_the_logo_and_picks_nothing(void)
-{
-    float before;
-
-    start_with_art(1);
-    open_logo_until_held();
-    wait_steps(LOGO_FADE_STEPS + 5);
-    press(INPUT_CROSS);
-    wait_steps(LOGO_FADE_STEPS - 1);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
-    wait_steps(1);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
-    wait_steps(SETTLE_STEPS);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
-    CHECK_INT(sound_count, 0);
-    open_logo_until_held();
-    wait_steps(LOGO_FADE_STEPS / 3);
-    before = logo_alpha();
-    press(INPUT_START);
-    CHECK(logo_alpha() < before + 0.1f && logo_alpha() > before - 0.1f);
-    wait_steps(LOGO_FADE_STEPS / 3 + 1);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
-    open_logo_until_held();
-    wait_steps(LOGO_FADE_STEPS);
-    touch(0, 0.0f, 0.0f);
-    touch(1, 790.0f, 262.0f);
-    wait_steps(LOGO_FADE_STEPS);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
-    touch(1, 790.0f, 262.0f);
-    wait_steps(SETTLE_STEPS);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
-}
-
-static void test_a_set_without_the_logo_opens_the_title_at_once(void)
-{
-    start_with_art(1);
-    title_menu_open_after_the_logo();
-    wait_steps(SETTLE_STEPS);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
-}
-
 int main(void)
 {
     test_a_pick_shows_the_room_as_red_lines_and_turns_the_logo_red();
@@ -981,10 +883,6 @@ int main(void)
     test_the_credits_button_fades_to_the_staff_roll_and_back_with_no_glimpse_of_a_page();
     test_a_set_with_no_staff_pages_offers_no_credits();
     test_the_buttons_leave_the_middle_clear_and_every_one_can_be_reached();
-    test_the_boot_logo_fades_in_holds_and_fades_out_before_the_title();
-    test_the_titles_own_art_loads_behind_the_logo();
-    test_a_press_or_a_tap_ends_the_logo_and_picks_nothing();
-    test_a_set_without_the_logo_opens_the_title_at_once();
     test_the_ds_title_never_asks_for_the_remastered_notebook_art();
     test_without_a_save_only_new_game_options_language_and_credits_show();
     test_with_a_save_the_cursor_starts_on_continue_and_picks_it();

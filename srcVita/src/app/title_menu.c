@@ -24,11 +24,6 @@
 #define FLASH_TICKS 4
 #define HOLD_TICKS 120
 #define HIDE_TICKS 60
-#define LOGO_FADE_TICKS 15
-#define LOGO_HOLD_TICKS 90
-#define LOGO_TICKS (LOGO_FADE_TICKS + LOGO_HOLD_TICKS + LOGO_FADE_TICKS)
-#define BOOT_LOGO_WIDTH 560.0f
-#define DS_PICTURE_SCALE 3.0f
 #define GLOW_DIRECTIONS 8
 #define GLOW_RINGS 2
 #define GLOW_STEP 5.0f
@@ -222,12 +217,6 @@ void title_menu_close(void)
     request = TITLE_REQUEST_NONE;
 }
 
-void title_menu_open_after_the_logo(void)
-{
-    title_menu_open();
-    enter(TITLE_PHASE_WAITING_FOR_LOGO);
-}
-
 int title_menu_is_open(void)
 {
     return phase != TITLE_PHASE_CLOSED;
@@ -301,9 +290,6 @@ static int art_is_settled(void)
 
 static void keep_art(void)
 {
-    if (phase == TITLE_PHASE_WAITING_FOR_LOGO || phase == TITLE_PHASE_LOGO) {
-        texture_cache_keep_or_start_reading_ahead(TITLE_BOOT_LOGO_NAME);
-    }
     texture_cache_keep_or_start_reading_ahead(BACKDROP_NAME);
     texture_cache_keep_or_start_reading_ahead(TITLE_LOGO_NAME);
     texture_cache_keep_or_start_reading_ahead(room_art()->plate);
@@ -499,31 +485,9 @@ static int submenu_step(unsigned int pressed)
     return pause_people_step(pressed) == PAUSE_PEOPLE_LEAVES;
 }
 
-static void step_logo(unsigned int pressed)
-{
-    if (pressed != 0 && phase_ticks < LOGO_FADE_TICKS) {
-        phase_ticks = LOGO_TICKS - phase_ticks;
-    } else if (pressed != 0 && phase_ticks < LOGO_TICKS - LOGO_FADE_TICKS) {
-        phase_ticks = LOGO_TICKS - LOGO_FADE_TICKS;
-    }
-    if (phase_ticks >= LOGO_TICKS) {
-        enter(TITLE_PHASE_WAITING_FOR_ART);
-    }
-}
-
 static void advance_phase(unsigned int pressed)
 {
     switch (phase) {
-    case TITLE_PHASE_WAITING_FOR_LOGO:
-        if (texture_is_ready(TITLE_BOOT_LOGO_NAME)) {
-            enter(TITLE_PHASE_LOGO);
-        } else if (texture_is_settled(TITLE_BOOT_LOGO_NAME) || art_is_settled()) {
-            enter(TITLE_PHASE_WAITING_FOR_ART);
-        }
-        break;
-    case TITLE_PHASE_LOGO:
-        step_logo(pressed);
-        break;
     case TITLE_PHASE_WAITING_FOR_ART:
         if (phase_ticks >= BLACK_TICKS && art_is_settled()) {
             enter(TITLE_PHASE_SHOWING);
@@ -646,9 +610,7 @@ static unsigned int touch_presses(const struct input_state *input)
     lands = input->touch_is_down && !touch_was_down;
     lifts = !input->touch_is_down && touch_was_down;
     pressed = 0;
-    if (phase == TITLE_PHASE_LOGO) {
-        pressed = lands ? INPUT_CROSS : 0;
-    } else if (phase == TITLE_PHASE_SHOWING && dialog.is_open) {
+    if (phase == TITLE_PHASE_SHOWING && dialog.is_open) {
         pressed = touch_dialog(lands, lifts, input->touch_x, input->touch_y);
     } else if (phase == TITLE_PHASE_SHOWING) {
         pressed = touch_menu(lands, lifts, input->touch_is_down, input->touch_x, input->touch_y);
@@ -742,7 +704,7 @@ static float menu_alpha(void)
 
 static int is_behind_black(void)
 {
-    return phase == TITLE_PHASE_WAITING_FOR_LOGO || phase == TITLE_PHASE_LOGO || phase == TITLE_PHASE_WAITING_FOR_ART || phase == TITLE_PHASE_LEAVING;
+    return phase == TITLE_PHASE_WAITING_FOR_ART || phase == TITLE_PHASE_LEAVING;
 }
 
 float title_menu_cover_alpha(void)
@@ -894,21 +856,6 @@ static void draw_title_backdrop(float camera_x)
     draw_screen_texture(BACKDROP_NAME, -camera_x, 0.0f, SCREEN_WIDTH, 1.0f);
 }
 
-static void draw_boot_logo(void)
-{
-    const struct cached_texture *texture;
-    float width;
-    float alpha;
-
-    texture = texture_cache_use_or_start_loading(TITLE_BOOT_LOGO_NAME);
-    if (texture == NULL || texture->state != CACHED_TEXTURE_READY || texture->width == 0) {
-        return;
-    }
-    width = texture_cache_sharp_art_is_on() ? (float)texture->width * DS_PICTURE_SCALE : BOOT_LOGO_WIDTH;
-    alpha = clamp01((float)(phase_ticks < LOGO_TICKS / 2 ? phase_ticks : LOGO_TICKS - phase_ticks) / (float)LOGO_FADE_TICKS);
-    draw_screen_texture(TITLE_BOOT_LOGO_NAME, CENTRE_X - width / 2.0f, (SCREEN_HEIGHT - width * (float)texture->height / (float)texture->width) / 2.0f, width, alpha);
-}
-
 static int is_pressed(int item)
 {
     if (item != picked || item == TITLE_ITEM_RECORD) {
@@ -1051,8 +998,5 @@ void title_menu_draw(void)
     draw_cover(title_menu_cover_alpha());
     if (phase == TITLE_PHASE_SUBMENU && picked == TITLE_ITEM_CREDITS) {
         pause_options_draw_dialog(0.0f);
-    }
-    if (phase == TITLE_PHASE_LOGO) {
-        draw_boot_logo();
     }
 }

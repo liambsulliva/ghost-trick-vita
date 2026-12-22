@@ -1,72 +1,16 @@
+import json
 import os
 import re
-import struct
 import unittest
 from unittest import mock
 
 import ds_rooms
 import ds_set
-import ds_sprites
-import ds_title
 
-DS_ROM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "extracted", "ds_rom", "game.nds")
-TITLE_HEADER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "include", "title_menu.h")
-RED = bytes((255, 0, 0, 255))
-PALETTE = struct.pack("<256H", 0, 0x1f, *([0] * 254))
-TILES = bytes(64) + bytes((1,)) + bytes(63)
-
-
-def logo_map(entries):
-    return struct.pack("<%dH" % ds_title.MAP_ENTRIES, *entries, *([0] * (ds_title.MAP_ENTRIES - len(entries))))
-
-
-def pixel(pixels, x, y):
-    at = (y * ds_title.SCREEN_WIDTH + x) * 4
-    return pixels[at:at + 4]
-
-
-class FakeRecord:
-    def __init__(self):
-        self.stored = {}
-
-    def key_for(self, *parts):
-        return repr(parts)
-
-    def read_if_current(self, path, key):
-        return self.stored.get((path, key))
-
-    def store(self, path, key, data):
-        self.stored[(path, key)] = data
-
-
-class FakeSprites:
-    def __init__(self, logo_tiles=TILES):
-        self.entries = {(0, 1): PALETTE, (2, 1): logo_tiles, (2, 2): logo_map([1])}
-
-    def entry(self, block, index, language=1):
-        return self.entries[(block, index)]
-
-
-class LogoTests(unittest.TestCase):
-    def test_the_logo_places_eight_bit_tiles_and_honors_both_flips(self):
-        pixels = ds_title.logo_pixels(PALETTE, TILES, logo_map([1, 1 | ds_title.FLIP_ACROSS, 1 | ds_title.FLIP_DOWN]))
-        self.assertEqual(len(pixels), 256 * 192 * 4)
-        self.assertEqual([pixel(pixels, *at) for at in ((0, 0), (15, 0), (16, 7))], [RED] * 3)
-        self.assertEqual(sum(pixels[at:at + 4] == RED for at in range(0, len(pixels), 4)), 3)
-
-    def test_a_short_map_and_a_tile_past_the_end_are_refused(self):
-        with self.assertRaises(ds_title.TitleRefused):
-            ds_title.logo_pixels(PALETTE, TILES, bytes(8))
-        with self.assertRaises(ds_title.TitleRefused):
-            ds_title.logo_pixels(PALETTE, TILES, logo_map([2]))
-
-
-class BakeTests(unittest.TestCase):
-    def test_the_logo_is_baked_as_a_whole_screen(self):
-        self.assertEqual(ds_title.bake(FakeSprites(), FakeRecord()), (["textures/capcom_logo.gtex"], {"capcom_logo": (256, 192)}))
-
-    def test_a_broken_logo_is_left_out(self):
-        self.assertEqual(ds_title.bake(FakeSprites(bytes(64)), FakeRecord()), ([], {}))
+HERE = os.path.dirname(os.path.abspath(__file__))
+DS_ROM = os.path.join(HERE, "..", "..", "..", "extracted", "ds_rom", "game.nds")
+TITLE_HEADER = os.path.join(HERE, "..", "..", "include", "title_menu.h")
+GAME_DESCRIPTION = os.path.join(HERE, "..", "..", "tools", "assets", "game.json")
 
 
 def title_name(constant):
@@ -87,6 +31,14 @@ class TitleRoomTests(unittest.TestCase):
         self.assertEqual(ds_rooms.plate_size(entries[int(title_name("TITLE_DS_JUNKYARD_NAME").rsplit("_", 1)[1])]), (1024, 384))
 
 
+class CompanyLogoTests(unittest.TestCase):
+    #* a company logo on the way in would look like that company put the port out
+    def test_the_remastered_set_takes_no_company_logo(self):
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            entries = json.load(source)["screen_textures"]
+        self.assertFalse([entry["name"] for entry in entries if "caplogo" in entry["source"] or "capcom" in entry["name"]])
+
+
 class SetWiringTests(unittest.TestCase):
     def test_the_ds_set_lists_the_title_pictures(self):
         cartridge = mock.Mock()
@@ -95,13 +47,11 @@ class SetWiringTests(unittest.TestCase):
                 mock.patch.object(ds_set.ds_ui, "bake", return_value=([], {})), \
                 mock.patch.object(ds_set.ds_balloons, "bake", return_value=([], [], {})), \
                 mock.patch.object(ds_set.ds_phone_book, "bake", return_value=({}, [], {})), \
-                mock.patch.object(ds_set.title_wire, "bake_ds", return_value=(["textures/title_room_lines.gtex"], {"title_room_lines": (256, 146)})), \
-                mock.patch.object(ds_set.ds_title, "bake", return_value=(["textures/capcom_logo.gtex"], {"capcom_logo": (256, 192)})) as title:
+                mock.patch.object(ds_set.title_wire, "bake_ds", return_value=(["textures/title_room_lines.gtex"], {"title_room_lines": (256, 146)})):
             art = ds_set.bake_text_and_menus({"texture_paths": [], "texture_sizes": {}, "animation_texts": {}}, {"scripts": {"language": "fr"}}, {}, b"arm9", cartridge, "rom", "record", "work")
-        title.assert_called_once_with(cartridge.sprites, "record")
-        self.assertIn("textures/capcom_logo.gtex", art["texture_paths"])
         self.assertIn("textures/title_room_lines.gtex", art["texture_paths"])
-        self.assertEqual(art["texture_sizes"]["capcom_logo"], (256, 192))
+        self.assertEqual(art["texture_sizes"], {"title_room_lines": (256, 146)})
+        self.assertFalse([path for path in art["texture_paths"] if "capcom" in path])
 
 
 if __name__ == "__main__":

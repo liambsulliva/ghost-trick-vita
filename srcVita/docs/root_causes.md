@@ -4132,14 +4132,6 @@ The longer English string sets the span. Nine characters including spaces and pu
 
 `test_core_labels.c` checks the boundaries, a pan, a shifted origin, Swap and both spans. `test_core_labels.py` checks the counts across the table. A Mac renderer check matched the side, bend and span in all 220 measurements in `look/labelLines.tsv`. The sample covers 12 combinations and does not identify the other two assets.
 
-### 506. The title opened without the boot logo
-
-`GOTO TITLE` and boot both push pLogo before pGameTitle. Its sequence `func_ov001_020d3b60` shows two pages, each with a 15-tick fade in, a 90-tick hold and a 15-tick fade out. Page one is the Capcom logo. Page two has the Nintendo licence line and the Mobiclip logo. Neither is true of the port, so it shows page one only. The PC version shows the Capcom logo and then the RE Engine's, which the port leaves out for the same reason.
-
-`title_menu_open_after_the_logo` shows the logo with native's timing. The DS set takes it from the cartridge (`ds_title.py`), and the remastered set takes the remaster's own (`capcom_logo` in `screen_textures`), drawn at the size the PC version uses. The title's art and the renderer's warm-up load behind it. Native lets a press end the hold only when a flag is set (`data_020cff60[0x10]`), and the port always allows it. A set without the logo opens the title at once. Boot and the end of the story show it. The pause menu's Title entry and a change of art set do not.
-
-Guard: `tests/unit/test_title_menu.c` checks the fades, that the title's art is ready before the logo ends, that a press or a tap ends it and picks nothing, and a set with no logo. `tests/integration/test_viewer_app.c` checks that boot shows it and a change of art set does not.
-
 ### 507. Older sets stopped reading the preload list at the first sound
 
 Chapters 5 and 6 logged `script_table_invalid name=chain` just after reading `chain.preload`. The installed DS and Remastered sets both list sounds there. After the switch to scene audio in root 474, the reader rejected the first sound and skipped every row after it.
@@ -5562,6 +5554,21 @@ The two DS clips now last 11 ticks longer (`PLAY_LOADS` in `ds_ui_clips.py`), an
 The class: every "Trick Time!" and "Trace Complete!" in the DS set. The Remastered set keeps the PC's timing.
 
 Guard: `test_ds_ui_clips.py` checks the length of all four banners, and one mutation covers it.
+
+### 701. The DS time label kept its black plate over the room
+
+"4 Minutes Before Death" stood on a black pill at the left of the DS look. `func_02040cc0` puts sprite 0x807f on the cartridge's top screen, which is dark there, so the letters are painted on their own plate with a grey rim. The port has one screen and draws the label over the room. PC shows the letters alone at 0:19:10.
+
+The converter now takes the letters off the plate (`off_a_plate` in `game.json`, `letters_off_a_plate` in `ds_ui.py`):
+
+- **Letters:** how bright a pixel is above the plate becomes its opacity, so the edges stay smooth. The "4" stays red and the words white.
+- **Rim:** everything within two pixels of the outside goes, with any specks the rim leaves behind.
+- **Outline:** a dark outline one pixel wide, with a fainter one around it, keeps the words readable over a bright room.
+- **Spanish:** its letters have clear holes that only looked right on a black screen. They now fill with the outline's dark.
+
+The class: every DS picture that was made for the top screen. A sweep of all the DS set's pictures found no other one with its backing still on. The dark square behind the small portrait beside a thought is on the cartridge too, over the room, so it stays.
+
+Guard: `test_ds_ui.py` checks the letters, the rim and the outline. With the cartridge at hand, it also fails in all five languages when one flat colour fills half of any picture that isn't listed as flat on purpose. Eight mutations cover it.
 
 ## Still open
 

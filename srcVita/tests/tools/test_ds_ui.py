@@ -1,3 +1,4 @@
+import collections
 import json
 import os
 import re
@@ -7,8 +8,12 @@ import unittest
 
 import asset_writers
 import bake_record
+import ds_rom
+import ds_sprites
 import ds_textures
 import ds_ui
+import ds_ui_pack
+import test_ds_effect_movies
 
 RED = bytes((255, 0, 0, 255))
 BLUE = bytes((0, 0, 255, 255))
@@ -71,6 +76,23 @@ class ComposeTests(unittest.TestCase):
         source = image(2, 1, [bytes((250, 250, 250, 255)), bytes((70, 12, 12, 255))])
         _, _, rgba = ds_ui.compose({"width": 2, "height": 1, "parts": [{"texture": 1, "cut_out": rule}]}, lambda index, opaque: source)
         self.assertEqual(pixel(rgba, 2, 1, 0), bytes((12, 12, 12, 127)))
+
+    def test_letters_leave_their_plate_and_rim_and_keep_a_thin_dark_outline(self):
+        plate, rim, white, half, red, hole = (bytes((8, 8, 8, 255)), bytes((115, 115, 115, 255)), bytes((255, 255, 255, 255)), bytes((131, 131, 131, 255)), bytes((255, 0, 0, 255)), CLEAR)
+        rows = [[plate] * 15 + [rim, rim, CLEAR] for _ in range(13)]
+        for row in (0, 1, 11, 12):
+            rows[row] = [rim] * 17 + [CLEAR]
+        rows[10][14] = rim
+        rows[6][0], rows[6][8], rows[6][9], rows[6][7] = red, white, hole, half
+        source = image(18, 13, [color for row in rows for color in row])
+        width, height, rgba = ds_ui.letters_off_a_plate(source, {"plate": 8, "rim": 2})
+        self.assertEqual((width, height), (22, 17))
+        at = lambda x, y: pixel(rgba, width, x + 2, y + 2)
+        self.assertEqual([at(0, 6), at(8, 6)], [red, white])
+        self.assertEqual([at(9, 6), at(8, 5), at(-1, 5)], [plate] * 3)
+        self.assertEqual(at(7, 6), half)
+        self.assertEqual(at(8, 4), bytes((8, 8, 8, 102)))
+        self.assertEqual([at(8, 3), at(0, 3), at(16, 6), at(15, 9), at(14, 10), at(13, 9), at(3, 12), at(17, 6)], [CLEAR] * 8)
 
     def test_the_title_logo_leaves_the_backdrop_out_of_its_rim(self):
         with open(os.path.join(os.path.dirname(ds_ui.__file__), "game.json")) as source:
@@ -137,6 +159,37 @@ class BakeTests(unittest.TestCase):
         self.assertEqual(len(pack.asked), 1)
         ds_ui.bake(descriptions, pack, 2, record)
         self.assertEqual(pack.asked[-1], (7, 2, False))
+
+
+class BackingTests(unittest.TestCase):
+    FLAT_SHARE_MOST = 0.5
+    FLAT_ON_PURPOSE = {
+        "phone_strip": "the edge of a split phone view",
+        "film_strip": "the edge of a film",
+        "talk_box_top": "a talk box",
+        "talk_box_bottom": "a talk box",
+        "rewind_button": "a button",
+        "swirl_particle": "a flat dot",
+        "ui_tap_balloon": "a balloon",
+        "soul_blob": "the core's flat disc",
+    }
+
+    @unittest.skipUnless(os.path.exists(test_ds_effect_movies.ROM_PATH), "needs the cartridge")
+    def test_no_ds_picture_drawn_over_a_room_keeps_the_plate_it_had_on_the_top_screen(self):
+        with ds_rom.DsRom(test_ds_effect_movies.ROM_PATH) as rom:
+            textures = ds_textures.TexturePack(rom.read_file(ds_textures.PACK_PATH))
+            sprites, arm9 = ds_sprites.read_rom(rom)
+        pack = ds_ui_pack.UiPack(textures, ds_sprites.SpritePack(sprites), arm9)
+        with open(GAME_DESCRIPTION, encoding="utf-8") as source:
+            descriptions = json.load(source)["ds_textures"]
+        for description in descriptions:
+            if description["name"] in self.FLAT_ON_PURPOSE:
+                continue
+            for language in sorted(ds_textures.LANGUAGE_NUMBERS.values()):
+                width, _, rgba = ds_ui.trimmed(ds_ui.compose(description, lambda index, opaque: pack.texture(index, language, not opaque)))
+                colors = collections.Counter(rgba[place:place + 3] for place in range(0, len(rgba), 4) if rgba[place + 3] == 255)
+                share = max(colors.values(), default=0) * 4 / len(rgba)
+                self.assertLess(share, self.FLAT_SHARE_MOST, "%s in language %d" % (description["name"], language))
 
 
 class DescriptionTests(unittest.TestCase):

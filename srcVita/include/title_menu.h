@@ -15,7 +15,6 @@
 #define TITLE_HD_GHOST_JUNKYARD_NAME "st01-01-soul"
 #define TITLE_HD_BODY_NAME "st01_cicel_003_00"
 #define TITLE_HD_GHOST_BODY_NAME TITLE_HD_BODY_NAME TEXTURE_CACHE_GRAYSCALE_SUFFIX
-#define TITLE_BOOT_LOGO_NAME "capcom_logo"
 #define TITLE_CURSOR_SOUND_KIND 1
 #define TITLE_PICK_SOUND_KIND 26
 
@@ -33,8 +32,6 @@ enum title_menu_item {
 
 enum title_menu_phase {
     TITLE_PHASE_CLOSED,
-    TITLE_PHASE_WAITING_FOR_LOGO,
-    TITLE_PHASE_LOGO,
     TITLE_PHASE_WAITING_FOR_ART,
     TITLE_PHASE_SHOWING,
     TITLE_PHASE_PANNING_OUT,
@@ -59,7 +56,6 @@ void title_menu_use(title_save_check_function has_save, title_save_check_functio
 void title_menu_use_sound(title_sound_function play);
 int title_menu_is_ready(void);
 void title_menu_open(void);
-void title_menu_open_after_the_logo(void);
 void title_menu_close(void);
 int title_menu_is_open(void);
 int title_menu_shows(int item);

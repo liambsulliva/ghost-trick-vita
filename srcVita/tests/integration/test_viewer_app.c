@@ -2526,22 +2526,20 @@ static void test_the_app_boots_into_the_title_screen_and_new_game_starts_the_ope
     viewer_app_stop();
 }
 
-static void test_boot_shows_the_logo_and_an_art_set_switch_does_not(void)
+static void test_boot_opens_straight_on_the_title(void)
 {
+    int frame;
+
     set_up_platform();
     set_up_title_assets(1);
     add_texture("capcom_logo", 560, 124);
     viewer_app_start("assets");
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_LOGO);
-    run_frames(10);
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_LOGO);
-    viewer_app_keep_settings_for_switch();
-    viewer_app_stop();
-    viewer_app_start("assets");
     CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_ART);
-    viewer_app_stop();
-    viewer_app_start("assets");
-    CHECK_INT(title_menu_phase(), TITLE_PHASE_WAITING_FOR_LOGO);
+    for (frame = 0; frame < 60 && title_menu_phase() != TITLE_PHASE_SHOWING; frame++) {
+        run_frames(1);
+    }
+    CHECK_INT(title_menu_phase(), TITLE_PHASE_SHOWING);
+    CHECK(strstr(log_text(), "capcom_logo") == NULL);
     viewer_app_stop();
 }
 
@@ -3498,8 +3496,8 @@ int main(void)
     test_a_scene_the_plan_did_not_expect_drops_the_prepared_animations();
     test_stopping_while_the_next_animations_are_parsed_waits_and_frees_them();
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
-    test_boot_shows_the_logo_and_an_art_set_switch_does_not();
     test_a_start_reads_ahead_while_its_tables_load_and_never_waits_long();
+    test_boot_opens_straight_on_the_title();
     test_a_chapter_pick_waits_for_the_song_of_the_scene_it_leads_to();
     test_the_titles_own_sounds_are_read_before_the_other_system_sounds();
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();
