@@ -480,6 +480,8 @@ void script_talk_open(struct script_machine *machine, const char *label)
         return;
     }
     machine->soul.a_trick_is_playing_out = 0;
+    //* native func_02014a8c marks the pan under way, so the camera keeps moving behind the talk
+    machine->pan_moves_during_the_pause = 1;
     machine->pause_bit = 1;
     machine->talk_is_open = 1;
     //* native func_02014a8c puts the new message in the old one's place, so the old one's close goes with it

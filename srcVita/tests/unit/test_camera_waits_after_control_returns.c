@@ -1,5 +1,6 @@
 #include <string.h>
 #include "script_machine.h"
+#include "script_talk.h"
 #include "test_support.h"
 
 #define ROOM_WIDTH 1024
@@ -9,6 +10,11 @@
 #define TICKS_HELD_STILL 3
 #define TICKS_TO_GATHER_SPEED 20
 #define TICKS_IN_A_FILM 140
+#define DS_ROOM_WIDTH 256
+#define SEA_HEIGHT 576
+#define DEEPEST_CAMERA_Y 384
+#define TICKS_BEFORE_THE_TALK 40
+#define OP_PAN 0xc7
 
 static struct script_machine machine;
 static const struct script_outputs no_outputs;
@@ -117,8 +123,46 @@ static void test_only_a_pan_already_under_way_waits_for_the_pause(void)
     CHECK_INT(machine.pan_ticks_left, left);
 }
 
+//* st14_game060 pans down a sea at 0.375 pixels a tick, waits 40 ticks and opens a talk over it
+static void test_a_pan_keeps_moving_behind_a_talk(void)
+{
+    static const char book_text[] =
+        "glyph 0 0 8 8 0 0 8\n"
+        "talk sinking\n"
+        "page - 0 0 0 0 1 0\n"
+        "line 0 0 3 0 0 0\n";
+    static struct script_talk_book book;
+    const unsigned int down_the_sea[] = { 0, SEA_HEIGHT, 1536, 0 };
+    struct script_vm vm;
+    int ticks_left;
+    int tick;
+
+    memset(&vm, 0, sizeof(vm));
+    start_a_demo_with_a_far_core();
+    CHECK(script_talk_book_parse(book_text, sizeof(book_text) - 1, &book));
+    machine.talk_book = &book;
+    machine.room_bounds[0].width = DS_ROOM_WIDTH;
+    machine.room_bounds[0].height = SEA_HEIGHT;
+    script_ops_view_run(&machine, &vm, OP_PAN, down_the_sea);
+    CHECK_INT(machine.pan_is_active, 1);
+    for (tick = 0; tick < TICKS_BEFORE_THE_TALK; tick++) {
+        script_machine_update_camera(&machine);
+    }
+    ticks_left = machine.pan_ticks_left;
+    script_talk_open(&machine, "sinking");
+    CHECK_INT(machine.pause_bit, 1);
+    script_machine_update_camera(&machine);
+    CHECK_INT(machine.pan_ticks_left, ticks_left - 1);
+    for (tick = 1; tick < ticks_left; tick++) {
+        script_machine_update_camera(&machine);
+    }
+    CHECK_INT(machine.pan_is_active, 0);
+    CHECK_INT(machine.camera_y, DEEPEST_CAMERA_Y);
+}
+
 int main(void)
 {
+    test_a_pan_keeps_moving_behind_a_talk();
     test_only_a_pan_already_under_way_waits_for_the_pause();
     test_the_camera_stays_where_a_memory_film_put_it();
     test_the_camera_stays_under_the_swirl();

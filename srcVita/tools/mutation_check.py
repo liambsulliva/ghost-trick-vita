@@ -378,6 +378,7 @@ MUTATIONS = [
     ("src/app/phone_split.c", "request->opens_from_the_right ? 0.0f : HALF_A_DS_SCREEN", "HALF_A_DS_SCREEN"),
     ("src/app/phone_split.c", "    if (request->places_the_picture) {", "    if (0) {"),
     ("src/app/script_talk.c", "    machine->talk_close_at = NO_CLOSE_IS_DUE;\n    talk->phase = SCRIPT_TALK_OPENING;", "    talk->phase = SCRIPT_TALK_OPENING;"),
+    ("src/app/script_talk.c", "    machine->pan_moves_during_the_pause = 1;\n", ""),
     ("src/app/script_talk.c", "    return machine->talk_is_open;\n", "    return machine->talk_is_open && machine->talk.phase != SCRIPT_TALK_WAITING;\n"),
     ("src/app/script_talk.c", "talk->message != NULL && !talk->close_was_asked_for && ", "talk->message != NULL && "),
     ("src/app/script_talk.c", "page->pace == SCRIPT_TALK_IS_A_PICTURE && talk->glyphs_shown > 0", "page->pace == SCRIPT_TALK_IS_A_PICTURE"),
