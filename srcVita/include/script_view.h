@@ -17,7 +17,7 @@ void script_view_soul_changed(int is_on, int with_effect);
 void script_view_cursor_moved(int is_shown, float x, float y, float from_x, float from_y, int motion);
 void script_view_soul_start_pulsed(float x, float y, float opacity);
 void script_view_flame_changed(const struct script_ghost_flame *flame);
-void script_view_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity);
+void script_view_core_marked(int object_index, int slot, float x, float y, enum script_core_color color, float opacity);
 void script_view_hint_changed(const struct script_hint_view *view);
 void script_view_soul_flash_changed(float alpha);
 void script_view_film_frame_changed(int is_on, int with_slide);
@@ -52,7 +52,7 @@ void script_view_effect_scale_ramp_started(const char *name, int ticks, float sc
 void script_view_phone_split_spawned(const struct script_effect_row *row, const char *name, const struct phone_split_spawn *spawn);
 void script_view_effect_signalled(const char *name);
 void script_view_exchange_changed(const struct script_exchange_picture *picture);
-void script_view_chain_moved(const float *x, const float *y, int is_out);
+void script_view_chain_moved(const struct soul_chain *chain, int is_out);
 int script_view_soul_screen_position(float *x, float *y);
 void script_view_advance(void);
 void script_view_draw_on_world(void);

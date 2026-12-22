@@ -254,7 +254,7 @@ static void check_the_strands(struct renderer_rect *widest)
         }
         strand = strand + 1;
         width = sqrtf(draw->first_piece.width * draw->first_piece.width + draw->first_piece.height * draw->first_piece.height);
-        CHECK_INT((int)(width * 6.0f + 0.5f), 32 * strand);
+        CHECK_INT((int)(width * 6.0f + 0.5f), 36 * strand);
         CHECK(draw->color.red == 1.0f && draw->color.green == 1.0f && draw->color.blue == 0.0f);
         CHECK(draw->screen_area.width > 90.0f * PIXELS_PER_DS_PIXEL && draw->screen_area.width < 130.0f * PIXELS_PER_DS_PIXEL);
         *widest = draw->screen_area;

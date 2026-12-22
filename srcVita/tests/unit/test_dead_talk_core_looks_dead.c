@@ -13,7 +13,7 @@
 static struct script_machine machine;
 static struct script_outputs outputs;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 16];
-static int core_marked_dead[3];
+static int core_color[3];
 static int object_styled_dead[3];
 
 static void put_u16(unsigned char *at, unsigned int value)
@@ -22,14 +22,14 @@ static void put_u16(unsigned char *at, unsigned int value)
     at[1] = (unsigned char)(value >> 8);
 }
 
-static void note_core(int object_index, int slot, float x, float y, int is_dead, float opacity)
+static void note_core(int object_index, int slot, float x, float y, enum script_core_color color, float opacity)
 {
     (void)slot;
     (void)x;
     (void)y;
     (void)opacity;
     if (object_index >= 0 && object_index < 3) {
-        core_marked_dead[object_index] = is_dead;
+        core_color[object_index] = (int)color;
     }
 }
 
@@ -72,7 +72,7 @@ static void start_in_the_ghost_view(unsigned int corpse_class, int corpse_is_mar
     memset(&outputs, 0, sizeof(outputs));
     outputs.soul_core_marked = note_core;
     outputs.soul_object_styled = note_style;
-    memset(core_marked_dead, -1, sizeof(core_marked_dead));
+    memset(core_color, -1, sizeof(core_color));
     memset(object_styled_dead, -1, sizeof(object_styled_dead));
     script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
     CHECK(script_machine_add_source(&machine, "a", scene, SCRIPT_FILE_HEADER_SIZE + sizeof(words) / sizeof(words[0]) * 2, NULL));
@@ -90,25 +90,25 @@ static void start_in_the_ghost_view(unsigned int corpse_class, int corpse_is_mar
     script_soul_step_before_tasks(&machine);
 }
 
-static void test_a_dead_talk_body_shows_a_corpse_core_without_the_script_marking_it(void)
+static void test_a_dead_talk_body_shows_the_orange_core_without_the_script_marking_it(void)
 {
     start_in_the_ghost_view(DEAD_TALK_GIMMICK_CLASS_ID, 0);
-    CHECK_INT(core_marked_dead[CORPSE], 1);
+    CHECK_INT(core_color[CORPSE], SCRIPT_CORE_DEAD_TALK);
     CHECK_INT(object_styled_dead[CORPSE], 1);
-    CHECK_INT(core_marked_dead[LAMP], 0);
+    CHECK_INT(core_color[LAMP], SCRIPT_CORE_PLAIN);
     CHECK_INT(object_styled_dead[LAMP], 0);
 }
 
 static void test_a_body_the_script_marks_dead_still_shows_a_corpse_core(void)
 {
     start_in_the_ghost_view(0, 1);
-    CHECK_INT(core_marked_dead[CORPSE], 1);
+    CHECK_INT(core_color[CORPSE], SCRIPT_CORE_CORPSE);
     CHECK_INT(object_styled_dead[CORPSE], 1);
 }
 
 int main(void)
 {
-    test_a_dead_talk_body_shows_a_corpse_core_without_the_script_marking_it();
+    test_a_dead_talk_body_shows_the_orange_core_without_the_script_marking_it();
     test_a_body_the_script_marks_dead_still_shows_a_corpse_core();
     return test_finish("unit/dead_talk_core_looks_dead");
 }

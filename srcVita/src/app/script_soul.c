@@ -43,9 +43,6 @@
 #define DEAD_TRICK_MUSIC_STOP_FADE_TICKS 0
 #define SOUL_POSSESSION_FLASH_TICKS 18
 #define SOUL_POSSESSION_SPARK_TICKS 148
-#define SOUL_STREAM_DS_PIXELS_PER_TICK 6
-#define SOUL_STREAM_TICKS_LEAST 8
-#define SOUL_STREAM_TICKS_MOST 20
 #define TRICK_ACTION_AFTER_TICKS 8
 #define TIME_JUMP_AFTER_TICKS 30
 #define GAME_OVER_MENU_TICKS 60
@@ -211,6 +208,15 @@ static int core_starts_a_talk_when_reached(const struct script_machine *machine,
     return core_is_a_dead_talk_gimmick(machine, object_index) || (object_holds_the_other_ghost(machine, object_index) && the_scene_holds_a_core_talk(machine) && !the_soul_has_heard_this_core_from_here(machine, object_index));
 }
 
+//* native func_0205d0d4 asks for a dead talk body before it asks for a corpse
+static enum script_core_color core_color(const struct script_machine *machine, int object_index)
+{
+    if (core_is_a_dead_talk_gimmick(machine, object_index)) {
+        return SCRIPT_CORE_DEAD_TALK;
+    }
+    return machine->objects[object_index].is_dead ? SCRIPT_CORE_CORPSE : SCRIPT_CORE_PLAIN;
+}
+
 static int core_leaps_when_reached(const struct script_machine *machine, int object_index)
 {
     return machine->objects[object_index].is_dead && !core_is_a_dead_talk_gimmick(machine, object_index);
@@ -240,7 +246,7 @@ static void arrive_at_core(struct script_machine *machine, int object_index, int
     soul->corpse_object = NO_CORE;
     machine->active_core_name = machine->objects[object_index].name;
     if (soul->is_on) {
-        soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS;
+        soul->mark_age_ticks = 0;
     }
     if (machine->outputs->marked != NULL) {
         machine->outputs->marked("core", machine->objects[object_index].name);
@@ -256,17 +262,6 @@ static void arrive_at_core(struct script_machine *machine, int object_index, int
         }
     }
     soul->touch_drags_the_tip = 0;
-}
-
-static int stream_ticks_for_distance(float distance)
-{
-    int ticks;
-
-    ticks = (int)(distance / (float)SOUL_STREAM_DS_PIXELS_PER_TICK);
-    if (ticks < SOUL_STREAM_TICKS_LEAST) {
-        return SOUL_STREAM_TICKS_LEAST;
-    }
-    return ticks > SOUL_STREAM_TICKS_MOST ? SOUL_STREAM_TICKS_MOST : ticks;
 }
 
 static void start_dead_trick_light(struct script_machine *machine)
@@ -292,11 +287,10 @@ static void finish_dead_trick_light(struct script_machine *machine)
     script_machine_start_music(machine, DEAD_TRICK_MUSIC_ID);
 }
 
+//* only a dead core still takes the lightning, a live one gets the chain
 static void drag_soul_to(struct script_machine *machine, int object_index, int slot)
 {
     struct script_soul *soul;
-    float target_x;
-    float target_y;
 
     soul = &machine->soul;
     if (soul->drag_ticks_left > 0) {
@@ -311,11 +305,10 @@ static void drag_soul_to(struct script_machine *machine, int object_index, int s
         return;
     }
     core_position(machine, soul->active_object, soul->active_slot, &soul->drag_from_x, &soul->drag_from_y);
-    core_position(machine, object_index, slot, &target_x, &target_y);
     soul->drag_object = object_index;
     soul->drag_slot = slot;
     soul->drag_is_a_reach = 0;
-    soul->drag_stream_ticks = machine->objects[object_index].is_dead ? SOUL_LIGHTNING_TICKS : stream_ticks_for_distance(sqrtf((target_x - soul->drag_from_x) * (target_x - soul->drag_from_x) + (target_y - soul->drag_from_y) * (target_y - soul->drag_from_y)));
+    soul->drag_stream_ticks = SOUL_LIGHTNING_TICKS;
     soul->drag_ticks_left = SOUL_BEAM_TICKS + soul->drag_stream_ticks;
 }
 
@@ -347,7 +340,7 @@ void script_soul_travel_to_core(struct script_machine *machine, int object_index
     if (soul->active_object == object_index && soul->active_slot == slot) {
         return;
     }
-    if (the_chain_can_touch(machine, object_index, slot)) {
+    if (the_chain_can_touch(machine, object_index, slot) && (machine->objects[object_index].is_dead || !soul->is_on || soul->active_object == NO_CORE || machine->auto_press == SCRIPT_AUTO_FAST)) {
         drag_soul_to(machine, object_index, slot);
         return;
     }
@@ -466,8 +459,6 @@ static void report_the_flames(struct script_machine *machine)
         flame.is_dim = !is_bright;
         flame.is_under_the_dark = rules->cores_are_under_the_dark;
         if (flame.is_shown && !flame.is_active) {
-            //* native func_0205c250 draws a waiting flame on its own, so a swap or a joined corpse takes only the dot
-            flame.has_core = object_can_be_a_core(&machine->objects[object], slot) && !script_exchange_draws_the_core(machine, object, slot) && !script_soul_is_joined_to_a_corpse(machine);
             core_position(machine, object, slot, &flame.x, &flame.y);
         }
         machine->outputs->soul_flame_changed(&flame);
@@ -501,31 +492,25 @@ static void report_soul_view(struct script_machine *machine)
             core_position(machine, soul->drag_object, soul->drag_slot, &target_x, &target_y);
             if (soul->drag_ticks_left > soul->drag_stream_ticks) {
                 machine->outputs->soul_cursor_moved(1, soul->drag_from_x, soul->drag_from_y, target_x, target_y, SCRIPT_SOUL_BEAM);
-            } else if (soul->drag_is_a_reach || machine->objects[soul->drag_object].is_dead) {
-                machine->outputs->soul_cursor_moved(1, soul->drag_from_x, soul->drag_from_y, target_x, target_y, SCRIPT_SOUL_LIGHTNING);
             } else {
-                float along;
-
-                along = 1.0f - (float)soul->drag_ticks_left / (float)soul->drag_stream_ticks;
-                machine->outputs->soul_cursor_moved(1, soul->drag_from_x + (target_x - soul->drag_from_x) * along, soul->drag_from_y + (target_y - soul->drag_from_y) * along, soul->drag_from_x, soul->drag_from_y, SCRIPT_SOUL_STREAM);
+                machine->outputs->soul_cursor_moved(1, soul->drag_from_x, soul->drag_from_y, target_x, target_y, SCRIPT_SOUL_LIGHTNING);
             }
         } else if (soul->is_on && !is_joined && !is_swapping && soul->active_object != NO_CORE) {
-            float flame_x;
-            float flame_y;
+            float core_x;
+            float core_y;
 
-            flame_x = soul->chain.trail_x[0];
-            flame_y = soul->chain.trail_y[0];
+            core_position(machine, soul->active_object, soul->active_slot, &core_x, &core_y);
             if (soul->tip_is_out) {
-                machine->outputs->soul_cursor_moved(1, flame_x, flame_y, soul->tip_x, soul->tip_y, SCRIPT_SOUL_BEAM);
+                machine->outputs->soul_cursor_moved(1, core_x, core_y, soul->tip_x, soul->tip_y, SCRIPT_SOUL_BEAM);
             } else {
-                machine->outputs->soul_cursor_moved(1, flame_x, flame_y, flame_x, flame_y, SCRIPT_SOUL_RESTING);
+                machine->outputs->soul_cursor_moved(1, core_x, core_y, core_x, core_y, SCRIPT_SOUL_RESTING);
             }
         } else {
             machine->outputs->soul_cursor_moved(0, 0.0f, 0.0f, 0.0f, 0.0f, SCRIPT_SOUL_RESTING);
         }
     }
     if (machine->outputs->soul_chain_moved != NULL) {
-        machine->outputs->soul_chain_moved(soul->chain.x, soul->chain.y, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
+        machine->outputs->soul_chain_moved(&soul->chain, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
     script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
@@ -574,7 +559,7 @@ static void report_soul_view(struct script_machine *machine)
                 continue;
             }
             core_position(machine, index, slot, &x, &y);
-            machine->outputs->soul_core_marked(index, slot, x, y, core_is_for_the_dead(machine, index), core_mark_opacity(&machine->objects[index].actor));
+            machine->outputs->soul_core_marked(index, slot, x, y, core_color(machine, index), core_mark_opacity(&machine->objects[index].actor));
         }
     }
     soul->view_objects_are_colored = 1;
@@ -1054,14 +1039,21 @@ static void hold_the_chain_where_it_was_sent(struct script_machine *machine)
     float core_y;
 
     soul = &machine->soul;
-    soul->chain_pick_object = NO_CORE;
     soul->tip_input_is_held = 0;
     core_position(machine, soul->chain_sent_object, soul->chain_sent_slot, &core_x, &core_y);
-    soul_chain_aim(&soul->chain, core_x, core_y, script_soul_reach(machine));
+    soul->chain_pick_object = NO_CORE;
+    if (the_chain_can_touch(machine, soul->chain_sent_object, soul->chain_sent_slot)) {
+        soul->chain_pick_object = soul->chain_sent_object;
+        soul->chain_pick_slot = soul->chain_sent_slot;
+    }
+    soul_chain_send(&soul->chain, core_x, core_y, script_soul_reach(machine) + (soul->chain_pick_object != NO_CORE ? SOUL_TIP_PICKUP_NEAR : 0.0f));
     soul_chain_step(&soul->chain);
     soul->tip_x = soul->chain.x[SOUL_CHAIN_TIP];
     soul->tip_y = soul->chain.y[SOUL_CHAIN_TIP];
     soul->tip_is_out = 1;
+    if (soul->chain_pick_object != NO_CORE && soul->chain.state == SOUL_CHAIN_AIMING && soul_chain_tip_is_at_head(&soul->chain)) {
+        jump_to_picked_core(machine);
+    }
 }
 
 static void move_soul_tip(struct script_machine *machine)
@@ -2893,6 +2885,17 @@ static void pan_the_ghost_view(struct script_machine *machine)
     soul->view_was_panned = 1;
 }
 
+//* native func_02032914 follows the tip through a jump, for as long as the player holds the stick or the pen
+static int the_player_holds_the_chain_out(const struct script_machine *machine)
+{
+    const struct script_soul *soul;
+    int input_is_held;
+
+    soul = &machine->soul;
+    input_is_held = soul->held_x != 0.0f || soul->held_y != 0.0f || (soul->touch_is_down && (soul->touch_drags_the_tip || soul->drag_carries_on));
+    return soul->is_on && input_is_held && !soul->dead_core_holds_the_tip && soul->drag_ticks_left == 0 && !script_exchange_is_on(machine) && !a_scripted_event_holds_the_soul(machine) && (soul->tip_is_out || soul->drag_carries_on);
+}
+
 static void follow_core_with_camera(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -2920,7 +2923,7 @@ static void follow_core_with_camera(struct script_machine *machine)
 
         core_position(machine, soul->reached_object, soul->reached_slot, &reached_x, &reached_y);
         follow_core_in_ghost_view(machine, (core_x + reached_x) / 2.0f, (core_y + reached_y) / 2.0f);
-    } else if (soul->is_on && soul->tip_input_is_held && soul->tip_is_out && !soul->view_was_panned) {
+    } else if (the_player_holds_the_chain_out(machine) && !soul->view_was_panned) {
         follow_point_in_ghost_view(machine, soul->tip_x, soul->tip_y, GHOST_TIP_FOLLOW_LEFT, GHOST_TIP_FOLLOW_RIGHT, GHOST_TIP_FOLLOW_TOP, GHOST_TIP_FOLLOW_BOTTOM);
     } else if (soul->is_on && !soul->view_was_panned) {
         follow_core_in_ghost_view(machine, core_x, core_y);

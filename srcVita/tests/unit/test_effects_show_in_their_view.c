@@ -277,6 +277,8 @@ static int last_draw_this_wide(int width)
 static void draw_a_core_and_a_flame_beside_a_beam(int is_ds_art, int is_under_the_dark)
 {
     struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1, .is_under_the_dark = is_under_the_dark };
+    struct soul_chain chain;
+    int tick;
 
     put_up_a_beam(0x20);
     fake_files_add_rgba_texture("assets/textures/soul_glow.gtex", GLOW_SIDE, GLOW_SIDE);
@@ -286,6 +288,11 @@ static void draw_a_core_and_a_flame_beside_a_beam(int is_ds_art, int is_under_th
     texture_cache_use_sharp_art(is_ds_art);
     script_view_cursor_moved(1, 100.0f, 100.0f, 100.0f, 100.0f, SCRIPT_SOUL_RESTING);
     script_view_flame_changed(&flame);
+    soul_chain_rest_at(&chain, 100.0f, 100.0f);
+    script_view_chain_moved(&chain, 0);
+    for (tick = 0; tick < 30; tick++) {
+        script_view_advance();
+    }
     script_view_core_marked(0, 0, 10.0f, 150.0f, 0, 1.0f);
     fake_renderer_clear_draws();
     script_view_draw_on_world();
@@ -300,8 +307,8 @@ static void test_a_script_puts_the_cores_behind_the_spotlights_darkness(void)
     draw_a_core_and_a_flame_beside_a_beam(0, 0);
     CHECK(first_draw_this_wide(GLOW_SIDE) > draw_index(1) && first_draw_this_wide(FLAME_SIDE) > draw_index(0));
     draw_a_core_and_a_flame_beside_a_beam(0, 1);
-    CHECK_INT(first_draw_this_wide(GLOW_SIDE), last_draw_this_wide(GLOW_SIDE));
-    CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(1) && draw_index(1) < draw_index(0));
+    CHECK(first_draw_this_wide(GLOW_SIDE) < draw_index(1) && draw_index(1) < draw_index(0));
+    CHECK(last_draw_this_wide(GLOW_SIDE) > draw_index(0));
     CHECK(first_draw_this_wide(FLAME_SIDE) > draw_index(0));
     draw_a_core_and_a_flame_beside_a_beam(1, 0);
     CHECK(first_draw_this_wide(GLOW_SIDE) > draw_index(1));
