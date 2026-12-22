@@ -9,6 +9,7 @@
 #define TICKS_TO_OPEN 40
 #define SOUL_BALLOON_SLOT 1
 #define FOREVER 0xffffu
+#define A_FLAG 0x19
 
 static struct script_machine machine;
 static struct script_talk_book book;
@@ -125,6 +126,40 @@ static void open_a_balloon_that_sends(unsigned int ticks)
     run_script(words, count);
 }
 
+static void open_a_balloon_that_sets_a_flag(unsigned int ticks)
+{
+    unsigned int words[WORD_MAX];
+    unsigned int count;
+
+    count = 0;
+    words[count++] = 0x4f;
+    words[count++] = A_FLAG;
+    words[count++] = 0;
+    words[count++] = ticks;
+    words[count++] = 1;
+    words[count++] = 0x1547;
+    words[count++] = 0;
+    words[count++] = 0x2f;
+    words[count++] = 6000;
+    words[count++] = 0x0;
+    run_script(words, count);
+}
+
+static void test_tapping_an_op_4f_balloon_sets_its_flag(void)
+{
+    open_a_balloon_that_sets_a_flag(320);
+    CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].in_use, 1);
+    CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].timer, 320);
+    CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].kind, SCRIPT_BALLOON_KIND_TAP_MARKS);
+    CHECK_INT(script_flags_read(&machine.flags, A_FLAG), 0);
+    script_balloons_tap(&machine, SCRIPT_TAP_GROUP_RIGHT);
+    CHECK_INT(script_flags_read(&machine.flags, A_FLAG), 1);
+    CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].in_use, 0);
+    CHECK_INT(machine.talk.phase, SCRIPT_TALK_CLOSED);
+    open_a_balloon_that_sets_a_flag(0);
+    CHECK_INT(machine.balloons[SOUL_BALLOON_SLOT].in_use, 0);
+}
+
 static void test_a_script_with_no_actor_opens_the_soul_s_balloon(void)
 {
     open_a_balloon_that_sends(FOREVER);
@@ -217,5 +252,6 @@ int main(void)
     test_a_balloon_opened_for_no_time_only_closes_the_one_there();
     test_tapping_a_balloon_that_talks_opens_its_talk();
     test_tapping_an_op_45_balloon_opens_its_talk_and_follows_its_owner();
+    test_tapping_an_op_4f_balloon_sets_its_flag();
     return test_finish("unit/soul_balloon");
 }

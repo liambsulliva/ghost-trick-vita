@@ -5,8 +5,9 @@ import numpy as np
 import asset_writers
 import bake_record
 import ds_sprites
+import ds_textures
 
-CODE_FILES = ["ds_phone_book.py", "ds_sprites.py", "asset_writers.py"]
+CODE_FILES = ["ds_phone_book.py", "ds_sprites.py", "ds_textures.py", "asset_writers.py"]
 TEXTURE_FOLDER = "textures"
 SHEET_NAME = "ds_phone_book"
 TABLE_PATH = "pause/phone_book.txt"
@@ -26,7 +27,14 @@ REVEAL_COUNT = LEVEL_COUNT - 1
 NO_REVEAL = 0xff
 RESTING = 0
 SELECTED = 1
-STATES = (RESTING, SELECTED)
+TOUCHED = 2
+STATES = (RESTING, SELECTED, TOUCHED)
+#* the app adds the same number to a selected plate to find its grey copy
+GREY = 0x10000
+WHEEL_TEXTURES = (
+    ("up", 0x52), ("up_lit", 0x53), ("down", 0x54), ("down_lit", 0x55),
+    ("dial", 0x56), ("dial_centre", 0x57), ("frame", 0x58), ("row_line", 0x59), ("line", 0x5a),
+)
 CELL_GAP = 2
 SHEET_WIDTH = 1024
 
@@ -73,12 +81,39 @@ def plate_frame(parts):
     return frames[0]
 
 
+#* native func_0200d140, which func_020396ac puts on the plate of the place the call comes from
+def grey_frame(frame):
+    width, height, rgba, left, top = frame
+    pixels = np.frombuffer(rgba, dtype=np.uint8).reshape(height, width, 4).copy()
+    channels = (pixels[:, :, :3].astype(np.uint32) >> 3) << 3
+    level = ((channels[:, :, 0] * 306 + channels[:, :, 1] * 601 + channels[:, :, 2] * 117) >> 13) * 255 // 31
+    pixels[:, :, :3] = level[:, :, None].astype(np.uint8)
+    return width, height, pixels.tobytes(), left, top
+
+
+def add_grey_plates(frames, places):
+    for resource in sorted(set(resource + SELECTED for row in places for resource in row["resources"])):
+        if resource in frames:
+            frames[resource + GREY] = grey_frame(frames[resource])
+
+
+def texture_frame(texture_bytes):
+    width, height, rgba = ds_textures.decode(texture_bytes)
+    pixels = np.frombuffer(rgba, dtype=np.uint8).reshape(height, width, 4)
+    drawn = np.argwhere(pixels[:, :, 3] > 0)
+    if len(drawn) == 0:
+        raise PhoneBookRefused("the wheel texture is empty")
+    top, left = drawn.min(axis=0)
+    bottom, right = drawn.max(axis=0) + 1
+    return int(right - left), int(bottom - top), pixels[top:bottom, left:right].tobytes(), int(left) - width // 2, int(top) - height // 2
+
+
 def pack_plates(frames):
     places = {}
     x = 0
     y = 0
     row_height = 0
-    for resource, (width, height, _, _, _) in sorted(frames.items()):
+    for resource, (width, height, _, _, _) in sorted(frames.items(), key=lambda item: (item[1][1], str(item[0]))):
         if width > SHEET_WIDTH:
             raise PhoneBookRefused("plate %#x is wider than the sheet" % resource)
         if x + width > SHEET_WIDTH:
@@ -98,10 +133,10 @@ def pack_plates(frames):
 
 def table_lines(places, frames, spots, choices=()):
     lines = ["sheet " + SHEET_NAME]
-    for resource in sorted(frames):
+    for resource in sorted(frames, key=lambda name: (isinstance(name, str), name)):
         width, height, _, left, top = frames[resource]
         x, y = spots[resource]
-        lines.append("plate %d %d %d %d %d %d %d" % (resource, x, y, width, height, left, top))
+        lines.append("%s %s %d %d %d %d %d %d" % ("part" if isinstance(resource, str) else "plate", resource, x, y, width, height, left, top))
     for row in places:
         lines.append("place %d %s %s" % (row["place"], " ".join("%d" % resource for resource in row["resources"]), " ".join("%d" % level for level in row["reveals"])))
     for kind, resource in enumerate(choices):
@@ -111,7 +146,7 @@ def table_lines(places, frames, spots, choices=()):
     return lines
 
 
-def bake(arm9, sprites, language, record):
+def bake(arm9, sprites, textures, language, record):
     code = bake_record.code_fingerprint(CODE_FILES)
     places = read_places(arm9)
     choices = read_trace_choices(arm9)
@@ -122,7 +157,14 @@ def bake(arm9, sprites, language, record):
             parts[resource] = plate_parts(sprites, arm9, resource, language)
         except ds_sprites.SpriteRefused as error:
             refused.append("%#x (%s)" % (resource, error))
+    wheel = {}
+    for name, index in WHEEL_TEXTURES:
+        try:
+            wheel[name] = textures.texture_bytes(index, language)
+        except ds_textures.TextureRefused as error:
+            refused.append("%s (%s)" % (name, error))
     source = b"".join(struct.pack("<I", resource) + b"".join(struct.pack("<I", len(part)) + part for part in parts[resource]) for resource in sorted(parts))
+    source = source + b"".join(name.encode("ascii") + struct.pack("<I", len(wheel[name])) + wheel[name] for name in sorted(wheel))
     key = record.key_for(code, {"places": [[row["resources"], row["reveals"]] for row in places], "choices": list(choices), "prompts": [list(prompt) for prompt in PROMPTS], "language": language}, source)
     relative_path = TEXTURE_FOLDER + "/" + SHEET_NAME + ".gtex"
     gtex = record.read_if_current(relative_path, key)
@@ -137,6 +179,12 @@ def bake(arm9, sprites, language, record):
         if not frames:
             print("ds phone book left out: no plate decodes")
             return {}, [], {}
+        add_grey_plates(frames, places)
+        for name in sorted(wheel):
+            try:
+                frames[name] = texture_frame(wheel[name])
+            except (ds_textures.TextureRefused, PhoneBookRefused) as error:
+                refused.append("%s (%s)" % (name, error))
         sheet, spots = pack_plates(frames)
         gtex = asset_writers.gtex_bytes(sheet.shape[1], sheet.shape[0], asset_writers.FORMAT_RGBA8888, np.ascontiguousarray(sheet).tobytes())
         table = ("\n".join(table_lines(places, frames, spots, choices)) + "\n").encode("ascii")

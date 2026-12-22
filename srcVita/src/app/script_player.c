@@ -999,6 +999,7 @@ static int run_one_tick(void)
     if (tick_us > longest_tick_us) {
         longest_tick_us = tick_us;
     }
+    script_view_set_world_is_halted(script_machine_world_is_halted(&data->machine));
     script_bridge_finish_tick();
     if (clock_now_us() - started_us > TICK_LONG_US) {
         char output_times[TICK_OUTPUT_TEXT_MAX];

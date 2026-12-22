@@ -221,6 +221,17 @@ static void open_soul_balloon_that_sends(struct script_machine *machine, struct 
     balloon->tap_arg = script_machine_string(machine, vm, words[4]);
 }
 
+static void open_soul_balloon_that_sets_a_flag(struct script_machine *machine, const unsigned int *words)
+{
+    struct script_balloon *balloon;
+
+    balloon = open_soul_balloon(machine, (short)words[2]);
+    if (balloon != NULL) {
+        balloon->tap_sets_a_flag = 1;
+        balloon->tap_flag = script_machine_u32(words, 0);
+    }
+}
+
 static int a_tap_opens_its_talk(const struct script_balloon *balloon)
 {
     return balloon->label != NULL && (balloon->kind == SCRIPT_BALLOON_KIND_TAP_MARKS || balloon->kind == SCRIPT_BALLOON_KIND_TAP_DOTS);
@@ -233,6 +244,8 @@ static void deliver_the_tap(struct script_machine *machine, int slot)
     balloon = &machine->balloons[slot];
     if (a_tap_opens_its_talk(balloon)) {
         script_talk_open(machine, balloon->label);
+    } else if (balloon->tap_sets_a_flag) {
+        (void)script_flags_write_known(&machine->flags, balloon->tap_flag, 1);
     } else if (balloon->tap_target != NULL && balloon->tap_verb != NULL && balloon->tap_arg != NULL) {
         script_machine_send(machine, balloon->tap_target, balloon->tap_verb, balloon->tap_arg);
     }
@@ -660,6 +673,9 @@ enum script_step_result script_ops_media_run(struct script_machine *machine, str
         break;
     case 0x4e:
         open_soul_balloon_that_sends(machine, vm, words);
+        break;
+    case 0x4f:
+        open_soul_balloon_that_sets_a_flag(machine, words);
         break;
     case 0x4d:
         close_balloons(machine, SCRIPT_TAP_GROUP_RIGHT);

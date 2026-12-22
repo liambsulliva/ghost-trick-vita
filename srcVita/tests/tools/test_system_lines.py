@@ -1,12 +1,22 @@
+import glob
+import json
+import os
+import re
 import struct
 import unittest
 
+import chapter_assets
 import message_cues
+import synthetic_files
 import talk_assets
 
 CODE_OF_CAPITAL_A = 10
 CODE_OF_SMALL_A = 36
 CODE_OF_UNKNOWN_SYMBOL = 282
+
+
+SRC_VITA_FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+OWN_MESSAGE = re.compile(r'^#define\s+\w*(?:TALK_LABEL|_MESSAGE)\s+"(\w+)"', re.MULTILINE)
 
 
 def message_words(*words):
@@ -58,6 +68,36 @@ class SystemLineSectionTests(unittest.TestCase):
         glyph_of = {"a": 0, "b": 1}
         line = [("a", 3), ("b", 3)]
         self.assertEqual(talk_assets.centered_left(line, 100.0, glyph_rows, glyph_of), 80)
+
+
+class FakePacks:
+    def __init__(self, files):
+        self.files = files
+
+    def read(self, path):
+        return self.files[path]
+
+
+class SystemTalkTests(unittest.TestCase):
+    def test_every_message_the_app_opens_itself_is_baked(self):
+        opened = set()
+        for path in glob.glob(os.path.join(SRC_VITA_FOLDER, "src", "app", "script_*.c")):
+            with open(path, encoding="utf-8") as source:
+                opened.update(OWN_MESSAGE.findall(source.read()))
+        with open(os.path.join(SRC_VITA_FOLDER, "tools", "assets", "game.json"), encoding="utf-8") as source:
+            talk = json.load(source)["talk"]
+        self.assertEqual(opened, set(talk["system_lines"]) | set(talk["system_talks"]))
+
+    def test_a_system_talk_takes_all_its_pages_from_the_remaster(self):
+        path = "cmn/system_0000.msg.22"
+        names = ["system_0000_phonebook_00_00", "system_0000_phonebook_00_01"]
+        others = ["system_0000_phone_02_00", "system_0000_phone_02_01"]
+        packs = FakePacks({path: synthetic_files.message_file_bytes([(name, ["", name]) for name in others + names])})
+        entries = chapter_assets.system_talk_entries(packs, synthetic_files.FAKE_TEXT_KEY, {"phonebook_00": {"remaster_file": path}})
+        self.assertEqual(entries, {"phonebook_00": [(path, name) for name in names]})
+        self.assertEqual(list(chapter_assets.files_by_label(packs, synthetic_files.FAKE_TEXT_KEY, [path], ("phonebook_00",))), ["phonebook_00"])
+        with self.assertRaises(chapter_assets.ChapterBakeError):
+            chapter_assets.system_talk_entries(packs, synthetic_files.FAKE_TEXT_KEY, {"phonebook_01": {"remaster_file": path}})
 
 
 if __name__ == "__main__":

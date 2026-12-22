@@ -97,6 +97,26 @@ enum script_question_option {
     SCRIPT_QUESTION_OPTION_NO
 };
 
+//* the ages count the ticks since a part of the phone wheel began to move, as phone_book_wheel.h reads them
+struct script_phone_wheel_view {
+    int enter_age;
+    int leave_age;
+    int leave_speed;
+    int bar_age;
+    int bar_leave_age;
+    int arrow_age;
+    int flip_age;
+    int flip_is_rename;
+    int scroll_steps;
+    int scroll_age;
+    int dial_steps;
+    int dial_last_step;
+    int frame_is_hidden;
+    int is_touched;
+    int here;
+    int dark_ticks;
+};
+
 struct script_hud_view {
     int side_is_on;
     int side_hourglass_is_out;
@@ -129,6 +149,7 @@ struct script_hud_view {
     int phone_book_cursor;
     int phone_book_places[SCRIPT_PHONE_BOOK_MOST];
     int phone_book_note_levels[SCRIPT_PHONE_BOOK_MOST];
+    struct script_phone_wheel_view phone_wheel;
     struct script_choice_view choice;
 };
 
@@ -184,6 +205,17 @@ struct script_exchange_picture {
     float x[2];
     float y[2];
     struct script_exchange_ring rings[2];
+};
+
+//* what a spawn gives to its own effect only, when others with the same name are still alive
+struct script_effect_setup {
+    float degrees;
+    int is_mirrored;
+    int level;
+    int is_flipped;
+    float scale_x;
+    float scale_y;
+    int runs_in_a_halted_world;
 };
 
 struct script_outputs {
@@ -273,13 +305,13 @@ struct script_outputs {
     void (*effect_deleted)(const char *name);
     void (*effect_signalled)(const char *name);
     void (*effect_moved)(const char *name, float x, float y, float aim_degrees);
+    void (*effect_set_up)(const char *name, const struct script_effect_setup *setup);
     void (*effect_turned)(const char *name, float degrees, int is_mirrored);
     void (*effect_placed)(const char *name, float x, float y);
     void (*effect_seeked)(const char *name, int ticks);
     void (*effect_scaled)(const char *name, float scale_x, float scale_y);
     void (*effect_scale_ramp_started)(const char *name, int ticks, float scale_x, float scale_y);
     void (*effect_status_set)(const char *name, int status);
-    void (*effect_level_set)(const char *name, int level, int is_flipped);
     void (*effect_color_level_changed)(const char *name, int level);
     void (*effect_fade_out_started)(const char *name, int ticks);
     void (*effect_stepping_changed)(const char *name, int is_stopped);

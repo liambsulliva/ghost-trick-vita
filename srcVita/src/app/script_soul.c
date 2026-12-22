@@ -107,6 +107,7 @@ enum tutorial_mode {
 #define MARK_AFTER_LEAVING_TICKS 5
 #define MARK_SOUND_KIND 18
 #define TRICK_REFUSED_SOUND_KIND 4
+#define CANCEL_SOUND_KIND 3
 #define PILL_HOLD_AFTER_VIEW_CHANGE 2
 #define PILL_HOLD_AFTER_TRICK 1
 #define SOUL_VIEW_ENTER_TICKS 33
@@ -1326,12 +1327,23 @@ static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *
     }
 }
 
+//* a rescue that goes on after "Fate Averted!" sets the flag again in its next scene, while a stage's root sets it on the way to any scene
+void script_soul_note_a_set_flag(struct script_machine *machine, unsigned int flag)
+{
+    if (flag == FATE_SECTION_FLAG) {
+        machine->rescue_is_over = 0;
+    }
+}
+
 //* a call in the present sets the flag only to get the two choices of a traced call
 static void note_a_fate_section_set_for_a_call(struct script_machine *machine)
 {
     int is_on;
 
     is_on = script_soul_fate_section_is_on(machine);
+    if (!is_on) {
+        machine->rescue_is_over = 0;
+    }
     if (is_on != machine->fate_section_was_on) {
         machine->fate_section_is_only_for_a_call = is_on && machine->soul.phone_split_name[0] != '\0';
         machine->fate_section_was_on = is_on;
@@ -1388,7 +1400,7 @@ static void report_hud(struct script_machine *machine)
     if (machine->outputs->hud_changed == NULL) {
         return;
     }
-    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;
+    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call && !machine->rescue_is_over;
     view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
@@ -1397,7 +1409,7 @@ static void report_hud(struct script_machine *machine)
     view.movie_can_be_skipped = machine->movie_ticks_left > 0;
     view.narration_arrow_is_on = script_narration_wants_a_press(&machine->narration);
     view.soul_view_is_on = machine->soul.is_on;
-    view.picture_is_hidden = script_machine_picture_is_hidden(machine);
+    view.picture_is_hidden = script_machine_buttons_are_hidden(machine);
     view.tap_balloons_are_live = script_balloons_are_live(machine);
     view.swirl_is_on = machine->swirl_is_on && !machine->swirl_is_black;
     view.active_ghost = machine->soul.active_ghost;
@@ -1424,6 +1436,7 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
         clip = "KOSHIN";
         frames = EYECATCH_FRAMES_WITH_HOURGLASS;
     } else if (strcmp(kind, "DestinyLock") == 0) {
+        machine->rescue_ends_with_the_scene = 1;
         clip = "KANRYO";
         frames = EYECATCH_FRAMES;
     } else if (strcmp(kind, "NumberGet") == 0 || strcmp(kind, "NumberGetForce") == 0) {
@@ -1474,6 +1487,15 @@ int script_soul_step_eyecatch(struct script_machine *machine)
     }
     //* native pGameMainEyeCatch leaves layer-7 uSoulDeadEffect pulsing while Trick Time runs
     script_soul_report_start_core(machine);
+    report_hud(machine);
+    return 1;
+}
+
+int script_soul_step_the_phone_book(struct script_machine *machine)
+{
+    if (!script_phone_book_step_show(machine)) {
+        return 0;
+    }
     report_hud(machine);
     return 1;
 }
@@ -1625,6 +1647,7 @@ static void close_the_view_task(struct script_soul *soul)
 {
     soul->view_demo_is_on = 0;
     soul->view_follow_is_off = 0;
+    soul->view_keeps_the_camera = 0;
     soul->view_back_is_offered = 0;
 }
 
@@ -1665,7 +1688,8 @@ static void set_soul_view_with_effect(struct script_machine *machine, int is_on,
         soul->saved_camera_core = soul->active_object;
     } else if (holds_the_world && soul->camera_was_saved) {
         soul->camera_was_saved = 0;
-        if (script_machine_pan_camera_home(machine)) {
+        //* native func_02033140 leaves the camera alone after CancelCameraHosei
+        if (soul->view_keeps_the_camera || script_machine_pan_camera_home(machine)) {
         } else if (soul->saved_camera_core == soul->active_object) {
             script_machine_pan_camera_back_to(machine, soul->saved_camera_x, soul->saved_camera_y);
         }
@@ -1850,6 +1874,14 @@ static void run_tutorial_command(struct script_machine *machine, const char *arg
     }
 }
 
+static void offer_cancel(struct script_machine *machine, int is_on)
+{
+    if (machine->soul.cancel_is_offered != is_on) {
+        machine->soul.cancel_is_offered = is_on;
+        machine->soul.cancel_was_pressed = 0;
+    }
+}
+
 static void run_button_command(struct script_machine *machine, const char *arg)
 {
     struct script_soul *soul;
@@ -1895,6 +1927,8 @@ static void run_button_command(struct script_machine *machine, const char *arg)
         script_pills_register(machine, SCRIPT_PILL_EXCHANGE, strcmp(arg, "Exchange:On") == 0);
     } else if (strcmp(arg, "Unlock:On") == 0 || strcmp(arg, "Unlock:Off") == 0) {
         script_pills_register(machine, SCRIPT_PILL_UNLOCK, strcmp(arg, "Unlock:On") == 0);
+    } else if (strcmp(arg, "Cancel:On") == 0 || strcmp(arg, "Cancel:Off") == 0) {
+        offer_cancel(machine, strcmp(arg, "Cancel:On") == 0);
     }
 }
 
@@ -2075,6 +2109,8 @@ static void run_custom_soul_command(struct script_machine *machine, const char *
         soul->back_is_held_off = 0;
     } else if (strcmp(arg, "HoseiOff") == 0) {
         soul->view_follow_is_off = 1;
+    } else if (strcmp(arg, "CancelCameraHosei") == 0) {
+        soul->view_keeps_the_camera = 1;
     } else if (strcmp(arg, "NoEffectFinish") == 0) {
         soul->next_leaving_is_quiet = 1;
     } else if (strcmp(arg, "ReturnGame") == 0) {
@@ -2778,11 +2814,31 @@ static void take_press(struct script_machine *machine)
     }
 }
 
+static void take_cancel(struct script_machine *machine)
+{
+    struct script_soul *soul;
+
+    soul = &machine->soul;
+    if (!script_pills_is_up(machine, SCRIPT_PILL_BACK)) {
+        return;
+    }
+    script_pills_press(machine, SCRIPT_PILL_BACK, 0);
+    soul->cancel_was_pressed = 1;
+    if (machine->outputs->sound_played != NULL) {
+        machine->outputs->sound_played(CANCEL_SOUND_KIND);
+    }
+    schedule_native_event(machine, &soul->cancel_event, "CANCEL", "CALL", SCRIPT_PILL_PRESS_TICKS);
+}
+
 static void take_ghost_button(struct script_machine *machine)
 {
     struct script_soul *soul;
 
     soul = &machine->soul;
+    if (script_pills_cancel_is_offered(machine)) {
+        take_cancel(machine);
+        return;
+    }
     if (soul->view_change_ticks_left > 0 || soul->tutorial_holds_input) {
         return;
     }
@@ -4105,6 +4161,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     script_hints_report(machine);
     send_timed_native_event(machine, &soul->phone_event);
     send_timed_native_event(machine, &soul->time_jump_event);
+    send_timed_native_event(machine, &soul->cancel_event);
     step_the_white_wipe(machine);
 }
 

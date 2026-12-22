@@ -838,6 +838,46 @@ int script_effect_is_on_the_screen(int effect_id)
     }
 }
 
+//* native func_02066b80 clears the bit that makes func_02066fdc hold an effect still while the world is halted
+int script_effect_ignores_the_halt(int effect_id)
+{
+    switch (effect_id) {
+    case 0x1:
+    case 0x2:
+    case 0x3:
+    case 0x4:
+    case 0x5:
+    case 0x6:
+    case 0x7:
+    case 0x8:
+    case 0x9:
+    case 0xa:
+    case 0xb:
+    case 0xc:
+    case 0xd:
+    case 0xe:
+    case 0x1e:
+    case 0x1f:
+    case 0x20:
+    case 0x2a:
+    case 0x2b:
+    case 0x3c:
+    case 0x3f:
+    case 0x55:
+    case 0xf0:
+    case 0x101:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+//* native func_0206705c leaves this one out of the picture until the world runs again
+int script_effect_hides_in_a_halted_world(int effect_id)
+{
+    return effect_id == 0xeb;
+}
+
 int script_effect_turns_over(int effect_id)
 {
     return effect_id != NOTES_THAT_PICK_THEIR_OWN_SIDE;

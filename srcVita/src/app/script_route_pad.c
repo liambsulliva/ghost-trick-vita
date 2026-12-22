@@ -322,7 +322,7 @@ static void play_the_route_step(struct script_route_pad *pad, const struct scrip
         }
         break;
     case SCRIPT_ROUTE_GHOST_OFF:
-        if (script_pills_is_up(machine, SCRIPT_PILL_BACK) && pad_may_press(pad, machine, TICKS_BETWEEN_PRESSES)) {
+        if (machine->soul.is_on && script_pills_is_up(machine, SCRIPT_PILL_BACK) && pad_may_press(pad, machine, TICKS_BETWEEN_PRESSES)) {
             press(pad, machine, frame, INPUT_CIRCLE);
         }
         break;

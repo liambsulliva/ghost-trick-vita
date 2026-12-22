@@ -8,6 +8,8 @@
 #define QUARTER_TURN 0x4000
 #define THREE_QUARTER_TURNS 0xc000
 #define ACTOR 5
+#define SCALE_X_WORD 6
+#define LAST_SPAWN_WORD 17
 
 static struct script_machine machine;
 static unsigned char scene[SCRIPT_FILE_HEADER_SIZE + 128];
@@ -17,6 +19,7 @@ static float moved_x;
 static float turned_degrees;
 static int turned_mirrored;
 static int turned_count;
+static struct script_effect_setup setup;
 
 static void on_effect_spawned(int id, const char *name, float x, float y)
 {
@@ -42,7 +45,13 @@ static void on_effect_turned(const char *name, float degrees, int is_mirrored)
     turned_count = turned_count + 1;
 }
 
-static const struct script_outputs outputs = { .effect_spawned = on_effect_spawned, .effect_moved = on_effect_moved, .effect_turned = on_effect_turned };
+static void on_effect_set_up(const char *name, const struct script_effect_setup *given)
+{
+    setup = *given;
+    on_effect_turned(name, given->degrees, given->is_mirrored);
+}
+
+static const struct script_outputs outputs = { .effect_spawned = on_effect_spawned, .effect_moved = on_effect_moved, .effect_set_up = on_effect_set_up, .effect_turned = on_effect_turned };
 
 static struct script_object *an_actor(int is_flipped)
 {
@@ -89,6 +98,21 @@ static void test_a_scripted_effect_turns_against_the_clock_by_its_own_angle(void
     script_machine_tick(&machine);
     CHECK_INT((int)turned_degrees, 270);
     CHECK_INT(turned_mirrored, 1);
+}
+
+static void test_a_scripted_effect_is_told_its_size_and_whether_it_waits(void)
+{
+    start_the_scene(0, 0);
+    scene[SCRIPT_FILE_HEADER_SIZE + 2 * SCALE_X_WORD + 1] = 0x20;
+    scene[SCRIPT_FILE_HEADER_SIZE + 2 * LAST_SPAWN_WORD] = 1;
+    scene[SCRIPT_FILE_HEADER_SIZE + 2 * LAST_SPAWN_WORD + 1] = 0;
+    script_machine_tick(&machine);
+    CHECK_INT((int)setup.scale_x, 2);
+    CHECK_INT((int)setup.scale_y, 1);
+    CHECK_INT(setup.runs_in_a_halted_world, 1);
+    start_the_scene(0, 0);
+    script_machine_tick(&machine);
+    CHECK_INT(setup.runs_in_a_halted_world, 0);
 }
 
 static void spawn_from_a_motion_table(int is_flipped, int node, int is_mirrored, float offset_x)
@@ -147,6 +171,7 @@ static void test_a_second_effect_of_the_same_name_takes_the_first_ones_place(voi
 int main(void)
 {
     test_a_scripted_effect_turns_against_the_clock_by_its_own_angle();
+    test_a_scripted_effect_is_told_its_size_and_whether_it_waits();
     test_an_effect_that_let_go_turns_over_with_its_actor();
     test_an_attached_effect_follows_the_side_its_actor_faces();
     test_a_second_effect_of_the_same_name_takes_the_first_ones_place();
