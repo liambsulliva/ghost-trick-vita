@@ -25,7 +25,7 @@
 #include "ds_units.h"
 
 #define VIEW_EFFECT_MAX 16
-#define TICKS_FROM_DELETE_TO_FINISH 2
+#define TICKS_FROM_DELETE_TO_CLOSE 2
 #define VIEW_CLASS_EFFECT_MAX 24
 #define WATER_FADE_ROWS 64
 #define WATER_FADE_WIDTH 8
@@ -206,7 +206,6 @@ struct view_effect {
     int fade_ticks;
     int fade_ticks_left;
     int fade_has_begun;
-    int ticks_until_finish;
     float scale_x;
     float scale_y;
     float ramp_from_x;
@@ -985,18 +984,6 @@ static void step_the_scale_ramp(struct view_effect *effect)
     }
 }
 
-//* native func_0202dfc8 draws the old frame on the tick of the delete, then jumps
-static void step_toward_the_finish(struct view_effect *effect)
-{
-    if (effect->ticks_until_finish <= 0) {
-        return;
-    }
-    effect->ticks_until_finish = effect->ticks_until_finish - 1;
-    if (effect->ticks_until_finish == 0 && fx_playhead_finish(&effect->playhead, effect->fx_movie)) {
-        fx_playhead_count_from_here(&effect->playhead, effect->fx_movie);
-    }
-}
-
 //* native func_02066928 draws a fade at its full level first
 static void step_the_fade(struct view_effect *effect)
 {
@@ -1028,6 +1015,12 @@ static void delete_effect_at(int index)
     }
 }
 
+//* native deletes a kind under 0x8000 through func_02066544, which only marks its movie, and any other kind at once in func_0202713c
+static int effect_is_a_native_movie(const struct view_effect *effect)
+{
+    return effect->row->kind == SCRIPT_EFFECT_MOVIE || effect->row->kind == SCRIPT_EFFECT_RING;
+}
+
 void script_view_effect_deleted(const char *name)
 {
     int index;
@@ -1036,8 +1029,8 @@ void script_view_effect_deleted(const char *name)
         if (!effect_is_named(&effects[index], name)) {
             continue;
         }
-        if (fx_playhead_has_a_finish(&effects[index].playhead, effects[index].fx_movie)) {
-            effects[index].ticks_until_finish = TICKS_FROM_DELETE_TO_FINISH;
+        if (effect_is_a_native_movie(&effects[index])) {
+            fx_playhead_close_in(&effects[index].playhead, TICKS_FROM_DELETE_TO_CLOSE);
         } else {
             delete_effect_at(index);
         }
@@ -1046,6 +1039,21 @@ void script_view_effect_deleted(const char *name)
         if (class_effect_is_named(&class_effects[index], name)) {
             class_effects[index].in_use = 0;
         }
+    }
+}
+
+//* native func_0200fe74 deletes every effect at once when a stage is cleared, and none plays its finish
+void script_view_effects_cleared(void)
+{
+    int index;
+
+    for (index = 0; index < VIEW_EFFECT_MAX; index++) {
+        if (effects[index].in_use) {
+            delete_effect_at(index);
+        }
+    }
+    for (index = 0; index < VIEW_CLASS_EFFECT_MAX; index++) {
+        class_effects[index].in_use = 0;
     }
 }
 
@@ -1165,9 +1173,13 @@ static void step_the_telephone_light(struct view_free_unit *unit)
     if (unit->light.kind != TELEPHONE_LIGHT_CALL) {
         return;
     }
-    fx_playhead_advance(&unit->ball, call_movie, tables->fx_jumps);
-    if (stage != TELEPHONE_CALL_FADES && unit->light.stage == TELEPHONE_CALL_FADES && !fx_playhead_finish(&unit->ball, call_movie)) {
+    if (fx_playhead_is_gone(&unit->ball, call_movie)) {
         unit->ball.is_over = 1;
+    }
+    fx_playhead_advance(&unit->ball, call_movie, tables->fx_jumps);
+    //* native func_02049f40 sets the ball's close bit before the ball draws for the tick
+    if (stage != TELEPHONE_CALL_FADES && unit->light.stage == TELEPHONE_CALL_FADES) {
+        fx_playhead_close_in(&unit->ball, 1);
     }
 }
 
@@ -1237,9 +1249,12 @@ void script_view_advance(void)
     }
     for (index = 0; index < VIEW_EFFECT_MAX; index++) {
         if (effects[index].in_use && !effects[index].is_stopped && !effect_waits_for_the_world(&effects[index])) {
+            if (fx_playhead_is_gone(&effects[index].playhead, effects[index].fx_movie)) {
+                delete_effect_at(index);
+                continue;
+            }
             effects[index].age_ticks = effects[index].age_ticks + 1;
             step_the_scale_ramp(&effects[index]);
-            step_toward_the_finish(&effects[index]);
             fx_playhead_advance(&effects[index].playhead, effects[index].fx_movie, tables->fx_jumps);
             if (effects[index].playhead.is_over) {
                 delete_effect_at(index);

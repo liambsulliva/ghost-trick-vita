@@ -1086,6 +1086,67 @@ static void test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_l
     script_ui_view_stop_clips();
 }
 
+//* native func_0202d06c draws the frame a movie is on, then counts the tick
+static void test_a_clip_draws_each_of_its_frames_once_from_the_first(void)
+{
+    static const char clip[] = "clip STEPS 3\nelement rect - 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 10 1 20 2 30\ntrack h 0 100\n";
+    static const float widths[] = { 10.0f, 20.0f, 30.0f };
+    static struct script_tables tables;
+    struct script_hud_view view;
+    int tick;
+
+    memset(&tables, 0, sizeof(tables));
+    CHECK(ui_clips_read(&tables.ui_clips, clip, sizeof(clip) - 1));
+    script_ui_view_start(&tables);
+    memset(&view, 0, sizeof(view));
+    script_ui_view_hud_changed(&view);
+    script_ui_view_clip_started("STEPS", 0, 0);
+    for (tick = 0; tick < 3; tick++) {
+        script_ui_view_advance();
+        fake_renderer_clear_draws();
+        script_ui_view_draw();
+        CHECK_INT(fake_renderer_draw_count(), 1);
+        CHECK(fake_renderer_draw(0)->screen_area.width == widths[tick]);
+    }
+    script_ui_view_advance();
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    CHECK_INT(fake_renderer_draw_count(), 0);
+}
+
+static float narration_arrow_y(void)
+{
+    fake_renderer_clear_draws();
+    script_ui_view_draw();
+    CHECK_INT(fake_renderer_draw_count(), 1);
+    return fake_renderer_draw(0)->screen_area.y;
+}
+
+static void test_the_narration_arrow_starts_its_bob_at_the_top(void)
+{
+    struct script_hud_view view;
+    float top;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    fake_files_add_rgba_texture("assets/textures/narration_arrow.gtex", 8, 8);
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    CHECK(texture_cache_load_now("narration_arrow")->state == CACHED_TEXTURE_READY);
+    memset(&view, 0, sizeof(view));
+    script_ui_view_hud_changed(&view);
+    script_ui_view_draw();
+    view.narration_arrow_is_on = 1;
+    script_ui_view_hud_changed(&view);
+    top = narration_arrow_y();
+    script_ui_view_advance();
+    CHECK(narration_arrow_y() == top);
+    script_ui_view_advance();
+    CHECK(narration_arrow_y() > top);
+    view.narration_arrow_is_on = 0;
+    script_ui_view_hud_changed(&view);
+}
+
 static int card_part_is_drawn(const char *name)
 {
     const struct cached_texture *texture;
@@ -1468,6 +1529,8 @@ int main(void)
 {
     test_the_ds_set_stacks_the_cartridge_s_hourglass();
     test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_label();
+    test_a_clip_draws_each_of_its_frames_once_from_the_first();
+    test_the_narration_arrow_starts_its_bob_at_the_top();
     test_a_shown_pill_answers_a_tap_inside_it();
     test_the_side_label_and_hourglass_draw_under_the_talk();
     test_a_sliding_or_pressed_pill_does_not_answer();

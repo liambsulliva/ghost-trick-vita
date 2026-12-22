@@ -181,6 +181,8 @@ static void test_the_clock_covers_the_side_label_until_it_fades(void)
     script_view_advance();
     CHECK(fabsf(side_label_opacity() - 0.25f) < 0.01f);
     script_view_effect_deleted("light");
+    script_view_advance();
+    script_view_advance();
     CHECK(side_label_opacity() == 1.0f);
 }
 

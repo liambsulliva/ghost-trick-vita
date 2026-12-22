@@ -4918,9 +4918,47 @@ The same count was off in five more places:
 
 The class: every movie and ring effect in every chapter, on both sets.
 
-Not changed: native also draws an effect with no finish on the tick it is deleted, and the port removes it at once.
+Root cause 585 covers an effect with no finish, which native also draws on the tick it is deleted.
 
 Guard: `test_fx_playhead.c` checks each tick of movies at one, two and four ticks a frame, their ends and their labels. `test_effects_play_their_finish.c` checks the first tick, the finish, the fade and a ring's lifetime through the view. `test_effects_placed_on_the_screen.c` holds the swap glow and the sparks to their old timing. Ten mutations cover it.
+
+### 585. A deleted effect left a tick early, and a cleared room kept its finishes
+
+The port removed an effect with no finish on the tick a script deleted it. Native draws it once more.
+
+Op 0xb1 (`func_02026d34`) calls slot 51 on every effect whose name matches. What happens next depends on the kind of effect:
+
+- **Movies (kinds under 0x8000, rings included):** slot 51 is `func_02066544`, which only marks the movie to close. `func_0202dfc8` draws the current frame on that tick. On the next it jumps to the finish, or removes the effect if it has none.
+- **Class effects (kinds from 0x8000):** slot 51 is `func_0202713c`, which ends the task before its group runs, so the effect is gone on the tick of the delete. The port already did this.
+
+The spawn (`func_02052ad8`) never looks for a name in use. When a script deletes and spawns under one name on one tick, both pictures show on that tick. The port now does the same.
+
+Clearing the stage is different. `func_0200fe74` ends every effect at once and no finish plays. The port sent the clear through the script's delete, so a finish could run on into the next room.
+
+The class: every effect movie a script deletes. Up to step 866 of the autoplay route, scripts delete about 250 effects with no finish. Ten of those deletes change the picture, in both sets, such as the touch flash in Chapter 1 and the sparkle in the Chicken Kitchen. The pictures at the others are the same as before.
+
+Guard: `test_effects_play_their_finish.c` checks the tick of a delete for a movie, a ring and a stopped effect, two effects of one name on one tick, and a cleared stage. Seven mutations cover it.
+
+### 586. Interface clips skipped their first frame
+
+The interface clips are the clock, the death count, the banners and the card before a death. The port counted a tick before it drew, so none of them showed frame 0.
+
+They are all movies of the class in root cause 584, so `func_0202d06c` draws the first frame on the first tick. `func_02032488` starts the clock before the tasks run, and `func_02046ce8` does the same for the death count, so both draw on the tick they start. PC does the same: at 1256.8 s the hourglass shows at half size, which is frame 0, for one picture before it grows. The banners on PC (1291.7 s and 1394 s) also start one tick later than the port had them.
+
+Effects 51 and 52 are class effects with a clip for their picture, and they take the same rule.
+
+Two other pictures counted for themselves:
+
+- **Narration arrow:** its bob started one step down. Native movie 0x36 (`func_02054e9c`) starts at the top.
+- **Telephone call ball:** its finish started on the tick the climb ends. `func_02049f40` marks the ball to close on that tick, so the ball draws its old frame once more and the finish starts as the trail begins to fade. It now shares the close of root cause 585.
+
+These already match native: opening movies, the clock movies (effect 0x2b and its kind), the chapter card, class effects, the phone split and the seek of op 0xb5 (`func_0202d8f8`). The swirl behind a time move and the stream in the DS hourglass loop without a picture that marks their start. A tick there can't be seen, so they stay as they are.
+
+Not changed: the DS set still uses the remaster's timing for the banners and the card before a death. On the DS the banners start one tick later than the port has them. In "Fate Changed!" (`func_02031924`) the hourglass comes first, the words 27 ticks later and the badge at 60. On the card (`func_02048188`) the words come 23 ticks after the watch. That needs the DS clips built from the cartridge's own movies, and a DS bake.
+
+The class: every clip in `ui_clips.txt`, in both sets.
+
+Guard: `test_script_ui_view.c` checks that a clip draws each frame once, from the first, and where the arrow starts. `test_effects_play_their_finish.c` and `test_telephone_lights.c` follow the call ball. Four mutations cover it.
 
 ### 590. One page's height tag moved every page of a DS narration
 

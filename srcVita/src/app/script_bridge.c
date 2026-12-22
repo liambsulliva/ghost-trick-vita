@@ -129,7 +129,7 @@ static void on_stage_cleared(void)
     scene_effects_set_white_wipe(scene_stage_effects(), white_wipe_size, white_wipe_alpha);
     mask_is_on = 0;
     scene_view_forget_held_poses();
-    script_view_effect_deleted(ALL_EFFECTS_NAME);
+    script_view_effects_cleared();
     script_view_free_units_cleared();
     scene_stage_hide_card();
     card_is_showing = 0;

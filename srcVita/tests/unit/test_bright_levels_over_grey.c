@@ -130,7 +130,7 @@ static void test_a_new_effect_starts_at_the_normal_level(void)
     set_up(1);
     script_view_effect_spawned(script_tables_find_effect(&tables, 113), "rope", 120.0f, 112.0f);
     script_view_effect_color_level_changed("rope", BRIGHT_LEVEL);
-    script_view_effect_deleted("rope");
+    script_view_effects_cleared();
     script_view_effect_spawned(script_tables_find_effect(&tables, 113), "rope", 120.0f, 112.0f);
     check_a_draw(script_view_draw_on_world, "fx_rope_00", 1.0f);
 }
