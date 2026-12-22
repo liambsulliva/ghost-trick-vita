@@ -26,6 +26,7 @@ SCREEN_STEP = 45
 CAMERA_LEFT_ON_SCREEN = 120
 CAMERA_TOP_ON_SCREEN = 2
 SCREEN_CENTER_X = 480
+SCREEN_HEIGHT = 544
 RGBA_BYTES = 4
 PACK_PATH = "cpac_2d.bin"
 TEXT_PALETTE_BLOCK = 0
@@ -206,6 +207,16 @@ def narration_tops(font, page, pos_y, window):
     return tops
 
 
+def items_of_page(page):
+    return [item for paragraph in page for line in paragraph for item in line["items"]]
+
+
+#* native starts each page at the default height, a page's own tag moves only that page, func_02019964 and func_02019b18
+def pos_y_of_page(page):
+    pos_y = first_parameter(items_of_page(page), POS_Y_CODE)
+    return narration.DEFAULT_POS_Y if pos_y is None else pos_y
+
+
 class Baker:
     def __init__(self, record, font, palette, windows):
         self.record = record
@@ -233,6 +244,8 @@ class Baker:
         image, end_color = narration_line_image(self.font, self.palette, items, color, self.windows[NARRATION_ROW], ds_top)
         if image is None:
             return None, end_color
+        if image["top"] + image["height"] > SCREEN_HEIGHT:
+            raise DsSetTextError("DS narration runs off the bottom of the screen: " + name)
         gtex_bytes = asset_writers.gtex_bytes(image["width"], image["height"], asset_writers.FORMAT_RGBA8888, image["rgba"])
         details = {"top_y": image["top"], "natural_width": image["ink_width"], "end_color": end_color}
         self.record.store(relative_path, key, gtex_bytes, details)
@@ -240,13 +253,11 @@ class Baker:
         return details, end_color
 
     def narration_message(self, label, message):
-        pos_y = first_parameter(message["items"], POS_Y_CODE)
-        pos_y = narration.DEFAULT_POS_Y if pos_y is None else pos_y
         color = NARRATION_COLOR
         paragraphs = []
         line_index = 0
         for page in message["pages"]:
-            for paragraph, tops in zip(page, narration_tops(self.font, page, pos_y, self.windows[NARRATION_ROW])):
+            for paragraph, tops in zip(page, narration_tops(self.font, page, pos_y_of_page(page), self.windows[NARRATION_ROW])):
                 lines = []
                 for line, ds_top in zip(paragraph, tops):
                     if not has_glyphs(line):
@@ -259,7 +270,7 @@ class Baker:
                     lines.append({"id": line_index, "texture": name, "top_y": details["top_y"], "natural_width": details["natural_width"]})
                 paragraphs.append(lines)
         ends = [item[2][0] for item in message["items"] if item[0] == "control" and item[1] == ds_text.AUTO_PAGE and item[2]]
-        return {"paragraphs": paragraphs, "pos_y": pos_y, "mono_type": first_parameter(message["items"], MONO_TYPE_CODE), "auto_pf": ends[0] if ends else None}
+        return {"paragraphs": paragraphs, "pos_y": pos_y_of_page(message["pages"][0]), "mono_type": first_parameter(message["items"], MONO_TYPE_CODE), "auto_pf": ends[0] if ends else None}
 
 
 class GlyphShapes:
