@@ -14,6 +14,7 @@
 #include "texture_cache.h"
 
 #define BLACK_DARKNESS 151
+#define DARK_HALF 229
 #define NIGHT_GOGGLES 57
 #define DOOR_LIGHT 64
 #define LANTERN 227
@@ -166,8 +167,38 @@ static void test_a_door_s_light_falls_to_its_left(void)
     CHECK_INT(darkness_at(MIDDLE_X + 6.0f, MIDDLE_Y - 2.0f), FULL_ALPHA);
 }
 
+//* the minister's call spawns the dark half at x 128 while its objects stand 70 pixels left of the room
+static void test_the_dark_half_stays_on_the_screen(void)
+{
+    static const float origins[] = { 0.0f, -70.0f };
+    static const float cameras[] = { 0.0f, 30.0f };
+    int index;
+
+    for (index = 0; index < 2; index++) {
+        float left;
+
+        set_up_a_dark_room();
+        script_view_effect_deleted("dark");
+        scene_stage_set_object_origin(origins[index], 0.0f);
+        scene_stage_set_camera(cameras[index], 0.0f);
+        left = cameras[index] - origins[index];
+        script_view_class_effect_spawned(class_effects_find(DARK_HALF), "half", MIDDLE_X, 0.0f);
+        draw_the_room();
+        CHECK_INT(darkness_at(left + 4.0f, MIDDLE_Y), 0);
+        CHECK_INT(darkness_at(left + MIDDLE_X - 4.0f, MIDDLE_Y), 0);
+        CHECK_INT(darkness_at(left + MIDDLE_X + 4.0f, MIDDLE_Y), FULL_ALPHA);
+        CHECK_INT(fake_renderer_newest_texture_alpha(DARK_COVER_WIDTH - 1, 10), FULL_ALPHA);
+        script_view_class_effect_spawned(class_effects_find(DARK_HALF), "half", 0.0f, 0.0f);
+        draw_the_room();
+        CHECK_INT(fake_renderer_newest_texture_alpha(0, 10), FULL_ALPHA);
+        CHECK_INT(darkness_at(left + MIDDLE_X - 4.0f, MIDDLE_Y), FULL_ALPHA);
+        CHECK_INT(darkness_at(left + MIDDLE_X + 4.0f, MIDDLE_Y), 0);
+    }
+}
+
 int main(void)
 {
+    test_the_dark_half_stays_on_the_screen();
     test_a_light_opens_the_darkness_where_it_stands();
     test_a_door_s_light_falls_to_its_left();
     test_every_circle_opens_the_darkness();

@@ -52,6 +52,8 @@ MUTATIONS = [
     ("src/app/script_soul.c", '{ "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 0 }', '{ "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 1 }'),
     ("src/app/script_soul.c", "        flame.is_under_the_dark = rules->cores_are_under_the_dark;\n", ""),
     ("src/app/script_view.c", "others_are_under = cores_are_under_the_dark && scene", "others_are_under = scene"),
+    ("src/app/class_effects.c", "        shape->left = view->ds_screen_left + x * view->pixels_per_unit;", "        shape->right = view->ds_screen_left + x * view->pixels_per_unit;"),
+    ("src/app/script_view.c", "stage->shake_x - stage->object_origin_x, 0.0f, &view.ds_screen_left", "stage->shake_x, 0.0f, &view.ds_screen_left"),
     ("src/app/script_view.c", "soul_is_under = others_are_under && texture_cache_sharp_art_is_on();", "soul_is_under = others_are_under;"),
     ("src/app/script_view.c", "soul_is_under = others_are_under && texture_cache_sharp_art_is_on();", "soul_is_under = 0;"),
     ("src/app/script_view.c", "    if (others_are_under && !soul_is_under) {\n        draw_the_other_cores();\n    }\n", ""),
