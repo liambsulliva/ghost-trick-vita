@@ -667,3 +667,50 @@ int host_renderer_save_screen(const char *path)
     fclose(image);
     return 1;
 }
+
+void host_renderer_shrink_screen(unsigned char *rgb, int columns, int rows)
+{
+    int cell_width;
+    int cell_height;
+    int column;
+    int row;
+    int channel;
+
+    cell_width = RENDERER_WIDTH / columns;
+    cell_height = RENDERER_HEIGHT / rows;
+    for (row = 0; row < rows; row++) {
+        for (column = 0; column < columns; column++) {
+            for (channel = 0; channel < 3; channel++) {
+                float sum;
+                int x;
+                int y;
+
+                sum = 0.0f;
+                for (y = row * cell_height; y < (row + 1) * cell_height; y++) {
+                    for (x = column * cell_width; x < (column + 1) * cell_width; x++) {
+                        sum = sum + screen[(y * RENDERER_WIDTH + x) * CHANNELS + channel];
+                    }
+                }
+                rgb[(row * columns + column) * 3 + channel] = (unsigned char)(255.0f * sum / (float)(cell_width * cell_height));
+            }
+        }
+    }
+}
+
+int host_renderer_lit_pixels(int first_column, int last_column)
+{
+    int count;
+    int column;
+    int row;
+
+    count = 0;
+    for (row = 0; row < RENDERER_HEIGHT; row++) {
+        for (column = first_column; column < last_column; column++) {
+            const float *pixel;
+
+            pixel = &screen[(row * RENDERER_WIDTH + column) * CHANNELS];
+            count = count + (pixel[0] + pixel[1] + pixel[2] > 0.05f);
+        }
+    }
+    return count;
+}

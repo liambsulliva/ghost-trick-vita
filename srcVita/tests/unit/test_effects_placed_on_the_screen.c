@@ -75,7 +75,7 @@ static void test_static_fills_the_screen_wherever_the_camera_is(void)
     scene_stage_set_camera(0.0f, 0.0f);
     check_the_area(0.0f, -88.0f, 960.0f, 720.0f);
     spawn(STATIC_OVER_THE_SCREEN, "-128 -96 128 -96 128 96 -128 96", -128.0f, 0.0f);
-    check_the_area(-360.0f, -88.0f, 960.0f, 720.0f);
+    check_the_area(-480.0f, -88.0f, 960.0f, 720.0f);
 }
 
 static void test_a_small_one_keeps_its_shape_and_counts_up_from_the_middle(void)
