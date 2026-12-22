@@ -2692,17 +2692,46 @@ static void check_continue_runs_the_load_handler(enum game_save_slot slot)
     for (frame = 0; frame < 400 && strstr(log_text(), "file_missing name=saved_song") == NULL; frame++) {
         run_frames(1);
         if (strstr(log_text(), "save resumed script=saved") != NULL) {
-            run_frames(100);
+            run_frames(40);
             CHECK(strstr(log_text(), "script_begun name=saved") == NULL);
             pump_audio_workers(4);
         }
     }
     CHECK_HAS_TEXT(log_text(), "file_missing name=saved_song");
     CHECK(strstr(log_text(), "name=chain_song") == NULL);
+    CHECK(strstr(log_text(), "read name=art_plan.txt") < strstr(log_text(), "read name=saved.lmg"));
     run_frames(400);
     CHECK_HAS_TEXT(log_text(), "save resumed script=saved");
     CHECK_HAS_TEXT(log_text(), "script_begun name=saved");
     CHECK_TEXT(script_player_script_name(), "route");
+    viewer_app_stop();
+}
+
+static void test_a_start_reads_ahead_while_its_tables_load_and_never_waits_long(void)
+{
+    static struct game_save save;
+    int frame;
+
+    set_up_platform();
+    set_up_title_assets(1);
+    add_text_file("assets/scripts/chain.txt", "timing remaster\nentry route\nfile route\nfile saved\n");
+    add_text_file("assets/scripts/saved.motions", "");
+    add_text_file("assets/scripts/art_plan.txt", "scene 0 saved\nart 5 early_art\nmusic 10 saved_song\n");
+    memset(&save, 0, sizeof(save));
+    snprintf(save.script, sizeof(save.script), "%s", "saved");
+    CHECK(game_save_store_as_newest(&save, GAME_SAVE_AUTO));
+    viewer_app_start("assets");
+    run_frames_until_the_title_shows();
+    press(INPUT_CROSS);
+    fake_task_look_busy(400);
+    for (frame = 0; frame < 390 && strstr(log_text(), "texture missing name=early_art") == NULL; frame++) {
+        run_frames(1);
+    }
+    CHECK_HAS_TEXT(log_text(), "texture missing name=early_art");
+    CHECK(strstr(log_text(), "save resumed script=saved") == NULL);
+    fake_task_look_busy(0);
+    run_frames(100);
+    CHECK_HAS_TEXT(log_text(), "script audio_wait_gave_up name=saved");
     viewer_app_stop();
 }
 
@@ -3467,6 +3496,7 @@ int main(void)
     test_stopping_while_the_next_animations_are_parsed_waits_and_frees_them();
     test_the_app_boots_into_the_title_screen_and_new_game_starts_the_opening();
     test_boot_shows_the_logo_and_an_art_set_switch_does_not();
+    test_a_start_reads_ahead_while_its_tables_load_and_never_waits_long();
     test_a_chapter_pick_waits_for_the_song_of_the_scene_it_leads_to();
     test_the_titles_own_sounds_are_read_before_the_other_system_sounds();
     test_the_unlock_code_on_the_title_plays_the_chime_and_keeps_the_menu_where_it_was();

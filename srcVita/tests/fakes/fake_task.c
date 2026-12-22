@@ -5,12 +5,19 @@
 static background_work pending_work;
 static void *pending_argument;
 static int tasks_are_held;
+static int busy_checks_left;
 
 void fake_task_reset(void)
 {
     pending_work = NULL;
     pending_argument = NULL;
     tasks_are_held = 0;
+    busy_checks_left = 0;
+}
+
+void fake_task_look_busy(int checks)
+{
+    busy_checks_left = checks;
 }
 
 void fake_task_hold(int should_hold)
@@ -49,6 +56,10 @@ int background_task_start(background_work work, void *argument)
 
 int background_task_is_running(void)
 {
+    if (pending_work == NULL && busy_checks_left > 0) {
+        busy_checks_left = busy_checks_left - 1;
+        return 1;
+    }
     return pending_work != NULL;
 }
 

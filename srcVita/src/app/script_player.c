@@ -46,7 +46,8 @@
 #define AUDIO_SPEED_SMOOTHING 8
 #define MOST_TICKS_PER_DRAWN_FRAME 2ULL
 #define LONGEST_UPDATE_US 500000ULL
-#define LONGEST_AUDIO_PRELOAD_US 10000000ULL
+//* the start asks seconds before this wait begins, and a scene that opens late is worse than a song that does
+#define LONGEST_AUDIO_PRELOAD_US 1000000ULL
 #define PRELOAD_PASS_MAX (TEXTURE_CACHE_ENTRY_MAX / BACKGROUND_READER_QUEUE_MAX)
 #define TALK_PAGE_PREFIX "talk "
 #define TALK_PAGE_INDEX_MOST 100000000u
@@ -100,6 +101,8 @@ static struct script_route_pad route_pad;
 static char folder[FILE_PATH_MAX];
 static char entry[ASSET_NAME_MAX];
 static char first_scene[ASSET_NAME_MAX];
+//* the chain read sets this once the plan and first_scene stay as they are
+static int start_is_known;
 static struct script_data *data;
 static struct game_save checkpoint;
 static int has_checkpoint;
@@ -646,6 +649,83 @@ void script_player_use_language(void)
     swap_in_the_waiting_talk_book();
 }
 
+static void start_chapter_select_from_its_baked_start(void)
+{
+    static struct game_save baked;
+    unsigned char *bytes;
+    unsigned int size;
+    int chapter;
+    int is_found;
+
+    chapter = game_save_chapter_of_start(&pending_resume);
+    is_found = 0;
+    if (read_named_file(GAME_SAVE_CHAPTER_STARTS_NAME, GAME_SAVE_CHAPTER_STARTS_EXTENSION, &bytes, &size) == FILE_OK) {
+        is_found = game_save_read_chapter_start(&baked, (const char *)bytes, size, chapter);
+        mem_free(bytes);
+    }
+    run_log_write("save chapter_select chapter=%d baked_start=%d", chapter, is_found);
+    if (is_found) {
+        pending_resume = baked;
+        pending_resume.is_chapter_select = 1;
+    }
+}
+
+static void find_the_first_scene(int chapter_mark)
+{
+    unsigned char *bytes;
+    unsigned int size;
+
+    if (read_named_file(entry, ".motions", &bytes, &size) == FILE_OK) {
+        mem_free(bytes);
+        snprintf(first_scene, sizeof(first_scene), "%s", entry);
+        return;
+    }
+    if (data->ahead_bytes_count < SCRIPT_CHAIN_FILE_MAX && read_named_file(entry, ".ahead", &bytes, &size) == FILE_OK) {
+        data->ahead_bytes[data->ahead_bytes_count] = bytes;
+        data->ahead_bytes_count = data->ahead_bytes_count + 1;
+        read_ahead_add_text(entry, (const char *)bytes, size);
+    }
+    snprintf(first_scene, sizeof(first_scene), "%s", read_ahead_next_script_of(entry, chapter_mark));
+    if (first_scene[0] == '\0') {
+        snprintf(first_scene, sizeof(first_scene), "%s", entry);
+    }
+}
+
+static void request_audio(void)
+{
+    int index;
+
+    preload_music_name = NULL;
+    if (read_ahead_prepare_the_start_of(first_scene)) {
+        return;
+    }
+    for (index = 0; index < data->tables.preload_row_count; index++) {
+        const struct script_preload_row *row;
+
+        row = &data->tables.preload_rows[index];
+        if (row->kind == SCRIPT_PRELOAD_MUSIC && preload_music_name == NULL) {
+            preload_music_name = row->name;
+            music_request_prepare(row->name);
+        }
+    }
+}
+
+static void settle_the_start(void)
+{
+    if (data->tables.entry_name[0] != '\0') {
+        snprintf(entry, sizeof(entry), "%s", data->tables.entry_name);
+    }
+    if (has_pending_resume && pending_resume.needs_baked_start) {
+        start_chapter_select_from_its_baked_start();
+    }
+    if (has_pending_resume) {
+        snprintf(entry, sizeof(entry), "%s", pending_resume.script);
+    }
+    find_the_first_scene(has_pending_resume ? pending_resume.chapter_mark : data->tables.chapter_mark);
+    request_audio();
+    __atomic_store_n(&start_is_known, 1, __ATOMIC_RELEASE);
+}
+
 static int read_next_file(void)
 {
     int script_index;
@@ -655,19 +735,21 @@ static int read_next_file(void)
         read_text_table(CHAIN_FILE_NAME, ".txt", script_tables_read_chain, 1);
         break;
     case 1:
-        read_text_table("rooms", ".txt", script_tables_read_rooms, 0);
+        read_text_table(CHAIN_FILE_NAME, ".preload", script_tables_read_preload, 0);
+        read_the_art_plan();
+        settle_the_start();
         break;
     case 2:
-        read_text_table("audio_names", ".txt", script_tables_read_audio, 0);
+        read_text_table("rooms", ".txt", script_tables_read_rooms, 0);
         break;
     case 3:
-        read_text_table("text_lines", ".txt", script_tables_read_text_lines, 0);
+        read_text_table("audio_names", ".txt", script_tables_read_audio, 0);
         break;
     case 4:
-        read_text_table("balloons", ".txt", script_tables_read_balloons, 0);
+        read_text_table("text_lines", ".txt", script_tables_read_text_lines, 0);
         break;
     case 5:
-        read_text_table(CHAIN_FILE_NAME, ".preload", script_tables_read_preload, 0);
+        read_text_table("balloons", ".txt", script_tables_read_balloons, 0);
         break;
     case 6:
         read_text_table("effects", ".txt", script_tables_read_effects, 0);
@@ -679,7 +761,6 @@ static int read_next_file(void)
             run_log_write("script route_pacing_stale using each step's pace");
         }
         read_text_table("ui_clips", ".txt", script_tables_read_ui_clips, 0);
-        read_the_art_plan();
         break;
     case 7:
         read_talk_book();
@@ -743,6 +824,9 @@ static void step_the_chain_read(void)
         }
     }
     if (background_task_is_running()) {
+        if (__atomic_load_n(&start_is_known, __ATOMIC_ACQUIRE)) {
+            read_ahead_read_the_art_of_the_start(first_scene);
+        }
         return;
     }
     background_task_wait();
@@ -750,70 +834,10 @@ static void step_the_chain_read(void)
     begin_loading_animations();
 }
 
-static void find_the_first_scene(void)
-{
-    unsigned char *bytes;
-    unsigned int size;
-
-    if (script_tables_has_motions(&data->tables, entry)) {
-        snprintf(first_scene, sizeof(first_scene), "%s", entry);
-        return;
-    }
-    if (data->ahead_bytes_count < SCRIPT_CHAIN_FILE_MAX && read_named_file(entry, ".ahead", &bytes, &size) == FILE_OK) {
-        data->ahead_bytes[data->ahead_bytes_count] = bytes;
-        data->ahead_bytes_count = data->ahead_bytes_count + 1;
-        read_ahead_add_text(entry, (const char *)bytes, size);
-    }
-    snprintf(first_scene, sizeof(first_scene), "%s", read_ahead_next_script_of(entry, data->machine.chapter_mark));
-    if (first_scene[0] == '\0') {
-        snprintf(first_scene, sizeof(first_scene), "%s", entry);
-    }
-}
-
-static void request_audio(void)
-{
-    int index;
-
-    preload_music_name = NULL;
-    if (read_ahead_prepare_the_start_of(first_scene)) {
-        return;
-    }
-    for (index = 0; index < data->tables.preload_row_count; index++) {
-        const struct script_preload_row *row;
-
-        row = &data->tables.preload_rows[index];
-        if (row->kind == SCRIPT_PRELOAD_MUSIC && preload_music_name == NULL) {
-            preload_music_name = row->name;
-            music_request_prepare(row->name);
-        }
-    }
-}
-
 static void apply_auto_play(void)
 {
     data->machine.auto_press = SCRIPT_AUTO_OFF;
     data->machine.route_is_driving = auto_play_is_on;
-}
-
-static void start_chapter_select_from_its_baked_start(void)
-{
-    static struct game_save baked;
-    unsigned char *bytes;
-    unsigned int size;
-    int chapter;
-    int is_found;
-
-    chapter = game_save_chapter_of_start(&pending_resume);
-    is_found = 0;
-    if (read_named_file(GAME_SAVE_CHAPTER_STARTS_NAME, GAME_SAVE_CHAPTER_STARTS_EXTENSION, &bytes, &size) == FILE_OK) {
-        is_found = game_save_read_chapter_start(&baked, (const char *)bytes, size, chapter);
-        mem_free(bytes);
-    }
-    run_log_write("save chapter_select chapter=%d baked_start=%d", chapter, is_found);
-    if (is_found) {
-        pending_resume = baked;
-        pending_resume.is_chapter_select = 1;
-    }
 }
 
 static void begin_loading_animations(void)
@@ -823,14 +847,7 @@ static void begin_loading_animations(void)
     script_bridge_start(&data->tables);
     data->machine.timing = data->tables.timing;
     data->machine.chapter_mark = data->tables.chapter_mark;
-    if (data->tables.entry_name[0] != '\0') {
-        snprintf(entry, sizeof(entry), "%s", data->tables.entry_name);
-    }
-    if (has_pending_resume && pending_resume.needs_baked_start) {
-        start_chapter_select_from_its_baked_start();
-    }
     if (has_pending_resume) {
-        snprintf(entry, sizeof(entry), "%s", pending_resume.script);
         game_save_apply_before_start(&pending_resume, &data->machine);
         autosaved_chapter_mark = pending_resume.chapter_mark;
         run_log_write("save resumed script=%s chapter_mark=%d", pending_resume.script, pending_resume.chapter_mark);
@@ -843,8 +860,6 @@ static void begin_loading_animations(void)
     data->machine.trickless_core_info_count = data->tables.trickless_core_info_count;
     time_jump = script_tables_find_movie(&data->tables, "time_jump");
     data->machine.time_jump_movie_ticks = time_jump != NULL ? time_jump->frame_count * time_jump->ticks_per_frame : 0;
-    find_the_first_scene();
-    request_audio();
     audio_wait_started_us = clock_now_us();
     preload_row = 0;
     preload_passes = 0;
@@ -1292,6 +1307,7 @@ void script_player_play(const char *entry_name)
     is_active = 1;
     is_paused = 0;
     read_step = 0;
+    start_is_known = 0;
     preload_started_us = clock_now_us();
     run_log_write("script started name=%s", entry);
     data = mem_alloc(sizeof(struct script_data));
@@ -1620,6 +1636,7 @@ int script_player_save_manual(void)
 
 void script_player_resume(const struct game_save *save)
 {
+    finish_the_chain_read();
     pending_resume = *save;
     has_pending_resume = 1;
     has_checkpoint = 0;

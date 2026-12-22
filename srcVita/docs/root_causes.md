@@ -5447,9 +5447,9 @@ After Continue or a chapter pick, the first song of the new scene was late in 12
 
 **Cause:** the start waited for the first song in `chain.preload`, which belongs to the opening scene. A save starts at a later scene, so its songs and effects were asked for on the first tick.
 
-**Fix:** `read_ahead_prepare_the_start_of` looks up the scene about to start in the art plan. A chapter pick starts at the script `chapter`, so it looks up the scene that `chapter.ahead` names for that chapter. The start asks for its effects in the first 60 ticks and its first song in the first 240, and `audio_is_ready` waits for those, up to the old limit of ten seconds. A scene the plan doesn't name still uses `chain.preload`.
+**Fix:** `read_ahead_prepare_the_start_of` looks up the scene about to start in the art plan. A chapter pick starts at the script `chapter`, so it looks up the scene that `chapter.ahead` names for that chapter. The start asks for its effects in the first 60 ticks and its first song in the first 240, and `audio_is_ready` waits for those. Root 697 cut the longest wait from ten seconds to one. A scene the plan doesn't name still uses `chain.preload`.
 
-The class: any scene a player can start from, in both sets, because both go through the same plan. In one pass from start to credits the model has no effect and no song 100 ms late.
+The class: any scene a player can start from, in both sets, because both go through the same plan. In one pass from start to credits the model has no effect and no song 100 ms late. That pass can't show a scene that starts on an earlier scene's song, which is root 696.
 
 Guard: `tests/unit/test_read_ahead.c` checks which cues a start waits for, and `tests/integration/test_viewer_app.c` checks that a saved scene doesn't begin before its own song is in memory. Thirteen mutations cover both root causes.
 
@@ -5480,6 +5480,34 @@ The boss's ghost view in Chapter 17 (st14_game050) flashed red spokes for one fr
 The class: every script that changes the ghost and opens a view in one tick. In the decoded scripts at least 21 places in 9 files send the two back to back.
 
 Guard: `test_trick_from_ghost_view` sends each of the three ghost commands with the view's `Start` right after it and checks the ghost the view opens with. `test_wipe_grey_and_scripted_view` checks that the stage takes the change. Two mutations cover it. No bake is needed.
+
+### 696. A scene opened from a save missed the song an earlier scene left playing
+
+A jump to `st14_game060` started `bgm34_new` 429 ms late in the DS set and 499 ms late in Remastered, on a build with root 693. The log shows no read of the song before its cue at tick 220. In normal play the song is on time, because `st14_game022` started it and it is still playing.
+
+**Native:** op 0x106 (`func_0202a044`, `func_0202a450`) does nothing when the song is already playing, and loads it inside the script call when it isn't.
+
+**Cause:** the plan comes from one pass from start to credits. A script that asks for the song already playing changes nothing in that pass, so the plan names the song in the earlier scene only. A save or a jump begins in silence, and nothing asked for the song until its cue.
+
+**Fix:** when a scene has no song of its own in its first 240 ticks, `song_playing_before` walks the plan back to the last song before the scene, and `read_ahead_prepare_the_start_of` asks for it. The start doesn't wait for this song.
+
+The class: every scene a player can start in, in both sets. All 119 scenes were replayed from silence. Six begin on an earlier scene's song: `st03_game010`, `st03_game011`, `st03_game012`, `st03_game031`, `st14_game040` and `st14_game060`. Every other song due in the first 240 ticks is either in the plan or loaded by the script itself about a second early.
+
+Guard: `tests/unit/test_read_ahead.c` checks that a start asks for the song left playing, and that a scene with its own song doesn't ask for the earlier one.
+
+### 697. A start waited for its song and first art while the card was idle
+
+Root 693 made a start wait for its first song. In scenes with an early song that added up to about 0.55 s, for example 1.1 s to between 1.55 and 1.7 s in `st01_game020`. A jump into `st14_game060` in Remastered also held a black picture for about 2 s at tick 5, where the ghost view opens. That scene has no early song and read no music during the hold, so the hold wasn't root 693. It was the ghost view's art, and 735c201c, which didn't have root 693, held the picture for 1.6 s in the same scene.
+
+**Native:** the DS loads a scene's rooms and effects inside the script calls and doesn't start a scene ahead of its data. It has no wait for a song.
+
+**Cause:** the loading thread parsed the script tables for about 2.9 s with the card idle. The song, the effects and the first art were asked for only after that.
+
+**Fix:** `read_next_file` reads the art plan first, and `settle_the_start` then finds the first scene and asks for its song and effects while the tables are still parsed. `step_the_chain_read` calls `read_ahead_read_the_art_of_the_start` for the art due in the first 60 ticks. `LONGEST_AUDIO_PRELOAD_US` is one second instead of ten, so a slow card can make the song late but can't hold the scene.
+
+The class: every start from the title, a save, a chapter pick or a jump, in both sets. The times after this fix still need a Vita, because the Mac reads its disk too fast to show them.
+
+Guard: `tests/integration/test_viewer_app.c` checks that a start asks for its song and art while the tables load and that it never waits longer than a second. Six mutations cover root causes 696 and 697.
 
 ## Still open
 

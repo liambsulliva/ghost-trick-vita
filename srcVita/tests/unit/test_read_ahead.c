@@ -331,8 +331,47 @@ static void test_a_start_does_not_wait_for_a_song_the_scene_has_time_to_load(voi
     music_shutdown();
 }
 
+static void test_a_start_asks_for_the_song_an_earlier_scene_left_playing(void)
+{
+    const char *log;
+    unsigned int size;
+
+    start_songs("scene 0 first\nmusic 5 old_song\nmusic 9 carried_song\nsound 10 noise\nscene 900 saved\nmusic 1500 far_song\nscene 3000 quick\nmusic 3010 near_song\n");
+    CHECK_INT(read_ahead_prepare_the_start_of("saved"), 1);
+    CHECK(read_ahead_start_is_ready("saved"));
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 4);
+    log = (const char *)fake_files_contents("run.log", &size);
+    CHECK_HAS_TEXT(log, "music file_missing name=carried_song ");
+    CHECK(strstr(log, "name=old_song") == NULL && strstr(log, "name=far_song") == NULL);
+    CHECK_INT(read_ahead_prepare_the_start_of("quick"), 1);
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 4);
+    log = (const char *)fake_files_contents("run.log", &size);
+    CHECK_HAS_TEXT(log, "music file_missing name=near_song ");
+    CHECK(strstr(log, "name=far_song") == NULL);
+    CHECK_INT(read_ahead_prepare_the_start_of("first"), 1);
+    fake_audio_thread_pump(AUDIO_THREAD_MUSIC, 4);
+    music_shutdown();
+}
+
+static void test_a_start_reads_the_art_of_its_first_second(void)
+{
+    start_songs("scene 0 first\nart 5 other_art\nscene 900 saved\nart 902 first_art\nart 960 last_art\nart 961 later_art\n");
+    read_ahead_read_the_art_of_the_start("unknown");
+    CHECK_INT(fake_reader_pending_count(), 0);
+    read_ahead_read_the_art_of_the_start("saved");
+    CHECK(pending_path_mentions("first_art") && pending_path_mentions("last_art"));
+    CHECK(!pending_path_mentions("other_art"));
+    music_shutdown();
+    start_songs("scene 900 saved\nart 902 first_art\nart 961 later_art\n");
+    read_ahead_read_the_art_of_the_start("saved");
+    CHECK(pending_path_mentions("first_art") && !pending_path_mentions("later_art"));
+    music_shutdown();
+}
+
 int main(void)
 {
+    test_a_start_asks_for_the_song_an_earlier_scene_left_playing();
+    test_a_start_reads_the_art_of_its_first_second();
     test_a_start_waits_for_its_own_first_song_and_sounds();
     test_a_start_does_not_wait_for_a_song_the_scene_has_time_to_load();
     test_a_roots_plan_names_the_first_scene_for_each_chapter_mark();
