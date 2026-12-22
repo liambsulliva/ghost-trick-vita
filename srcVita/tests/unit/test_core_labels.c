@@ -287,6 +287,35 @@ static void test_the_view_draws_the_row_of_the_core_state(void)
     }
 }
 
+static int the_ring_and_orb_are_drawn(int ghost_view_is_on, int ds_set_is_on)
+{
+    int count;
+    int index;
+
+    texture_cache_use_sharp_art(ds_set_is_on);
+    script_view_soul_changed(ghost_view_is_on, 0);
+    draw_with(-1, 100.0f);
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_draw(index)->texture == texture_cache_load_now("ui_mark")->texture) {
+            count++;
+        }
+    }
+    script_view_soul_changed(0, 0);
+    texture_cache_use_sharp_art(0);
+    return count;
+}
+
+static void test_the_ds_set_shows_the_ring_and_orb_in_the_living_world_only(void)
+{
+    fake_files_add_rgba_texture("assets/textures/ui_mark.gtex", 8, 8);
+    CHECK(texture_cache_load_now("ui_mark")->state == CACHED_TEXTURE_READY);
+    CHECK_INT(the_ring_and_orb_are_drawn(0, 0), 2);
+    CHECK_INT(the_ring_and_orb_are_drawn(1, 0), 2);
+    CHECK_INT(the_ring_and_orb_are_drawn(0, 1), 2);
+    CHECK_INT(the_ring_and_orb_are_drawn(1, 1), 0);
+}
+
 static void check_line(float x, float y, int age, int right, int vertical, int is_long)
 {
     float screen_x;
@@ -403,6 +432,7 @@ int main(void)
     test_the_living_world_repeats_the_mark_in_play_only();
     test_the_gap_between_cycles_counts_as_not_showing();
     test_the_view_draws_the_row_of_the_core_state();
+    test_the_ds_set_shows_the_ring_and_orb_in_the_living_world_only();
     test_the_line_uses_the_room_when_it_opens();
     return test_finish("unit/core_labels");
 }

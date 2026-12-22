@@ -167,6 +167,45 @@ static void test_the_joints_keep_up_with_a_pen_that_stays_where_it_went(void)
     CHECK_INT(tenths(chain.x[1]), 50);
 }
 
+static void test_a_connected_line_stays_out_and_its_joints_wander(void)
+{
+    static const int joints_between = SOUL_CHAIN_POINTS - 2;
+    struct soul_chain chain;
+    float last_x;
+    int joint;
+    int moved;
+    int tick;
+
+    soul_chain_rest_at(&chain, 0.0f, 0.0f);
+    for (tick = 0; tick < 40; tick++) {
+        soul_chain_aim(&chain, 70.0f, 0.0f, 100.0f);
+        soul_chain_step(&chain);
+    }
+    soul_chain_connect(&chain, 70.0f, 0.0f);
+    CHECK(soul_chain_just_connected(&chain));
+    moved = 0;
+    for (tick = 0; tick < 70; tick++) {
+        last_x = chain.x[3];
+        soul_chain_step(&chain);
+        CHECK(!soul_chain_just_connected(&chain));
+        CHECK_INT(chain.state, SOUL_CHAIN_CONNECTED);
+        CHECK(chain.x[0] == 0.0f && chain.y[0] == 0.0f);
+        CHECK(chain.x[SOUL_CHAIN_TIP] == 70.0f && chain.y[SOUL_CHAIN_TIP] == 0.0f);
+        moved += chain.x[3] != last_x;
+        for (joint = 1; joint <= joints_between; joint++) {
+            CHECK(fabsf(chain.x[joint] - (float)joint * 10.0f) <= 2.6f);
+            CHECK(fabsf(chain.y[joint]) >= 0.9f && fabsf(chain.y[joint]) <= 2.1f);
+        }
+    }
+    CHECK(moved > 35);
+    CHECK(chain.trail_x[SOUL_CHAIN_TIP] > 69.0f);
+    soul_chain_retract(&chain);
+    for (tick = 0; tick < 20; tick++) {
+        soul_chain_step(&chain);
+    }
+    CHECK_INT(chain.state, SOUL_CHAIN_RESTING);
+}
+
 int main(void)
 {
     test_a_sent_line_stretches_from_its_tip();
@@ -178,5 +217,6 @@ int main(void)
     test_the_trail_follows_a_jump_with_a_soft_finish();
     test_a_release_with_no_core_shrinks_back_to_the_root();
     test_the_tip_meets_the_head_when_a_core_is_picked();
+    test_a_connected_line_stays_out_and_its_joints_wander();
     return test_finish("unit/soul_chain");
 }

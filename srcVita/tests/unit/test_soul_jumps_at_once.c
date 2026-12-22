@@ -108,12 +108,24 @@ static void test_a_players_jump_never_shows_the_soul_between_two_cores_and_its_r
     CHECK(mark_age >= 0 && mark_age <= 1);
 }
 
+static void send_the_line_until_it_connects(void)
+{
+    int tick;
+
+    script_soul_travel_to_core(&machine, TO, 0);
+    for (tick = 0; tick < TICKS_OF_A_WHOLE_JUMP && machine.soul.drag_ticks_left == 0; tick++) {
+        script_soul_step_before_tasks(&machine);
+    }
+}
+
 static void test_only_a_corpse_in_reach_takes_the_lightning(void)
 {
     start_between_two_cores();
     machine.objects[TO].is_dead = 1;
-    script_soul_travel_to_core(&machine, TO, 0);
+    send_the_line_until_it_connects();
     CHECK(machine.soul.drag_ticks_left > 0);
+    CHECK_INT(machine.soul.active_object, FROM);
+    CHECK_INT(machine.soul.chain.state, SOUL_CHAIN_CONNECTED);
     start_between_two_cores();
     machine.objects[TO].is_dead = 1;
     machine.objects[TO].actor.x = 400;
@@ -124,8 +136,21 @@ static void test_only_a_corpse_in_reach_takes_the_lightning(void)
     CHECK(line_is_out);
 }
 
+static void test_a_soul_with_no_view_stays_when_the_core_is_out_of_reach(void)
+{
+    start_between_two_cores();
+    machine.soul.is_on = 0;
+    machine.objects[TO].actor.x = 400;
+    script_soul_travel_to_core(&machine, TO, 0);
+    CHECK_INT(machine.soul.active_object, FROM);
+    machine.objects[TO].actor.x = (int)TO_X;
+    script_soul_travel_to_core(&machine, TO, 0);
+    CHECK_INT(machine.soul.active_object, TO);
+}
+
 int main(void)
 {
+    test_a_soul_with_no_view_stays_when_the_core_is_out_of_reach();
     test_only_a_corpse_in_reach_takes_the_lightning();
     test_a_scripted_jump_never_shows_the_soul_between_two_cores();
     test_a_players_jump_never_shows_the_soul_between_two_cores_and_its_ring_waits();

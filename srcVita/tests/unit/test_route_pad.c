@@ -18,7 +18,6 @@
 #define TICKS_FOR_THE_REWIND 200
 #define A_SONG 6
 #define TICKS_FOR_A_DEAD_TALK_TO_START 5
-#define TICKS_OF_THE_BEAM 6
 #define TICKS_OF_THE_LIGHTNING 72
 #define TICKS_FOR_A_REACH 200
 #define TICKS_FOR_THE_TIME_LEAP 300
@@ -367,11 +366,35 @@ static void reach_by_hand_for_a_gate_whose_body_handles(unsigned int gate_class,
     hold_right_until_the_chain_reaches_the_gate();
 }
 
+static void check_the_camera_stays_on_the_soul(void)
+{
+    int tick;
+
+    machine.room_bounds[0].width = 1024;
+    machine.room_bounds[0].height = 1024;
+    machine.camera_x = BODY_X - 128;
+    for (tick = 0; tick < TICKS_OF_THE_LIGHTNING / 4; tick++) {
+        play_ticks_by_hand(1);
+        CHECK_INT(machine.camera_x, BODY_X - 128);
+    }
+}
+
+static void check_the_line_stays_on_the_gate(void)
+{
+    CHECK(soul_chain_just_connected(&machine.soul.chain));
+    CHECK_INT(machine.soul.drag_ticks_left, TICKS_OF_THE_LIGHTNING - 1);
+    CHECK_INT(machine.soul.chain_pick_object, SCRIPT_NO_OBJECT);
+    play_ticks_by_hand(1);
+    CHECK_INT(machine.soul.chain.state, SOUL_CHAIN_CONNECTED);
+    CHECK(machine.soul.chain.x[SOUL_CHAIN_TIP] - machine.soul.chain.x[0] == (float)(GATE_X - BODY_X));
+}
+
 static void test_reaching_a_dead_talk_core_starts_its_talk_after_the_lightning_and_the_soul_stays(void)
 {
     reach_by_hand_for_a_gate_whose_body_handles(DEAD_TALK_GIMMICK_CLASS, 0, "DEADTALK", NULL);
     CHECK(!machine.soul.dead_talk_is_on);
-    CHECK_INT(machine.soul.drag_stream_ticks, TICKS_OF_THE_LIGHTNING);
+    check_the_line_stays_on_the_gate();
+    check_the_camera_stays_on_the_soul();
     play_ticks_by_hand(TICKS_OF_THE_LIGHTNING / 2);
     CHECK(!machine.soul.dead_talk_is_on);
     CHECK(!gate_got("SYSTEM", "DEADTALK"));
@@ -426,7 +449,7 @@ static void test_reaching_a_corpse_starts_its_time_leap_and_the_soul_stays(void)
     int slot;
 
     reach_by_hand_for_a_gate_whose_body_handles(0, 1, "SV_DEADCORE", NULL);
-    play_ticks_by_hand(TICKS_OF_THE_LIGHTNING + TICKS_OF_THE_BEAM);
+    play_ticks_by_hand(TICKS_OF_THE_LIGHTNING);
     CHECK(body_got("SYSTEM", "SV_DEADCORE"));
     CHECK(machine.soul.leap_swirl_at > (long long)machine.tick);
     CHECK(machine.soul.dead_core_holds_the_tip);

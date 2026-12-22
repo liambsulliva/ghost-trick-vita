@@ -13,7 +13,8 @@ enum soul_chain_state {
     SOUL_CHAIN_AIMING,
     SOUL_CHAIN_JUMPING,
     SOUL_CHAIN_UNLOCKING,
-    SOUL_CHAIN_RETRACTING
+    SOUL_CHAIN_RETRACTING,
+    SOUL_CHAIN_CONNECTED
 };
 
 struct soul_chain {
@@ -21,6 +22,9 @@ struct soul_chain {
     float y[SOUL_CHAIN_POINTS];
     float trail_x[SOUL_CHAIN_POINTS];
     float trail_y[SOUL_CHAIN_POINTS];
+    float shift_x[SOUL_CHAIN_POINTS];
+    float shift_y[SOUL_CHAIN_POINTS];
+    unsigned int shift_seed;
     float head_x;
     float head_y;
     enum soul_chain_state state;
@@ -41,6 +45,8 @@ void soul_chain_send(struct soul_chain *chain, float head_x, float head_y, float
 void soul_chain_pick(struct soul_chain *chain, float core_x, float core_y);
 void soul_chain_jump(struct soul_chain *chain, float core_x, float core_y);
 void soul_chain_unlock(struct soul_chain *chain);
+void soul_chain_connect(struct soul_chain *chain, float core_x, float core_y);
+int soul_chain_just_connected(const struct soul_chain *chain);
 void soul_chain_retract(struct soul_chain *chain);
 void soul_chain_step(struct soul_chain *chain);
 int soul_chain_tip_is_at_head(const struct soul_chain *chain);
