@@ -4474,9 +4474,9 @@ Native sorts these by a key, and the lower one is in front (root cause 574). A b
 
 The spokes have 0x490 (`func_0205da10`), but this beam asks for 0x462 with the last word of op 0xbb (`func_02063294`, table `data_0209dd38`), so it covers them. An ordinary beam at 0x560 would not.
 
-The class: every beam that is open in a ghost view. `script_view_draw_on_world` puts each effect, the spokes, the cores and the flame in front of the beam or behind it by their native keys, in both sets. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
+The class: every open beam, in the ghost view and the living one. `script_view_draw_on_world` puts each effect, the spokes, the cores and the flame in front of the beam or behind it by their native keys, in both sets. The scripted fade still covers them all, as on PC. Views with no open beam keep their order.
 
-Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam at each of the five keys in the ghost view and checks 13 effects against it in both sets, that the darkness is drawn once, and which beams cover the spokes. `test_light_ops.c` checks the last word of op 0xbb.
+Guard: `tests/unit/test_effects_show_in_their_view.c` opens a beam at each of the five keys and checks 17 effects against it in both sets, that the darkness is drawn once, and which beams cover the spokes. `test_light_ops.c` checks the last word of op 0xbb.
 
 ### 547. The dots in the red vortex flew outwards
 
@@ -4754,7 +4754,7 @@ The other cores stay behind the beam even when the command is on. Native brings 
 
 The class: a `GameApp Exception` command that the port ignores. The sweep of all 163 DS scripts found 12 more, which root causes 572 and 573 cover. No script sends `CoreAndFireDisp`, which hides the cores and flames.
 
-Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Seven mutations cover it.
+Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Three mutations cover the command.
 
 ### 572. The moving line kept crossing the spotlights in the ghost view
 
@@ -4798,10 +4798,11 @@ The class: every place that sorts by a native key. The sweep found these:
 - The beam and what a ghost view draws around it (546, 571) and the water (543) were wrong, and now follow the keys in both sets.
 - The film belts (0x470) and corners (0x460) are in front of an ordinary beam, and the port already draws the corners over the belts and both over the light.
 - Effects start at 0x800 (`func_02066af8`), behind every beam, and the port draws them there.
-- PROBE_RESULT
+- The darkness of a room (0x610) covers them too. In the Chapter 9 blackout the water of movies 134 and 135 showed through it (DS 4:20:22 and 4:28:00 and PC 4:10:37 are black there). The steam in the dark submarine was white, with a peak level of 255. It now peaks at 107, against 106 in the DS video and 109 on PC. The lamps, candles and splashes in the other dark rooms follow the same rule.
+- In the living view a beam covered every effect. Effect 264, the red lamp of the masked man, has 0x530 and shines over the darkness on PC (7:19:55). A sweep of the whole autoplay route found no other effect in the living view with a key in front of an open beam.
 - The side label stays hidden under the clock because PC hides it, and no key decides it.
 
-Guard: `include/native_depth.h` holds the proof and `native_depth_is_in_front`, the one place that compares two keys. `script_effect_depth` holds the effects' keys and `scene_effects_layer_beam` the beams'. `tests/unit/test_effects_show_in_their_view.c` ties the drawing order to the keys in both sets, and `test_submarine_water.c` covers the water. MUTATION_COUNT mutations cover them.
+Guard: `include/native_depth.h` holds the proof and `native_depth_is_in_front`, the one place that compares two keys. `script_effect_depth` holds the effects' keys and `scene_effects_layer_beam` the beams'. `tests/unit/test_effects_show_in_their_view.c` ties the drawing order to the keys in both sets, and `test_submarine_water.c` covers the water. Thirteen mutations cover them.
 
 ### 575. The phone book left out the new number notice and some names
 

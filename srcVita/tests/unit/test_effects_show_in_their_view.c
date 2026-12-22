@@ -164,7 +164,10 @@ static int draw_index(int is_the_darkness)
 
 static void put_up_a_beam(int effect_id, int layer)
 {
-    CHECK(views_that_draw(effect_id) & GHOST_VIEW);
+    int views;
+
+    views = views_that_draw(effect_id);
+    script_view_soul_changed((views & GHOST_VIEW) != 0, 0);
     scene_effects_create_beam(scene_stage_effects(), "spot", 128.0f, 0.0f, 128.0f, 180.0f, 40.0f);
     scene_effects_layer_beam(scene_stage_effects(), "spot", layer);
     scene_effects_ramp_beam_cover(scene_stage_effects(), "spot", 1.0f, 0);
@@ -251,7 +254,8 @@ static void test_a_beam_and_an_effect_follow_their_native_keys(void)
         int key;
     } rows[] = {
         { 1, 0x4a0 }, { 5, 0xf0 }, { 6, 0x800 }, { 13, 0 }, { 0x1e, 0x920 }, { 0x1f, 0x920 }, { 0x20, 0x400 }, { 0x101, 0x920 },
-        { 0xce, 0x920 }, { 0xf4, 0x9a0 }, { 0xf5, 0x980 }, { 0xf6, 0x940 }, { 0x100, 0x920 }
+        { 0xce, 0x920 }, { 0xf4, 0x9a0 }, { 0xf5, 0x980 }, { 0xf6, 0x940 }, { 0x100, 0x920 },
+        { 0x0e, 0x480 }, { 0x55, 0x530 }, { 0x86, 0x800 }, { 0x108, 0x530 }
     };
     unsigned int index;
     int layer;
