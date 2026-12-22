@@ -311,8 +311,10 @@ static void test_the_route_only_taps_a_balloon_that_would_answer(void)
     balloon_can_be_seen = 0;
     CHECK_INT(script_soul_route_balloon_group(&machine, "heard"), 0);
     balloon_can_be_seen = 1;
-    CHECK_INT(script_balloons_tap(&machine, SCRIPT_TAP_GROUP_LEFT), 1);
+    machine.balloons[LEFT_SLOT].lands_in_ticks = 1;
     CHECK_INT(script_soul_route_balloon_group(&machine, "heard"), 0);
+    machine.balloons[LEFT_SLOT].lands_in_ticks = 0;
+    CHECK_INT(script_soul_route_balloon_group(&machine, "heard"), SCRIPT_TAP_GROUP_LEFT);
 }
 
 static void test_a_balloon_nobody_can_see_takes_no_tap(void)
