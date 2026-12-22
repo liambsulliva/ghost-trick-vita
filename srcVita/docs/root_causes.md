@@ -5249,6 +5249,41 @@ The class: every color measured on the PC video. Read it with `in_color_matrix=b
 
 Guard: `test_ghost_plates.py` compares every look with the DS set's palettes and the rooms with native's filter and the PC's levels. `test_effects_show_in_their_view.c` checks that a marked effect has one channel only. Eight mutations cover it. The fix needs a bake of the remastered set.
 
+### 623. Every color read from the PC video needs the matrix it was made with
+
+Root cause 622 found the PC video's label wrong. The DS video has the same fault: a dead body reads 78, 40, 212 with BT.601, where native gives 78, 38, 218, and 79, 53, 219 with BT.709. The first analysis of the PC video, in November, had trusted the label, so other colors and one pulse carried the error too (root cause 624).
+
+The package's own movies are different. They have no label and are BT.709, as the converter reads them. The submarine room proves it, because PC shows that art both as a still and as a movie. The still reads 174, 19, 42 on its red (0:39:31), and the movie `st14demo05` gives 175, 19, 41 with BT.709.
+
+Bright reds hide the fault. With the wrong matrix every red above 234 reads as 255, so a pulse looks flat at its top. A brightness taken from two readings of the same color is safe, because the error scales with it. That is why the side label's 0.4 while the world stands still holds (PC 28, 200, 224 to 12, 80, 92).
+
+Guard: `node srcVita/tools/video_color.mjs pc 860.62 500,330,30,6` prints the colors in a box of a walkthrough, and `--follow` prints them frame by frame. It knows the matrix of both videos and asks for one with any other file. `--check` reads a button whose art is known on PC and a dead body on the DS. `video_color.test.mjs` makes a clip with the same wrong label, and fails when any tool that reads a walkthrough uses BT.709. **Read footage colors with this tool only.**
+
+### 624. Words and buttons had colors no version of the game has
+
+The red, blue and green words in talk were three made-up colors, the same in both sets. In the remastered set the buttons on screen were pure red, with a green that was too dark, and an orange that was slightly off while pressed. The buttons' colors and pulse were read from the PC video with the wrong matrix.
+
+The package keeps its colors in `natives/android/gui/guicolorpreset.gcp`, and PC shows these:
+
+| Color | Preset | PC | The port before |
+| --- | --- | --- | --- |
+| Red words | 245, 0, 0 | 238, 7, 15 | 230, 56, 36 |
+| Blue words | 0, 136, 255 | 7, 136, 246 | 44, 150, 224 |
+| Green words | 0, 166, 0 | 13, 168, 14 | 54, 162, 59 |
+| Sissel's buttons, brightest | 245, 0, 0 | 241, 0, 1 | 255, 0, 0 |
+| Missile's buttons, brightest | 0, 230, 0 | 2, 225, 3 | 0, 188, 0 |
+| A pressed button | 255, 128, 0 | not read again | 255, 133, 0 |
+
+The pressed button's 255, 133, 0 is what 255, 128, 0 gives when it is read with the wrong matrix.
+
+The DS has its own colors for words, in the palette the DS talk is baked from (`cpac_2d.bin` block 0, entry 5): 247, 16, 16 for red, 24, 132, 231 for blue and 8, 189, 8 for green. Its buttons are whole pictures and don't change.
+
+The buttons' pulse runs straight down to four fifths over 40 ticks and straight back up. The port held it at the top for 21 ticks, where the wrong matrix had cut the top off. The Rewind Time button pulses as well, from its art's full color (232, 85, 0, and PC reads 232, 84, 0) down to 0.7 over 52 ticks (0:14:19 to 0:14:22), and stays at full color while it fades after a press. The port held it at 0.88.
+
+The class: every word and button color, in both sets. The pause screens, Options and the title aren't in it, because their colors came with the design Liam approved and not from the video.
+
+Guard: `test_words_and_buttons_wear_the_games_colors.c` checks the words of both sets, both ghosts' buttons at the top, middle and bottom of the pulse, the pressed button, and the Rewind Time button at rest and pressed. Seven mutations cover it. No bake is needed.
+
 ### 690. The tap's own effect never shows on the DS
 
 This is no fault, and it's here so nobody ports it. On a tap, native `func_02045588` starts entry 3 of effect block 3 at the balloon, which is two white rings over 83 frames. The first frame is blank. The same tap sets the bit that `func_0200f330` reads (`func_02010384`), and `func_02067314` doesn't step an effect while that bit is on. So the effect stays blank until `func_020450ec` removes it with the balloon.

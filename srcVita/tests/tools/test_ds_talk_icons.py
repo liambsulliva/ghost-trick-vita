@@ -100,7 +100,7 @@ class TintFieldTests(unittest.TestCase):
         self.assertLessEqual((count - 1) << shift | ((1 << shift) - 1), 0xffff)
         table = view[view.index("text_colors[SCRIPT_TALK_COLOR_COUNT]"):]
         table = table[:table.index("};")]
-        colors = re.findall(r"\{ ([0-9.f, ]+) \}", table)
+        colors = re.findall(r"\{ ([0-9.f, /]+) \}", table)
         self.assertEqual(len(colors), count)
         self.assertLess(talk_assets.COLOR_AS_IS, count)
         self.assertEqual(colors[talk_assets.COLOR_AS_IS].replace(" ", ""), "1.0f,1.0f,1.0f,1.0f")

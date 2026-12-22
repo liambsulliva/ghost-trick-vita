@@ -252,11 +252,23 @@ static int still_holds_a_fade;
 static int still_holds_a_cover;
 static const struct renderer_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
 static const struct renderer_color room_red = { 1.0f, 0.0f, 0.0f, 1.0f };
+//* the presets of the package's guicolorpreset.gcp
 static const struct renderer_color text_colors[SCRIPT_TALK_COLOR_COUNT] = {
     { 0.0f, 0.0f, 0.0f, 1.0f },
-    { 0.902f, 0.22f, 0.141f, 1.0f },
-    { 0.173f, 0.588f, 0.878f, 1.0f },
-    { 0.212f, 0.635f, 0.231f, 1.0f },
+    { 245.0f / 255.0f, 0.0f / 255.0f, 0.0f / 255.0f, 1.0f },
+    { 0.0f / 255.0f, 136.0f / 255.0f, 255.0f / 255.0f, 1.0f },
+    { 0.0f / 255.0f, 166.0f / 255.0f, 0.0f / 255.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f, 1.0f },
+    { 0.0f, 0.0f, 0.0f, 1.0f },
+    { 0.0f, 0.0f, 0.0f, 1.0f },
+    { 0.0f, 0.0f, 0.0f, 1.0f }
+};
+//* entries 6, 9 and 12 of the cartridge's text palette, cpac_2d block 0 entry 5
+static const struct renderer_color ds_text_colors[SCRIPT_TALK_COLOR_COUNT] = {
+    { 0.0f, 0.0f, 0.0f, 1.0f },
+    { 247.0f / 255.0f, 16.0f / 255.0f, 16.0f / 255.0f, 1.0f },
+    { 24.0f / 255.0f, 132.0f / 255.0f, 231.0f / 255.0f, 1.0f },
+    { 8.0f / 255.0f, 189.0f / 255.0f, 8.0f / 255.0f, 1.0f },
     { 1.0f, 1.0f, 1.0f, 1.0f },
     { 0.0f, 0.0f, 0.0f, 1.0f },
     { 0.0f, 0.0f, 0.0f, 1.0f },
@@ -1987,7 +1999,7 @@ static int draw_talk_line(const struct cached_texture *font, const struct script
 
         code = book->text[line->first_text + index];
         glyph = &book->glyphs[code & SCRIPT_TALK_GLYPH_ID_MASK];
-        tint = text_colors[(code >> SCRIPT_TALK_COLOR_SHIFT) & (SCRIPT_TALK_COLOR_COUNT - 1)];
+        tint = (texture_cache_sharp_art_is_on() ? ds_text_colors : text_colors)[(code >> SCRIPT_TALK_COLOR_SHIFT) & (SCRIPT_TALK_COLOR_COUNT - 1)];
         tint.alpha = text_alpha;
         draw_glyph(font, glyph, x, (float)line->y + slide_y, tint);
         x = x + (float)glyph->advance;
