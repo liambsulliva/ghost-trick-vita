@@ -27,6 +27,13 @@ ALPHA_SLACK = 1.0 / 62.0
 #* pGameEyeCatch starts its movie two ticks after the command, func_020318c4
 BANNER_STARTS = 2
 BANNER_FRAMES = 114
+#* footage, the DS stops this long while it loads play again, and "Fate Averted!" and "Fate Changed!" go on to a scene
+PLAY_LOADS = {"TRICK": 11, "BANGO": 11}
+#* the words' picture is 256 by 80, and game.json's ds_textures cuts 60 rows of it from row 12 onto canvases this wide, with the middle this far left of the canvas's own
+WORDS_PICTURE = (256.0, 80.0)
+WORDS_ROWS = 60.0
+WORDS_LOWER = 2.0
+WORDS_CANVASES = {"TRICK": (273.0, 0.5), "BANGO": (264.0, 0.0), "KANRYO": (278.0, 0.0), "KOSHIN": (276.0, 0.0)}
 CHANGED_NAME = "KOSHIN"
 #* func_02031924 counts from the hourglass
 CHANGED_WORDS_AFTER = 0x1b
@@ -41,6 +48,11 @@ CARD_CLOCK_SCALE = 0.615
 #* effect 202, the watch
 WATCH_SIZE = [(1, 623.0 / 128.0), (31, 115.0 / 128.0), (32, 141.0 / 128.0), (33, 1.0)]
 WATCH_ALPHA = [(0, 0.0), (31, 1.0), (59, 1.0), (89, 0.0)]
+#* func_0204791c draws a hand 16 by 80 with its pin 16 from the end, at 112 parts of the watch's 128
+HAND_SCALE = 0.875 * VITA_PIXELS_PER_DS_PIXEL
+HAND_ROW = 80.0 / 72.0
+#* the canvas's width and rows, and how far its middle stands from the pin
+HANDS = {"card_hand_hour": (26.0, 72.0, 24.0), "card_hand_minute": (16.0, 76.0, 76.0 * HAND_ROW / 2.0 - 16.0)}
 WAVE_SIZE = [(32, 1.0), (45, 247.0 / 128.0)]
 WAVE_ALPHA = [(31, 0.0), (32, 1.0), (45, 0.07), (46, 0.0)]
 #* effect 281, the words and the band, which func_02048224 starts 24 ticks into the watch
@@ -81,11 +93,16 @@ def ds_card():
         placed["tracks"].update(x=ui_clips.constant(ui_clips.VITA_CENTER_X + right), y=[(frame, ui_clips.VITA_CENTER_Y + down * scale) for frame, scale in words_scale])
         return placed
 
-    hands = [ui_clips.card_hand(*hand, clock_scale, WATCH_ALPHA) for hand in ui_clips.CARD_HANDS if hand[0] != "card_hand_seconds"]
+    def hand(texture):
+        width, rows, reach = HANDS[texture]
+        sizes = {"w": width, "h": rows * HAND_ROW, "window": reach}
+        return ui_clips.element("card_hand", texture, ui_clips.WHITE, **center, alpha=WATCH_ALPHA, **{name: ui_clips.scaled(WATCH_SIZE, size * HAND_SCALE) for name, size in sizes.items()})
+
     return {"name": CARD_NAME, "frames": CARD_FRAMES, "elements": [
         sized("sprite", "card_wave", ui_clips.WHITE, 405.0, 360.0, WAVE_SIZE, WAVE_ALPHA),
         sized("sprite", "card_clock", ui_clips.WHITE, ui_clips.CARD_CLOCK_SIZE, ui_clips.CARD_CLOCK_SIZE, clock_scale, WATCH_ALPHA),
-    ] + hands + [
+        hand("card_hand_hour"),
+        hand("card_hand_minute"),
         sized("sprite", CARD_DISC, ui_clips.WHITE, CARD_DISC_SIZE, CARD_DISC_SIZE, still, words_alpha),
         bar(ui_clips.CARD_OUTER_RED, 147.0, words_alpha),
         bar(ui_clips.CARD_BLACK, 132.0, words_alpha),
@@ -98,29 +115,37 @@ def ds_card():
 
 
 def ds_banner(name):
-    """Effects 326, 331, 241 and 211 share these keys, and the band and the line reach across the wider screen."""
-    kind = ui_clips.BANNER_KINDS[name]
-    width, height = kind["size"]
+    """Effects 326, 331, 241 and 211 share these keys, in DS pixels, and the band and the line reach across the wider screen."""
+    texture = ui_clips.BANNER_KINDS[name]["texture"]
+    canvas, left = WORDS_CANVASES[name]
     starts = BANNER_STARTS + (CHANGED_WORDS_AFTER if name == CHANGED_NAME else 0)
-    across, words_y = ui_clips.constant(ui_clips.VITA_CENTER_X), ui_clips.constant(ui_clips.VITA_CENTER_Y + kind["y"])
-    middle = ui_clips.constant(ui_clips.VITA_CENTER_Y)
+    across, middle = ui_clips.constant(ui_clips.VITA_CENTER_X), ui_clips.constant(ui_clips.VITA_CENTER_Y)
 
     def timed(keys, size=1.0):
         return ui_clips.shifted(ui_clips.scaled(keys, size), starts)
 
-    zoom = [(24, 507.0 / 256.0), (34, 1.0)]
-    echo = [(34, 1.0), (43, 571.0 / 256.0)]
-    star = timed([(99, 1.0), (108, 154.0 / 80.0)], 174.0)
+    def ds(keys):
+        return timed(keys, VITA_PIXELS_PER_DS_PIXEL)
+
+    def words(widths, heights, alpha):
+        wide, tall = WORDS_PICTURE
+        placed = {
+            "x": [(frame, ui_clips.VITA_CENTER_X + shift) for frame, shift in ds(ui_clips.scaled(widths, left / wide))],
+            "y": [(frame, ui_clips.VITA_CENTER_Y + shift) for frame, shift in ds(ui_clips.scaled(heights, WORDS_LOWER / tall))],
+            "w": ds(ui_clips.scaled(widths, canvas / wide)), "h": ds(ui_clips.scaled(heights, WORDS_ROWS / tall)),
+        }
+        return ui_clips.element("sprite", texture, ui_clips.WHITE, alpha=timed(alpha), **placed)
+
     elements = [
-        ui_clips.element("sprite", kind["texture"], ui_clips.WHITE, x=across, y=words_y, w=timed(echo, width), h=timed(echo, height), alpha=timed([(33, 0.0), (34, 1.0), (44, 0.0)])),
-        ui_clips.element("sprite", "banner_star", ui_clips.WHITE, x=across, y=middle, w=star, h=star, rot=timed([(99, 0.0), (108, 40.4)]), alpha=timed([(98, 0.0), (99, 1.0), (103, 1.0), (109, 0.0)])),
-        ui_clips.element("rect", "-", ui_clips.BANNER_RED, x=timed([(0, 0.0), (9, 1.0)], ui_clips.VITA_CENTER_X), y=middle, w=timed([(0, 0.0), (9, 1.0)], ui_clips.VITA_WIDTH), h=timed([(99, 25.0), (113, 5.0)]), alpha=timed([(9, 1.0), (11, 0.0), (98, 0.0), (99, 1.0), (113, 0.0)])),
+        words([(34, 256.0), (43, 571.0)], [(34, 80.0), (43, 211.5)], [(33, 0.0), (34, 1.0), (44, 0.0)]),
+        ui_clips.element("sprite", "banner_star", ui_clips.WHITE, x=across, y=middle, w=ds([(99, 80.0), (108, 154.3)]), h=ds([(99, 80.0), (108, 149.2)]), rot=timed([(99, 0.0), (108, 40.4)]), alpha=timed([(98, 0.0), (99, 1.0), (103, 1.0), (109, 0.0)])),
+        ui_clips.element("rect", "-", ui_clips.BANNER_RED, x=timed([(0, 0.0), (9, 1.0)], ui_clips.VITA_CENTER_X), y=ui_clips.constant(ui_clips.VITA_CENTER_Y + VITA_PIXELS_PER_DS_PIXEL), w=timed([(0, 0.0), (9, 1.0)], ui_clips.VITA_WIDTH), h=ds([(99, 8.0), (113, 1.0)]), alpha=timed([(9, 1.0), (11, 0.0), (98, 0.0), (99, 1.0), (113, 0.0)])),
         ui_clips.element("band", "-", ui_clips.BANNER_RED, h=timed([(8, 0.1), (24, 1.0), (90, 1.0), (93, 2.4), (98, 0.475)]), alpha=timed([(7, 0.0), (8, 1.0), (93, 1.0), (99, 0.0)])),
-        ui_clips.element("sprite", kind["texture"], ui_clips.WHITE, x=across, y=words_y, w=timed(zoom + [(93, 1.0), (98, 495.0 / 256.0)], width), h=timed(zoom + [(90, 1.0), (93, 192.0 / 84.0), (98, 47.0 / 84.0)], height), alpha=timed([(23, 0.0), (34, 1.0), (93, 1.0), (99, 0.0)])),
+        words([(24, 507.0), (34, 256.0), (93, 256.0), (98, 495.0)], [(24, 222.3), (34, 84.0), (90, 84.0), (93, 192.0), (98, 47.0)], [(23, 0.0), (34, 1.0), (93, 1.0), (99, 0.0)]),
     ]
     if name == CHANGED_NAME:
         elements.insert(0, ui_clips.element("fate_meter", METER_CLIP, ui_clips.WHITE, window=ui_clips.constant(BANNER_STARTS)))
-    return {"name": name, "frames": starts + BANNER_FRAMES, "elements": elements}
+    return {"name": name, "frames": starts + BANNER_FRAMES + PLAY_LOADS.get(name, 0), "elements": elements}
 
 
 def clips_with_set_art():

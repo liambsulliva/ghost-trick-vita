@@ -28,7 +28,7 @@ static int read_clip_line(struct ui_clips *clips, const char *line)
 
 static int read_element_line(struct ui_clips *clips, const char *line)
 {
-    static const char *const kind_words[] = { "sprite", "rect", "band", "reveal", "hourglass", "card_part", "fate_meter" };
+    static const char *const kind_words[] = { "sprite", "rect", "band", "reveal", "hourglass", "card_part", "fate_meter", "card_hand" };
     struct ui_element *element;
     char kind_word[16];
     unsigned int index;
