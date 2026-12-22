@@ -493,6 +493,15 @@ static float cover_x_of(const struct class_effect_view *view, float world_x)
     return view->center_x + (world_x - view->camera_x) * view->pixels_per_unit;
 }
 
+//* func_0204d0a0 hands the darkness's level to the lamp, or the lamp's glow would end in a dark ring
+void class_effect_dim_with(struct class_effect *lantern, const struct class_effect *darkness)
+{
+    if (lantern->spec->kind == CLASS_EFFECT_LANTERN_DIMMING) {
+        lantern->radius = darkness->radius;
+        lantern->level = darkness->level;
+    }
+}
+
 static float cover_y_of(const struct class_effect_view *view, float world_y)
 {
     return view->center_y + (world_y - view->camera_y) * view->pixels_per_unit;
