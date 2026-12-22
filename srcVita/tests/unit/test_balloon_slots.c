@@ -138,8 +138,26 @@ static void test_the_prompts_hide_behind_a_talk_and_come_back(void)
     CHECK(script_balloons_are_live(&machine));
 }
 
+static void test_a_script_clears_the_timed_balloons_and_leaves_the_prompts(void)
+{
+    int slot;
+
+    set_up();
+    for (slot = SCRIPT_TAP_BALLOON_SLOTS; slot < SCRIPT_BALLOON_MAX; slot++) {
+        open_timed_balloon(100);
+    }
+    machine.balloons[0].in_use = 1;
+    machine.balloons[1].in_use = 1;
+    script_soul_run_command(&machine, "Exception", "KillAllBalloonStrong");
+    for (slot = 0; slot < SCRIPT_BALLOON_MAX; slot++) {
+        CHECK_INT(machine.balloons[slot].in_use, slot < SCRIPT_TAP_BALLOON_SLOTS);
+        CHECK_INT(closed[slot], slot >= SCRIPT_TAP_BALLOON_SLOTS);
+    }
+}
+
 int main(void)
 {
+    test_a_script_clears_the_timed_balloons_and_leaves_the_prompts();
     test_the_prompts_hide_behind_a_talk_and_come_back();
     test_a_balloon_at_a_screen_point_stays_there_in_a_room_with_its_own_origin();
     test_a_balloon_with_no_words_leaves_when_its_movie_ends();

@@ -18,6 +18,7 @@
 #define TIME_LEAP_TICKS 600
 #define FULL_LEVEL 5
 #define SCENE_WORD_MAX 32
+#define PHONE_BORDER_EFFECT 48
 
 static struct script_machine machine;
 static struct script_hud_view seen;
@@ -175,6 +176,42 @@ static void test_the_end_of_a_rescue_puts_it_away_for_the_next_one(void)
     check_only_the_label_shows();
 }
 
+static void split_the_screen_for_a_call(void)
+{
+    script_soul_effect_spawned(&machine, PHONE_BORDER_EFFECT, "call", 0.0f, 0.0f, 0);
+}
+
+static void test_a_call_in_the_present_shows_no_label(void)
+{
+    static const unsigned int words[] = { OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+
+    start_a_rescue(words, 3, 2);
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 0);
+    run_ticks(1);
+    split_the_screen_for_a_call();
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 1);
+    run_ticks(1);
+    CHECK(!seen.side_is_on);
+    script_soul_effect_deleted(&machine, "call");
+    run_ticks(1);
+    CHECK(!seen.side_is_on);
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 0);
+    run_ticks(1);
+    script_flags_write(&machine.flags, FATE_SECTION_FLAG, 1);
+    run_ticks(1);
+    check_only_the_label_shows();
+}
+
+static void test_a_call_during_a_rescue_keeps_the_label(void)
+{
+    static const unsigned int words[] = { OP_WAIT, LONG_WAIT_TICKS, 0x0 };
+
+    start_a_rescue(words, 3, 2);
+    split_the_screen_for_a_call();
+    run_ticks(SETTLE_TICKS);
+    check_only_the_label_shows();
+}
+
 int main(void)
 {
     test_a_rescue_film_shows_the_label_without_the_hourglass();
@@ -185,5 +222,7 @@ int main(void)
     test_the_leap_back_puts_it_away_with_the_next_scene();
     test_another_scene_of_the_same_rescue_keeps_it();
     test_the_end_of_a_rescue_puts_it_away_for_the_next_one();
+    test_a_call_in_the_present_shows_no_label();
+    test_a_call_during_a_rescue_keeps_the_label();
     return test_finish("unit/side_hourglass");
 }

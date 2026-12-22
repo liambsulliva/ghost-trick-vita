@@ -446,7 +446,7 @@ static void report_the_flames(struct script_machine *machine)
         }
         flame.is_shown = soul->is_on && !is_off;
         flame.is_dim = !is_bright;
-        flame.is_under_the_dark = rules->cores_are_under_the_dark;
+        flame.is_in_front = rules->cores_are_in_front;
         if (flame.is_shown && !flame.is_active) {
             core_position(machine, object, slot, &flame.x, &flame.y);
         }
@@ -1326,6 +1326,18 @@ static void put_the_side_hourglass_away_outside_a_rescue(struct script_machine *
     }
 }
 
+//* a call in the present sets the flag only to get the two choices of a traced call
+static void note_a_fate_section_set_for_a_call(struct script_machine *machine)
+{
+    int is_on;
+
+    is_on = script_soul_fate_section_is_on(machine);
+    if (is_on != machine->fate_section_was_on) {
+        machine->fate_section_is_only_for_a_call = is_on && machine->soul.phone_split_name[0] != '\0';
+        machine->fate_section_was_on = is_on;
+    }
+}
+
 static void run_countdown(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -1376,7 +1388,7 @@ static void report_hud(struct script_machine *machine)
     if (machine->outputs->hud_changed == NULL) {
         return;
     }
-    view.side_is_on = script_soul_fate_section_is_on(machine);
+    view.side_is_on = script_soul_fate_section_is_on(machine) && !machine->fate_section_is_only_for_a_call;
     view.side_hourglass_is_out = machine->side_hourglass_is_out;
     view.fate_level = machine->fate_level;
     view.world_is_running = !machine->pause_bit && machine->mode_byte == SCRIPT_MODE_NORMAL && machine->eyecatch_ticks_left == 0 && !machine->soul.question_is_open;
@@ -1920,8 +1932,8 @@ static int set_flames(struct script_ghost_rules *rules, const char *arg)
         { "SoulFireColorActive:Off", &rules->waiting_flames_are_bright, 0 },
         { "BossFireColorActive:On", &rules->boss_flame_is_bright, 1 },
         { "BossFireColorActive:Off", &rules->boss_flame_is_bright, 0 },
-        { "CoreAndFirePrio:On", &rules->cores_are_under_the_dark, 1 },
-        { "CoreAndFirePrio:Off", &rules->cores_are_under_the_dark, 0 },
+        { "CoreAndFirePrio:On", &rules->cores_are_in_front, 1 },
+        { "CoreAndFirePrio:Off", &rules->cores_are_in_front, 0 },
     };
     unsigned int index;
 
@@ -1957,6 +1969,13 @@ static int set_long_hand(struct script_machine *machine, const char *arg)
         }
     }
     return 0;
+}
+
+static void show_the_soul_line(struct script_machine *machine, int is_shown)
+{
+    if (machine->outputs->soul_line_shown != NULL) {
+        machine->outputs->soul_line_shown(is_shown);
+    }
 }
 
 static void run_exception_command(struct script_machine *machine, const char *arg)
@@ -1999,6 +2018,20 @@ static void run_exception_command(struct script_machine *machine, const char *ar
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_CICEL);
     } else if (strcmp(arg, "Boss:On") == 0) {
         script_soul_make_ghost_active(machine, SCRIPT_GHOST_BOSS);
+    } else if (strcmp(arg, "SoulLineOff") == 0) {
+        show_the_soul_line(machine, 0);
+    } else if (strcmp(arg, "SoulLineOn") == 0) {
+        show_the_soul_line(machine, 1);
+    } else if (strcmp(arg, "KillPlayerMark") == 0) {
+        if (!machine->soul.is_on) {
+            machine->soul.mark_age_ticks = MARK_IS_OFF;
+        }
+    } else if (strcmp(arg, "KillAllBalloonStrong") == 0) {
+        script_balloons_close_the_timed_ones(machine);
+    } else if (strcmp(arg, "FadeoutPastDead") == 0) {
+        script_ghost_copies_fade_the_shown_ones(machine);
+    } else if (strcmp(arg, "PhoneCancel") == 0) {
+        script_machine_ask_for_demo_mode(machine);
     } else if (strcmp(arg, "ObjColorModeReset") == 0) {
         machine->new_art_keeps_its_colors = 1;
     } else if (strcmp(arg, "ColorTest") == 0) {
@@ -4065,6 +4098,7 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     run_countdown(machine);
     announce_the_fate_level(machine);
     put_the_side_hourglass_away_outside_a_rescue(machine);
+    note_a_fate_section_set_for_a_call(machine);
     script_pills_step(machine);
     script_hints_step(machine);
     report_hud(machine);

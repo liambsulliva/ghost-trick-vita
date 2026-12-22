@@ -88,12 +88,14 @@ struct class_effect_view {
     float camera_x;
     float camera_y;
     float pixels_per_unit;
+    float ds_screen_left;
 };
 
 const struct class_effect_spec *class_effects_find(int id);
 void class_effect_start(struct class_effect *effect, const struct class_effect_spec *spec, float x, float y);
 void class_effect_set_level(struct class_effect *effect, int level, int is_flipped);
 void class_effect_step(struct class_effect *effect, int world_is_paused, int steps_while_paused);
+void class_effect_dim_with(struct class_effect *lantern, const struct class_effect *darkness);
 void class_effects_darken(struct dark_cover *cover, const struct class_effect *const *effects, int count, const struct class_effect_view *view);
 int class_effect_is_dark_or_light(const struct class_effect *effect);
 int class_effect_water_surface(const struct class_effect *effect, float screen_x, float screen_y, float pixels_per_unit, float screen_width, struct class_effect_water_point *points, int most);

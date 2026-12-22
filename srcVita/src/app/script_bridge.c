@@ -15,6 +15,7 @@
 #include "script_player.h"
 #include "script_view.h"
 #include "sound_engine.h"
+#include "soul_transition.h"
 #include "texture_cache.h"
 #include "ds_units.h"
 #include "read_ahead.h"
@@ -403,6 +404,11 @@ static void on_beam_created(const char *name, float apex_x, float apex_y, float 
 static void on_beam_pinned(const char *name, int is_on_the_screen)
 {
     scene_effects_pin_beam(scene_stage_effects(), name, is_on_the_screen);
+}
+
+static void on_beam_layered(const char *name, int layer)
+{
+    scene_effects_layer_beam(scene_stage_effects(), name, layer);
 }
 
 static void on_beam_cover_ramped(const char *name, float cover_alpha, int ticks)
@@ -1213,6 +1219,7 @@ static const struct script_outputs bridge_outputs = {
     .mask_fade_changed = on_mask_fade_changed,
     .beam_created = on_beam_created,
     .beam_pinned = on_beam_pinned,
+    .beam_layered = on_beam_layered,
     .beam_cover_ramped = on_beam_cover_ramped,
     .beam_width_ramped = on_beam_width_ramped,
     .beam_base_ramped = on_beam_base_ramped,
@@ -1261,6 +1268,7 @@ static const struct script_outputs bridge_outputs = {
     .sound_played = on_sound_played,
     .sounds_stopped = on_sounds_stopped,
     .soul_vision_changed = on_soul_vision_changed,
+    .soul_line_shown = soul_transition_show_sweep,
     .phone_view_ended = scene_stage_clear_room,
     .soul_cursor_moved = timed_soul_cursor_moved,
     .soul_chain_moved = timed_soul_chain_moved,

@@ -1358,16 +1358,18 @@ static void draw_world_layers(const struct scene_stage *stage)
     draw_black_around_art(&view);
 }
 
-//* native gives a beam's darkness key 0x560, the ghost view's spokes 0x490 and the soul 0x910 or more
-int scene_view_soul_is_over_the_beams(const struct scene_stage *stage)
+static int beams_are_drawn;
+
+int scene_view_has_an_open_beam(const struct scene_stage *stage)
 {
-    return stage->soul_mode_is_on && stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_open_beam(&stage->effects);
+    return stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_open_beam(&stage->effects);
 }
 
 void scene_view_draw_beams(const struct scene_stage *stage)
 {
     struct screen_view view;
 
+    beams_are_drawn = 1;
     if (stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects)) {
         view = view_of_world_objects(stage);
         draw_mask(&stage->effects, &view);
@@ -1425,6 +1427,7 @@ int scene_view_snapshot_stage(const struct scene_stage *stage)
     scene_view_draw_beams(stage);
     draw_layers_over_the_world(stage);
     renderer_snapshot_end();
+    beams_are_drawn = 0;
     return 1;
 }
 
@@ -1514,6 +1517,7 @@ void scene_view_forget_held_poses(void)
 
 void scene_view_draw_world(const struct scene_stage *stage)
 {
+    beams_are_drawn = 0;
     draw_world_layers(stage);
 }
 
@@ -1541,9 +1545,10 @@ int scene_view_light_reaches_the_film(const struct scene_effects *effects)
 
 void scene_view_draw_covers(const struct scene_stage *stage)
 {
-    if (!scene_view_soul_is_over_the_beams(stage)) {
+    if (!beams_are_drawn) {
         scene_view_draw_beams(stage);
     }
+    beams_are_drawn = 0;
     draw_layers_over_the_world(stage);
     draw_dissolve(&stage->effects);
     draw_text_lines(stage);
