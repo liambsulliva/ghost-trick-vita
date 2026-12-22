@@ -4,6 +4,7 @@
 #include "class_effects.h"
 #include "ds_units.h"
 
+#define HALF_A_DS_SCREEN 128.0f
 #define DEGREES_TO_RADIANS 0.017453293f
 #define FIXED_SCALE 4096.0f
 #define LANTERN_BASE_RADIUS 64.0f
@@ -511,6 +512,17 @@ static void add_world_rect(struct dark_cover *cover, const struct class_effect_v
     shape->bottom = cover_y_of(view, bottom);
 }
 
+//* func_0204c5c4 makes this sheet half a screen wide, and func_02061e90 places it on the screen and not in the room
+static void darken_half_the_screen(struct dark_shape *shape, const struct class_effect_view *view, float x)
+{
+    if (x > 0.0f) {
+        shape->left = view->ds_screen_left + x * view->pixels_per_unit;
+    }
+    if (x + HALF_A_DS_SCREEN < (float)DS_VIEW_WIDTH) {
+        shape->right = view->ds_screen_left + (x + HALF_A_DS_SCREEN) * view->pixels_per_unit;
+    }
+}
+
 static void add_lantern_shape(struct dark_cover *cover, const struct class_effect *effect, const struct class_effect_view *view, float radius_x, float radius_y, float angle_rad, float level)
 {
     struct dark_shape *shape;
@@ -589,7 +601,7 @@ void class_effects_darken(struct dark_cover *cover, const struct class_effect *c
         case CLASS_EFFECT_DARK_SCREEN:
             shape = dark_cover_add(cover, DARK_SHAPE_RECT, (float)effect->level);
             if (shape != NULL && effect->spec->variant == 1) {
-                shape->right = cover_x_of(view, effect->x);
+                darken_half_the_screen(shape, view, effect->x);
             }
             break;
         case CLASS_EFFECT_DARK_CHANDELIER:
