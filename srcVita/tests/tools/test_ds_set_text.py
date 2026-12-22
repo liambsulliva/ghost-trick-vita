@@ -141,6 +141,27 @@ class NarrationTests(unittest.TestCase):
         pitch = 21 - 2
         self.assertEqual(ds_set_text.narration_tops(font(), page, 25, windows()[ds_set_text.NARRATION_ROW]), [[25, 25 + pitch], [25 + pitch + 2 * pitch]])
 
+    def test_a_page_starts_at_its_own_height_whatever_the_other_pages_ask_for(self):
+        tag = [("control", ds_set_text.POS_Y_CODE, (40,))]
+        turn = [("control", ds_text.AUTO_PAGE, (8,))]
+        plain_page_first = self.tops_of(chars(1) + turn + tag + chars(1))
+        tagged_page_first = self.tops_of(tag + chars(1) + turn + chars(1))
+        default = ds_set_text.screen_y_of(narration.DEFAULT_POS_Y)
+        self.assertEqual(plain_page_first, [default, ds_set_text.screen_y_of(40)])
+        self.assertEqual(tagged_page_first, [ds_set_text.screen_y_of(40), default])
+
+    def test_a_line_off_the_bottom_of_the_screen_stops_the_bake(self):
+        fits = ds_set_text.ds_of(ds_set_text.SCREEN_HEIGHT - ds_set_text.CAMERA_TOP_ON_SCREEN) - 4
+        self.tops_of([("control", ds_set_text.POS_Y_CODE, (fits,))] + chars(1))
+        with self.assertRaisesRegex(ds_set_text.DsSetTextError, "off the bottom of the screen: text_m15_0130_0"):
+            self.tops_of([("control", ds_set_text.POS_Y_CODE, (fits + 1,))] + chars(1))
+
+    def tops_of(self, items):
+        with tempfile.TemporaryDirectory() as folder:
+            baker = ds_set_text.Baker(bake_record.BakeRecord(folder), font(), palette(), windows())
+            baked = baker.narration_message("m15_0130", {"items": items, "pages": ds_text.pages_of_items(items)})
+        return [line["top_y"] for paragraph in baked["paragraphs"] for line in paragraph]
+
 
 class TalkTests(unittest.TestCase):
     def test_advances_add_up_to_the_screen_position_of_every_glyph(self):
