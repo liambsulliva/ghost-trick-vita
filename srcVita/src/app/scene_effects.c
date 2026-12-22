@@ -223,7 +223,7 @@ void scene_effects_create_beam(struct scene_effects *effects, const char *name, 
     ramp_set(&beam->cover_alpha, 1.0f);
     ramp_set(&beam->half_width, half_width);
     beam->is_on_the_screen = 0;
-    beam->depth = NATIVE_DEPTH_BEAM;
+    beam->dark_depth = NATIVE_DEPTH_BEAM_DARK;
     beam->in_use = 1;
 }
 
@@ -237,16 +237,16 @@ void scene_effects_pin_beam(struct scene_effects *effects, const char *name, int
     }
 }
 
-//* native table data_0209dd38 for the last word of op 0xbb (func_02063294)
+//* native table data_0209dcfc for the last word of op 0xbb, func_020634d8 gives it to the black sheet around the light
 void scene_effects_layer_beam(struct scene_effects *effects, const char *name, int layer)
 {
-    static const int depths[] = { NATIVE_DEPTH_BEAM, 0x620, 0x450, 0x620, 0x462 };
+    static const int depths[] = { NATIVE_DEPTH_BEAM_DARK, 0x610, 0x440, 0x550, 0x461 };
     const int last_layer = (int)(sizeof(depths) / sizeof(depths[0])) - 1;
     struct scene_beam *beam;
 
     beam = find_beam(effects, name);
     if (beam != NULL) {
-        beam->depth = depths[layer < 0 ? 0 : (layer > last_layer ? last_layer : layer)];
+        beam->dark_depth = depths[layer < 0 ? 0 : (layer > last_layer ? last_layer : layer)];
     }
 }
 
@@ -294,7 +294,7 @@ int scene_effects_beam_is_open(const struct scene_beam *beam)
     return beam->in_use && beam->half_width.value > 0.0f && beam->cover_alpha.value >= FAINTEST_COVER_ALPHA;
 }
 
-int scene_effects_any_open_beam(const struct scene_effects *effects)
+static int any_beam_is_open(const struct scene_effects *effects)
 {
     int index;
 
@@ -306,16 +306,34 @@ int scene_effects_any_open_beam(const struct scene_effects *effects)
     return 0;
 }
 
-//* all open beams share one mask, so the front one decides
-int scene_effects_open_beam_depth(const struct scene_effects *effects)
+static int beam_has_a_dark(const struct scene_beam *beam)
+{
+    return beam->in_use && beam->cover_alpha.value >= FAINTEST_COVER_ALPHA;
+}
+
+//* a closed beam lights nothing and its black sheet covers the whole room (native func_02061de0)
+int scene_effects_any_beam_dark(const struct scene_effects *effects)
+{
+    int index;
+
+    for (index = 0; index < SCENE_BEAM_MAX; index++) {
+        if (beam_has_a_dark(&effects->beams[index])) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+//* all beams share one mask, so the front one decides
+int scene_effects_beam_dark_depth(const struct scene_effects *effects)
 {
     int depth;
     int index;
 
     depth = NATIVE_DEPTH_WATER;
     for (index = 0; index < SCENE_BEAM_MAX; index++) {
-        if (scene_effects_beam_is_open(&effects->beams[index]) && native_depth_is_in_front(effects->beams[index].depth, depth)) {
-            depth = effects->beams[index].depth;
+        if (beam_has_a_dark(&effects->beams[index]) && native_depth_is_in_front(effects->beams[index].dark_depth, depth)) {
+            depth = effects->beams[index].dark_depth;
         }
     }
     return depth;
@@ -344,7 +362,7 @@ static float mask_cover_amount(const struct scene_effects *effects)
     if (scene_effects_any_iris(effects)) {
         return iris_cover_amount(effects);
     }
-    if (!effects->mask_is_on || scene_effects_any_open_beam(effects)) {
+    if (!effects->mask_is_on || any_beam_is_open(effects)) {
         return 0.0f;
     }
     if (!effects->mask_uses_cover_alpha || (effects->mask_is_opaque && !effects->dissolve_is_on)) {

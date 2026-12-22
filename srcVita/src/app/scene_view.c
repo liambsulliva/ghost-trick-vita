@@ -1354,9 +1354,9 @@ static void draw_world_layers(const struct scene_stage *stage)
 
 static int beams_are_drawn;
 
-int scene_view_has_an_open_beam(const struct scene_stage *stage)
+int scene_view_has_a_beam_dark(const struct scene_stage *stage)
 {
-    return stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_open_beam(&stage->effects);
+    return stage->effects.mask_is_on && !scene_effects_any_iris(&stage->effects) && scene_effects_any_beam_dark(&stage->effects);
 }
 
 void scene_view_draw_beams(const struct scene_stage *stage)
