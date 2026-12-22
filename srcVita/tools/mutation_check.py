@@ -657,6 +657,8 @@ MUTATIONS = [
     ("src/app/script_soul.c", "!is_joined && !is_swapping && soul->active_object != NO_CORE", "!is_joined && soul->active_object != NO_CORE"),
     ("src/app/script_soul.c", "script_exchange_draws_the_core(machine, index, slot) || ", ""),
     ("src/app/script_motion.c", "actor->ring_kind = point & 0xff;", "actor->ring_kind = 0;"),
+    ("src/app/script_view.c", "    if (texture_cache_sharp_art_is_on()) {\n        return CHAIN_LAST_JOINT_S;\n    }\n", "    return CHAIN_LAST_JOINT_S;\n"),
+    ("src/app/script_view.c", "    if (texture_cache_sharp_art_is_on()) {\n        return CHAIN_LAST_JOINT_S;\n    }\n", ""),
     ("src/app/script_view.c", "SOUL_BEAM_HALF_WIDTH * SWAP_STRAND_WIDTH_STEP * (float)(strand + 1), yellow", "SOUL_BEAM_HALF_WIDTH, yellow"),
     ("src/app/script_view.c", "seed = age_ticks * (unsigned int)SOUL_CHAIN_POINTS + (unsigned int)joint;", "seed = (unsigned int)joint;"),
     ("src/app/script_view.c", "    draw_the_swap();\n", "    if (cursor_is_shown) {\n        draw_the_swap();\n    }\n"),

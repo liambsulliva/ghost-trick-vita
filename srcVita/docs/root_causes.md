@@ -4874,6 +4874,14 @@ The class: every object the line can pick, in every ghost's view.
 
 Guard: `test_ds_ghost_looks.c` checks which object gets the outline, its shared parts, the two copies and that the Remastered set has none. `test_wipe_grey_and_scripted_view.c` checks the color. Seven mutations cover it.
 
+### 615. The line's soft tip was too short on the remastered set
+
+The texture of the line fades out over its last eighth. Native's `func_02060ae0` puts that part on the cap, the 4 DS pixels past the last joint, and the DS set follows it. The PC version has no texture position of its own at the last joint, so the soft end runs from the joint before it to the end of the cap. It is long while the tip runs ahead of the other joints and short once they catch up. On the PC (video 24795.9 s, second hop) one step of the texture covers 14.7, 11.9 and 8 video pixels on three frames, and 4.4 on Missile's full line at rest (24603.3 s). The last link and cap give 15.5, 13.2, 10.2 and 5. The cap alone gives 1.9 on every frame. The end at the root matches native's cap.
+
+The class: every line and swap strand on the remastered set, because all of them pass through `draw_chain_strip`.
+
+Guard: `test_effects_show_in_their_view.c` checks the texture at the last joint for both sets and two link lengths. Two mutations cover it.
+
 ## Still open
 
 A player can see or hear these:

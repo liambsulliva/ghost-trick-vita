@@ -179,6 +179,8 @@
 #define SOUL_BEAM_CAP_LENGTH (4.0f * VITA_PIXELS_PER_DS_PIXEL)
 #define SOUL_BEAM_EDGES (SOUL_CHAIN_POINTS + 2)
 #define CHAIN_SEGMENT_SHORTEST 0.5f
+#define CHAIN_JOINT_BEFORE_IT_S 49.0f
+#define CHAIN_LAST_JOINT_S 56.0f
 #define CHAIN_TEXTURE_S_SPAN 64.0f
 #define EMPHASIS_MARK_EFFECT 5
 #define SOUL_SPARKS_MOVIE "deadtricklight"
@@ -2150,22 +2152,33 @@ static void draw_lightning(float from_x, float from_y, float to_x, float to_y);
 static void draw_lightning_stream(float from_x, float from_y, float to_x, float to_y);
 static void draw_soul_beam(float from_x, float from_y, float to_x, float to_y);
 
+//* native ends the solid part of the texture on the last joint, and PC lets the soft end run from the joint before it to the end of the cap
+static float texture_s_of_the_last_joint(float last_link)
+{
+    if (texture_cache_sharp_art_is_on()) {
+        return CHAIN_LAST_JOINT_S;
+    }
+    return CHAIN_JOINT_BEFORE_IT_S + (CHAIN_TEXTURE_S_SPAN - CHAIN_JOINT_BEFORE_IT_S) * last_link / (last_link + SOUL_BEAM_CAP_LENGTH);
+}
+
 //* native func_020608d8 turns each joint's edge across its own link, the first one across two links, and func_02060ae0 rounds both ends with a cap
 static void draw_chain_strip(const struct cached_texture *texture, const float *screen_x, const float *screen_y, float half_width, struct renderer_color tint)
 {
-    static const float texture_s_of_joint[SOUL_CHAIN_POINTS] = { 8.0f, 15.0f, 22.0f, 29.0f, 35.0f, 42.0f, 49.0f, 56.0f };
+    static const float texture_s_of_joint[SOUL_CHAIN_POINTS] = { 8.0f, 15.0f, 22.0f, 29.0f, 35.0f, 42.0f, CHAIN_JOINT_BEFORE_IT_S, CHAIN_LAST_JOINT_S };
     struct renderer_vertex edges[SOUL_BEAM_EDGES][2];
     struct renderer_vertex corners[(SOUL_BEAM_EDGES - 1) * 6];
     float along_x;
     float along_y;
+    float length;
     int index;
 
     along_x = 1.0f;
     along_y = 0.0f;
+    length = 0.0f;
     for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
-        float length;
         float link_x;
         float link_y;
+        float texture_u;
         int next;
 
         if (index < SOUL_CHAIN_TIP) {
@@ -2178,8 +2191,9 @@ static void draw_chain_strip(const struct cached_texture *texture, const float *
                 along_y = link_y / length;
             }
         }
-        edges[index + 1][0] = (struct renderer_vertex){ screen_x[index] + along_y * half_width, screen_y[index] - along_x * half_width, texture_s_of_joint[index] / CHAIN_TEXTURE_S_SPAN, 0.0f };
-        edges[index + 1][1] = (struct renderer_vertex){ screen_x[index] - along_y * half_width, screen_y[index] + along_x * half_width, texture_s_of_joint[index] / CHAIN_TEXTURE_S_SPAN, 1.0f };
+        texture_u = (index == SOUL_CHAIN_TIP ? texture_s_of_the_last_joint(length) : texture_s_of_joint[index]) / CHAIN_TEXTURE_S_SPAN;
+        edges[index + 1][0] = (struct renderer_vertex){ screen_x[index] + along_y * half_width, screen_y[index] - along_x * half_width, texture_u, 0.0f };
+        edges[index + 1][1] = (struct renderer_vertex){ screen_x[index] - along_y * half_width, screen_y[index] + along_x * half_width, texture_u, 1.0f };
         if (index == 0 || index == SOUL_CHAIN_TIP) {
             struct renderer_vertex *cap;
             float outward;

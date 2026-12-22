@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 #include "fakes/fake_platform.h"
 #include "fakes/fake_reader.h"
@@ -15,6 +16,7 @@
 #define PAGE_SIDE 8
 #define GLOW_SIDE 24
 #define FLAME_SIDE 40
+#define LINE_SIDE 24
 #define LIVING_WORLD 1
 #define GHOST_VIEW 2
 #define BOTH_VIEWS 3
@@ -317,6 +319,59 @@ static void test_a_script_puts_the_cores_behind_the_spotlights_darkness(void)
     CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(0) && draw_index(0) < draw_index(1));
 }
 
+static float u_at_the_tip;
+static float u_past_the_tip;
+static float cap_length;
+
+static void note_the_line(renderer_texture texture, const struct renderer_vertex *corners, int triangle_count, struct renderer_color tint)
+{
+    (void)tint;
+    if (fake_renderer_texture_width(texture) == LINE_SIDE && triangle_count == (SOUL_CHAIN_POINTS + 1) * 2) {
+        const struct renderer_vertex *last;
+
+        last = &corners[(triangle_count - 2) * 3];
+        u_at_the_tip = last[0].u;
+        u_past_the_tip = last[1].u;
+        cap_length = last[1].x - last[0].x;
+    }
+}
+
+static void draw_a_line_with_links_this_long(int is_ds_art, float link)
+{
+    struct soul_chain chain;
+    int joint;
+
+    put_up_a_beam(0x20);
+    fake_files_add_rgba_texture("assets/textures/soul_beam.gtex", LINE_SIDE, LINE_SIDE);
+    (void)texture_cache_load_now("soul_beam");
+    texture_cache_use_sharp_art(is_ds_art);
+    soul_chain_rest_at(&chain, 100.0f, 100.0f);
+    for (joint = 0; joint < SOUL_CHAIN_POINTS; joint++) {
+        chain.x[joint] = 100.0f + (float)joint * link;
+    }
+    chain.state = SOUL_CHAIN_AIMING;
+    script_view_cursor_moved(1, 100.0f, 100.0f, 100.0f, 100.0f, SCRIPT_SOUL_BEAM);
+    script_view_chain_moved(&chain, 1);
+    u_at_the_tip = 0.0f;
+    fake_renderer_watch_triangles(note_the_line);
+    script_view_draw_on_world();
+    fake_renderer_watch_triangles(NULL);
+    texture_cache_use_sharp_art(0);
+}
+
+static void test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds(void)
+{
+    draw_a_line_with_links_this_long(1, 12.0f);
+    CHECK(fabsf(u_at_the_tip - 56.0f / 64.0f) < 0.001f);
+    CHECK(fabsf(u_past_the_tip - 1.0f) < 0.001f);
+    draw_a_line_with_links_this_long(0, 12.0f);
+    CHECK(fabsf(u_at_the_tip - (49.0f + 15.0f * 12.0f / 16.0f) / 64.0f) < 0.001f);
+    CHECK(fabsf(u_past_the_tip - 1.0f) < 0.001f);
+    CHECK(fabsf(cap_length - 4.0f * VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    draw_a_line_with_links_this_long(0, 4.0f);
+    CHECK(fabsf(u_at_the_tip - (49.0f + 7.5f) / 64.0f) < 0.001f);
+}
+
 int main(void)
 {
     static const int ghost_only[] = { 0x1e, 0x1f, 0x20, 0x101 };
@@ -336,6 +391,7 @@ int main(void)
     test_the_marked_effects_take_the_color_of_the_ghost();
     test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not();
     test_a_script_puts_the_cores_behind_the_spotlights_darkness();
+    test_the_soft_end_of_the_line_covers_its_last_link_on_pc_and_its_cap_on_ds();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");
