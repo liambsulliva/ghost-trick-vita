@@ -4732,6 +4732,28 @@ The objects needed no change. In the basement room at PC 1:28:59, a render of th
 
 Guard: `test_ghost_plates.py` puts the ramps under the app's own fine lines and compares them with levels read from the PC, and checks the three weights. Four mutations cover it.
 
+### 570. A dotted line crossed sprites in the Mac's renders
+
+`scene_render` left a dotted diagonal line on some sprites, such as the white flash of the meteorite (effect 248) in Chapter 17. The game never drew it.
+
+A sprite is two triangles, and `fill_triangle` in `tests/host/host_renderer.c` tested each pixel against each triangle with rounded floats. A pixel centre on the shared edge could miss both triangles, or count for both and blend twice. A GPU gives such a pixel to one triangle.
+
+The class: every sprite, tile and turned picture in a Mac render. `covers_the_pixel` now counts in whole steps of 1/256 pixel and gives an edge to one side.
+
+Guard: `tests/unit/test_host_renderer.c` draws quads at 40 places and sizes, four tiles side by side and a turned square at half strength, and checks that every pixel is filled once. Three mutations cover it.
+
+### 571. A core glowed on the black beside the last spotlight
+
+In the last ghost view (`st15_demo000`, `chk-t7arcs3-015232.mp4` at 0:31.2, PC 9:08:47.5) a blue core glowed on the black at the far left. PC's 4:3 picture ends 11 DS pixels before it.
+
+The view's `SYSTEM|SV_START` handler sends `GameApp Exception CoreAndFirePrio:On`. Native `func_02013b18` stores that in bit 25 of game+0x10 (`func_02014338`). While it is set, `func_0205cdac` lowers the cores from key 0x940 to 0x3c0 and `func_0205eb78` lowers the flame from 0x910 to 0x390. A beam's darkness has 0x560, so it covers both. The port ignored the command. `func_0205d0d4` hides nothing by itself here, because it skips only cores more than 152 pixels from the middle of the screen.
+
+The DS set now follows native and draws the cores and the flame first, so the arcs of effect 0x20 (0x400) cover the flame. On PC the flame covers the arcs and the arcs cover the darkness, so the Remastered set puts only the other cores and the waiting flames behind the darkness. No rebake is needed.
+
+The class: a `GameApp Exception` command that the port ignores. The sweep of all 163 DS scripts found 12 more, which are still not ported: `AnimFixed`, `CloseSubScreen`, `EnforceExchange`, `FadeoutPastDead`, `KillAllBalloonStrong`, `KillPlayerHere`, `KillPlayerMark`, `OpenSubScreen`, `PhoneCancel`, `ShutterFadeIn`, `SoulLineOff` and `SoulLineOn`. No script sends `CoreAndFireDisp`, which hides the cores and flames.
+
+Guard: `tests/unit/test_effects_show_in_their_view.c` checks the order of the core, the flame, the arcs and the darkness in both sets, and `test_waiting_ghost_flames.c` and `test_script_change_pending.c` check the command. `check_script_modes.py` fails on any other exception the port doesn't know. Seven mutations cover it.
+
 ### 590. One page's height tag moved every page of a DS narration
 
 In the ending on the DS set, "...watch the strange and beautiful patterns of their lives as they unfold" lost its last line off the bottom of the screen. T9 saw it in a Mac render of `st15_demo000`.

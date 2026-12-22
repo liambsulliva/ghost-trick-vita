@@ -42,6 +42,7 @@ static const struct {
     { "boss_flame_is_off", offsetof(struct script_ghost_rules, boss_flame_is_off) },
     { "waiting_flames_are_bright", offsetof(struct script_ghost_rules, waiting_flames_are_bright) },
     { "boss_flame_is_bright", offsetof(struct script_ghost_rules, boss_flame_is_bright) },
+    { "cores_are_under_the_dark", offsetof(struct script_ghost_rules, cores_are_under_the_dark) },
 };
 
 #define GHOST_RULE_COUNT (sizeof(ghost_rule_lines) / sizeof(ghost_rule_lines[0]))
