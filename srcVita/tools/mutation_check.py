@@ -405,7 +405,7 @@ MUTATIONS = [
     ("src/app/scene_view.c", "objects_stop_at = stage->plate_count > 0 ? &room_edges : NULL;", "objects_stop_at = stage->plate_count < 0 ? &room_edges : NULL;"),
     ("src/app/scene_view.c", "    if (stage->world_is_covered || stage->plate_count == 0) {\n        return;\n    }\n    view = view_of_stage(stage);\n    draw_black_around_art", "    view = view_of_stage(stage);\n    draw_black_around_art"),
     ("src/app/script_view.c", "(left > -DS_HALF_WIDTH && right < DS_HALF_WIDTH)", "(left > -DS_HALF_WIDTH || right < DS_HALF_WIDTH)"),
-    ("src/app/script_view.c", "    part.y = fmaxf(1.0f - area.height / fade_height, half_row);", "    part.y = half_row;"),
+    ("src/app/script_view.c", "    part.y = fmaxf(1.0f - area.height / fade_height, half_row);", "    part.y = fmaxf(1.0f - 0.5f * area.height / fade_height, half_row);"),
     ("src/app/script_view.c", "    right = fminf(art.x + art.width, effect->spec->variant == 2", "    right = fminf((float)RENDERER_WIDTH, effect->spec->variant == 2"),
     ("src/app/script_view.c", "return (float)RENDERER_WIDTH / ((float)DS_VIEW_WIDTH * VITA_PIXELS_PER_DS_PIXEL);", "return 1.0f;"),
     ("src/app/script_view.c", "#define CLOCK_EFFECT 0x2b", "#define CLOCK_EFFECT 0x7f"),
