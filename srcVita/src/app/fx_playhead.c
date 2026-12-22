@@ -16,10 +16,12 @@ void fx_playhead_rewind(struct fx_playhead *playhead)
 {
     int flip_h = playhead->flip_h;
     int pattern = playhead->pattern;
+    int ticks_until_it_closes = playhead->ticks_until_it_closes;
 
     fx_playhead_start(playhead);
     playhead->flip_h = flip_h;
     playhead->pattern = pattern;
+    playhead->ticks_until_it_closes = ticks_until_it_closes;
 }
 
 static unsigned int next_movie_roll(void)
@@ -134,7 +136,7 @@ void fx_playhead_advance(struct fx_playhead *playhead, const struct script_fx_mo
 }
 
 //* native func_0202d830 clears the frame's count, and the tick after a jump never counts, so a one tick frame shows twice
-void fx_playhead_count_from_here(struct fx_playhead *playhead, const struct script_fx_movie *movie)
+static void count_from_here(struct fx_playhead *playhead, const struct script_fx_movie *movie)
 {
     playhead->age_ticks = movie->ticks_per_frame <= 1.0f ? -1 : 0;
     playhead->frames_stepped = 0;
@@ -152,23 +154,40 @@ void fx_playhead_set_status(struct fx_playhead *playhead, const struct script_fx
     if (status >= 0 && status < SCRIPT_FX_STATUS_MAX && movie->status_frames[status] != SCRIPT_FX_NO_FRAME && movie->status_frames[status] < movie->frame_count) {
         playhead->frame = movie->status_frames[status];
         playhead->is_over = 0;
-        fx_playhead_count_from_here(playhead, movie);
+        count_from_here(playhead, movie);
     }
-}
-
-int fx_playhead_has_a_finish(const struct fx_playhead *playhead, const struct script_fx_movie *movie)
-{
-    return movie != NULL && !playhead->is_over && movie->finish_frame != SCRIPT_FX_NO_FRAME && movie->finish_last_frame < movie->frame_count;
 }
 
 int fx_playhead_finish(struct fx_playhead *playhead, const struct script_fx_movie *movie)
 {
-    if (!fx_playhead_has_a_finish(playhead, movie)) {
+    if (movie == NULL || playhead->is_over || movie->finish_frame == SCRIPT_FX_NO_FRAME || movie->finish_last_frame >= movie->frame_count) {
         return 0;
     }
     playhead->frame = movie->finish_frame;
     playhead->is_finishing = 1;
     return 1;
+}
+
+void fx_playhead_close_in(struct fx_playhead *playhead, int ticks)
+{
+    playhead->ticks_until_it_closes = ticks;
+}
+
+//* native func_0202dfc8 draws the old frame on the tick it finds the close bit, and on the next the movie jumps to its finish or goes
+int fx_playhead_is_gone(struct fx_playhead *playhead, const struct script_fx_movie *movie)
+{
+    if (playhead->ticks_until_it_closes <= 0) {
+        return 0;
+    }
+    playhead->ticks_until_it_closes = playhead->ticks_until_it_closes - 1;
+    if (playhead->ticks_until_it_closes > 0) {
+        return 0;
+    }
+    if (!fx_playhead_finish(playhead, movie)) {
+        return 1;
+    }
+    count_from_here(playhead, movie);
+    return 0;
 }
 
 int fx_playhead_frame_at_age(const struct script_fx_movie *movie, const struct script_fx_jump *jumps, int age_ticks, int *is_over)

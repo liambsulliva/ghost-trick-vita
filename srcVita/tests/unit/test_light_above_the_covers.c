@@ -197,6 +197,8 @@ static void test_a_scripted_flash_draws_between_the_picture_and_the_strips(void)
     CHECK_INT(draws_above_the_covers(), 0);
     script_bridge_outputs()->effect_spawned(52, "countdown", 0.0f, 0.0f);
     CHECK_INT(draws_above_the_covers(), 0);
+    script_view_advance();
+    CHECK_INT(draws_above_the_covers(), 0);
     for (tick = 1; tick < 177; tick++) {
         script_view_advance();
         CHECK(film_draws_above_the_covers(&light) > 0);

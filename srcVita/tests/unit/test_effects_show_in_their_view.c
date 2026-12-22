@@ -142,7 +142,7 @@ static void test_only_an_effect_made_after_the_filter_ends_has_colors(void)
     scene_stage_set_mono_mode(1);
     scene_stage_spare_new_art_from_grey();
     CHECK(page_drawn() == in_grey);
-    script_view_effect_deleted("light");
+    script_view_effects_cleared();
     script_view_effect_spawned(script_tables_find_effect(&tables, 1), "light", 120.0f, 112.0f);
     CHECK(page_drawn() == in_color);
     scene_stage_set_mono_mode(1);

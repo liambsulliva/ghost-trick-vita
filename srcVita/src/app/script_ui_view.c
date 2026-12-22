@@ -924,7 +924,8 @@ static int draw_element(const struct ui_element *element, const struct playing_c
     float rotation;
 
     clips = &tables->ui_clips;
-    frame = (float)clip->age_ticks;
+    //* native func_0202d06c draws a movie's first frame on the tick it starts, and the PC countdown opens on its half size hourglass
+    frame = (float)(clip->age_ticks - 1);
     tint.red = element->red;
     tint.green = element->green;
     tint.blue = element->blue;
@@ -1683,7 +1684,7 @@ static void draw_narration_arrow(void)
     if (arrow == NULL) {
         return;
     }
-    phase = arrow_age_ticks % NARRATION_ARROW_BOB_TICKS;
+    phase = (arrow_age_ticks > 0 ? arrow_age_ticks - 1 : 0) % NARRATION_ARROW_BOB_TICKS;
     if (phase > NARRATION_ARROW_BOB_TICKS / 2) {
         phase = NARRATION_ARROW_BOB_TICKS - phase;
     }
