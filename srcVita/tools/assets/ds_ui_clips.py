@@ -24,47 +24,135 @@ WHOLE_COLOR = 1.0 / 62.0
 #* just over half a DS pixel, and half of one of the DS's 31 alpha steps
 PLACE_SLACK = 0.51 * VITA_PIXELS_PER_DS_PIXEL
 ALPHA_SLACK = 1.0 / 62.0
+#* pGameEyeCatch starts its movie two ticks after the command, func_020318c4
+BANNER_STARTS = 2
+BANNER_FRAMES = 114
+CHANGED_NAME = "KOSHIN"
+#* func_02031924 counts from the hourglass
+CHANGED_WORDS_AFTER = 0x1b
+CHANGED_RING_AFTER = 0x3c
+CHANGED_RING_EFFECT = 43
+METER_CLIP = "FATE_METER"
+METER_EFFECT = 46
 CARD_NAME = "CARD_BEFORE_DEATH"
 CARD_DISC = "card_disc"
-#* the app stacks this one itself, func_02041220
-WHOLE_GLASS = "ds_hourglass"
 CARD_DISC_SIZE = 329.0
-#* the watch is gone 90 ticks in and the telop's disc stays, effects 202 and 281
-WATCH_FADE = [(0, 0.0), (30, 1.0), (60, 1.0), (90, 0.0)]
+CARD_CLOCK_SCALE = 0.615
+#* effect 202, the watch
+WATCH_SIZE = [(1, 623.0 / 128.0), (31, 115.0 / 128.0), (32, 141.0 / 128.0), (33, 1.0)]
+WATCH_ALPHA = [(0, 0.0), (31, 1.0), (59, 1.0), (89, 0.0)]
+WAVE_SIZE = [(32, 1.0), (45, 247.0 / 128.0)]
+WAVE_ALPHA = [(31, 0.0), (32, 1.0), (45, 0.07), (46, 0.0)]
+#* effect 281, the words and the band, which func_02048224 starts 24 ticks into the watch
+CARD_WORDS_START = 23
+WORDS_SIZE = [(1, 375.0 / 128.0), (29, 1.0)]
+WORDS_ALPHA = [(0, 0.0), (29, 1.0)]
+CARD_FLASH = [(28, 0.0), (31, 1.0), (37, 0.0)]
+#* footage, where the words go at once just before the cut to black and the time and place stay for it
+CARD_CLOSES = 171
+#* func_02048224 closes 150 ticks after the words start, which is the cut
+CARD_LINE_CLOSES = CARD_WORDS_START + 150
+CARD_FRAMES = CARD_LINE_CLOSES + 1
+#* DS pixels
+SHORT_OF_AN_EDGE = 2.0
 
 
 class DsUiClipRefused(ValueError):
     pass
 
 
-def ds_card(card):
-    """The DS watch has two hands and the disc behind its words is one picture, func_0204791c and func_02048224."""
-    elements = []
-    for item in card["elements"]:
-        if item["texture"] == "hud_disc":
-            if not any(each["texture"] == CARD_DISC for each in elements):
-                tracks = dict(item["tracks"], w=ui_clips.constant(CARD_DISC_SIZE), h=ui_clips.constant(CARD_DISC_SIZE))
-                elements.append(ui_clips.element("sprite", CARD_DISC, ui_clips.WHITE, **tracks))
-        elif item["texture"] == "card_hand_seconds":
-            continue
-        elif item["texture"] in ("card_clock", "card_hand_hour", "card_hand_minute"):
-            elements.append(dict(item, tracks=dict(item["tracks"], alpha=WATCH_FADE)))
-        else:
-            elements.append(item)
-    return dict(card, elements=elements)
+def ds_card():
+    """The DS watch and the words over it are two movies that start apart, func_02048188 and func_02048224."""
+    clock_scale = ui_clips.scaled(WATCH_SIZE, CARD_CLOCK_SCALE)
+    words_scale = ui_clips.shifted(WORDS_SIZE, CARD_WORDS_START)
+    words_alpha = ui_clips.shifted(WORDS_ALPHA, CARD_WORDS_START) + [(CARD_CLOSES - 1, 1.0), (CARD_CLOSES, 0.0)]
+    line_alpha = ui_clips.shifted(WORDS_ALPHA, CARD_WORDS_START) + [(CARD_LINE_CLOSES - 1, 1.0), (CARD_LINE_CLOSES, 0.0)]
+    center = {"x": ui_clips.constant(ui_clips.VITA_CENTER_X), "y": ui_clips.constant(ui_clips.VITA_CENTER_Y)}
+    still = [(0, 1.0)]
+
+    def sized(kind, texture, color, width, height, scale, alpha):
+        return ui_clips.element(kind, texture, color, **center, w=ui_clips.scaled(scale, width), h=ui_clips.scaled(scale, height), alpha=alpha)
+
+    def bar(color, height, alpha):
+        return sized("rect", "-", color, ui_clips.VITA_WIDTH, height, still, alpha)
+
+    def words(texture, right, down, width, height):
+        placed = sized("sprite", texture, ui_clips.WHITE, width, height, words_scale, words_alpha)
+        placed["tracks"].update(x=ui_clips.constant(ui_clips.VITA_CENTER_X + right), y=[(frame, ui_clips.VITA_CENTER_Y + down * scale) for frame, scale in words_scale])
+        return placed
+
+    hands = [ui_clips.card_hand(*hand, clock_scale, WATCH_ALPHA) for hand in ui_clips.CARD_HANDS if hand[0] != "card_hand_seconds"]
+    return {"name": CARD_NAME, "frames": CARD_FRAMES, "elements": [
+        sized("sprite", "card_wave", ui_clips.WHITE, 405.0, 360.0, WAVE_SIZE, WAVE_ALPHA),
+        sized("sprite", "card_clock", ui_clips.WHITE, ui_clips.CARD_CLOCK_SIZE, ui_clips.CARD_CLOCK_SIZE, clock_scale, WATCH_ALPHA),
+    ] + hands + [
+        sized("sprite", CARD_DISC, ui_clips.WHITE, CARD_DISC_SIZE, CARD_DISC_SIZE, still, words_alpha),
+        bar(ui_clips.CARD_OUTER_RED, 147.0, words_alpha),
+        bar(ui_clips.CARD_BLACK, 132.0, words_alpha),
+        bar(ui_clips.CARD_RED, 87.0, line_alpha),
+    ] + [ui_clips.card_line_part(kind, texture, size, right_of_center, still, line_alpha) for kind, texture, size, right_of_center in ui_clips.CARD_LINE] + [
+        words("card_top_text", 1.0, -86.0, 273.0, 81.0),
+        words("card_bottom_text", 0.5, 92.5, 356.0, 79.0),
+        bar(ui_clips.WHITE, VITA_HEIGHT, ui_clips.shifted(CARD_FLASH, CARD_WORDS_START)),
+    ]}
 
 
-def with_whole_glass(clip):
-    return dict(clip, elements=[dict(item, texture=WHOLE_GLASS) if item["kind"] == "hourglass" else item for item in clip["elements"]])
+def ds_banner(name):
+    """Effects 326, 331, 241 and 211 share these keys, and the band and the line reach across the wider screen."""
+    kind = ui_clips.BANNER_KINDS[name]
+    width, height = kind["size"]
+    starts = BANNER_STARTS + (CHANGED_WORDS_AFTER if name == CHANGED_NAME else 0)
+    across, words_y = ui_clips.constant(ui_clips.VITA_CENTER_X), ui_clips.constant(ui_clips.VITA_CENTER_Y + kind["y"])
+    middle = ui_clips.constant(ui_clips.VITA_CENTER_Y)
+
+    def timed(keys, size=1.0):
+        return ui_clips.shifted(ui_clips.scaled(keys, size), starts)
+
+    zoom = [(24, 507.0 / 256.0), (34, 1.0)]
+    echo = [(34, 1.0), (43, 571.0 / 256.0)]
+    star = timed([(99, 1.0), (108, 154.0 / 80.0)], 174.0)
+    elements = [
+        ui_clips.element("sprite", kind["texture"], ui_clips.WHITE, x=across, y=words_y, w=timed(echo, width), h=timed(echo, height), alpha=timed([(33, 0.0), (34, 1.0), (44, 0.0)])),
+        ui_clips.element("sprite", "banner_star", ui_clips.WHITE, x=across, y=middle, w=star, h=star, rot=timed([(99, 0.0), (108, 40.4)]), alpha=timed([(98, 0.0), (99, 1.0), (103, 1.0), (109, 0.0)])),
+        ui_clips.element("rect", "-", ui_clips.BANNER_RED, x=timed([(0, 0.0), (9, 1.0)], ui_clips.VITA_CENTER_X), y=middle, w=timed([(0, 0.0), (9, 1.0)], ui_clips.VITA_WIDTH), h=timed([(99, 25.0), (113, 5.0)]), alpha=timed([(9, 1.0), (11, 0.0), (98, 0.0), (99, 1.0), (113, 0.0)])),
+        ui_clips.element("band", "-", ui_clips.BANNER_RED, h=timed([(8, 0.1), (24, 1.0), (90, 1.0), (93, 2.4), (98, 0.475)]), alpha=timed([(7, 0.0), (8, 1.0), (93, 1.0), (99, 0.0)])),
+        ui_clips.element("sprite", kind["texture"], ui_clips.WHITE, x=across, y=words_y, w=timed(zoom + [(93, 1.0), (98, 495.0 / 256.0)], width), h=timed(zoom + [(90, 1.0), (93, 192.0 / 84.0), (98, 47.0 / 84.0)], height), alpha=timed([(23, 0.0), (34, 1.0), (93, 1.0), (99, 0.0)])),
+    ]
+    if name == CHANGED_NAME:
+        elements.insert(0, ui_clips.element("fate_meter", METER_CLIP, ui_clips.WHITE, window=ui_clips.constant(BANNER_STARTS)))
+    return {"name": name, "frames": starts + BANNER_FRAMES, "elements": elements}
 
 
 def clips_with_set_art():
     """The clips the DS set draws from its named textures; the rest come whole from the cartridge's movies."""
-    return [with_whole_glass(ds_card(clip) if clip["name"] == CARD_NAME else clip) for clip in ui_clips.all_clips() if clip["name"] not in MOVIE_CLIPS]
+    return [ds_banner(name) for name in ui_clips.BANNER_KINDS] + [ds_card()]
+
+
+def with_the_ring(banner, ring):
+    """func_02031924 puts effect 43 over the hourglass and under the words."""
+    later = []
+    for item in ring["elements"]:
+        #* the movie is taken away after its last frame, and a track keeps its last value
+        tracks = dict(item["tracks"], alpha=item["tracks"]["alpha"] + [(ring["frames"], 0.0)])
+        later.append(dict(item, tracks={name: ui_clips.shifted(keys, BANNER_STARTS + CHANGED_RING_AFTER) for name, keys in tracks.items()}))
+    after_the_meter = next(index for index, item in enumerate(banner["elements"]) if item["kind"] == "fate_meter") + 1
+    return dict(banner, elements=banner["elements"][:after_the_meter] + later + banner["elements"][after_the_meter:])
 
 
 def rect_in_stage(draw, textures):
-    corners = ds_effect_movies.corners_in_stage(draw, textures)
+    """A picture fills its shape, unless it stops well short of an edge as the fullest hourglass's sand does."""
+    shape = upright(ds_effect_movies.corners_in_stage(draw, textures))
+    if draw["rect"] is None:
+        return shape
+    unclipped = dict(draw, rect=None, shape_to_stage=draw["shape_to_stage"] @ draw["bitmap_to_shape"])
+    corners = ds_effect_movies.corners_in_stage(unclipped, textures)
+    #* a picture can lie mirrored in its shape
+    picture = tuple(corners.min(axis=0)) + tuple(corners.max(axis=0))
+    inward = (1.0, 1.0, -1.0, -1.0)
+    return tuple(float(own) if (own - edge) * side > SHORT_OF_AN_EDGE else edge for edge, own, side in zip(shape, picture, inward))
+
+
+def upright(corners):
     left, top = corners[0]
     right, bottom = corners[2]
     square = numpy.array([[left, top], [right, top], [right, bottom], [left, bottom]])
@@ -76,20 +164,23 @@ def rect_in_stage(draw, textures):
 def pieces_of(movie, textures, frame_count):
     root = next(sprite for sprite in movie["sprites"] if sprite["sprite_id"] == ds_effect_movies.ROOT_SPRITE)
     state = {}
-    pieces = []
-    order = {}
+    pieces = {}
+    order = []
     for time in range(frame_count):
         frame = ds_effect_movies.root_frame_at(root, time, frame_count)
         entered = time == 0 or ds_effect_movies.root_frame_at(root, time - 1, frame_count) != frame
+        behind = -1
         for draw in ds_effect_movies.draws_of_frame(movie, root, frame, entered, (), numpy.identity(3), (1.0, 1.0, 1.0, 1.0), state):
             key = (draw["path"], draw["bitmap"])
-            if key not in order:
-                order[key] = len(pieces)
-                pieces.append({"bitmap": draw["bitmap"], "frames": {}})
+            if key not in pieces:
+                #* a piece that joins later still goes over the ones it is drawn over
+                order.insert(behind + 1, key)
+                pieces[key] = {"bitmap": draw["bitmap"], "frames": {}}
+            behind = order.index(key)
             if max(abs(1.0 - level) for level in draw["rgba"][:3]) > WHOLE_COLOR:
                 raise DsUiClipRefused("a DS interface movie colours a piece, and a clip keeps one colour")
-            pieces[order[key]]["frames"][time] = (rect_in_stage(draw, textures), draw["rgba"][3])
-    return pieces
+            pieces[key]["frames"][time] = (rect_in_stage(draw, textures), draw["rgba"][3])
+    return [pieces[key] for key in order]
 
 
 def without_middles(keys, slack):
@@ -155,7 +246,7 @@ def build(pack, language):
     """Returns the DS set's clips and the pictures only they use."""
     stored = {}
     made = {}
-    for name, source in MOVIE_CLIPS.items():
+    for name, source in dict(MOVIE_CLIPS, RING={"effect": CHANGED_RING_EFFECT}, **{METER_CLIP: {"effect": METER_EFFECT}}).items():
         movie, textures, playback = ds_effect_movies.open_movie(pack.movie_bytes(source["effect"], language), language)
         names = {}
 
@@ -173,8 +264,9 @@ def build(pack, language):
             return names[bitmap]
 
         made[name] = clip_of(name, movie, textures, playback["frame_count"], texture_name)
-    set_art = {clip["name"]: clip for clip in clips_with_set_art()}
-    return [made.get(clip["name"]) or set_art[clip["name"]] for clip in ui_clips.all_clips()], stored
+    made.update((clip["name"], clip) for clip in clips_with_set_art())
+    made[CHANGED_NAME] = with_the_ring(made[CHANGED_NAME], made.pop("RING"))
+    return [made[clip["name"]] for clip in ui_clips.all_clips()] + [made[METER_CLIP]], stored
 
 
 def bake(pack, language, record):

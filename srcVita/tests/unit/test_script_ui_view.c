@@ -10,6 +10,7 @@
 #include "pause_widgets.h"
 #include "phone_book_plates.h"
 #include "phone_book_wheel.h"
+#include "fate_meter.h"
 #include "scene_stage.h"
 #include "scene_view.h"
 #include "script_ui_view.h"
@@ -1114,6 +1115,34 @@ static void test_a_clip_draws_each_of_its_frames_once_from_the_first(void)
     CHECK_INT(fake_renderer_draw_count(), 0);
 }
 
+static void test_a_banner_s_hourglass_plays_its_own_movie_until_the_sand_settles(void)
+{
+    static const char text[] = "clip GLASS 100\nelement rect - 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 1 99 100\ntrack h 0 100\ntrack alpha 0 0.5\nclip KOSHIN 20\nelement fate_meter GLASS 1 1 1\ntrack window 0 2\n";
+    static struct script_tables tables;
+    struct script_hud_view view;
+    int age;
+
+    memset(&tables, 0, sizeof(tables));
+    CHECK(ui_clips_read(&tables.ui_clips, text, sizeof(text) - 1));
+    script_ui_view_start(&tables);
+    memset(&view, 0, sizeof(view));
+    script_ui_view_hud_changed(&view);
+    script_ui_view_clip_started("KOSHIN", 2, 3);
+    for (age = 0; age < 180; age++) {
+        struct fate_meter_look look;
+
+        script_ui_view_advance();
+        fake_renderer_clear_draws();
+        script_ui_view_draw();
+        look = fate_meter_look_at(2, 3, age - 2);
+        CHECK_INT(fake_renderer_draw_count(), age > 2 && age < 177);
+        if (fake_renderer_draw_count() == 1) {
+            CHECK(fabsf(fake_renderer_draw(0)->screen_area.width - (float)(look.movie_frame + 1)) < 0.01f);
+            CHECK(fabsf(fake_renderer_draw(0)->color.alpha - look.alpha * 0.5f) < 0.001f);
+        }
+    }
+}
+
 static float narration_arrow_y(void)
 {
     fake_renderer_clear_draws();
@@ -1530,6 +1559,7 @@ int main(void)
     test_the_ds_set_stacks_the_cartridge_s_hourglass();
     test_a_clip_flash_covers_the_scene_but_not_the_buttons_or_the_side_label();
     test_a_clip_draws_each_of_its_frames_once_from_the_first();
+    test_a_banner_s_hourglass_plays_its_own_movie_until_the_sand_settles();
     test_the_narration_arrow_starts_its_bob_at_the_top();
     test_a_shown_pill_answers_a_tap_inside_it();
     test_the_side_label_and_hourglass_draw_under_the_talk();

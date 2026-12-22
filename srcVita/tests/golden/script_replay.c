@@ -740,6 +740,7 @@ int main(int argument_count, char **arguments)
     add_every_script_of_the_chain(folder);
     read_room_bounds(folder);
     machine.trickless_core_infos = tables_for_the_size_check.trickless_core_infos;
+    machine.ui_clips = &tables_for_the_size_check.ui_clips;
     machine.trickless_core_info_count = tables_for_the_size_check.trickless_core_info_count;
     read_talk_book(folder);
     if (auto_press != SCRIPT_AUTO_OFF) {

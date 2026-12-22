@@ -296,6 +296,35 @@ static void test_the_forced_trace_renames_the_entry_once(void)
     CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
 }
 
+static int ticks_a_banner_holds(const char *kind)
+{
+    int ticks;
+
+    script_soul_run_command(&machine, "EyeCatch", kind);
+    for (ticks = 0; machine.eyecatch_ticks_left > 0; ticks++) {
+        run_ticks(1);
+    }
+    return ticks;
+}
+
+static void test_a_banner_holds_the_world_as_long_as_the_set_s_own_clip(void)
+{
+    static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_WAIT, LONG_WAIT_TICKS, 0 };
+    static const char text[] = "clip GLASS 100\nelement rect - 1 1 1\nclip TRICK 116\nelement rect - 1 1 1\nclip KOSHIN 143\nelement fate_meter GLASS 1 1 1\ntrack window 0 2\n";
+    static struct ui_clips clips;
+
+    CHECK(ui_clips_read(&clips, text, sizeof(text) - 1));
+    play(words, 6);
+    script_soul_set_fate_level(&machine, 2);
+    script_soul_set_fate_level(&machine, 3);
+    CHECK_INT(ticks_a_banner_holds("Trick"), 117);
+    CHECK_INT(ticks_a_banner_holds("DestinyUpdate"), 127);
+    machine.ui_clips = &clips;
+    CHECK_INT(ticks_a_banner_holds("Trick"), 119);
+    CHECK_INT(ticks_a_banner_holds("DestinyUpdate"), 181);
+    CHECK_INT(ticks_a_banner_holds("DestinyLock"), 117);
+}
+
 static void test_a_place_already_listed_is_not_new(void)
 {
     static const unsigned int words[] = { OP_WAIT, GAME_START_TICKS, OP_NORMAL_PLAY, OP_NOTE, 0, PLACE, 0, OP_WAIT, LONG_WAIT_TICKS, 0 };
@@ -333,6 +362,7 @@ int main(void)
     test_the_trace_shows_once_for_a_new_place();
     test_trace_complete_shows_each_new_place_without_taking_input();
     test_the_forced_trace_renames_the_entry_once();
+    test_a_banner_holds_the_world_as_long_as_the_set_s_own_clip();
     test_a_place_already_listed_is_not_new();
     test_a_held_book_keeps_the_place_new_until_it_opens();
     return test_finish("unit/banners_wait_for_play");

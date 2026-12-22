@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include "fate_meter.h"
 #include "pause_people.h"
 #include "pause_widgets.h"
 #include "phone_book_plates.h"
@@ -395,6 +396,7 @@ struct hourglass_cell {
 struct playing_clip {
     const struct ui_clip *clip;
     int age_ticks;
+    int length_ticks;
     int level_from;
     int level_to;
     int card_place;
@@ -484,6 +486,7 @@ void script_ui_view_clip_started(const char *name, int level_from, int level_to)
             playing[index].age_ticks = 0;
             playing[index].level_from = level_from;
             playing[index].level_to = level_to;
+            playing[index].length_ticks = ui_clips_ticks(&tables->ui_clips, clip, level_from, level_to);
             playing[index].card_place = death_card_place;
             playing[index].card_clock = death_card_clock;
             return;
@@ -517,7 +520,7 @@ void script_ui_view_hud_changed(const struct script_hud_view *view)
 
 static int element_has_a_texture(const struct ui_element *element)
 {
-    return element->kind != UI_ELEMENT_CARD_PART && element->texture_name[0] != '\0' && strcmp(element->texture_name, UI_CLIP_NO_TEXTURE) != 0;
+    return element->kind != UI_ELEMENT_CARD_PART && element->kind != UI_ELEMENT_FATE_METER && element->texture_name[0] != '\0' && strcmp(element->texture_name, UI_CLIP_NO_TEXTURE) != 0;
 }
 
 static void keep_every_clip_texture_resident(void)
@@ -563,7 +566,7 @@ void script_ui_view_advance(void)
     for (index = 0; index < PLAYING_CLIP_MAX; index++) {
         if (playing[index].clip != NULL) {
             playing[index].age_ticks = playing[index].age_ticks + 1;
-            if (playing[index].age_ticks > playing[index].clip->frame_count) {
+            if (playing[index].age_ticks > playing[index].length_ticks) {
                 playing[index].clip = NULL;
             }
         }
@@ -909,14 +912,13 @@ static int name_card_part(const char *part, const struct playing_clip *clip, cha
     return 0;
 }
 
-static int draw_element(const struct ui_element *element, const struct playing_clip *clip)
+static int draw_element(const struct ui_element *element, const struct playing_clip *clip, float frame, float opacity)
 {
     const struct ui_clips *clips;
     struct renderer_color tint;
     const struct cached_texture *texture;
     const char *texture_name;
     char card_part_name[ASSET_NAME_MAX];
-    float frame;
     float x;
     float y;
     float width;
@@ -924,12 +926,10 @@ static int draw_element(const struct ui_element *element, const struct playing_c
     float rotation;
 
     clips = &tables->ui_clips;
-    //* native func_0202d06c draws a movie's first frame on the tick it starts, and the PC countdown opens on its half size hourglass
-    frame = (float)(clip->age_ticks - 1);
     tint.red = element->red;
     tint.green = element->green;
     tint.blue = element->blue;
-    tint.alpha = ui_element_value(clips, element, UI_PROP_ALPHA, frame, 1.0f);
+    tint.alpha = opacity * ui_element_value(clips, element, UI_PROP_ALPHA, frame, 1.0f);
     texture_name = element->texture_name;
     if (element->kind == UI_ELEMENT_CARD_PART) {
         if (!name_card_part(element->texture_name, clip, card_part_name, sizeof(card_part_name))) {
@@ -976,6 +976,34 @@ static int draw_element(const struct ui_element *element, const struct playing_c
         break;
     }
     return 1;
+}
+
+static int draw_fate_meter(const struct ui_element *element, const struct playing_clip *clip, float frame)
+{
+    const struct ui_clip *movie;
+    struct fate_meter_look look;
+    int drawn;
+    int index;
+
+    movie = ui_clips_find(&tables->ui_clips, element->texture_name);
+    look = fate_meter_look_at(clip->level_from, clip->level_to, (int)(frame - ui_element_value(&tables->ui_clips, element, UI_PROP_WINDOW, frame, 0.0f)));
+    drawn = 0;
+    if (movie == NULL || look.alpha <= 0.0f) {
+        return 0;
+    }
+    for (index = 0; index < movie->element_count; index++) {
+        drawn = drawn + draw_element(&tables->ui_clips.elements[movie->first_element + index], clip, (float)look.movie_frame, look.alpha);
+    }
+    return drawn;
+}
+
+static int draw_clip_element(const struct ui_element *element, const struct playing_clip *clip)
+{
+    float frame;
+
+    //* native func_0202d06c draws a movie's first frame on the tick it starts, and the PC countdown opens on its half size hourglass
+    frame = (float)(clip->age_ticks - 1);
+    return element->kind == UI_ELEMENT_FATE_METER ? draw_fate_meter(element, clip, frame) : draw_element(element, clip, frame, 1.0f);
 }
 
 static void draw_side_hud(void)
@@ -1965,7 +1993,7 @@ int script_ui_view_draw_clip_backdrops(void)
             const struct ui_element *backdrop;
 
             backdrop = &tables->ui_clips.elements[playing[index].clip->first_element];
-            if (draw_element(backdrop, &playing[index])) {
+            if (draw_clip_element(backdrop, &playing[index])) {
                 is_seen = 1;
             }
         }
@@ -2550,7 +2578,7 @@ void script_ui_view_draw(void)
             int element;
 
             for (element = clip_opens_with_a_backdrop(playing[index].clip); element < playing[index].clip->element_count; element++) {
-                draw_element(&tables->ui_clips.elements[playing[index].clip->first_element + element], &playing[index]);
+                draw_clip_element(&tables->ui_clips.elements[playing[index].clip->first_element + element], &playing[index]);
             }
         }
     }

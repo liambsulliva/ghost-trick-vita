@@ -4956,11 +4956,34 @@ Two other pictures counted for themselves:
 
 These already match native: opening movies, the clock movies (effect 0x2b and its kind), the chapter card, class effects, the phone split and the seek of op 0xb5 (`func_0202d8f8`). The swirl behind a time move and the stream in the DS hourglass loop without a picture that marks their start. A tick there can't be seen, so they stay as they are.
 
-Not changed: the DS set still uses the remaster's timing for the banners and the card before a death. On the DS the banners start one tick later than the port has them. In "Fate Changed!" (`func_02031924`) the hourglass comes first, the words 27 ticks later and the badge at 60. On the card (`func_02048188`) the words come 23 ticks after the watch. That needs the DS clips built from the cartridge's own movies, and a DS bake.
+The DS set's banners and card before a death also used the remaster's timing. Root cause 587 covers them.
 
 The class: every clip in `ui_clips.txt`, in both sets.
 
 Guard: `test_script_ui_view.c` checks that a clip draws each frame once, from the first, and where the arrow starts. `test_effects_play_their_finish.c` and `test_telephone_lights.c` follow the call ball. Four mutations cover it.
+
+### 587. The DS banners and death card ran on the remaster's clock
+
+The DS look drew the banners, "Fate Changed!" and the card before a death with keys measured from the PC game. They now follow the cartridge, and the Remastered look keeps the PC's timing.
+
+- **Banners:** `pGameEyeCatch` (`func_020318c4`) starts its movie two ticks after the command. Effects 326, 331, 241 and 211 share their keys, so the line, band, words, echo and star all take them.
+- **"Fate Changed!":** `func_02031924` starts the hourglass first, the words 27 ticks later, and the ring with its white sheet (effect 43) at 60. The hourglass is effect 46, run by `func_02058594`: it fades in over 32 ticks, the sand rises from the lower level to the higher, and it fades out once the sand settles. It lasts 151 ticks for most single steps and 176 from level 2 to 3. `fate_meter.c` runs the same steps.
+- **The world's wait:** the port held the world for a fixed count. It now holds it for the length of the set's own clip, so a longer banner is never cut off.
+- **Card:** `func_02048188` starts the watch (effect 202), and `func_02048224` starts the words and the band (effect 281) 23 ticks later. The wave goes behind the watch. The words and the disc leave at 171, measured from the DS video, and the red band with the time and place leaves with the cut at 173.
+
+The class: every banner and death card in the DS set, in all five languages.
+
+Still the PC's: the size of the banner words, the turn of the watch's hands (`func_0204776c` sets them from the clock), and the timing of the "Me" mark on the core (effects 246 and 247, `func_02067260`).
+
+Guard: `test_fate_meter.c` checks the hourglass at each tick of every single step. `test_ds_ui_clips.py` checks the start of each piece of the banners and the card. `test_banners_wait_for_play.c` checks the hold, and `test_script_ui_view.c` checks that the banner's hourglass plays to its end. Twenty-two mutations cover it.
+
+### 588. The DS countdown stacked its pieces in the wrong order
+
+The converter sorted a movie's pieces by when they first appeared. In "Time Till Death" the ring starts after the hourglass and the digit after the words, so the port drew both on top. The movie draws the ring behind the hourglass and the digit under the words, as the DS video shows.
+
+The class: every interface clip baked from a cartridge movie. Only the four countdowns changed. The three time wipes came out the same.
+
+Guard: `pieces_of` in `ds_ui_clips.py` puts a piece that joins later where the movie draws it. `test_ds_ui_clips.py` checks the order of the four countdowns, and one mutation covers it.
 
 ### 590. One page's height tag moved every page of a DS narration
 
@@ -5055,6 +5078,16 @@ A scene that follows "Fate Averted!" now shows neither, unless one of its own ob
 The class: every scene between a "Fate Averted!" and the return to the present, in both sets. It needs no bake.
 
 Guard: `test_side_hourglass.c` changes the scene after "Fate Averted!", through a root that sets the flag, with and without the scene setting it again. Four mutations cover it.
+
+### 599. The Remastered talk boxes had square corners and no outline
+
+The corners of both talk boxes were about half as round as on PC, the bottom box had square lower corners, and the thin black line around the boxes was missing.
+
+One drawing, `cmn_messagewindow00`, makes both boxes. Its corner is a quarter circle 48 pixels wide with a black line 2 pixels thick. PC draws it at two thirds on a 720-line picture, so the art was made for 1080 lines. The Vita's 2.8125 pixels per DS pixel are half of that. `game.json` took a 94-pixel square, most of it plain white, and squeezed it to 20, and it started inside the line. The bottom box also ends about 8 Vita pixels below the screen on PC (28056 s), so its lower corners show in part.
+
+The class: a frame built from pieces of one drawing, where the pieces have different scales. The corner is now 24 pixels and the line 1, on every side of both boxes. The text keeps its place. `talk.box_corner` is only the room the text leaves at the left, and at 31 pixels our text already starts further in than PC's 23. Every line in the nine languages stays at least 8 pixels from the new edges. The choice buttons, the balloons and the DS boxes have other art.
+
+Guard: `tests/tools/test_remastered_talk_box_art.py` checks that the corners and edges keep the scale of the art, that each box has four round corners, and that its parts cover it once.
 
 ### 610. The ghost's flame slid from one core to the next
 
