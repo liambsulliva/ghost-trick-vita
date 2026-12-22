@@ -20,7 +20,7 @@
 
 #define FRAME_US 16667ULL
 #define HELD_LOOP_US 5000ULL
-#define DEVICE_BUDGET_BYTES 150011888u
+#define DEVICE_BUDGET_BYTES 148897760u
 #define NO_LIMIT_BUDGET_BYTES 4000000000u
 #define WARM_UP_TICKS 1200u
 #define QUIET_TICKS_BEFORE_A_NEW_USE 120u
@@ -346,7 +346,7 @@ int main(int argument_count, char **arguments)
     int index;
 
     if (argument_count < 2) {
-        fprintf(stderr, "usage: art_timeline <set folder> [--record 1] [--from tick] [--to tick] [--pace-seed N] [--one-song-buffer 1] [--arranged-music 1]\n");
+        fprintf(stderr, "usage: art_timeline <set folder> [--record 1] [--from tick] [--to tick] [--pace-seed N] [--one-song-buffer 1] [--arranged-music 1] [--picture-bytes N]\n");
         return 2;
     }
     records_uses = number_after(argument_count, arguments, "--record", 0);
@@ -363,7 +363,7 @@ int main(int argument_count, char **arguments)
     viewer_app_start(arguments[1]);
     game_settings_now()->music_type = number_after(argument_count, arguments, "--arranged-music", 0) ? GAME_MUSIC_ARRANGED : GAME_MUSIC_ORIGINAL;
     game_settings_apply();
-    texture_cache_set_budget(records_uses ? NO_LIMIT_BUDGET_BYTES : DEVICE_BUDGET_BYTES);
+    texture_cache_set_budget(records_uses ? NO_LIMIT_BUDGET_BYTES : (unsigned int)number_after(argument_count, arguments, "--picture-bytes", DEVICE_BUDGET_BYTES));
     viewer_app_play_script("route");
     script_player_set_auto_play(1);
     elapsed_us = FRAME_US;

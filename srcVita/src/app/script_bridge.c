@@ -17,6 +17,7 @@
 #include "sound_engine.h"
 #include "texture_cache.h"
 #include "ds_units.h"
+#include "read_ahead.h"
 
 #define ALL_EFFECTS_NAME "*"
 #define DIM_LEVEL_WHEN_FULL (1.0f - (float)SCRIPT_NARRATION_DIM_TOP_LEVEL / (float)NATIVE_ALPHA_FULL)
@@ -893,6 +894,7 @@ static void play_music(int id, int volume, int fade_in_ticks)
         return;
     }
     write_cue("music", name);
+    read_ahead_note_song(name, script_player_tick());
     music_request_play_at(name, 1, volume, fade_in_ticks);
 }
 

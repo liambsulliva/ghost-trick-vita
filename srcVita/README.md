@@ -334,7 +334,7 @@ The main thread never touches the decoder. It posts a request to the mailbox and
 - While idle, a generation different from handled_generation is acted on: ask the loader for the track if it changed, publish prepared_name once it has loaded, and start it if asked to play. A request that arrives during a load wins when the load ends.
 - A stop goes in this order: the fade reaches zero, one zero grain is sent, the last window is logged, the port drains and closes, and music stopped is logged. Only then does the worker look at the newest request.
 - The worker owns the grain buffer and the port. The second song's decoder and memory belong to the loader from the moment a load is asked for until it ends, and to the worker the rest of the time.
-- A track the heap has no room for is tried again every second until the request changes.
+- When the heap has no room for a track, the worker frees the last song and tries once more, then every second until the request changes.
 - The main thread touches only the mailbox and prepared_name, and only while holding audio_mailbox_lock.
 - Nothing logs while holding the lock, so a slow log write cannot hold up the other threads.
 - music_starve is the one exception: it does not change the generation, and the worker clears it when it reads it.

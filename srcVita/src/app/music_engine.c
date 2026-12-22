@@ -121,7 +121,7 @@ static char folder_to_load[FILE_PATH_MAX];
 static int load_ran_out_of_memory;
 static char name_that_failed[ASSET_NAME_MAX];
 static int wish_waits_for_its_track;
-static int wish_was_loaded_once;
+static int wish_loads_tried;
 static int loader_should_stop;
 static int track_ran_out_of_memory;
 static int memory_tries;
@@ -191,7 +191,7 @@ void music_engine_init(const char *music_folder)
     old_track_is_mixed_in = 0;
     name_that_failed[0] = '\0';
     wish_waits_for_its_track = 0;
-    wish_was_loaded_once = 0;
+    wish_loads_tried = 0;
     __atomic_store_n(&track_load, TRACK_LOAD_NONE, __ATOMIC_RELEASE);
     loader_should_stop = 0;
     track_ran_out_of_memory = 0;
@@ -748,7 +748,7 @@ static void take_the_wish(const struct music_wish *wish)
     wish_in_hand = *wish;
     memory_tries = 0;
     track_ran_out_of_memory = 0;
-    wish_was_loaded_once = 0;
+    wish_loads_tried = 0;
 }
 
 static void act_on_wish(const struct music_wish *wish)
@@ -766,12 +766,18 @@ static void give_the_wish_its_track(void)
     if (holds(next_track, wish_in_hand.track_name, wish_in_hand.folder)) {
         swap_tracks();
         finish_the_wish();
-    } else if (wish_was_loaded_once) {
+    } else if (wish_loads_tried == 1 && load_ran_out_of_memory) {
+        //* with memory for one song, the last one makes room
+        wish_loads_tried = 2;
+        release(track);
+        swap_tracks();
+        ask_for_track(wish_in_hand.track_name, wish_in_hand.folder);
+    } else if (wish_loads_tried > 0) {
         track_ran_out_of_memory = load_ran_out_of_memory;
         retry_at_us = clock_now_us() + RETRY_AFTER_US;
         finish_the_wish();
     } else {
-        wish_was_loaded_once = 1;
+        wish_loads_tried = 1;
         keep_the_song_that_waits_for_its_cue();
         ask_for_track(wish_in_hand.track_name, wish_in_hand.folder);
     }
@@ -893,7 +899,7 @@ static int music_engine_step(void)
     if (track_ran_out_of_memory && clock_now_us() >= retry_at_us) {
         track_ran_out_of_memory = 0;
         wish_waits_for_its_track = 1;
-        wish_was_loaded_once = 0;
+        wish_loads_tried = 0;
         return 1;
     }
     if (!wish_waits_for_its_track && !track_ran_out_of_memory && load_ahead(&wish, song_to_expect)) {

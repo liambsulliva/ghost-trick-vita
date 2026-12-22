@@ -8,6 +8,7 @@
 #include "fixtures/fixture_facts.h"
 #include "fixtures/ogg_edit.h"
 #include "fixtures/sine_stereo_ogg.h"
+#include "held_memory.h"
 #include "music_engine.h"
 #include "pcm_ramp.h"
 #include "run_log.h"
@@ -833,7 +834,7 @@ static void test_running_out_of_memory_reports_done_and_stays_silent(void)
     add_track("song");
     fake_memory_set_largest_block(16);
     music_request_prepare("song");
-    pump(1);
+    pump(2);
     CHECK(music_prepare_is_done("song"));
     CHECK_HAS_TEXT(log_text(), "music out_of_memory name=song");
     music_request_play("song", 1);
@@ -1069,15 +1070,36 @@ static void test_a_track_the_heap_has_no_room_for_is_tried_again_until_it_plays(
     add_track("song");
     fake_memory_set_largest_block(16);
     music_request_play("song", 1);
-    pump(1);
+    pump(2);
     CHECK(music_prepare_is_done("song"));
     pump(350);
     CHECK_INT(count_in_log("music out_of_memory name=song"), 1);
     CHECK(strstr(log_text(), "music started") == NULL);
     fake_memory_reset();
     pump(120);
-    CHECK_HAS_TEXT(log_text(), "music loaded_after_retry name=song tries=4");
+    CHECK_HAS_TEXT(log_text(), "music loaded_after_retry name=song tries=8");
     CHECK_INT(count_in_log("music started name=song"), 1);
+    finish();
+}
+
+static void test_with_memory_for_one_song_each_song_still_plays(void)
+{
+    set_up();
+    fake_memory_set_most_blocks(1);
+    CHECK_INT(held_memory_reserve(), 0);
+    add_track("song");
+    add_track("next");
+    music_request_play("song", 1);
+    pump(6);
+    CHECK_INT(count_in_log("music started name=song"), 1);
+    music_read_ahead("next");
+    pump(6);
+    CHECK_INT(count_in_log("music stopped"), 0);
+    music_request_play("next", 1);
+    pump(10);
+    CHECK_INT(count_in_log("music started name=next"), 1);
+    music_shutdown();
+    held_memory_forget();
     finish();
 }
 
@@ -1087,7 +1109,7 @@ static void test_a_stop_ends_the_tries_for_a_track_that_did_not_fit(void)
     add_track("song");
     fake_memory_set_largest_block(16);
     music_request_play("song", 1);
-    pump(1);
+    pump(2);
     music_request_stop(0);
     fake_memory_reset();
     pump(300);
@@ -1662,6 +1684,7 @@ int main(void)
     test_the_playing_thread_never_loads_a_track_itself();
     test_a_newer_wish_during_a_load_wins();
     test_a_track_the_heap_has_no_room_for_is_tried_again_until_it_plays();
+    test_with_memory_for_one_song_each_song_still_plays();
     test_a_stop_ends_the_tries_for_a_track_that_did_not_fit();
     test_prepare_loads_the_track_and_reports_done_without_opening_the_port();
     test_playback_starts_with_a_zero_grain_then_ramps_in_then_matches_the_decode();
