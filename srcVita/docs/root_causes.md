@@ -5306,11 +5306,13 @@ Guard: `test_ds_ghost_looks.c` checks the first tick of a line, the tick it conn
 
 ### 620. Scenery stood behind the people it should hide
 
-At the last party in Chapter 18 the legs of Lynne, Alma and Jowd showed in front of the tablecloth. On the DS (34143 s) and on PC (9:09:05) the cloth hides them. In the prison tunnel (st03_game031) the prisoner covered the rocks in front of him, which PC draws over him (4:06:20).
+At the last party in Chapter 18 the legs of Lynne, Alma and Jowd showed in front of the tablecloth. On the DS (34143 s) and on PC (9:09:05) the cloth hides them. In the junkyard sewer (st02_game034) the drifting orange leaf showed on top of the rubble heap. On the DS (25413 s) it goes behind the heap. In the prison tunnel (st03_game033) the prisoner's hands and feet showed in front of the rock strip.
 
-The tablecloth and the rocks are `uScrObj`, native's scenery class. Each native class sets a drawing level when it is created: people take 6 (`func_02059c1c`) and gimmicks take 9 (`func_02059c54`), and a lower level is in front. `uScrObj` runs `func_020595fc`, which sets no level. Its memory comes from a pool that clears each object (`func_0201e3dc`), so its level is 0, in front of both. The port gave it 9, the level of a gimmick.
+The tablecloth, the heap (`scr_dust`) and the strip (`tunnel`) are `uScrObj`, native's scenery class. Each native class sets a drawing level when it is created: people take 6 (`func_02059c1c`) and gimmicks take 9 (`func_02059c54`), and a lower level is in front. `uScrObj` runs `func_020595fc`, which sets no level. Its memory comes from a pool that clears each object (`func_0201e3dc`), so its level is 0, in front of both. The port gave it 9, the level of a gimmick.
 
-The class: every scenery object whose script sets no level. There are 39 of them in 29 scripts, in both sets. On the autoplay route the picture changes in three places: the party, the tunnel and a few pixels of the junkyard dust in st02_game034. The level of every other class matches its native setup.
+The class: every scenery object whose script sets no level. There are 39 of them in 29 scripts, in both sets. On the autoplay route the picture changes in those three places. The party and the leaf match the DS video. The DS player crosses st03_game033's tunnel in the ghost view only, so there the order rests on the native class. The level of every other class matches its native setup.
+
+The rocks PC draws over the prisoner at 4:06:14 are another matter. That scene is st03_game011, and its strip is `zen_ana`, which the script gives level 5. The script's `movein` hides every `zen_` object while the view is inside a cell, and `moveout` shows them again. So the DS draws no strip at 15367 to 15374 s, and the port does the same in both looks. When `demo1cell` calls `moveout`, the DS draws the strip in front of him (15054 s). Only PC keeps it inside the cell view too. The Android package's script has no such edit, so this is a choice for N05, not a drawing order fault.
 
 Guard: `test_script_classes.c` holds the level of each native class and checks that scenery stands in front of people and gimmicks but under the fades. One mutation covers it.
 
