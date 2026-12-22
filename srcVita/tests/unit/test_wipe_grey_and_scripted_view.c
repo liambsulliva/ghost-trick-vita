@@ -394,6 +394,18 @@ static void test_an_object_over_the_fades_stops_at_the_edge_of_the_room(void)
     stop_the_room();
 }
 
+static void test_the_stage_takes_a_new_ghost_at_once(void)
+{
+    const struct script_outputs *outputs;
+
+    outputs = start_in_a_room();
+    outputs->ghost_changed(SCENE_GHOST_BOSS);
+    CHECK_INT(scene_stage_soul_ghost(), SCENE_GHOST_BOSS);
+    outputs->ghost_changed(SCENE_GHOST_CICEL);
+    CHECK_INT(scene_stage_soul_ghost(), SCENE_GHOST_CICEL);
+    stop_the_room();
+}
+
 int main(void)
 {
     test_an_object_over_the_fades_stops_at_the_edge_of_the_room();
@@ -405,6 +417,7 @@ int main(void)
     test_a_script_sets_how_long_the_color_takes_to_drain();
     test_the_wipe_grows_from_the_middle_of_the_screen();
     test_only_the_dead_stay_blue_in_a_scripted_view();
+    test_the_stage_takes_a_new_ghost_at_once();
     fake_files_reset();
     return test_finish("unit/wipe_grey_and_scripted_view");
 }

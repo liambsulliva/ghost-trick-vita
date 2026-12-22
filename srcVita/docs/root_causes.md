@@ -5420,6 +5420,34 @@ The class: any scene a player can start from, in both sets, because both go thro
 
 Guard: `tests/unit/test_read_ahead.c` checks which cues a start waits for, and `tests/integration/test_viewer_app.c` checks that a saved scene doesn't begin before its own song is in memory. Thirteen mutations cover both root causes.
 
+### 694. The Back button flashed in the boss's ghost view
+
+In Chapter 17 (st14_game050) the ghost view opens by itself for the talk about the radiation. The Back button slid in for about 0.4 s and slid out again. PC shows no button there (PC 7:57:49).
+
+**Native:** `func_02032914` counts down 15 ticks before it raises the buttons and takes touches. The countdown doesn't run while `func_020328e4` is true, which is when the ghost is number 2, the boss. So the boss's view never has buttons.
+
+**Cause:** the port offered the buttons to every ghost as soon as the opening ended. Scripts send `DemoModeOn` to hide them. This scene sends it 60 ticks after `Start`, and the opening takes 33.
+
+**Fix:** `script_soul_the_boss_holds_the_view` counts the boss's view as a scripted event, so it shows no buttons and takes no input.
+
+The class: every ghost view with the boss as the ghost. A sweep of all 147 decoded scripts found 63 places that send `Start`. This is the only one that waits longer than the opening before `DemoModeOn` in the same handler.
+
+Guard: `test_trick_from_ghost_view` opens a scripted view as the boss, checks that Back stays hidden for 60 ticks, that no other button is left and that a press does nothing, then checks that Sissel still gets his buttons. Three mutations cover it. No bake is needed.
+
+### 695. The ghost view opened with one frame in the wrong ghost's color
+
+The boss's ghost view in Chapter 17 (st14_game050) flashed red spokes for one frame before it turned blue. PC opens straight to blue (PC 7:57:49).
+
+**Native:** `func_020328e4` and its siblings read the ghost's number from the object each time something is drawn, so a change shows at once.
+
+**Cause:** the port told the stage which ghost is active only in the report for the buttons (`report_hud`). That report goes out before the scripts run. A script that sends `Boss:On` and then opens the view in the same tick drew its first frame with the ghost from before.
+
+**Fix:** `script_soul_make_ghost_active` tells the stage as soon as the ghost changes, through the output `ghost_changed`.
+
+The class: every script that changes the ghost and opens a view in one tick. In the decoded scripts at least 21 places in 9 files send the two back to back.
+
+Guard: `test_trick_from_ghost_view` sends each of the three ghost commands with the view's `Start` right after it and checks the ghost the view opens with. `test_wipe_grey_and_scripted_view` checks that the stage takes the change. Two mutations cover it. No bake is needed.
+
 ## Still open
 
 A player can see or hear these:

@@ -1061,12 +1061,18 @@ static int core_names_no_trick(const struct script_machine *machine)
     return 0;
 }
 
+//* native func_02032914 never counts down to the buttons and the touches while the ghost is the boss, func_020328e4
+int script_soul_the_boss_holds_the_view(const struct script_soul *soul)
+{
+    return soul->is_on && soul->active_ghost == SCRIPT_GHOST_BOSS;
+}
+
 static int a_scripted_event_holds_the_soul(const struct script_machine *machine)
 {
     const struct script_soul *soul;
 
     soul = &machine->soul;
-    return soul->view_change_ticks_left > 0 || soul->view_demo_is_on || machine->demo_soul_is_on || machine->film_frame_is_on || soul->ghost_pill_is_held_out || soul->tutorial_holds_input || soul->input_is_off || soul->dead_talk_is_on || machine->narration.is_running || machine->movie_ticks_left > 0 || machine->choice.is_open || talk_holds_the_soul(machine) || script_hints_hold_the_soul(machine);
+    return soul->view_change_ticks_left > 0 || soul->view_demo_is_on || script_soul_the_boss_holds_the_view(soul) || machine->demo_soul_is_on || machine->film_frame_is_on || soul->ghost_pill_is_held_out || soul->tutorial_holds_input || soul->input_is_off || soul->dead_talk_is_on || machine->narration.is_running || machine->movie_ticks_left > 0 || machine->choice.is_open || talk_holds_the_soul(machine) || script_hints_hold_the_soul(machine);
 }
 
 #define SWAP_LINK_REACH_DS_PIXELS 4096.0f
@@ -4224,6 +4230,10 @@ void script_soul_make_ghost_active(struct script_machine *machine, int ghost)
         return;
     }
     soul->active_ghost = ghost;
+    //* native func_020328e4 reads the ghost as it draws, and a script can open the view later in this tick
+    if (machine->outputs->ghost_changed != NULL) {
+        machine->outputs->ghost_changed(ghost);
+    }
     soul->corpse_object = NO_CORE;
     if (soul->ghost_core_objects[ghost] != NO_CORE && soul->ghost_core_objects[ghost] < machine->object_count) {
         soul->active_object = soul->ghost_core_objects[ghost];
