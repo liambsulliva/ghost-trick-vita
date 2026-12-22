@@ -158,6 +158,12 @@ node srcVita/tools/run_log_check.mjs run.log --before earlier.log --recording ru
 
 This checks the `run.log` of a long run from the Vita: late and held pictures, late or lost sounds, music away from normal speed, unfinished route steps and every warning. Each fault has its log time, tick, scene and, with the recorder's file, its time in the video. `--before` marks what an earlier log didn't have, and `--full` also requires the whole story. It leaves loading and fast forward out of the timing checks but still reports their errors. `tests/smoke/run_log_accepted.txt` lists the faults to pass over, each with the root cause or finding that explains it. It exits with 1 while any other fault is left.
 
+```bash
+node srcVita/tools/video_color.mjs pc 860.62 500,330,30,6 --follow 3
+```
+
+This reads the colors in a box of the PC or DS walkthrough (`pc` or `ds`), from a time in seconds, with the matrix the video was really made with. Players and a plain `ffmpeg` read both videos wrong. `--check` proves the matrix on two known colors.
+
 Before pushing, run the audit from the top of the repository with your key file in place. If it prints `key search skipped`, the key was not searched for.
 
 ```bash
