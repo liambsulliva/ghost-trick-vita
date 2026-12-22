@@ -42,13 +42,13 @@ static void on_styled(const char *object_name, unsigned int class_id, int has_co
     active_count = active_count + (look == SCRIPT_SOUL_LOOK_ACTIVE);
 }
 
-static void on_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)
+static void on_core_marked(int object_index, int slot, float x, float y, enum script_core_color color, float opacity)
 {
     (void)object_index;
     (void)slot;
     (void)x;
     (void)y;
-    (void)is_dead;
+    (void)color;
     (void)opacity;
     marked_count = marked_count + 1;
 }

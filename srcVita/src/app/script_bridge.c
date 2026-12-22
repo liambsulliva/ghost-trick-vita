@@ -1091,12 +1091,12 @@ static void timed_camera_moved(int x, int y)
     add_output_time(OUTPUT_CAMERA, started_us);
 }
 
-static void timed_soul_chain_moved(const float *x, const float *y, int is_out)
+static void timed_soul_chain_moved(const struct soul_chain *chain, int is_out)
 {
     unsigned long long started_us;
 
     started_us = clock_now_us();
-    script_view_chain_moved(x, y, is_out);
+    script_view_chain_moved(chain, is_out);
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
@@ -1118,12 +1118,12 @@ static void timed_soul_flame_changed(const struct script_ghost_flame *flame)
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
-static void timed_soul_core_marked(int object_index, int slot, float x, float y, int is_dead, float opacity)
+static void timed_soul_core_marked(int object_index, int slot, float x, float y, enum script_core_color color, float opacity)
 {
     unsigned long long started_us;
 
     started_us = clock_now_us();
-    script_view_core_marked(object_index, slot, x, y, is_dead, opacity);
+    script_view_core_marked(object_index, slot, x, y, color, opacity);
     add_output_time(OUTPUT_SOUL, started_us);
 }
 
