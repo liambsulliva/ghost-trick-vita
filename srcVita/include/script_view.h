@@ -42,6 +42,7 @@ void script_view_effect_color_level_changed(const char *name, int level);
 void script_view_effect_fade_out_started(const char *name, int ticks);
 void script_view_effect_stepping_changed(const char *name, int is_stopped);
 void script_view_effect_deleted(const char *name);
+void script_view_effects_cleared(void);
 void script_view_effect_moved(const char *name, float x, float y, float aim_degrees);
 void script_view_effect_set_up(const char *name, const struct script_effect_setup *setup);
 void script_view_effect_turned(const char *name, float degrees, int is_mirrored);

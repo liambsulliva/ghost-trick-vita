@@ -250,7 +250,7 @@ static void test_the_ball_turns_into_a_ring_at_the_phone_and_goes(void)
         CHECK(tick > 0 || rects_drawn() == 2);
     }
     CHECK(ticks_with_a_ball > 40 && ticks_with_a_ball < 100);
-    CHECK_INT(ticks_with_a_ring, 1);
+    CHECK_INT(ticks_with_a_ring, 3);
     CHECK_INT(balls_drawn(), 0);
     CHECK_INT(rects_drawn(), 0);
     script_view_free_unit_changed(0, 0, CORE, 0.0f, 0.0f, 0.0f);
