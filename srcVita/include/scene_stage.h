@@ -53,6 +53,10 @@ struct scene_object {
     float soul_alpha;
     int soul_paint;
     int soul_turns_with_ghost;
+    int is_outlined;
+    float outline_red;
+    float outline_green;
+    float outline_blue;
     int color_level;
     int color_filter;
     int keeps_its_colors;
@@ -111,6 +115,8 @@ void scene_stage_set_object_soul_tint(const char *object_name, float red, float 
 void scene_stage_set_object_color_level(const char *object_name, int level);
 void scene_stage_set_object_color_filter(const char *object_name, int filter);
 void scene_stage_clear_object_soul_tint(const char *object_name);
+void scene_stage_outline_object(const char *object_name, float red, float green, float blue);
+void scene_stage_clear_outlines(void);
 void scene_stage_set_object_keeps_its_colors(const char *object_name, int is_on);
 void scene_stage_set_object_ghost_copy(const char *object_name, int level);
 void scene_stage_set_object_flash(const char *object_name, float alpha);

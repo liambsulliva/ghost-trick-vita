@@ -4866,6 +4866,14 @@ The class: every landing on a core in the ghost view.
 
 Guard: `test_soul_jumps_at_once.c` checks the ring's age on the tick of the jump. One mutation covers it.
 
+### 614. The DS set never outlined the object the ghost's line would pick
+
+While the line is out, native's `func_02061388` takes the enabled core nearest the tip, on another object and within the ghost's reach of the tip, and turns that object's outline on (`func_0201013c`, slot 21, `func_020593a8`). The sprite code (`func_0200bdcc`) then draws the object's picture twice more behind it, one pixel up and to the left and one pixel down and to the right, in palette 0x83 (`func_0200ef98`), which is the color of the object the ghost is in. The two classes with shared parts (`func_02053104`, `func_020531ec`) outline their parts too. The port drew none of this. The PC version has no outline, so only the DS set draws one.
+
+The class: every object the line can pick, in every ghost's view.
+
+Guard: `test_ds_ghost_looks.c` checks which object gets the outline, its shared parts, the two copies and that the Remastered set has none. `test_wipe_grey_and_scripted_view.c` checks the color. Seven mutations cover it.
+
 ## Still open
 
 A player can see or hear these:

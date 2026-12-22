@@ -1,3 +1,4 @@
+#include <math.h>
 #include <string.h>
 #include "animation_library.h"
 #include "fakes/fake_platform.h"
@@ -33,7 +34,18 @@ static struct script_machine machine;
 static int ds_art;
 static enum script_soul_look look_of[3];
 
+static int is_outlined[3];
+
 static int ds_art_is_on(void) { return ds_art; }
+
+static void on_outlined(const char *object_name)
+{
+    if (object_name == NULL) {
+        memset(is_outlined, 0, sizeof(is_outlined));
+        return;
+    }
+    is_outlined[object_name[0] - 'a'] = 1;
+}
 
 static void on_styled(const char *object_name, unsigned int class_id, int has_core, enum script_soul_look look, int is_dead, int is_scripted_view)
 {
@@ -44,7 +56,7 @@ static void on_styled(const char *object_name, unsigned int class_id, int has_co
     look_of[object_name[0] - 'a'] = look;
 }
 
-static const struct script_outputs outputs = { .ds_art_is_on = ds_art_is_on, .soul_object_styled = on_styled };
+static const struct script_outputs outputs = { .ds_art_is_on = ds_art_is_on, .soul_object_styled = on_styled, .soul_object_outlined = on_outlined };
 
 static void read_soul(const char *text)
 {
@@ -145,6 +157,65 @@ static void test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets(
     CHECK(script_class_is_a_shared_part_of(SCRIPT_CLASS_GMK_COLOR_SHARED_SLAVE, SCRIPT_CLASS_GMK_COLOR_SHARED_MASTER));
 }
 
+static void aim_from_the_first_object(float first_x, float second_x)
+{
+    int index;
+
+    script_machine_init(&machine, &outputs, SCRIPT_TIMING_REMASTER, NULL);
+    memset(is_outlined, 0, sizeof(is_outlined));
+    machine.object_count = 3;
+    place(0, "a", PLAIN_GIMMICK);
+    place(1, "b", SCRIPT_CLASS_GMK_GLOBE_JUNGLE);
+    place(2, "c", SCRIPT_CLASS_GMK_GLOBE_JUNGLE_SLAVE);
+    for (index = 0; index < 3; index++) {
+        machine.objects[index].actor.has_core = 1;
+        machine.objects[index].actor.is_visible = 1;
+        machine.objects[index].actor.y = 90;
+    }
+    machine.objects[0].actor.x = 100;
+    machine.objects[1].actor.x = (int)first_x;
+    machine.objects[2].actor.x = (int)second_x;
+    script_soul_set_first_core(&machine, 0, 0);
+    machine.mode_byte = 3;
+    machine.soul.is_on = 1;
+    script_soul_step_before_tasks(&machine);
+}
+
+static void test_the_line_outlines_the_object_it_would_pick_in_the_ds_set_alone(void)
+{
+    ds_art = 1;
+    aim_from_the_first_object(140.0f, 700.0f);
+    CHECK(!is_outlined[0] && !is_outlined[1] && !is_outlined[2]);
+    script_soul_set_held(&machine, 1.0f, 0.0f);
+    script_soul_step_before_tasks(&machine);
+    script_soul_step_before_tasks(&machine);
+    CHECK_INT(machine.soul.chain.state, SOUL_CHAIN_AIMING);
+    CHECK(!is_outlined[0]);
+    CHECK(is_outlined[1]);
+    CHECK(is_outlined[2]);
+    machine.objects[1].actor.x = 700;
+    script_soul_step_before_tasks(&machine);
+    CHECK(!is_outlined[1] && !is_outlined[2]);
+    machine.objects[1].actor.x = 140;
+    machine.objects[2].actor.x = 125;
+    script_soul_step_before_tasks(&machine);
+    CHECK(!is_outlined[1]);
+    CHECK(is_outlined[2]);
+    machine.objects[1].actor.x = 125;
+    machine.objects[2].actor.x = 140;
+    script_soul_step_before_tasks(&machine);
+    CHECK(is_outlined[1]);
+    machine.soul.is_on = 0;
+    script_soul_report_view(&machine);
+    CHECK(!is_outlined[1] && !is_outlined[2]);
+    ds_art = 0;
+    aim_from_the_first_object(140.0f, 700.0f);
+    script_soul_set_held(&machine, 1.0f, 0.0f);
+    script_soul_step_before_tasks(&machine);
+    script_soul_step_before_tasks(&machine);
+    CHECK(!is_outlined[1] && !is_outlined[2]);
+}
+
 static const char vase_animation[] =
     "animation t_vase\n"
     "loops 0\n"
@@ -217,7 +288,47 @@ static void test_the_brightness_paint_draws_the_grey_copy_in_one_channel(void)
     CHECK(first_draw()->texture == in_color);
     CHECK_INT(first_draw()->is_flat, 1);
     scene_stage_set_soul_mode(0);
-    animation_library_clear();
+}
+
+static int find_draws_of_the_vase(const struct fake_draw **draws)
+{
+    renderer_texture vase;
+    int count;
+    int index;
+
+    vase = loaded("vase_00");
+    first_draw();
+    count = 0;
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_draw(index)->texture == vase && count < 3) {
+            draws[count] = fake_renderer_draw(index);
+            count = count + 1;
+        }
+    }
+    return count;
+}
+
+static void test_an_outline_is_two_flat_copies_behind_the_object(void)
+{
+    const struct fake_draw *draws[3];
+    const struct fake_draw *object;
+
+    scene_stage_set_soul_mode(1);
+    scene_stage_outline_object("vase", 0.6f, 0.7f, 1.0f);
+    CHECK_INT(find_draws_of_the_vase(draws), 3);
+    object = draws[2];
+    CHECK_INT(draws[0]->is_flat, 1);
+    CHECK(draws[0]->color.red == 0.6f && draws[0]->color.green == 0.7f && draws[0]->color.blue == 1.0f && draws[0]->color.alpha == 1.0f);
+    CHECK(fabsf(object->screen_area.x - draws[0]->screen_area.x - VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    CHECK(fabsf(object->screen_area.y - draws[0]->screen_area.y - VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    CHECK(fabsf(draws[1]->screen_area.x - object->screen_area.x - VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    CHECK(fabsf(draws[1]->screen_area.y - object->screen_area.y - VITA_PIXELS_PER_DS_PIXEL) < 0.01f);
+    scene_stage_set_soul_mode(0);
+    CHECK_INT(find_draws_of_the_vase(draws), 1);
+    scene_stage_set_soul_mode(1);
+    scene_stage_clear_outlines();
+    CHECK_INT(find_draws_of_the_vase(draws), 1);
+    scene_stage_set_soul_mode(0);
 }
 
 int main(void)
@@ -226,7 +337,10 @@ int main(void)
     test_the_remastered_set_paints_a_plain_object_by_its_brightness_too();
     test_every_human_is_orange_in_both_ghost_views();
     test_the_parts_of_a_shared_object_take_its_active_look_in_both_sets();
+    test_the_line_outlines_the_object_it_would_pick_in_the_ds_set_alone();
     test_the_brightness_paint_draws_the_grey_copy_in_one_channel();
+    test_an_outline_is_two_flat_copies_behind_the_object();
+    animation_library_clear();
     fake_files_reset();
     return test_finish("unit/ds_ghost_looks");
 }

@@ -287,6 +287,21 @@ static void on_soul_object_styled(const char *object_name, unsigned int class_id
     }
 }
 
+//* native func_0200ef98 loads the outline's palette, the one the object the ghost is in wears
+static void on_soul_object_outlined(const char *object_name)
+{
+    const struct script_soul_style *style;
+
+    if (object_name == NULL) {
+        scene_stage_clear_outlines();
+        return;
+    }
+    style = script_tables_soul_style(tables, 0, 0, 0, SCRIPT_SOUL_LOOK_ACTIVE, 0);
+    if (style != NULL) {
+        scene_stage_outline_object(object_name, style->red, style->green, style->blue);
+    }
+}
+
 static void on_actor_changed(const struct script_actor_view *actor)
 {
     const struct script_motion_row *row;
@@ -1253,6 +1268,7 @@ static const struct script_outputs bridge_outputs = {
     .soul_exchange_changed = script_view_exchange_changed,
     .soul_core_marked = timed_soul_core_marked,
     .soul_start_pulsed = script_view_soul_start_pulsed,
+    .soul_object_outlined = on_soul_object_outlined,
     .ds_art_is_on = texture_cache_sharp_art_is_on,
     .soul_mark_changed = timed_soul_mark_changed,
     .soul_flash_changed = script_view_soul_flash_changed,

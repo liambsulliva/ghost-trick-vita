@@ -903,6 +903,13 @@ MUTATIONS = [
     ("src/app/soul_chain.c", "        chain->joints_keep_up_with_the_tip = 1;\n", "        chain->joints_keep_up_with_the_tip = 0;\n"),
     ("src/app/soul_cloud.c", "line->trail_x[joint] + link_x", "line->x[joint] + link_x"),
     ("src/app/soul_cloud.c", "joint = index / (SOUL_CLOUD_PARTICLES / (line->points - 1) + 1);", "joint = 0;"),
+    ("src/app/script_soul.c", "index == aimed || shares_the_look_of(machine, index, aimed)", "index == aimed"),
+    ("src/app/script_soul.c", "            if (away < nearest) {\n                nearest = away;\n                found = index;", "            if (away < nearest) {\n                found = index;"),
+    ("src/app/script_soul.c", "!soul->is_on || !soul->tip_is_out || soul->chain.state != SOUL_CHAIN_AIMING", "!soul->is_on"),
+    ("src/app/script_soul.c", "machine->outputs->soul_object_outlined != NULL && script_machine_shows_ds_art(machine)", "machine->outputs->soul_object_outlined != NULL"),
+    ("src/app/scene_view.c", "object->is_outlined && stage->soul_mode_is_on", "object->is_outlined"),
+    ("src/app/scene_view.c", "moved.y = moved.y + (float)side * VITA_PIXELS_PER_DS_PIXEL", "moved.y = moved.y - (float)side * VITA_PIXELS_PER_DS_PIXEL"),
+    ("src/app/script_bridge.c", "script_tables_soul_style(tables, 0, 0, 0, SCRIPT_SOUL_LOOK_ACTIVE, 0)", "script_tables_soul_style(tables, 0, 0, 0, SCRIPT_SOUL_LOOK_PLAIN, 1)"),
     ("src/app/script_soul.c", "    if (soul->is_on) {\n        soul->mark_age_ticks = 0;\n    }\n", "    if (soul->is_on) {\n        soul->mark_age_ticks = MARK_TICKS_BEFORE_THE_CORE_SHOWS;\n    }\n"),
 ]
 

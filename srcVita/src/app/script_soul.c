@@ -470,6 +470,56 @@ static int shares_the_look_of(const struct script_machine *machine, int object_i
     return lit_object != NO_CORE && script_class_is_a_shared_part_of(machine->objects[object_index].actor.class_id, machine->objects[lit_object].actor.class_id);
 }
 
+//* native func_02061388 takes the enabled core nearest the tip, on another object and within the ghost's reach of the tip, while the line is out
+static int object_the_line_would_pick(const struct script_machine *machine)
+{
+    const struct script_soul *soul;
+    float nearest;
+    int found;
+    int index;
+    int slot;
+
+    soul = &machine->soul;
+    found = NO_CORE;
+    nearest = script_soul_reach(machine);
+    if (!soul->is_on || !soul->tip_is_out || soul->chain.state != SOUL_CHAIN_AIMING || script_exchange_is_on(machine)) {
+        return NO_CORE;
+    }
+    for (index = 0; index < machine->object_count; index++) {
+        for (slot = 0; slot < SCRIPT_CORE_SLOT_COUNT; slot++) {
+            float away;
+            float x;
+            float y;
+
+            if (index == soul->active_object || !object_can_be_a_core(&machine->objects[index], slot)) {
+                continue;
+            }
+            core_position(machine, index, slot, &x, &y);
+            away = sqrtf((x - soul->tip_x) * (x - soul->tip_x) + (y - soul->tip_y) * (y - soul->tip_y));
+            if (away < nearest) {
+                nearest = away;
+                found = index;
+            }
+        }
+    }
+    return found;
+}
+
+//* native func_020593a8 outlines one object, and func_02053104 its shared parts with it
+static void outline_the_object_the_line_would_pick(const struct script_machine *machine)
+{
+    int aimed;
+    int index;
+
+    aimed = object_the_line_would_pick(machine);
+    machine->outputs->soul_object_outlined(NULL);
+    for (index = 0; aimed != NO_CORE && index < machine->object_count; index++) {
+        if (machine->objects[index].actor.exists && (index == aimed || shares_the_look_of(machine, index, aimed))) {
+            machine->outputs->soul_object_outlined(machine->objects[index].name);
+        }
+    }
+}
+
 static void report_soul_view(struct script_machine *machine)
 {
     struct script_soul *soul;
@@ -511,6 +561,9 @@ static void report_soul_view(struct script_machine *machine)
     }
     if (machine->outputs->soul_chain_moved != NULL) {
         machine->outputs->soul_chain_moved(&soul->chain, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
+    }
+    if (machine->outputs->soul_object_outlined != NULL && script_machine_shows_ds_art(machine)) {
+        outline_the_object_the_line_would_pick(machine);
     }
     script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {

@@ -2527,14 +2527,7 @@ static void draw_possession_sparks(void)
 static void draw_soul_beam(float from_x, float from_y, float to_x, float to_y)
 {
     const struct cached_texture *texture;
-    float line_x[SOUL_CHAIN_POINTS];
-    float line_y[SOUL_CHAIN_POINTS];
-    int index;
 
-    for (index = 0; index < SOUL_CHAIN_POINTS; index++) {
-        line_x[index] = from_x + (to_x - from_x) * (float)index / (float)SOUL_CHAIN_TIP;
-        line_y[index] = from_y + (to_y - from_y) * (float)index / (float)SOUL_CHAIN_TIP;
-    }
     texture = texture_cache_use_or_start_loading(SOUL_BEAM_TEXTURE);
     if (texture != NULL && texture->state == CACHED_TEXTURE_READY) {
         renderer_draw_beam(texture->texture, from_x, from_y, to_x, to_y, SOUL_BEAM_HALF_WIDTH, white);
