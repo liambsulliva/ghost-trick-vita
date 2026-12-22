@@ -111,7 +111,7 @@ static void check_the_paint_in_the_ghost_view(int effect_id, int takes_the_ghost
         }
         strongest = index == 0 ? draw->color.red : (index == 1 ? draw->color.green : draw->color.blue);
         CHECK(strongest == 1.0f);
-        CHECK((draw->color.red + draw->color.green + draw->color.blue < 1.5f) == takes_the_ghost_color);
+        CHECK((draw->color.red + draw->color.green + draw->color.blue == 1.0f) == takes_the_ghost_color);
     }
     scene_stage_set_soul_ghost(SCENE_GHOST_CICEL);
 }

@@ -24,7 +24,7 @@ COLORS = {0x83: color(19, 22, 31), 0x84: color(3, 10, 16), 0x85: color(25, 2, 1)
 
 class DsGhostLooksTest(unittest.TestCase):
     def lines(self):
-        soul_view = dict({"owner": "a", "classes": {"789c5740": [0.85, 0.12, 0.07, 1, 0]}}, **ds_ghost_looks.looks(PaletteBook(COLORS)))
+        soul_view = dict({"owner": "a", "classes": {"789c5740": [0.85, 0.12, 0.07, 1, 0, True]}}, **ds_ghost_looks.looks(PaletteBook(COLORS)))
         return {tuple(line.split()[:2]): line.split()[2:] for line in script_assets.soul_text(soul_view).splitlines()[1:]}
 
     def test_each_look_takes_the_color_of_its_palette(self):

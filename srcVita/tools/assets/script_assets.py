@@ -406,18 +406,9 @@ def rooms_text(section, plate_sizes, soul_plates, ghost_plates=None):
     return "\n".join(lines) + "\n"
 
 
-SOUL_RED_DOMINANCE = 2.0
-SOUL_STYLE_NUMBERS = 5
-
-
-def is_soul_red(style):
-    red, green, blue = style[0], style[1], style[2]
-    return red >= SOUL_RED_DOMINANCE * max(green, blue)
-
-
 def soul_style_text(style):
-    turns = style[5] if len(style) > SOUL_STYLE_NUMBERS else is_soul_red(style)
-    return "%s %d" % (" ".join(asset_writers.format_number(value) for value in style[:SOUL_STYLE_NUMBERS]), 1 if turns else 0)
+    red, green, blue, alpha, paint, turns = style
+    return "%s %d" % (" ".join(asset_writers.format_number(value) for value in (red, green, blue, alpha, paint)), 1 if turns else 0)
 
 
 def soul_text(soul_view):
