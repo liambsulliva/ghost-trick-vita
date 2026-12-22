@@ -149,6 +149,7 @@ MUTATIONS = [
     ("src/app/title_menu.c", "if (!texture_is_ready(plate) || !texture_is_ready(body)) {", "if (1) {"),
     ("src/app/title_menu.c", "(is_ghost && draw_room(camera_x, 1)) || draw_room(camera_x, 0)", "draw_room(camera_x, is_ghost)"),
     ("src/app/title_menu.c", "3.75f, 304.0f, 208.0f,", "3.75f, 304.0f, 240.0f,"),
+    ("src/app/title_menu.c", "        tint.green = 0.0f;\n        tint.blue = 0.0f;", "        tint.green = 0.0f;"),
     ("src/app/title_menu.c", "has_lines = is_ghost && texture_is_ready(TITLE_ROOM_LINES_NAME);", "has_lines = 0;"),
     ("src/app/title_menu.c", "- (has_lines ? art->lines_left : 0.0f)", "- 0.0f"),
     ("src/app/title_menu.c", "    if (is_ghost) {\n        draw_ghost_body(body, place);", "    if (0) {\n        draw_ghost_body(body, place);"),

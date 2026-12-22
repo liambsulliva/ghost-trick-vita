@@ -620,7 +620,7 @@ static void check_the_ghost_body_glows(const char *body)
     CHECK(glows >= 8);
 }
 
-static void test_a_pick_shows_the_room_as_red_lines_and_the_logo_keeps_its_colors(void)
+static void test_a_pick_shows_the_room_as_red_lines_and_turns_the_logo_red(void)
 {
     const struct fake_draw *lines;
     const struct fake_draw *logo;
@@ -637,6 +637,8 @@ static void test_a_pick_shows_the_room_as_red_lines_and_the_logo_keeps_its_color
         open_until_shown();
         (void)cover();
         CHECK_INT(draws_of(TITLE_ROOM_LINES_NAME), 0);
+        logo = draw_of(TITLE_LOGO_NAME);
+        CHECK(logo != NULL && logo->color.red == 1.0f && logo->color.green == 1.0f && logo->color.blue == 1.0f);
         press(INPUT_CROSS);
         (void)cover();
         lines = draw_of(TITLE_ROOM_LINES_NAME);
@@ -646,7 +648,7 @@ static void test_a_pick_shows_the_room_as_red_lines_and_the_logo_keeps_its_color
         if (lines != NULL && logo != NULL) {
             CHECK(lines->texture_area.x >= 0.0f && lines->texture_area.x + lines->texture_area.width <= 1.0f);
             CHECK(lines->texture_area.y >= 0.0f && lines->texture_area.y + lines->texture_area.height <= 1.0f);
-            CHECK(logo->color.red == 1.0f && logo->color.green == 1.0f && logo->color.blue == 1.0f);
+            CHECK(logo->color.red == 1.0f && logo->color.green == 0.0f && logo->color.blue == 0.0f);
         }
         check_the_ghost_body_glows(is_ds ? TITLE_DS_GHOST_BODY_NAME : TITLE_HD_GHOST_BODY_NAME);
         texture_cache_use_sharp_art(0);
@@ -969,7 +971,7 @@ static void test_a_set_without_the_logo_opens_the_title_at_once(void)
 
 int main(void)
 {
-    test_a_pick_shows_the_room_as_red_lines_and_the_logo_keeps_its_colors();
+    test_a_pick_shows_the_room_as_red_lines_and_turns_the_logo_red();
     test_the_ds_title_lays_the_body_where_the_room_has_it();
     test_the_ds_title_shows_the_body_in_its_room_and_a_pick_turns_both_to_ghosts();
     test_a_set_without_the_junkyard_keeps_the_gear_picture();

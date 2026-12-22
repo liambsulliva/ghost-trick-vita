@@ -4612,9 +4612,9 @@ A pick showed the room's ordinary ghost view with a dark grey-blue body. On the 
 
 The class: every screen drawn in the ghost look that native drew by hand. The title is the only one, and the rooms in play are filtered (root cause 459).
 
-`title_wire.py` makes the line drawing from each set's own first room, with 0x6a's red levels, dim faces and glow behind the body. `title_menu.c` draws the body in 0x6a's cyan, with a soft copy around it that falls on the lines. Liam asked for the logo to keep its colours, so that part departs from the cartridge on purpose. A set baked before this shows the room's ghost view with the cyan body. Both sets need a new bake of one small picture, `title_room_lines`.
+`title_wire.py` makes the line drawing from each set's own first room, with 0x6a's red levels, dim faces and glow behind the body. `title_menu.c` draws the body in 0x6a's cyan, with a soft copy around it that falls on the lines. The logo turns pure red. A set baked before this shows the room's ghost view with the cyan body. Both sets need a new bake of one small picture, `title_room_lines`.
 
-Guard: `tests/tools/test_title_wire.py` checks the lines, the glow, and that the title and the converter use the same part of the room. `tests/unit/test_title_menu.c` checks the lines, the glow and the logo's colours in both sets, and the fallback.
+Guard: `tests/tools/test_title_wire.py` checks the lines, the glow, and that the title and the converter use the same part of the room. `tests/unit/test_title_menu.c` checks the lines, the glow and the red logo in both sets, and the fallback.
 
 ### 560. The basement lighter and the minister's table drew another stage's art
 

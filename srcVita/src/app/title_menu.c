@@ -806,9 +806,10 @@ static void draw_part(const char *name, struct renderer_rect screen, struct rend
     renderer_draw_sprite(texture->texture, screen, part, tint);
 }
 
-//* native func_0200ee34 turns the logo red on a pick, and the port keeps its colors on purpose
+//* native func_ov005_020d3b08 turns the logo's screen pure red with func_0200ee34 when a pick starts play
 static void draw_logo(float camera_x, float alpha)
 {
+    struct renderer_color tint = { 1.0f, 1.0f, 1.0f, 1.0f };
     const struct cached_texture *texture;
     float height;
 
@@ -817,7 +818,12 @@ static void draw_logo(float camera_x, float alpha)
         return;
     }
     height = LOGO_WIDTH * (float)texture->height / (float)texture->width;
-    draw_screen_texture(TITLE_LOGO_NAME, CENTRE_X - LOGO_WIDTH / 2.0f - camera_x, LOGO_CENTRE_Y - height / 2.0f, LOGO_WIDTH, alpha);
+    if (is_ghost_scene()) {
+        tint.green = 0.0f;
+        tint.blue = 0.0f;
+    }
+    tint.alpha = alpha;
+    draw_part(TITLE_LOGO_NAME, rect(whole(CENTRE_X - LOGO_WIDTH / 2.0f - camera_x), whole(LOGO_CENTRE_Y - height / 2.0f), whole(LOGO_WIDTH), whole(height)), rect(0.0f, 0.0f, (float)texture->width, (float)texture->height), tint);
 }
 
 static void draw_ghost_body(const char *name, struct renderer_rect place)
