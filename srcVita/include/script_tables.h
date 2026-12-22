@@ -311,6 +311,8 @@ int script_effect_takes_the_ghost_color(int effect_id);
 int script_effect_depth(int effect_id);
 int script_effect_is_on_the_screen(int effect_id);
 int script_effect_turns_over(int effect_id);
+int script_effect_ignores_the_halt(int effect_id);
+int script_effect_hides_in_a_halted_world(int effect_id);
 const struct script_effect_row *script_tables_find_effect(const struct script_tables *tables, int id);
 const char *script_tables_music_name(const struct script_tables *tables, int id);
 const char *script_tables_sound_name(const struct script_tables *tables, int kind);

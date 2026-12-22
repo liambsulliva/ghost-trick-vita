@@ -16,6 +16,7 @@
 #define PAGE_SIDE 8
 #define LABEL_SIDE 16
 #define CLOCK 0x2b
+#define CLOCK_FACE 0x2a
 
 static struct script_tables tables;
 
@@ -181,6 +182,47 @@ static void test_the_clock_covers_the_side_label_until_it_fades(void)
     CHECK(side_label_opacity() == 1.0f);
 }
 
+static void spawn_named(int effect_id, const char *name)
+{
+    script_view_effect_spawned(script_tables_find_effect(&tables, effect_id), name, 0.0f, 0.0f);
+}
+
+static void check_the_order(int first_spawned, int second_spawned, float first_drawn_width, float second_drawn_width)
+{
+    static const char *text = "fxmovie face 1 1 0 -1 1\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -8 -8 8 -8 8 8 -8 8\neffect 42 movie face 0 1 0 0\nfxmovie rays 1 1 0 -1 1\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -16 -8 16 -8 16 8 -16 8\neffect 43 movie rays 0 1 0 0\neffect 60 movie rays 0 1 0 0\n";
+    float widths[2] = { 0.0f, 0.0f };
+    int found = 0;
+    int index;
+
+    spawn(CLOCK_FACE, 8, 8, 0.0f, 0.0f, 0.0f, 0.0f);
+    fake_files_add_rgba_texture("assets/textures/fx_face_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    fake_files_add_rgba_texture("assets/textures/fx_rays_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    texture_cache_load_now("fx_face_00");
+    texture_cache_load_now("fx_rays_00");
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, text, (unsigned int)strlen(text)));
+    script_view_start(&tables);
+    spawn_named(first_spawned, "first");
+    spawn_named(second_spawned, "second");
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (fake_renderer_texture_width(fake_renderer_draw(index)->texture) == PAGE_SIDE && found < 2) {
+            widths[found] = fake_renderer_draw(index)->screen_area.width;
+            found++;
+        }
+    }
+    CHECK_INT(found, 2);
+    CHECK(fabsf(widths[0] - first_drawn_width) < 0.01f);
+    CHECK(fabsf(widths[1] - second_drawn_width) < 0.01f);
+}
+
+static void test_the_clock_face_covers_its_rays_in_either_order(void)
+{
+    check_the_order(CLOCK_FACE, CLOCK, 90.0f, 45.0f);
+    check_the_order(CLOCK, CLOCK_FACE, 90.0f, 45.0f);
+}
+
 int main(void)
 {
     test_the_camera_never_moves_an_effect_on_the_screen();
@@ -188,6 +230,7 @@ int main(void)
     test_static_drawn_as_two_halves_fills_the_wide_view();
     test_every_frame_of_a_movie_has_one_size();
     test_the_clock_covers_the_side_label_until_it_fades();
+    test_the_clock_face_covers_its_rays_in_either_order();
     fake_files_reset();
     return test_finish("unit/effects_stay_on_the_screen");
 }

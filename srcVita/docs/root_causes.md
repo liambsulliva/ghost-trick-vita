@@ -4940,6 +4940,50 @@ The class: every balloon line without code 3, in every language of the DS set. T
 
 Guard: `tests/tools/test_ds_balloons.py` checks the left edge of both lines of a two-line balloon of every kind, with no code in the text. One mutation covers it.
 
+### 595. Steam jets took each other's size and moved while people talked
+
+The submarine's engine room starts six steam jets (`pipe_efc`) that share the name `iEffect::ST14_STEAM_00`. The port gave each new jet's turn, mirror, size and level to every live effect with that name, so all six ended up with the last jet's size and direction. Native `func_02052ad8` sets them on the new sprite only. Later commands by name (`func_02026d34`) still reach every match, and the port keeps that.
+
+The jets also moved behind an open text box. Native `func_02066fdc` skips a movie effect's whole step, with its fade and size change, while `func_0200f330` says the world is halted, and an open message halts it. A spawn whose last word is above 0 keeps running, and so do the 24 effects that `func_02066b80` lists. Effect 0xeb always stops, and `func_0206705c` hides it until the world runs again. The lamps, smoke, curtains, goggles and water have the same check in their own steps. The port stepped all of them on every tick.
+
+Both videos agree. The red alarm pulses with no box open (89 to 128 on the DS from 27,995 s, 83 to 143 on PC from 27,028 s), holds one level for as long as a box is open, and goes on from there.
+
+The class: every effect a script or a motion table starts, in both sets. A replay of the whole story found 90 different starts that share a name with a live effect, 25 of them steam jets, and 52 effect numbers that wait for a talk or a ghost view.
+
+Guard: `test_effects_keep_their_own_setup.c` checks sizes, turns, the wait, the exceptions and the hidden light, and `test_effects_turn_and_mirror.c` checks what a script's spawn passes on. Seven mutations cover it.
+
+### 596. The hourglass button showed over the Final Chapter's opening
+
+After the Final Chapter's title card, the round hourglass button sat at the top right over the spotlight and the red park, where neither video shows it. Chapter 17 ends inside a rescue with the button on, and the port kept it on into the next chapter. In native, "Continue playing" after a chapter's save starts `pGameMain` again (`func_0203e9d0`), and its first step `func_02032018` turns the hourglass off through `func_02011cdc`. Op 0xfe turns it back on once the rescue begins. The port's op 0xef put away only the large hourglass at the side.
+
+The class: every chapter that ends inside a rescue, in both sets.
+
+Guard: `test_side_hourglass.c` ends a chapter with the button up and checks that the next one opens without it until op 0xfe. One mutation covers it.
+
+### 597. A green square covered the clock behind Ray's last talk
+
+In the DS set, a bright green square stood in the middle of the red rays while Ray and old Missile talked (`st13_game022`), and the clock face was missing. The DS shows the face there with its numbers and hands (DS 9:15:00).
+
+Two effects make that picture. Effect 42 is the face and effect 43 the rays, and the middle of the rays' texture is plain green because the face always covers it. `func_02066b80` gives the face key 0x5e0 and the rays 0x600, so the face is in front. The port sorted effects into three groups by key, but inside a group it drew them in the order of their slots. The rays start second, so they covered the face. The remastered set plays one video for both, so nothing showed there.
+
+`draw_script_effects` now draws the effects of a group from the highest key to the lowest. Effects with the same key keep the order of their slots.
+
+The class: every pair of effects with different keys on the screen at once, in both sets. It needs no bake.
+
+Guard: `test_effects_stay_on_the_screen.c` starts the face and the rays in either order and checks that the face draws last. Two mutations cover it.
+
+### 598. The rescue label and hourglass stayed up through the ending
+
+After the last "Fate Averted!", the dimmed label and the hourglass stood beside every flashback of `st13_game022`. PC takes both away as that scene starts (PC 8:52:26).
+
+They followed script flag 0x1020 alone. Every other rescue returns to the present right after "Fate Averted!", and that jump clears the flag before a scene plays. The last rescue plays the whole farewell first, so the flag stays on for about 6 minutes. The scripts tell the two cases apart. The rescue in Chapter 15 goes on after a "Fate Averted!", and `st02_game035` sets the flag again as it starts (op 0x61 in its `GAME START` handler). PC keeps the label there (PC 6:52:00). `st13_game022` never sets it. The stage's root script sets the flag before every scene it loads, so that one says nothing.
+
+A scene that follows "Fate Averted!" now shows neither, unless one of its own objects sets the flag again. The flag the scripts read is unchanged.
+
+The class: every scene between a "Fate Averted!" and the return to the present, in both sets. It needs no bake.
+
+Guard: `test_side_hourglass.c` changes the scene after "Fate Averted!", through a root that sets the flag, with and without the scene setting it again. Four mutations cover it.
+
 ### 610. The ghost's flame slid from one core to the next
 
 Reported by Liam: the flame seemed to move between two objects, where the original makes it jump. When a script moved the soul, `report_soul_view` drew the flame at a point between the two cores for 8 to 20 ticks (`SCRIPT_SOUL_STREAM`). When the player moved it, the view got the chain's trailing joint as the soul's place, so the orb and the flame eased across the gap.

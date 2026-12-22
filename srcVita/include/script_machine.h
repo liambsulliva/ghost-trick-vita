@@ -777,6 +777,8 @@ struct script_machine {
     int fate_section_was_on;
     int fate_section_is_only_for_a_call;
     int side_hourglass_leaves_with_the_scene;
+    int rescue_ends_with_the_scene;
+    int rescue_is_over;
     int eyecatch_ticks_left;
     int mode_before_eyecatch;
     int countdown_interval;
@@ -967,6 +969,7 @@ void script_soul_set_countdown(struct script_machine *machine, int first_tick_co
 void script_soul_set_countdown_interval(struct script_machine *machine, int interval);
 void script_soul_set_fate_level(struct script_machine *machine, int level);
 void script_soul_bring_out_the_side_hourglass(struct script_machine *machine);
+void script_soul_note_a_set_flag(struct script_machine *machine, unsigned int flag);
 int script_soul_step_eyecatch(struct script_machine *machine);
 int script_soul_step_the_phone_book(struct script_machine *machine);
 void script_soul_effect_spawned(struct script_machine *machine, int effect_id, const char *name, float x, float y, int delay_ticks);
