@@ -1854,7 +1854,7 @@ static void draw_effects(void)
     draw_script_effects(0, 0);
     scene_view_draw_light_circles(scene_stage_view());
     draw_class_effects(1);
-    scene_view_draw_black_around_art(scene_stage_view());
+    scene_view_draw_black_beside_art(scene_stage_view());
 }
 
 static void draw_glyph(const struct cached_texture *font, const struct script_talk_glyph *glyph, float x, float y, struct renderer_color tint)

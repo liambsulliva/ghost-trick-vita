@@ -348,28 +348,20 @@ static const struct renderer_rect *objects_stop_at;
 static int cut_at_the_room_edges(struct renderer_rect *area, struct renderer_rect *part)
 {
     float left;
-    float top;
     float right;
-    float bottom;
 
     if (objects_stop_at == NULL) {
         return 1;
     }
     left = fmaxf(area->x, objects_stop_at->x);
-    top = fmaxf(area->y, objects_stop_at->y);
     right = fminf(area->x + area->width, objects_stop_at->x + objects_stop_at->width);
-    bottom = fminf(area->y + area->height, objects_stop_at->y + objects_stop_at->height);
-    if (right <= left || bottom <= top) {
+    if (right <= left) {
         return 0;
     }
     part->x += part->width * (left - area->x) / area->width;
-    part->y += part->height * (top - area->y) / area->height;
     part->width *= (right - left) / area->width;
-    part->height *= (bottom - top) / area->height;
     area->x = left;
-    area->y = top;
     area->width = right - left;
-    area->height = bottom - top;
     return 1;
 }
 
@@ -767,15 +759,17 @@ static void draw_black_around_art(const struct screen_view *view)
     fill_black_when_visible(art_screen_right, art.y, RENDERER_WIDTH - art_screen_right, art.height);
 }
 
-void scene_view_draw_black_around_art(const struct scene_stage *stage)
+//* only the sides, because the DS lets objects and effects run past the top and bottom of the art
+void scene_view_draw_black_beside_art(const struct scene_stage *stage)
 {
-    struct screen_view view;
+    struct renderer_rect art;
 
     if (stage->world_is_covered || stage->plate_count == 0) {
         return;
     }
-    view = view_of_stage(stage);
-    draw_black_around_art(&view);
+    art = scene_view_art_on_screen(stage);
+    fill_black_when_visible(0.0f, 0.0f, art.x, RENDERER_HEIGHT);
+    fill_black_when_visible(art.x + art.width, 0.0f, RENDERER_WIDTH - art.x - art.width, RENDERER_HEIGHT);
 }
 
 static void draw_card(const char *texture_name)

@@ -149,8 +149,20 @@ static void test_the_water_reaches_both_edges_of_the_room(void)
     CHECK(widest);
 }
 
+//* the torpedo room ends just below the top of the screen, and its sea runs past that edge
+static void test_the_repaint_leaves_the_top_and_bottom_of_a_wide_room_alone(void)
+{
+    start_a_narrow_room(0);
+    scene_stage_reset();
+    scene_stage_add_plate("room", 0.0f, 0.0f, 480.0f, 180.0f);
+    fake_renderer_clear_draws();
+    scene_view_draw_black_beside_art(scene_stage_view());
+    CHECK_INT(fake_renderer_draw_count(), 0);
+}
+
 int main(void)
 {
+    test_the_repaint_leaves_the_top_and_bottom_of_a_wide_room_alone();
     test_no_class_effect_shows_beside_a_narrow_room();
     test_no_movie_shows_beside_a_narrow_room();
     test_the_water_reaches_both_edges_of_the_room();
