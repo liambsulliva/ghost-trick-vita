@@ -15,6 +15,8 @@ BEAM_RAMP_OP = 0xBC
 LIGHT_RAMP_OP = 0xBF
 MODE_OPERAND = 7
 MOTION_WORDS_ALWAYS_HANDLED = (0xFFFE, 0xFFFF)
+#* root cause 571 lists these, a command that is neither here nor in the engine is a new gap
+EXCEPTIONS_NOT_PORTED = {"AnimFixed", "CloseSubScreen", "EnforceExchange", "FadeoutPastDead", "KillAllBalloonStrong", "KillPlayerHere", "KillPlayerMark", "OpenSubScreen", "PhoneCancel", "ShutterFadeIn", "SoulLineOff", "SoulLineOn"}
 
 
 def source(name):
@@ -27,10 +29,12 @@ def engine_modes():
     motion = source("script_motion.c")
     table = soul[soul.index("gameapp_commands[] = {"):]
     eyecatch = soul[soul.index("static void start_eye_catch("):]
+    exceptions = soul[soul.index("static int set_flames("):soul.index("static void return_from_soul_view(")]
     lengths = motion[motion.index("static unsigned int table_word_length("):]
     return {
         "gameapp": set(re.findall(r'\{ "(\w+)",', table[:table.index("};")])),
         "eyecatch": set(re.findall(r'strcmp\(kind, "(\w+)"\)', eyecatch[:eyecatch.index("eyecatch_kind_not_ported")])),
+        "exception": set(re.findall(r'(?:\{ |strcmp\(arg, )"([\w:]+)"', exceptions)),
         "beam": set(int(value) for value in re.findall(r"#define BEAM_MODE_\w+ (\d+)", view)),
         "light": set(int(value) for value in re.findall(r"#define IRIS_MODE_\w+ (\d+)", view)),
         "motion": set(int(value, 16) for value in re.findall(r"case 0x(fff[0-9a-f])u:", lengths[:lengths.index("default:")])) | set(MOTION_WORDS_ALWAYS_HANDLED),
@@ -55,6 +59,8 @@ def modes_the_engine_lacks(script_name, strings, items, engine):
                 lacking.append((script_name, "GameApp", verb))
             elif verb == "EyeCatch" and strings.get(operands[2]) not in engine["eyecatch"]:
                 lacking.append((script_name, "EyeCatch", strings.get(operands[2])))
+            elif verb == "Exception" and strings.get(operands[2]) not in engine["exception"] | EXCEPTIONS_NOT_PORTED:
+                lacking.append((script_name, "Exception", strings.get(operands[2])))
         elif opcode == BEAM_CREATE_OP and operands[BEAM_PLACE_OPERAND] not in BEAM_PLACES:
             lacking.append((script_name, "beam place", str(operands[BEAM_PLACE_OPERAND])))
         elif opcode in (BEAM_RAMP_OP, LIGHT_RAMP_OP) and len(operands) > MODE_OPERAND + 1:

@@ -13,6 +13,8 @@
 #include "test_support.h"
 
 #define PAGE_SIDE 8
+#define GLOW_SIDE 24
+#define FLAME_SIDE 40
 #define LIVING_WORLD 1
 #define GHOST_VIEW 2
 #define BOTH_VIEWS 3
@@ -242,6 +244,72 @@ static void test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not(void)
     fake_renderer_watch_triangles(NULL);
 }
 
+//* the lines of the ghost view cover the screen and keep a texture id from before the reset
+static int is_a_small_draw_this_wide(const struct fake_draw *draw, int width)
+{
+    return fake_renderer_texture_width(draw->texture) == width && draw->screen_area.width < (float)RENDERER_WIDTH;
+}
+
+static int first_draw_this_wide(int width)
+{
+    int index;
+
+    for (index = 0; index < fake_renderer_draw_count(); index++) {
+        if (is_a_small_draw_this_wide(fake_renderer_draw(index), width)) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static int last_draw_this_wide(int width)
+{
+    int index;
+
+    for (index = fake_renderer_draw_count() - 1; index >= 0; index--) {
+        if (is_a_small_draw_this_wide(fake_renderer_draw(index), width)) {
+            return index;
+        }
+    }
+    return -1;
+}
+
+static void draw_a_core_and_a_flame_beside_a_beam(int is_ds_art, int is_under_the_dark)
+{
+    struct script_ghost_flame flame = { .ghost = SCRIPT_GHOST_CICEL, .is_shown = 1, .is_active = 1, .is_under_the_dark = is_under_the_dark };
+
+    put_up_a_beam(0x20);
+    fake_files_add_rgba_texture("assets/textures/soul_glow.gtex", GLOW_SIDE, GLOW_SIDE);
+    fake_files_add_rgba_texture("assets/textures/soul_blob.gtex", FLAME_SIDE, FLAME_SIDE);
+    (void)texture_cache_load_now("soul_glow");
+    (void)texture_cache_load_now("soul_blob");
+    texture_cache_use_sharp_art(is_ds_art);
+    script_view_cursor_moved(1, 100.0f, 100.0f, 100.0f, 100.0f, SCRIPT_SOUL_RESTING);
+    script_view_flame_changed(&flame);
+    script_view_core_marked(0, 0, 10.0f, 150.0f, 0, 1.0f);
+    fake_renderer_clear_draws();
+    script_view_draw_on_world();
+    scene_view_draw_covers(scene_stage_view());
+    texture_cache_use_sharp_art(0);
+    CHECK_INT(darkness_count(), 1);
+    CHECK(first_draw_this_wide(GLOW_SIDE) >= 0 && draw_index(0) >= 0);
+}
+
+static void test_a_script_puts_the_cores_behind_the_spotlights_darkness(void)
+{
+    draw_a_core_and_a_flame_beside_a_beam(0, 0);
+    CHECK(first_draw_this_wide(GLOW_SIDE) > draw_index(1) && first_draw_this_wide(FLAME_SIDE) > draw_index(0));
+    draw_a_core_and_a_flame_beside_a_beam(0, 1);
+    CHECK_INT(first_draw_this_wide(GLOW_SIDE), last_draw_this_wide(GLOW_SIDE));
+    CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(1) && draw_index(1) < draw_index(0));
+    CHECK(first_draw_this_wide(FLAME_SIDE) > draw_index(0));
+    draw_a_core_and_a_flame_beside_a_beam(1, 0);
+    CHECK(first_draw_this_wide(GLOW_SIDE) > draw_index(1));
+    draw_a_core_and_a_flame_beside_a_beam(1, 1);
+    CHECK(first_draw_this_wide(GLOW_SIDE) < last_draw_this_wide(GLOW_SIDE));
+    CHECK(last_draw_this_wide(GLOW_SIDE) < draw_index(0) && draw_index(0) < draw_index(1));
+}
+
 int main(void)
 {
     static const int ghost_only[] = { 0x1e, 0x1f, 0x20, 0x101 };
@@ -260,6 +328,7 @@ int main(void)
     }
     test_the_marked_effects_take_the_color_of_the_ghost();
     test_the_meteorite_shines_past_a_beam_and_the_spokes_do_not();
+    test_a_script_puts_the_cores_behind_the_spotlights_darkness();
     test_only_an_effect_made_after_the_filter_ends_has_colors();
     fake_files_reset();
     return test_finish("unit/effects_show_in_their_view");

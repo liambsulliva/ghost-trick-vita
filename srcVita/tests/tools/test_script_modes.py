@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import check_script_modes
 
-STRINGS = {0: "GameApp", 8: "EventFrame", 19: "Off", 23: "EyeCatch", 32: "Trick", 38: "Confetti", 47: "Karaoke", 55: "*"}
+STRINGS = {0: "GameApp", 8: "EventFrame", 19: "Off", 23: "EyeCatch", 32: "Trick", 38: "Confetti", 47: "Karaoke", 55: "*", 57: "Exception", 67: "CoreAndFirePrio:On", 86: "SoulLineOff", 98: "Fireworks:On"}
 
 
 def send(target, verb, arg):
@@ -40,6 +40,11 @@ class ScriptModes(unittest.TestCase):
 
     def test_an_unknown_eyecatch_kind_is_found(self):
         self.assertEqual(self.lacking([send(0, 23, 38)]), [("yard", "EyeCatch", "Confetti")])
+
+    def test_an_unknown_exception_is_found(self):
+        self.assertTrue({"CoreAndFirePrio:Off", "SoulFireDisp:On", "BossHandLong:Off", "CountdownSkip", "ColorTest"} <= self.engine["exception"])
+        self.assertFalse(self.engine["exception"] & check_script_modes.EXCEPTIONS_NOT_PORTED)
+        self.assertEqual(self.lacking([send(0, 57, 67), send(0, 57, 86), send(0, 57, 98)]), [("yard", "Exception", "Fireworks:On")])
 
     def test_a_message_to_an_object_is_not_a_gameapp_command(self):
         self.assertEqual(self.lacking([send(55, 47, 19)]), [])
