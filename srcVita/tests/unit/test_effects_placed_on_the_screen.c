@@ -126,8 +126,10 @@ static void test_a_movie_reads_the_requested_side_even_when_it_draws_its_own_mir
     script_view_effect_spawned(script_tables_find_effect(&tables, 0x7b), "light", 120.0f, 112.0f);
     script_view_effect_turned("light", 0.0f, 1);
     script_view_advance();
+    script_view_advance();
     CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
     script_view_effect_seeked("light", 1);
+    script_view_advance();
     CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
 }
 
@@ -262,6 +264,29 @@ static void check_the_strands(struct renderer_rect *widest)
     CHECK_INT(strand, 3);
 }
 
+static void test_the_swap_glow_moves_on_the_tick_after_it_starts(void)
+{
+    static const char movie[] = "fxmovie coreactionexchangecore 1 1 0 -1 1\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 0 0 4 0 4 4 0 4\nfxframe 0 1 0 0 8 0 8 4 0 4\n";
+    struct script_exchange_picture picture;
+
+    spawn(IN_THE_WORLD, "0 0 8 0 8 8 0 8", 120.0f, 112.0f);
+    fake_files_add_rgba_texture("assets/textures/fx_coreactionexchangecore_00.gtex", PAGE_SIDE, PAGE_SIDE);
+    texture_cache_load_now("fx_coreactionexchangecore_00");
+    script_tables_clear(&tables);
+    CHECK(script_tables_read_effects(&tables, movie, (unsigned int)strlen(movie)));
+    script_view_start(&tables);
+    script_view_soul_changed(1, 0);
+    script_view_cursor_moved(0, 0.0f, 0.0f, 0.0f, 0.0f, 0);
+    memset(&picture, 0, sizeof(picture));
+    picture.cores_glow = 1;
+    script_view_exchange_changed(&picture);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 112);
+    script_view_exchange_changed(&picture);
+    CHECK_INT((int)(fake_renderer_draw(place_of_the_page())->first_piece.width * 10.0f), 225);
+    memset(&picture, 0, sizeof(picture));
+    script_view_exchange_changed(&picture);
+}
+
 static void test_a_linked_pair_is_joined_by_three_thin_strands_that_never_rest(void)
 {
     static const char movie[] = "fxmovie coreactionexchangecore 1 1 0 -1 1\nfxjump 0 0 0 0\nfxfinish 1 2\nfxpiece 0 0 0 1 1 0 0 1 1\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\nfxframe 0 1 -4 -4 4 -4 4 4 -4 4\n";
@@ -326,5 +351,6 @@ int main(void)
     test_a_movie_reads_the_requested_side_even_when_it_draws_its_own_mirror();
     test_static_covers_the_old_room_of_a_call();
     fake_files_reset();
+    test_the_swap_glow_moves_on_the_tick_after_it_starts();
     return test_finish("unit/effects_placed_on_the_screen");
 }

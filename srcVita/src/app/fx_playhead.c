@@ -125,11 +125,19 @@ void fx_playhead_advance(struct fx_playhead *playhead, const struct script_fx_mo
         return;
     }
     playhead->age_ticks = playhead->age_ticks + 1;
-    frames_due = (int)((float)playhead->age_ticks / movie->ticks_per_frame);
+    //* native func_0202d06c draws the frame it is on, then counts the tick
+    frames_due = (int)((float)(playhead->age_ticks - 1) / movie->ticks_per_frame);
     while (playhead->frames_stepped < frames_due && !playhead->is_over) {
         playhead->frames_stepped = playhead->frames_stepped + 1;
         step_one_frame(playhead, movie, jumps);
     }
+}
+
+//* native func_0202d830 clears the frame's count, and the tick after a jump never counts, so a one tick frame shows twice
+void fx_playhead_count_from_here(struct fx_playhead *playhead, const struct script_fx_movie *movie)
+{
+    playhead->age_ticks = movie->ticks_per_frame <= 1.0f ? -1 : 0;
+    playhead->frames_stepped = 0;
 }
 
 void fx_playhead_set_status(struct fx_playhead *playhead, const struct script_fx_movie *movie, const struct script_fx_jump *jumps, int status)
@@ -144,12 +152,18 @@ void fx_playhead_set_status(struct fx_playhead *playhead, const struct script_fx
     if (status >= 0 && status < SCRIPT_FX_STATUS_MAX && movie->status_frames[status] != SCRIPT_FX_NO_FRAME && movie->status_frames[status] < movie->frame_count) {
         playhead->frame = movie->status_frames[status];
         playhead->is_over = 0;
+        fx_playhead_count_from_here(playhead, movie);
     }
+}
+
+int fx_playhead_has_a_finish(const struct fx_playhead *playhead, const struct script_fx_movie *movie)
+{
+    return movie != NULL && !playhead->is_over && movie->finish_frame != SCRIPT_FX_NO_FRAME && movie->finish_last_frame < movie->frame_count;
 }
 
 int fx_playhead_finish(struct fx_playhead *playhead, const struct script_fx_movie *movie)
 {
-    if (movie == NULL || playhead->is_over || movie->finish_frame == SCRIPT_FX_NO_FRAME || movie->finish_last_frame >= movie->frame_count) {
+    if (!fx_playhead_has_a_finish(playhead, movie)) {
         return 0;
     }
     playhead->frame = movie->finish_frame;
