@@ -4973,7 +4973,7 @@ The DS look drew the banners, "Fate Changed!" and the card before a death with k
 
 The class: every banner and death card in the DS set, in all five languages.
 
-Still the PC's: the size of the banner words, the turn of the watch's hands (`func_0204776c` sets them from the clock), and the timing of the "Me" mark on the core (effects 246 and 247, `func_02067260`).
+The sizes of the banner pictures and the watch's hands are root cause 589, and the pause before play returns is 700.
 
 Guard: `test_fate_meter.c` checks the hourglass at each tick of every single step. `test_ds_ui_clips.py` checks the start of each piece of the banners and the card. `test_banners_wait_for_play.c` checks the hold, and `test_script_ui_view.c` checks that the banner's hourglass plays to its end. Twenty-two mutations cover it.
 
@@ -4984,6 +4984,20 @@ The converter sorted a movie's pieces by when they first appeared. In "Time Till
 The class: every interface clip baked from a cartridge movie. Only the four countdowns changed. The three time wipes came out the same.
 
 Guard: `pieces_of` in `ds_ui_clips.py` puts a piece that joins later where the movie draws it. `test_ds_ui_clips.py` checks the order of the four countdowns, and one mutation covers it.
+
+### 589. The DS banners and watch hands kept the PC's sizes and turns
+
+The DS look drew the banner words, the star and the line at sizes measured from PC, and the hands of the card's watch spun as they do there.
+
+- **Words:** the picture is 256 by 80 DS pixels, and effects 326, 331, 241 and 211 draw it 84 tall. Its width and height grow at different rates. The set keeps 60 of its 80 rows on a wider canvas, so the clip takes the canvas's own width and offset.
+- **Star and line:** the star grows from 80 DS pixels to 154, and the line shrinks from 8 to 1, one pixel below the middle.
+- **Hands:** `func_0204776c` works out both angles from the clock once, 6 degrees a minute and 30 an hour plus half a degree a minute. `func_0204791c` draws each hand 16 by 80 around a pin 16 from its end, at 0.875 of the watch's scale. Nothing turns them, so they only shrink with the watch. The minute hand is in front.
+
+The clip table has a new kind, `card_hand`. Its x and y are the pin and its window track is the distance from the pin to the middle of the picture. The app works out the turn from the card's time.
+
+The class: the four banners and every death card in the DS set.
+
+Guard: `test_ds_ui_clips.py` checks the sizes and that the canvases match `game.json`. `test_script_ui_view.c` checks both hands at five times of day while the watch shrinks. Eight mutations cover it.
 
 ### 590. One page's height tag moved every page of a DS narration
 
@@ -5480,6 +5494,18 @@ The boss's ghost view in Chapter 17 (st14_game050) flashed red spokes for one fr
 The class: every script that changes the ghost and opens a view in one tick. In the decoded scripts at least 21 places in 9 files send the two back to back.
 
 Guard: `test_trick_from_ghost_view` sends each of the three ghost commands with the view's `Start` right after it and checks the ghost the view opens with. `test_wipe_grey_and_scripted_view` checks that the stage takes the change. Two mutations cover it. No bake is needed.
+
+### 700. Play came back too soon after a DS banner
+
+After "Trick Time!" the DS usually takes about 11 ticks longer than the port to return to play. In rooms with rain the DS video shows why. The rain falls through the whole banner, then the whole picture stops for 6 to 8 ticks as the game changes to play, and the countdown starts 11 ticks later than in the port. That is loading, so no native timer names it. "Trace Complete!" has the same pause. The length varies with the load: at least three "Trick Time!" banners late in the video come back 6 to 8 ticks sooner than the rest. The port uses the usual length for all of them.
+
+"Fate Averted!" and "Fate Changed!" don't get it. They hand over to a scene, and in two of the four "Fate Averted!" banners in the video the scene moves on almost at once. After "Fate Changed!" the picture stands still until the scene cuts, so the video can't show whether there is one.
+
+The two DS clips now last 11 ticks longer (`PLAY_LOADS` in `ds_ui_clips.py`), and the world already waits for the length of the clip. The "Me" mark starts when play returns, so it moves with it. The script's tick count stands still during a banner, so the route and `game_ds_pacing.txt` stay the same.
+
+The class: every "Trick Time!" and "Trace Complete!" in the DS set. The Remastered set keeps the PC's timing.
+
+Guard: `test_ds_ui_clips.py` checks the length of all four banners, and one mutation covers it.
 
 ## Still open
 

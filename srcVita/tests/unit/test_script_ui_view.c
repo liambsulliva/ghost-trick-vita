@@ -1227,6 +1227,54 @@ static void test_the_death_card_names_its_own_time_and_place(void)
     script_ui_view_stop_clips();
 }
 
+static void test_the_card_s_hands_point_at_its_time_and_stay_there(void)
+{
+    static const char card_clip[] = "clip CARD 60\nelement card_hand card_hand_hour 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 20\ntrack h 0 100\ntrack window 0 200 9 40\nelement card_hand card_hand_minute 1 1 1\ntrack x 0 480\ntrack y 0 272\ntrack w 0 20\ntrack h 0 100\ntrack window 0 200 9 40\n";
+    static const struct {
+        int clock;
+        float hour_turn;
+        float minute_turn;
+    } times[] = { { 1901, 210.5f, 6.0f }, { 701, 210.5f, 6.0f }, { 1230, 15.0f, 180.0f }, { 0, 0.0f, 0.0f }, { 1545, 112.5f, 270.0f } };
+    static struct script_tables tables;
+    size_t index;
+    int age;
+    int hand;
+
+    fake_files_reset();
+    fake_renderer_reset();
+    fake_reader_reset();
+    texture_cache_init("assets/textures", TEXTURE_CACHE_DEFAULT_BUDGET_BYTES);
+    fake_files_add_rgba_texture("assets/textures/card_hand_hour.gtex", 8, 8);
+    fake_files_add_rgba_texture("assets/textures/card_hand_minute.gtex", 8, 8);
+    CHECK(texture_cache_load_now("card_hand_hour")->state == CACHED_TEXTURE_READY);
+    CHECK(texture_cache_load_now("card_hand_minute")->state == CACHED_TEXTURE_READY);
+    memset(&tables, 0, sizeof(tables));
+    CHECK(ui_clips_read(&tables.ui_clips, card_clip, sizeof(card_clip) - 1));
+    script_ui_view_start(&tables);
+    for (index = 0; index < sizeof(times) / sizeof(times[0]); index++) {
+        draw_a_card_at(1, times[index].clock);
+        for (age = 0; age < 30; age++) {
+            script_ui_view_advance();
+            fake_renderer_clear_draws();
+            script_ui_view_draw();
+            CHECK_INT(fake_renderer_draw_count(), 2);
+            for (hand = 0; hand < 2; hand++) {
+                const struct renderer_rect *area;
+                float reach;
+                float turn;
+
+                area = &fake_renderer_draw(hand)->screen_area;
+                reach = age < 9 ? 200.0f - 160.0f * (float)age / 9.0f : 40.0f;
+                turn = (hand == 0 ? times[index].hour_turn : times[index].minute_turn) * 0.017453293f;
+                CHECK(fabsf(area->x + area->width / 2.0f - (480.0f + reach * sinf(turn))) < 0.1f);
+                CHECK(fabsf(area->y + area->height / 2.0f - (272.0f - reach * cosf(turn))) < 0.1f);
+                CHECK(fabsf(area->width - 20.0f * cosf(turn)) < 0.1f);
+            }
+        }
+    }
+    script_ui_view_stop_clips();
+}
+
 static void test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there(void)
 {
     struct script_hud_view view;
@@ -1584,6 +1632,7 @@ int main(void)
     check_whole_pills(4);
     test_a_sharp_set_draws_the_rewind_button_whole_with_its_words();
     test_the_death_card_names_its_own_time_and_place();
+    test_the_card_s_hands_point_at_its_time_and_stay_there();
     test_a_talk_balloon_sits_on_its_anchor_and_takes_taps_there();
     test_tap_balloons_draw_in_a_set_with_no_button_glyphs();
     test_the_ds_set_shows_native_s_own_tap_balloons();

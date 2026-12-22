@@ -16,7 +16,9 @@ enum ui_element_kind {
     UI_ELEMENT_HOURGLASS,
     UI_ELEMENT_CARD_PART,
     //* the texture field names the clip that holds the hourglass movie, and the window track is the tick it starts
-    UI_ELEMENT_FATE_METER
+    UI_ELEMENT_FATE_METER,
+    //* x and y are the pin, the window track is how far the picture's middle stands from it, and the clock turns it
+    UI_ELEMENT_CARD_HAND
 };
 
 enum ui_element_prop {
