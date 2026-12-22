@@ -37,6 +37,7 @@
 #define FIRST_MOST 8
 #define REVEAL_FACES_MOST 8
 #define DEFAULT_LEVEL 10
+#define PHONE_CARD_LEVEL 20
 #define PEOPLE_LIST 1
 #define PLACES_LIST 2
 #define TAB_TOP 12.0f
@@ -842,6 +843,23 @@ static struct renderer_color color_of(int red, int green, int blue)
     return color;
 }
 
+//* native data_0209a7cc and data_0209a76c, these plates hold a bare number until the note reaches the level, all others start with a name
+static const unsigned char phone_number_only_below[] = { [3] = 20, [4] = 20, [11] = 20, [13] = 20, [16] = 20, [20] = 20, [22] = 20 };
+
+static int phone_name_is_known(int place, int stored_level)
+{
+    if (place < 0 || place >= (int)(sizeof(phone_number_only_below) / sizeof(phone_number_only_below[0]))) {
+        return stored_level > 0;
+    }
+    return stored_level > phone_number_only_below[place] || phone_number_only_below[place] == 0;
+}
+
+//* cards below this level print the number as question marks
+static const char *phone_card(int place, int stored_level)
+{
+    return select_card(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1 > PHONE_CARD_LEVEL ? stored_level - 1 : PHONE_CARD_LEVEL, 1);
+}
+
 void pause_people_draw_phone_row(int place, int stored_level, float centre_x, float centre_y, int selected)
 {
     const char *card;
@@ -850,15 +868,17 @@ void pause_people_draw_phone_row(int place, int stored_level, float centre_x, fl
     float top;
     float thumb_left;
     float thumb_top;
+    int is_named;
 
+    is_named = phone_name_is_known(place, stored_level);
     left = centre_x - (CARD_WIDTH - THUMB_WIDTH - FRAME_SPILL * 4.0f) / 2.0f;
     thumb_left = left - THUMB_WIDTH - FRAME_SPILL * 4.0f;
     thumb_top = centre_y - THUMB_HEIGHT / 2.0f;
-    draw_thumb(stored_level ? art_for(PAUSE_PEOPLE_TAB_PLACES, place) : "unknown", thumb_left, thumb_top, THUMB_WIDTH, THUMB_HEIGHT);
+    draw_thumb(is_named ? art_for(PAUSE_PEOPLE_TAB_PLACES, place) : "unknown", thumb_left, thumb_top, THUMB_WIDTH, THUMB_HEIGHT);
     if (selected) {
         draw_thumb("frame", thumb_left - FRAME_SPILL, thumb_top - FRAME_SPILL, THUMB_WIDTH + FRAME_SPILL * 2.0f, THUMB_HEIGHT + FRAME_SPILL * 2.0f);
     }
-    card = select_card(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1, 1);
+    card = phone_card(place, stored_level);
     if (card == NULL) {
         return;
     }
@@ -867,7 +887,7 @@ void pause_people_draw_phone_row(int place, int stored_level, float centre_x, fl
         return;
     }
     top = centre_y - NUMBER_ROW_HEIGHT / 2.0f;
-    if (stored_level > 0) {
+    if (is_named) {
         top -= BAND_HEIGHT / 2.0f;
         renderer_draw_filled_rect(area(left, top, CARD_WIDTH, BAND_HEIGHT), selected ? color_of(0xd3, 0x76, 0x3a) : color_of(0x30, 0x24, 0x25));
         pause_draw_from(card, 0.0f, 0.0f, CARD_WIDTH, BAND_HEIGHT, left, top, CARD_WIDTH, BAND_HEIGHT, 1.0f);
@@ -958,7 +978,7 @@ static void read_ahead_name(const char *name)
 
 void pause_people_read_phone_row(int place, int stored_level)
 {
-    read_ahead_name(select_card(PAUSE_PEOPLE_TAB_PLACES, place, stored_level - 1, 1));
+    read_ahead_name(phone_card(place, stored_level));
 }
 
 void pause_people_read_ahead(void)

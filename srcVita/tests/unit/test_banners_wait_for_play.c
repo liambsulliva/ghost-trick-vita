@@ -202,7 +202,13 @@ static void test_trace_complete_shows_each_new_place_without_taking_input(void)
     CHECK(!view.phone_book_shows_new_number);
     CHECK(!script_phone_book_takes_input(&machine));
     CHECK_INT(view.phone_book_places[view.phone_book_cursor], OTHER_PLACE);
-    run_ticks(75);
+    run_ticks(44);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(!view.phone_book_shows_new_number);
+    run_ticks(1);
+    script_phone_book_fill_view(&machine, &view);
+    CHECK(view.phone_book_shows_new_number);
+    run_ticks(30);
     script_phone_book_fill_view(&machine, &view);
     CHECK(view.phone_book_shows_new_number);
     run_ticks(82);
@@ -211,11 +217,11 @@ static void test_trace_complete_shows_each_new_place_without_taking_input(void)
     CHECK(view.phone_book_shows_new_number);
     run_ticks(82);
     script_phone_book_fill_view(&machine, &view);
-    CHECK(!view.phone_book_shows_new_number);
+    CHECK(view.phone_book_shows_new_number);
     CHECK(view.phone_book_is_update);
     run_ticks(20);
     script_phone_book_fill_view(&machine, &view);
-    CHECK(!view.phone_book_is_up && !view.phone_book_is_update);
+    CHECK(!view.phone_book_is_up && !view.phone_book_is_update && !view.phone_book_shows_new_number);
     CHECK_INT(machine.tick, before);
     CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
     run_ticks(1);
@@ -242,7 +248,7 @@ static void test_the_forced_trace_renames_the_entry_once(void)
     CHECK_INT(machine.note_levels[2][22], 31);
     run_ticks(100);
     script_phone_book_fill_view(&machine, &view);
-    CHECK(view.phone_book_is_update && !view.phone_book_shows_new_number);
+    CHECK(view.phone_book_is_update && view.phone_book_shows_new_number);
     run_ticks(40);
     CHECK_INT(machine.mode_byte, SCRIPT_MODE_NORMAL);
     script_soul_run_command(&machine, "EyeCatch", "NumberGetForce");

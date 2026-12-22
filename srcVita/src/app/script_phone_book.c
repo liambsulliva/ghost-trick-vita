@@ -175,7 +175,6 @@ void script_phone_book_move_cursor(struct script_machine *machine, int steps)
         return;
     }
     book->cursor = ((book->cursor + steps) % book->count + book->count) % book->count;
-    book->shows_new_number = 0;
 }
 
 static void answer(struct script_machine *machine, const char *event)
@@ -249,7 +248,8 @@ void script_phone_book_fill_view(const struct script_machine *machine, struct sc
         view->phone_book_is_up = view->phone_book_is_update;
         view->phone_book_is_traced = 0;
         view->phone_book_offers_stay = 0;
-        view->phone_book_shows_new_number = !machine->phone_book.update_is_rename && remaining > 0 && remaining <= BOOK_NUMBER_TICKS;
+        //* native func_02037ac8 picks the new number plate for any update, func_02037408 shows it once the book is in
+        view->phone_book_shows_new_number = view->phone_book_is_update && remaining <= BOOK_REVEAL_TICKS + (machine->phone_book.update_is_rename ? BOOK_RENAME_TICKS : BOOK_NUMBER_TICKS);
         view->phone_book_count = 0;
         view->phone_book_cursor = 0;
         for (index = 1; index < SCRIPT_PHONE_BOOK_MOST; index++) {

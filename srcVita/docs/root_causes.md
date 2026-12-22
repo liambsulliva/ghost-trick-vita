@@ -4732,6 +4732,22 @@ The objects needed no change. In the basement room at PC 1:28:59, a render of th
 
 Guard: `test_ghost_plates.py` puts the ramps under the app's own fine lines and compares them with levels read from the PC, and checks the three weights. Four mutations cover it.
 
+### 575. The phone book left out the new number notice and some names
+
+The DS phone book never said "You got a new phone number." On the Vita the first list showed Junkyard and (SYS)-1729 under the port's own title (`chk-r1c1d-101153.mp4` at 0:26:43). With the remastered art, the list that opens after Trace Complete showed "???" for Lynne's Apartment, which PC names at 0:42:49.
+
+**Native:** `func_02037ac8` picks the title plate once, when the book opens: 0x8010 for a new number or a rename, 0x800e for a call and 0x800f for a traced one. `func_02037408` shows it as soon as the book is in, before the first number turns over. It stays until the book closes, also while the player scrolls. PC shows the notice only in the list the player opens. Six updates between 0:42:48 and 7:18:50 have none.
+
+**Causes:** the converter never baked plate 0x8010, and the wheel skipped the notice. The port also removed it when the cursor moved. The remastered rows hid the name of any place without a note level. In the native tables (`data_0209a7cc`, `data_0209a76c`) only seven places start as a bare number, and they get their name at level 20. The other seven show a name from the start.
+
+**Fix:** the DS set bakes the plate in all five languages, and the wheel draws it in place of the title. The remastered list follows the native levels. It takes its number from a card of level 20 or higher, because the level 10 cards print some numbers as "(???)-????".
+
+The DS set needs a new bake for the plate and keeps the title until then. The remastered notice needs the widget sheets from root cause 511.
+
+Still different: the remastered rows use the notebook's names, so they say Pigeon Man's Office where PC says Super's Office.
+
+Guard: `test_script_ui_view` draws the notice for both sets, in a list and in an update, and with an older DS table. `test_banners_wait_for_play` and `test_phone_book_plates` check when it shows. `test_pause_people` checks the levels of the names, and `test_ds_phone_book.py` checks the plate in every language. Check the first list and the list after Trace Complete on the Vita in both sets.
+
 ## Still open
 
 A player can see or hear these:
