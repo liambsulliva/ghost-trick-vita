@@ -4730,6 +4730,8 @@ On the matched frames the middle tones are now within 4 levels of the PC. Sissel
 
 The objects needed no change. In the basement room at PC 1:28:59, a render of the same moment has the lamp, the two people and the wall within 13 levels of the PC. The blue objects are up to 15 levels brighter than there.
 
+The numbers above were read with the wrong color matrix, and root cause 622 replaced the ramps with native's.
+
 Guard: `test_ghost_plates.py` puts the ramps under the app's own fine lines and compares them with levels read from the PC, and checks the three weights. Four mutations cover it.
 
 ### 570. A dotted line crossed sprites in the Mac's renders
@@ -4899,6 +4901,28 @@ Native `func_02052ad8` makes a new sprite every time and never looks for a name 
 `script_view_class_effect_spawned` now takes the next free slot. With no slot left it starts nothing, as movie effects do, where it used to wipe the first one. Two full darknesses look like one, because the dark cover keeps the darker level at each pixel. In the kitchen only a few faint puffs by the stove change. The class: every class effect, in both sets. It needs no bake.
 
 Guard: `tests/unit/test_effects_keep_their_own_setup.c` starts two under one name, checks that both draw, fills every slot, and checks that a delete by name removes them all.
+
+### 584. Effect movies ran one tick ahead
+
+Every effect a script spawns as a movie skipped a tick at its start. A movie of one tick a frame never showed its first frame, and one of four ticks a frame showed it for three.
+
+Native spawns both kinds of effect in `func_02052ad8`, which puts them in task group 7, after the scripts in group 4. `func_0202f818` sets a new task up and updates it in the same pass, so both kinds draw on the tick they spawn. Class effects take their first step on that tick too, and the port already did the same. A movie's update (`func_0202d06c`) places the frame it is on, and only then moves to the next. After k ticks it shows frame (k - 1) / n for n ticks a frame. The port showed k / n.
+
+The static in Lynne's call to Kamila shows it in both videos. Its blank frames are timed against the fade to black that follows (DS from 3660 s, PC from 3733 s). On the DS every blank comes one tick later than the port had it. On PC each new picture comes one tick later too, but the old one leaves on the port's tick, so PC's blanks last one tick longer than the DS's. That extra tick is PC's own, and the port follows the DS.
+
+The same count was off in five more places:
+
+- **Fades:** `func_02066928` draws the first tick of a fade at full level and the effect lasts for the whole count. The port started one step down and ended a tick early.
+- **Rings:** they follow the movie's rule, for their size and for their lifetime.
+- **Labels:** a jump to a status label (`func_0202d830`) clears the frame's count, so the label's frame shows for its whole time, or for two ticks when a frame lasts one. The port kept the old count.
+- **Finishes:** `func_0202dfc8` draws the old frame on the tick of the delete and jumps to the finish on the next. The port jumped at once.
+- **Possession sparks and the swap glow:** both already made up for the missing tick, so they look as before.
+
+The class: every movie and ring effect in every chapter, on both sets.
+
+Not changed: native also draws an effect with no finish on the tick it is deleted, and the port removes it at once.
+
+Guard: `test_fx_playhead.c` checks each tick of movies at one, two and four ticks a frame, their ends and their labels. `test_effects_play_their_finish.c` checks the first tick, the finish, the fade and a ring's lifetime through the view. `test_effects_placed_on_the_screen.c` holds the swap glow and the sparks to their old timing. Ten mutations cover it.
 
 ### 590. One page's height tag moved every page of a DS narration
 
@@ -5224,6 +5248,30 @@ Every piece now has a border on all four sides. Past the edge of a sheet the bor
 The class: every effect movie of the remastered set. A sweep of the Android package found art from another piece along 2,091 of 28,777 pieces, in 132 of the 141 movies. The pages grow from 139.0 MB to 140.5 MB in all, and no movie passes its limit of 16 MB. The DS set and the effects taken from the cartridge pad each cell on all sides already.
 
 Guard: `test_effect_pieces.py` packs a sheet of random art and compares every pixel of each piece, and the ring of pixels around it, with the sheet. Four mutations cover it. The fix needs a bake of the remastered set.
+
+### 622. The remastered ghost view had its own colors, read from a mislabelled video
+
+In the ghost view, blue objects were about 25% brighter than on PC and people about 10%. People were also solid, where PC shows the room through them (3:16:08).
+
+The PC video's colors were encoded with the BT.601 matrix, but the file says BT.709. A tool that trusts the label gets saturated colors wrong: pure red reads as 255, 25, 0, full green as 215 and pure blue with some green in it. Greys and dull colors hardly move, so the video looks right. Art that no tint touches shows it. The desk lamp's red is 252, 45, 16 in the art. It reads 255, 62, 10 with BT.709 and 251, 44, 14 with BT.601 (0:11:14).
+
+Read with BT.601, every ghost view color on PC is the cartridge's own, within 5 levels under the fine lines:
+
+| Look | Native, under the lines | PC | The port before |
+| --- | --- | --- | --- |
+| Has a core | 43, 73, 115 | 40, 71, 113 | 58, 92, 145 |
+| Possessed | 153, 156, 218 | 150, 153, 215 | 164, 158, 207 |
+| Dead | 78, 38, 218 | 75, 38, 215 | 97, 55, 192 |
+| Has a core, in a scripted view | 195, 17, 11 | 192, 16, 11 | 204, 30, 19 |
+| Human, over a dark room | 136, 78, 15 | 134, 74, 14 | 172, 85, 10 |
+
+The rooms were off for the same reason. With the matrix put right, the three ramps of root cause 569 become one line: the room's brightness, unchanged, in the ghost's channel alone. That is native's `func_0200d27c`, `func_0200d354` and `func_0200d41c`, and Missile's green does reach full strength.
+
+`game.json` now holds native's values for every look and all three rooms, and each look says for itself whether it turns with the ghost. Only the brightness look does. The water of root cause 545 and the other marked effects take the same pure color.
+
+The class: every color measured on the PC video. Read it with `in_color_matrix=bt601`.
+
+Guard: `test_ghost_plates.py` compares every look with the DS set's palettes and the rooms with native's filter and the PC's levels. `test_effects_show_in_their_view.c` checks that a marked effect has one channel only. Eight mutations cover it. The fix needs a bake of the remastered set.
 
 ### 690. The tap's own effect never shows on the DS
 

@@ -5,21 +5,23 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets"))
 import chapter_assets
 import convert_assets
 import ds_ghost_looks
 import script_assets
+import test_ds_ghost_looks
 import texture_encoder
 
 SRC_VITA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 GAME_DESCRIPTION = os.path.join(SRC_VITA, "tools", "assets", "game.json")
 SOUL_TRANSITION = os.path.join(SRC_VITA, "src", "app", "soul_transition.c")
-#* the brightness of the room's art against the PC's main channel there, PC 3:11:33, 6:55:58, 8:58:18 and 8:40:28
+#* the brightness of the room's art against the PC's main channel there, PC 3:11:33, 6:55:58, 8:58:18 and 8:40:28, read with the BT.601 matrix
 PC_ROOM_LEVELS = {
-    "red": [(0, 25), (40, 50), (60, 75), (100, 113), (160, 159), (200, 198), (240, 234)],
-    "green": [(20, 34), (40, 43), (80, 75), (140, 122), (180, 149), (240, 188)],
-    "blue": [(0, 23), (40, 52), (80, 94), (140, 137), (160, 166), (200, 188)],
+    "red": [(0, 23), (40, 46), (60, 69), (100, 104), (160, 146), (200, 182), (240, 215)],
+    "green": [(20, 40), (40, 51), (80, 89), (140, 145), (180, 177), (240, 223)],
+    "blue": [(0, 22), (40, 50), (80, 90), (140, 131), (160, 159), (200, 180)],
 }
 
 
@@ -81,26 +83,20 @@ class GhostTurnTest(unittest.TestCase):
         for pixel, weight in zip(ramped([(255, 0, 0), (0, 255, 0), (0, 0, 255)], whole), (306, 601, 117)):
             self.assertAlmostEqual(pixel[0], 255 * weight / 1024.0, delta=1)
 
-    def test_only_soul_red_classes_turn_with_the_ghost(self):
-        soul_view = {"owner": "a", "classes": {"0000000a": [0.85, 0.12, 0.07, 1, 0], "0000000b": [0.7, 0.38, 0.03, 1, 1], "0000000c": [0.17, 0.41, 0.66, 1, 1]}}
-        flags = {line.split()[1]: line.split()[-1] for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("class ")}
-        self.assertEqual(flags, {"0000000a": "1", "0000000b": "0", "0000000c": "0"})
-
-    def test_every_red_class_of_the_game_turns_and_no_other(self):
-        game_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")
-        with open(game_path) as source:
+    def test_a_room_keeps_its_brightness_in_the_ghosts_channel_alone(self):
+        with open(GAME_DESCRIPTION) as source:
             soul_view = json.load(source)["soul_view"]
-        lines = [line.split() for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("class ")]
-        self.assertTrue(lines)
-        for line in lines:
-            red, green, blue = (float(value) for value in line[2:5])
-            self.assertEqual(line[-1] == "1", red >= 2 * max(green, blue), line[1])
+        ramps = [soul_view["ramp"], soul_view["ghost_ramps"]["missile"], soul_view["ghost_ramps"]["boss"]]
+        for channel, ramp in enumerate(ramps):
+            for gray, pixel in zip((0, 90, 255), ramped([(gray, gray, gray) for gray in (0, 90, 255)], ramp)):
+                self.assertEqual(pixel, tuple(gray if part == channel else 0 for part in range(3)))
 
-    def test_classes_native_draws_alike_have_the_same_look(self):
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
-            classes = json.load(source)["soul_view"]["classes"]
-        for part in ("019fc802", "79aa254c"):
-            self.assertEqual(classes[part], classes["4080f0cd"])
+    def test_every_look_is_the_cartridges_own(self):
+        with open(GAME_DESCRIPTION) as source:
+            soul_view = json.load(source)["soul_view"]
+        native = ds_ghost_looks.looks(test_ds_ghost_looks.PaletteBook(test_ds_ghost_looks.COLORS))
+        for kind in ("classes", "objects"):
+            self.assertEqual(soul_view[kind], native[kind])
 
     def test_a_plain_object_is_painted_by_its_brightness_in_both_sets(self):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")) as source:
@@ -112,18 +108,6 @@ class GhostTurnTest(unittest.TestCase):
         self.assertEqual(coreless[6:], ["2", "1"])
         self.assertGreaterEqual(float(coreless[2]), 0.95)
         self.assertLessEqual(max(float(value) for value in coreless[3:5]), 0.12)
-
-    def test_every_named_silhouette_of_the_game_is_flat_and_red_ones_turn(self):
-        game_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "assets", "game.json")
-        with open(game_path) as source:
-            soul_view = json.load(source)["soul_view"]
-        self.assertIn("phone_view", soul_view["objects"])
-        lines = [line.split() for line in script_assets.soul_text(soul_view).splitlines() if line.startswith("object ")]
-        self.assertEqual(len(lines), len(soul_view["objects"]))
-        for line in lines:
-            red, green, blue = (float(value) for value in line[2:5])
-            self.assertEqual(line[6], "2" if line[1] == "coreless" else "1", line[1])
-            self.assertEqual(line[7] == "1", red >= 2 * max(green, blue), line[1])
 
     def test_a_texture_with_ghost_variants_bakes_a_turned_copy_for_each_ghost(self):
         jobs = {}
