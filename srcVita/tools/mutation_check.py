@@ -658,6 +658,7 @@ MUTATIONS = [
     ("src/app/script_soul.c", "if (!soul->is_on || is_joined || machine->outputs->soul_core_marked == NULL) {", "if (!soul->is_on || machine->outputs->soul_core_marked == NULL) {"),
     ("src/app/script_soul.c", "soul->mark_age_ticks >= 0 && !is_joined && ", "soul->mark_age_ticks >= 0 && "),
     ("src/app/script_pills.c", "if (soul->question_is_open || script_soul_is_joined_to_a_corpse(machine)) {", "if (soul->question_is_open) {"),
+    ("src/app/script_soul.c", "    soul->outlined_object = object_the_line_would_pick(machine);\n    script_exchange_step(machine);\n    move_soul_tip(machine);", "    script_exchange_step(machine);\n    move_soul_tip(machine);\n    soul->outlined_object = object_the_line_would_pick(machine);"),
     ("src/app/script_view.c", "    effect->scale_x = 1.0f;\n    effect->scale_y = 1.0f;\n    fx_playhead_start", "    fx_playhead_start"),
     ("src/app/script_exchange.c", "exchange->ticks < OUTLINE_TICKS ? SCRIPT_SOUL_LOOK_ACTIVE : SCRIPT_SOUL_LOOK_LINKED", "exchange->ticks < 0 ? SCRIPT_SOUL_LOOK_ACTIVE : SCRIPT_SOUL_LOOK_LINKED"),
     ("src/app/script_exchange.c", "machine->soul.exchange.ticks < SWAP_CHAIN_TICKS));", "machine->soul.exchange.ticks < 0));"),

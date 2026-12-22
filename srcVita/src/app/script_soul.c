@@ -495,12 +495,12 @@ static int object_the_line_would_pick(const struct script_machine *machine)
 }
 
 //* native func_020593a8 outlines one object, and func_02053104 its shared parts with it
-static void outline_the_object_the_line_would_pick(const struct script_machine *machine)
+static void report_the_outlined_object(const struct script_machine *machine)
 {
     int aimed;
     int index;
 
-    aimed = object_the_line_would_pick(machine);
+    aimed = machine->soul.is_on ? machine->soul.outlined_object : NO_CORE;
     machine->outputs->soul_object_outlined(NULL);
     for (index = 0; aimed != NO_CORE && index < machine->object_count; index++) {
         if (machine->objects[index].actor.exists && (index == aimed || shares_the_look_of(machine, index, aimed))) {
@@ -544,7 +544,7 @@ static void report_soul_view(struct script_machine *machine)
         machine->outputs->soul_chain_moved(&soul->chain, soul->is_on && !is_joined && !is_swapping && soul->tip_is_out && soul->drag_ticks_left == 0);
     }
     if (machine->outputs->soul_object_outlined != NULL && script_machine_shows_ds_art(machine)) {
-        outline_the_object_the_line_would_pick(machine);
+        report_the_outlined_object(machine);
     }
     script_exchange_report(machine);
     if (machine->outputs->soul_mark_changed != NULL) {
@@ -4080,6 +4080,8 @@ void script_soul_step_before_tasks(struct script_machine *machine)
     }
     soul->direction_x = 0;
     soul->direction_y = 0;
+    //* native func_0205f7c0 picks the outlined object before it moves the line, so the outline lasts through the tick of a connection
+    soul->outlined_object = object_the_line_would_pick(machine);
     script_exchange_step(machine);
     move_soul_tip(machine);
     send_tutorial_input(machine);
@@ -4211,6 +4213,7 @@ static void restart_the_view_at_the_new_core(struct script_machine *machine)
 
     soul = &machine->soul;
     soul->chain_needs_reset = 1;
+    soul->outlined_object = NO_CORE;
     soul->chain_pick_object = NO_CORE;
     soul->tip_is_out = 0;
     soul->drag_carries_on = 0;
@@ -4279,6 +4282,7 @@ void script_soul_reset(struct script_machine *machine)
     machine->soul.ghost_core_objects[SCRIPT_GHOST_MISSILE] = NO_CORE;
     machine->soul.ghost_core_objects[SCRIPT_GHOST_BOSS] = NO_CORE;
     machine->soul.chain_needs_reset = 1;
+    machine->soul.outlined_object = NO_CORE;
     machine->soul.chain_pick_object = NO_CORE;
     machine->soul.start_message_at = -1;
     machine->soul.final_message_at = -1;
