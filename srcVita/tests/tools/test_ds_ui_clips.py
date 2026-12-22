@@ -34,6 +34,12 @@ def clip_named(clips, name):
     return next(clip for clip in clips if clip["name"] == name)
 
 
+def app_value(keys, frame):
+    if frame <= keys[0][0]:
+        return keys[0][1]
+    return ui_clips.value_at(keys, frame)
+
+
 class LanguageTests(unittest.TestCase):
     def test_a_language_switch_reads_the_clips_again(self):
         with open(os.path.join(test_ds_effect_movies.SRC_VITA, "src", "app", "script_player.c"), encoding="utf-8") as source:
@@ -52,16 +58,48 @@ class TrackTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ui_clips.clips_text([{"name": "LONG", "frames": 200, "elements": [long_track]}])
 
-    def test_the_ds_card_has_one_disc_two_hands_and_a_watch_that_fades(self):
-        card = clip_named(ds_ui_clips.clips_with_set_art(), ds_ui_clips.CARD_NAME)
+    def shown(self, clip, texture, frame):
+        """The size and opacity of a clip's picture, the way the app reads its tracks."""
+        tracks = next(item["tracks"] for item in clip["elements"] if item["texture"] == texture)
+        return tuple(app_value(tracks[name], frame) for name in ("w", "alpha"))
+
+    def test_the_ds_card_runs_its_watch_and_its_words_on_native_s_two_clocks(self):
+        card = ds_ui_clips.ds_card()
         textures = [item["texture"] for item in card["elements"]]
-        self.assertEqual(textures.count(ds_ui_clips.CARD_DISC), 1)
+        self.assertEqual(textures.count("card_wave"), 1)
         self.assertNotIn("card_hand_seconds", textures)
         self.assertNotIn("hud_disc", textures)
-        for name in ("card_clock", "card_hand_hour", "card_hand_minute"):
-            tracks = [item["tracks"] for item in card["elements"] if item["texture"] == name]
-            self.assertTrue(tracks)
-            self.assertTrue(all(each["alpha"][-1] == (90, 0.0) for each in tracks), name)
+        self.assertLess(textures.index("card_hand_minute"), textures.index(ds_ui_clips.CARD_DISC))
+        clock = 500.0 * 0.615
+        for frame, size, alpha in ((1, 623.0, 1 / 31), (31, 115.0, 1.0), (32, 141.0, 1.0), (33, 128.0, 1.0), (59, 128.0, 1.0), (89, 128.0, 0.0)):
+            width, opacity = self.shown(card, "card_clock", frame)
+            self.assertAlmostEqual(width, clock * size / 128.0, places=3)
+            self.assertAlmostEqual(opacity, alpha, places=3)
+        for frame, size, alpha in ((23, 375.0, 0.0), (24, 375.0, 1 / 29), (52, 128.0, 1.0), (170, 128.0, 1.0), (171, 128.0, 0.0)):
+            width, opacity = self.shown(card, "card_top_text", frame)
+            self.assertAlmostEqual(width, 273.0 * size / 128.0, places=3)
+            self.assertAlmostEqual(opacity, alpha, places=3)
+        for frame in (24, 40, 171):
+            self.assertEqual(self.shown(card, "place", frame)[0], 480.0)
+        self.assertEqual([self.shown(card, "place", frame)[1] for frame in (171, 172, 173)], [1.0, 1.0, 0.0])
+        self.assertLess(textures.index("card_wave"), textures.index("card_clock"))
+        self.assertEqual(self.shown(card, ds_ui_clips.CARD_DISC, 171), (329.0, 0.0))
+        flash = card["elements"][-1]["tracks"]["alpha"]
+        self.assertEqual([round(app_value(flash, frame), 2) for frame in range(51, 61)], [0.0, 0.33, 0.67, 1.0, 0.83, 0.67, 0.5, 0.33, 0.17, 0.0])
+
+    def test_the_ds_banners_start_two_ticks_in_and_fate_changed_s_words_27_after_its_glass(self):
+        for name, starts in (("TRICK", 2), ("BANGO", 2), ("KANRYO", 2), ("KOSHIN", 2 + 27)):
+            banner = ds_ui_clips.ds_banner(name)
+            meters = [item for item in banner["elements"] if item["kind"] == "fate_meter"]
+            self.assertEqual([item["tracks"]["window"] for item in meters], [[(0.0, 2)]] if name == "KOSHIN" else [])
+            _, _, line, band, words = [item["tracks"] for item in banner["elements"] if item["kind"] != "fate_meter"]
+            self.assertEqual(banner["frames"], starts + 114)
+            self.assertEqual([app_value(line["w"], starts + index) for index in (0, 9)], [0.0, 960.0])
+            self.assertEqual([app_value(band["alpha"], starts + index) for index in (7, 8, 93, 99)], [0.0, 1.0, 1.0, 0.0])
+            for index, alpha in ((23, 0.0), (24, 0.09), (29, 0.55), (34, 1.0), (93, 1.0), (94, 0.83), (96, 0.5), (98, 0.17), (99, 0.0)):
+                self.assertAlmostEqual(app_value(words["alpha"], starts + index), alpha, places=2)
+            tall = ui_clips.BANNER_KINDS[name]["size"][1]
+            self.assertAlmostEqual(app_value(words["h"], starts + 93), tall * 192.0 / 84.0, places=3)
 
 
 @unittest.skipUnless(os.path.isfile(test_ds_effect_movies.ROM_PATH), "needs the cartridge")
@@ -84,7 +122,7 @@ class CartridgeClipTests(unittest.TestCase):
             named = {entry["name"] for entry in json.load(source)["ds_textures"]}
         for language, (clips, stored) in self.built.items():
             ui_clips.clips_text(clips)
-            self.assertEqual([clip["name"] for clip in clips], [clip["name"] for clip in ui_clips.all_clips()])
+            self.assertEqual([clip["name"] for clip in clips], [clip["name"] for clip in ui_clips.all_clips()] + [ds_ui_clips.METER_CLIP])
             self.assertLessEqual(len(clips), number_defined(UI_CLIPS_HEADER, "UI_CLIP_MAX"))
             self.assertLessEqual(sum(len(clip["elements"]) for clip in clips), number_defined(UI_CLIPS_HEADER, "UI_ELEMENT_MAX"))
             self.assertLessEqual(sum(len(keys) for clip in clips for item in clip["elements"] for keys in item["tracks"].values()), number_defined(UI_CLIPS_HEADER, "UI_KEY_MAX"))
@@ -97,9 +135,34 @@ class CartridgeClipTests(unittest.TestCase):
             clip = clip_named(clips, "DEATH_COUNT_%d" % digit)
             self.assertEqual([item["kind"] for item in clip["elements"]], ["rect"] + ["sprite"] * 4)
             self.assertEqual(clip["elements"][0]["color"], (1.0, 1.0, 1.0))
-        digits = {clip_named(clips, "DEATH_COUNT_%d" % digit)["elements"][-1]["texture"] for digit in range(4)}
+            ring, glass, _, _ = [item["tracks"] for item in clip["elements"][1:]]
+            self.assertGreater(app_value(ring["w"], 20), app_value(glass["w"], 20))
+        #* the movie draws the digit under the words
+        digits = {clip_named(clips, "DEATH_COUNT_%d" % digit)["elements"][-2]["texture"] for digit in range(4)}
         self.assertEqual(len(digits), 4)
         self.assertLessEqual(digits, set(stored))
+
+    def test_fate_changed_opens_a_ring_and_a_white_sheet_over_the_hourglass(self):
+        clips, _ = self.built[1]
+        elements = clip_named(clips, "KOSHIN")["elements"]
+        kinds = [item["kind"] for item in elements]
+        self.assertEqual(kinds[:3], ["fate_meter", "rect", "sprite"])
+        sheet, ring = elements[1]["tracks"], elements[2]["tracks"]
+        self.assertEqual([round(app_value(sheet["alpha"], frame)) for frame in (74, 75, 76)], [0, 1, 0])
+        self.assertEqual(app_value(ring["alpha"], 2 + 60 + 7), 0.0)
+        self.assertEqual([app_value(item["tracks"]["alpha"], 2 + 60 + 21) for item in elements[1:3]], [0.0, 0.0])
+        self.assertGreater(app_value(ring["w"], 2 + 60 + 20), 400.0 * ds_ui_clips.VITA_PIXELS_PER_DS_PIXEL)
+
+    def test_the_hourglass_movie_keeps_its_stream_under_the_sand_and_its_last_level_in_the_glass(self):
+        clips, _ = self.built[1]
+        meter = clip_named(clips, ds_ui_clips.METER_CLIP)
+        self.assertEqual(meter["frames"], 100)
+        for frame in range(100):
+            shown = [item for item in meter["elements"] if app_value(item["tracks"]["alpha"], frame) > 0.5]
+            self.assertEqual(len(shown), 6, frame)
+            sizes = [(round(app_value(item["tracks"]["w"], frame) / ds_ui_clips.VITA_PIXELS_PER_DS_PIXEL), app_value(item["tracks"]["h"], frame) / ds_ui_clips.VITA_PIXELS_PER_DS_PIXEL) for item in shown]
+            self.assertEqual([width for width, _ in sizes], [64, 16, 40, 40, 40, 40], frame)
+            self.assertLess(sum(height for _, height in sizes[2:]), 110.0, frame)
 
     def test_each_time_passing_wipe_carries_the_glass_of_its_own_level(self):
         clips, _ = self.built[1]

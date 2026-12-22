@@ -148,6 +148,8 @@ CARD_PART_TEXTURES = {
 
 
 def textures_of(item):
+    if item["kind"] == "fate_meter":
+        return []
     return CARD_PART_TEXTURES[item["texture"]] if item["kind"] == "card_part" else [item["texture"]]
 
 

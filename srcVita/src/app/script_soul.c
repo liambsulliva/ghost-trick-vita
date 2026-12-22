@@ -1424,6 +1424,15 @@ static void report_hud(struct script_machine *machine)
     machine->outputs->hud_changed(&view);
 }
 
+//* the DS set's banners start later than the PC's and its hourglass has a length of its own
+static int banner_frames(const struct script_machine *machine, const char *name, int frames_without_a_table)
+{
+    const struct ui_clip *clip;
+
+    clip = machine->ui_clips != NULL ? ui_clips_find(machine->ui_clips, name) : NULL;
+    return clip != NULL ? ui_clips_ticks(machine->ui_clips, clip, machine->fate_previous_level, machine->fate_level) : frames_without_a_table;
+}
+
 static void start_eye_catch(struct script_machine *machine, const char *kind)
 {
     const char *clip;
@@ -1464,7 +1473,7 @@ static void start_eye_catch(struct script_machine *machine, const char *kind)
     }
     machine->mode_byte = SCRIPT_MODE_DEMO;
     machine->eyecatch_marks_the_core = strcmp(kind, "Trick") == 0;
-    machine->eyecatch_ticks_left = machine->auto_press == SCRIPT_AUTO_FAST ? 0 : frames + EYECATCH_RELEASE_TICKS;
+    machine->eyecatch_ticks_left = machine->auto_press == SCRIPT_AUTO_FAST ? 0 : banner_frames(machine, clip, frames) + EYECATCH_RELEASE_TICKS;
 }
 
 int script_soul_step_eyecatch(struct script_machine *machine)
